@@ -46,7 +46,7 @@ H, D = 3600.0, 86400.0
 
 
 # >>> copy of outage-assessment/main.py, written by ui/sync_case_manager_copy.py - do not edit >>>
-# Outage Assessment 8.3.0: 187 definitions.
+# Outage Assessment 8.3.1: 187 definitions.
 import hashlib
 import math
 import re
@@ -87,7 +87,7 @@ MAX_N1_TIMES = 2000
 N1_STEP_MINUTES = 60
 
 
-PUBLISHER_VERSION = '8.3.0'
+PUBLISHER_VERSION = '8.3.1'
 
 
 RUN_REFERENCE_CASE = True
@@ -688,19 +688,20 @@ class RunLogger:
 
     The layout keeps a long run readable (Hadi, 20 Nov 2026: blocks apart, nothing lost in dense lines):
 
-        [OA] ==============================================  section: one step of the run
-        [OA]  STEP 4/7 · Calculation
-        [OA] ==============================================
-        [OA] 17:05:51 +12.3s   message                        one action, wrapped under itself
-        [OA]                   detail                         details aligned under the message
-        [OA] 17:05:52 +13.0s   WARNING  message               warnings and errors marked, nothing else
+        [OA 8.3.1] ==============================================  section: one step of the run
+        [OA 8.3.1]  STEP 4/7 · Calculation
+        [OA 8.3.1] ==============================================
+        [OA 8.3.1] 17:05:51 +12.3s   message                        one action, wrapped under itself
+        [OA 8.3.1]                   detail                         details aligned under the message
+        [OA 8.3.1] 17:05:52 +13.0s   WARNING  message               warnings and errors marked, nothing else
 
-        [OA] -- Case OUT01 · NE_L1 ------------------------  case: one QDS run, with a blank line before
-        [OA]                   Key ........ value            settings as key and value (fields)
+        [OA 8.3.1] -- Case OUT01 · NE_L1 ------------------------  case: one QDS run, with a blank line before
+        [OA 8.3.1]                   Key ........ value            settings as key and value (fields)
     """
 
     WIDTH = 78
-    PREFIX = '[OA]'
+    # Every line names the version, so that a copied part of the log still says which script wrote it.
+    PREFIX = '[OA {}]'.format(PUBLISHER_VERSION)
     # Width of the clock column ('17:05:51 +12.3s'); messages and details start right after it.
     CLOCK = 17
     TEXT_WIDTH = 104

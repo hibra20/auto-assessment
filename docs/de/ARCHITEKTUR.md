@@ -693,7 +693,7 @@ Fehlerfälle weglassen, keine hinzufügen, die nicht gerechnet wurden.
 | Teil | Inhalt |
 |---|---|
 | Schritte | Abschnitte `STEP n/7`; ein Block je Falllauf, mit Leerzeile davor |
-| Zeilenaufbau | `[OA] 17:05:51 +12.3s   Meldung`: Uhrzeit und Laufzeit, dann die Meldung; lange Meldungen brechen unter sich um (ein Ausgabeaufruf), Details stehen bündig unter der Meldung; markiert sind nur WARNING, ERROR, DIAGNOSTIC und das Ergebnis (COMPLETE, CANCELLED, FAILED, ABORTED). Kontext, ComStatsim-Einstellungen und die Einstellungen des Laufs stehen vorn als Blöcke aus Name und Wert (`RunLogger.fields`); Tabellen haben eine Leerzeile davor (20.11.2026) |
+| Zeilenaufbau | `[OA 8.3.1] 17:05:51 +12.3s   Meldung`: die Version (PUBLISHER_VERSION) in jeder Zeile, damit jeder kopierte Ausschnitt sein Skript nennt (23.11.2026), Uhrzeit und Laufzeit, dann die Meldung; lange Meldungen brechen unter sich um (ein Ausgabeaufruf), Details stehen bündig unter der Meldung; markiert sind nur WARNING, ERROR, DIAGNOSTIC und das Ergebnis (COMPLETE, CANCELLED, FAILED, ABORTED). Kontext, ComStatsim-Einstellungen und die Einstellungen des Laufs stehen vorn als Blöcke aus Name und Wert (`RunLogger.fields`); Tabellen haben eine Leerzeile davor (20.11.2026) |
 | Plan | jeder Fall mit Status, Außerbetriebnahmen, Fenstern, Netzzuständen, Wiederverwendung |
 | angewendete Außerbetriebnahmen | vor jedem Lauf: die Option und jede Außerbetriebnahme mit *Ignored* = 0 |
 | Ergebnisse | Urteil je Fall, Wirkung der Außerbetriebnahmen, Nachwirkung, n-1-Zusammenfassung |

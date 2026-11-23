@@ -293,7 +293,7 @@ class App:
 
 
 def test_table_contract_is_single_versioned_contract_seven():
-    assert gl.PUBLISHER_VERSION == "8.3.0"
+    assert gl.PUBLISHER_VERSION == "8.3.1"
     assert gl.TEMPLATE_VERSION == "7.3.0"
     assert gl.DATA_CONTRACT_VERSION == "7.3"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
@@ -366,7 +366,7 @@ def test_reference_runs_without_and_every_outage_runs_as_its_own_case(monkeypatc
     assert any("PowerFactory is calculating REF (quasi-dynamic simulation); this can take a while." in line
                for line in app.messages)
     # The ComStatsim settings as one block of names and values (Hadi, 20 Nov 2026).
-    found = [gl.re.match(r"^\[OA\]\s+(.+?) \.{3,} (.*)$", line) for line in app.messages]
+    found = [gl.re.match(r"^\[OA [^\]]+\]\s+(.+?) \.{3,} (.*)$", line) for line in app.messages]
     fields = {match.group(1): match.group(2) for match in found if match}
     assert fields["Kind of time period [calcPeriod]"] == "4"
     assert fields["Time step [stepSize, stepUnit]"] == "1 h"

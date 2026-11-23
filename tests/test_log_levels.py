@@ -88,7 +88,8 @@ def test_log_lines_carry_clock_time_and_run_time():
     app = App()
     gl.RunLogger(app, "standard").write("X", "message", 2)
     line = app.lines[-1]
-    assert gl.re.search(r"^\[OA\] \d\d:\d\d:\d\d \+\d+\.\ds +message$", line), line
+    assert gl.re.search(r"^\[OA " + gl.re.escape(gl.PUBLISHER_VERSION) + r"\] \d\d:\d\d:\d\d \+\d+\.\ds +message$",
+                        line), line
     assert gl.elapsed_text(12.34) == "+12.3s" and gl.elapsed_text(245) == "+4m05s" and gl.elapsed_text(7380) == "+2h03m"
 
 
@@ -106,7 +107,7 @@ def test_long_messages_wrap_under_themselves_and_warnings_are_marked():
     column = lines[0].index("WARNING")
     assert all(line.startswith(" " * column) for line in lines[1:]), "continued under the message"
     logger.fields("Settings of this run", [("Assessments", "n-0"), ("Log", "standard")])
-    assert printed[-3].strip() == "[OA]                   Settings of this run:".strip()
+    assert printed[-3].strip() == "[OA {}]                   Settings of this run:".format(gl.PUBLISHER_VERSION).strip()
     assert printed[-2].endswith("Assessments ... n-0") and printed[-1].endswith("Log ........... standard"), (
         "names and values aligned")
 
@@ -201,3 +202,37 @@ def test_durations_and_counts_read_like_a_clock():
     assert measured <= set(gl.RunStats.WORK_LABELS), measured - set(gl.RunStats.WORK_LABELS)
     parts = {gl.READ_HEADERS, gl.READ_COLUMNS, gl.READ_CELLS, gl.READ_CONVERT, gl.READ_CHECK}
     assert parts <= set(gl.RunStats.PART_LABELS)
+
+
+def test_every_log_line_and_the_failure_report_name_the_version():
+    # Hadi, 23 Nov 2026: a copied part of the log must say which script wrote it.
+    app = App()
+    logger = gl.RunLogger(app, "diagnostic")
+    logger.section("STEP 1/7 · Startup")
+    logger.write("X", "message", 1)
+    logger.detail("detail")
+    logger.fields("Settings", [("Log", "diagnostic")])
+    try:
+        raise gl.OutageAssessmentError("broken")
+    except gl.OutageAssessmentError as exc:
+        gl.log_failure(logger, exc)
+    printed = [line for line in app.lines if line.strip()]
+    prefix = "[OA {}]".format(gl.PUBLISHER_VERSION)
+    assert printed and all(line.startswith(prefix) for line in printed), printed
+    report = "\n".join(app.lines)
+    assert "Version:" in report and gl.VERSION_TEXT in report
+
+
+def test_the_version_names_the_script_file_and_its_fingerprint():
+    path = delivered("main.py")
+    digest = gl.hashlib.sha256(path.read_bytes()).hexdigest()[:8]
+    assert gl.SCRIPT_IDENTITY == "{} · sha256 {}".format(path.name, digest)
+    assert gl.VERSION_TEXT == "{} ({} · sha256 {})".format(gl.PUBLISHER_VERSION, path.name, digest)
+
+
+def test_both_scripts_carry_the_same_version():
+    versions = {}
+    for runtime in ("tk", "qt"):
+        text = delivered("main.py", runtime=runtime).read_text(encoding="utf-8")
+        versions[runtime] = gl.re.search(r"^PUBLISHER_VERSION = '([^']+)'$", text, gl.re.M).group(1)
+    assert versions["tk"] == versions["qt"] == gl.PUBLISHER_VERSION

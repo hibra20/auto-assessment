@@ -58,7 +58,24 @@ MAX_N1_TIMES = 2000
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.3.0'
+PUBLISHER_VERSION = '8.3.1'
+
+
+def script_identity():
+    """'main.py · sha256 1a2b3c4d': the file name and the start of the SHA-256 of this script file. It tells two
+    copies apart even when someone forgot to raise PUBLISHER_VERSION; 'script file not readable' otherwise."""
+    try:
+        path = __file__
+        with open(path, 'rb') as stream:
+            digest = hashlib.sha256(stream.read()).hexdigest()[:8]
+        return '{} · sha256 {}'.format(os.path.basename(path), digest)
+    except Exception:
+        return 'script file not readable'
+
+
+SCRIPT_IDENTITY = script_identity()
+# The version in every log line and in the failure report, so that any copied part of a log names its script.
+VERSION_TEXT = '{} ({})'.format(PUBLISHER_VERSION, SCRIPT_IDENTITY)
 TEMPLATE_NAME = 'MASTER_OUTAGE_ASSESSMENT'
 TEMPLATE_VERSION = '7.3.0'
 DATA_CONTRACT_VERSION = '7.3'
@@ -6192,6 +6209,7 @@ def log_failure(logger, exc):
 
     chain = _cause_chain(exc)
     block("Error", ["{}: {}".format(type(exc).__name__, str(exc).strip() or "(no message)")])
+    block("Version", [VERSION_TEXT])
     step, case = RUN_CONTEXT.get('failed_at') or (RUN_CONTEXT.get('step'), RUN_CONTEXT.get('case'))
     block("Where", [step, "case: " + case if case else ''])
     block("Caused by", ["{}: {}".format(type(cause).__name__, str(cause).strip()) for cause in chain[1:]])
@@ -6253,19 +6271,20 @@ class RunLogger:
 
     The layout keeps a long run readable (Hadi, 20 Nov 2026: blocks apart, nothing lost in dense lines):
 
-        [OA] ==============================================  section: one step of the run
-        [OA]  STEP 4/7 · Calculation
-        [OA] ==============================================
-        [OA] 17:05:51 +12.3s   message                        one action, wrapped under itself
-        [OA]                   detail                         details aligned under the message
-        [OA] 17:05:52 +13.0s   WARNING  message               warnings and errors marked, nothing else
+        [OA 8.3.1] ==============================================  section: one step of the run
+        [OA 8.3.1]  STEP 4/7 · Calculation
+        [OA 8.3.1] ==============================================
+        [OA 8.3.1] 17:05:51 +12.3s   message                        one action, wrapped under itself
+        [OA 8.3.1]                   detail                         details aligned under the message
+        [OA 8.3.1] 17:05:52 +13.0s   WARNING  message               warnings and errors marked, nothing else
 
-        [OA] -- Case OUT01 · NE_L1 ------------------------  case: one QDS run, with a blank line before
-        [OA]                   Key ........ value            settings as key and value (fields)
+        [OA 8.3.1] -- Case OUT01 · NE_L1 ------------------------  case: one QDS run, with a blank line before
+        [OA 8.3.1]                   Key ........ value            settings as key and value (fields)
     """
 
     WIDTH = 78
-    PREFIX = '[OA]'
+    # Every line names the version, so that a copied part of the log still says which script wrote it.
+    PREFIX = '[OA {}]'.format(PUBLISHER_VERSION)
     # Width of the clock column ('17:05:51 +12.3s'); messages and details start right after it.
     CLOCK = 17
     TEXT_WIDTH = 104
@@ -12971,7 +12990,7 @@ def execute_outage_assessment(app):
     logger = RunLogger(app)
     logger.step(1, "Startup and context")
     logger.write(
-        "STARTUP", "Outage Assessment publisher {} started.".format(PUBLISHER_VERSION), 1, verbosity=LOG_COMPACT)
+        "STARTUP", "Outage Assessment publisher {} started.".format(VERSION_TEXT), 1, verbosity=LOG_COMPACT)
     script = app.GetCurrentScript()
     study_case = app.GetActiveStudyCase()
     if script is None:
@@ -13267,15 +13286,15 @@ def main():
         import powerfactory
     except ImportError:
         print(
-            "[Outage Assessment][ERROR][STARTUP] The PowerFactory Python module is not "
-            "available. Run this file from DIgSILENT PowerFactory 2026.",
+            "{} ERROR [STARTUP] The PowerFactory Python module is not available. Run this file from DIgSILENT "
+            "PowerFactory 2026.".format(RunLogger.PREFIX),
             flush=True)
         return False
     app = powerfactory.GetApplication()
     if app is None:
         print(
-            "[Outage Assessment][ERROR][STARTUP] PowerFactory did not return an "
-            "application object.", flush=True)
+            "{} ERROR [STARTUP] PowerFactory did not return an application object.".format(RunLogger.PREFIX),
+            flush=True)
         return False
     logger = RunLogger(app)
     try:

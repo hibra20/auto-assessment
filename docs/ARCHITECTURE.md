@@ -658,7 +658,7 @@ contingencies out of a re-evaluation, not add ones that were not calculated.
 | Part | Content |
 |---|---|
 | steps | `STEP n/7` sections; one block per case run, with a blank line before |
-| line layout | `[OA] 17:05:51 +12.3s   message`: clock and run time, then the message; long messages wrap under themselves (one output call), details align under the message; only WARNING, ERROR, DIAGNOSTIC and the outcome (COMPLETE, CANCELLED, FAILED, ABORTED) are marked. Context, ComStatsim settings and the settings of the run are blocks of names and values (`RunLogger.fields`) at the start; tables have a blank line before (20 Nov 2026) |
+| line layout | `[OA 8.3.1] 17:05:51 +12.3s   message`: the version (PUBLISHER_VERSION) on every line, so that a copied part of the log names its script (23 Nov 2026), clock and run time, then the message; long messages wrap under themselves (one output call), details align under the message; only WARNING, ERROR, DIAGNOSTIC and the outcome (COMPLETE, CANCELLED, FAILED, ABORTED) are marked. Context, ComStatsim settings and the settings of the run are blocks of names and values (`RunLogger.fields`) at the start; tables have a blank line before (20 Nov 2026) |
 | plan | every case with status, outages, windows, network states, reuse |
 | applied outages | before each run: the option and every outage with *Ignored* = 0 |
 | results | verdict per case, outage effect, persistence, n-1 summary |
