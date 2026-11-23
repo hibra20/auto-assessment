@@ -12,16 +12,16 @@ ComPython. Every pair is compared value by value:
   with ABS_TOL / REL_TOL or the pair VARIABLE_TOLERANCES names for the variable;
 - no value on both sides (NaN, not recorded, unreadable) is equal; a value on one side only is a difference.
 
-The report lists every difference: the series only one side records, time steps only one side has, the
-non-converged steps of each side, statistics per class and variable, the time windows with differences and
-every differing series with its largest deviation and the windows where it differs. Nothing is shortened;
-series without differences are counted in the report and listed in series.csv.
+report.txt (German) is short and readable: per scenario the simulated period, the switched-off equipment of
+each side, non-converged steps, equipment only one side records and the largest deviations. Switched off is
+read from the results as in main.py: a line or transformer without a value or with |loading| <= 0.5 %, a
+node without a value or below 0.1 p.u. Everything in full (every series, step, cell and path) is in the CSV
+files of each scenario folder.
 
 Nothing is calculated, created or changed in the project except one temporary IntVec in the active study
 case that reads whole columns at once; it is deleted at the end. Load/Release only open and close result
-access. Files go to ~/OutageAssessment/result_comparisons/<yymmdd-HHMMSS>/ (report.txt, summary.json and one
-folder of CSV files per pair); the output window shows the verdict of every pair and the report path.
-Standard library only. n-1 results (_N1/_N1P) are not compared yet.
+access. Files go to ~/OutageAssessment/result_comparisons/<yymmdd-HHMMSS>/; the output window shows the
+verdict of every pair and the report path. Standard library only. n-1 results (_N1/_N1P) are not compared yet.
 """
 
 # ------------------------------ EDIT THESE PAIRS ------------------------------
@@ -29,18 +29,19 @@ Standard library only. n-1 results (_N1/_N1P) are not compared yet.
 # in the active project; a full GetFullName() path is accepted too. The label is optional.
 # With PAIRS empty, the output window lists every ElmRes of the active study case and project.
 PAIRS = [
-    # ("MAN_REF", "OA_261123-101500_REF", "Reference"),
-    # ("MAN_C1", "OA_261123-101500_C1", "C1 line outage"),
+    # ("MAN_REF", "OA_261123-101500_REF", "Referenz"),
+    # ("MAN_C1", "OA_261123-101500_C1", "C1 Leitung L1"),
 ]
 ABS_TOL = 1e-6
 REL_TOL = 1e-4
 # Per variable (absolute, relative), overriding ABS_TOL / REL_TOL, e.g. {"m:u": (1e-6, 1e-5), "c:loading": (1e-3, 1e-4)}
 VARIABLE_TOLERANCES = {}
+REPORT_TOP = 15  # rows of the largest-deviation and time-window lists in report.txt; the CSV files hold all
 WRITE_DEVIATING_CELLS = True  # every differing cell to deviating_cells.csv (large for systematic differences)
 OUTPUT_DIRECTORY = ""  # empty: ~/OutageAssessment/result_comparisons
 # ------------------------------------------------------------------------------
 PROGRESS_SECONDS = 5.0
-COMPARER_VERSION = "1.0"
+COMPARER_VERSION = "2.0"
 
 import bisect
 import csv
@@ -63,6 +64,15 @@ TIME_UNITS = {"s": 1.0, "sec": 1.0, "second": 1.0, "seconds": 1.0, "min": 60.0, 
 ABSOLUTE_SECONDS = 87600.0 * 3600.0
 NONCONVERGED_VARIABLE = "b:noconv"
 BUFFER_NAME = "OA_compare_column_buffer"
+# As in main.py: a branch carries no load up to OFF_LOADING %, a node is de-energised below ENERGIZED_MIN_PU.
+OFF_LOADING = 0.5
+ENERGIZED_MIN_PU = 0.1
+# The variable that tells whether an element is in operation, in order of preference (as main.py VARIABLES).
+OFF_VARIABLES = {"ElmLne": ("c:loading", "m:loading"), "ElmTr2": ("c:loading", "m:loading"),
+                 "ElmTr3": ("c:loading", "m:loading"), "ElmTerm": ("m:u", "m:u1")}
+CLASS_LABELS = {"ElmLne": "Leitung", "ElmTr2": "Trafo", "ElmTr3": "3W-Trafo", "ElmTerm": "Knoten",
+                "ElmCoup": "Schalter", "ElmLod": "Last", "ElmSym": "Generator", "ElmGenstat": "Erzeuger",
+                "ElmPvsys": "PV", "ElmXnet": "Netzeinspeisung", "ElmShnt": "Shunt", "ElmZpu": "Impedanz"}
 
 EQUAL = "EQUAL"
 DEVIATION = "DEVIATION"
@@ -71,16 +81,21 @@ ONLY_AUTOMATIC = "VALUE ONLY IN AUTOMATIC"
 BOTH_MISSING = "NO VALUE ON BOTH SIDES"
 CELL_KINDS = (EQUAL, DEVIATION, ONLY_MANUAL, ONLY_AUTOMATIC, BOTH_MISSING)
 
-VERDICT_EQUAL = "EQUAL"
-VERDICT_STRUCTURE = "EQUAL VALUES, STRUCTURE DIFFERS"
-VERDICT_DIFFERENT = "DIFFERENT"
-VERDICT_NOT_COMPARABLE = "NOT COMPARABLE"
-VERDICT_ERROR = "ERROR"
+VERDICT_EQUAL = "GLEICH"
+VERDICT_STRUCTURE = "GLEICHE WERTE, STRUKTUR ABWEICHEND"
+VERDICT_DIFFERENT = "ABWEICHEND"
+VERDICT_NOT_COMPARABLE = "NICHT VERGLEICHBAR"
+VERDICT_ERROR = "FEHLER"
 VERDICT_ORDER = (VERDICT_EQUAL, VERDICT_STRUCTURE, VERDICT_DIFFERENT, VERDICT_NOT_COMPARABLE, VERDICT_ERROR)
 
 SERIES_EQUAL = "EQUAL"
 SERIES_DEVIATING = "DEVIATING"
 SERIES_MISSING = "VALUES MISSING ON ONE SIDE"
+
+OFF_SAME = "gleich"
+OFF_ONLY_MANUAL = "nur manuell"
+OFF_ONLY_AUTOMATIC = "nur automatisch"
+OFF_DIFFERENT = "abweichend"
 
 
 class ComparisonError(Exception):
@@ -131,6 +146,18 @@ def path_of(obj):
     return str(call(obj, "GetFullName", default="") or name_of(obj))
 
 
+def grid_of(obj):
+    """Name of the grid (ElmNet) the object lies in; empty when it lies in none."""
+    current = obj
+    for _ in range(50):
+        current = call(current, "GetParent")
+        if current is None:
+            return ""
+        if class_of(current) == "ElmNet":
+            return name_of(current)
+    return ""
+
+
 def is_calculation_object(obj):
     """Columns of the calculation itself: their owner differs between two result objects of the same scenario."""
     kind = class_of(obj)
@@ -159,7 +186,7 @@ def find_result(app, name):
     """Exact name in the active study case first, then the active project; or a full path."""
     wanted = str(name or "").strip()
     if not wanted:
-        raise ComparisonError("A result name in PAIRS is empty.")
+        raise ComparisonError("Ein Ergebnisname in PAIRS ist leer.")
     normalized = wanted.replace("/", "\\")
     for scope in scopes(app):
         matches = {}
@@ -167,11 +194,11 @@ def find_result(app, name):
             if wanted in (name_of(obj), name_of(obj) + ".ElmRes") or normalized == path_of(obj).replace("/", "\\"):
                 matches[path_of(obj)] = obj
         if len(matches) > 1:
-            raise ComparisonError("More than one ElmRes matches {!r}; enter its full path instead:\n{}".format(
+            raise ComparisonError("Mehrere ElmRes passen zu {!r}; bitte den vollen Pfad eintragen:\n{}".format(
                 wanted, "\n".join("  " + path for path in sorted(matches))))
         if matches:
             return next(iter(matches.values()))
-    raise ComparisonError("No ElmRes named {!r} in the active study case or the active project.".format(wanted))
+    raise ComparisonError("Kein ElmRes namens {!r} im aktiven Studienfall oder Projekt.".format(wanted))
 
 
 def available_results(app):
@@ -226,10 +253,21 @@ def time_key(seconds):
 def time_label(seconds, absolute):
     if absolute:
         try:
-            return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(seconds))
+            stamp = time.localtime(seconds)
+            return time.strftime("%d.%m.%Y %H:%M" if stamp.tm_sec == 0 else "%d.%m.%Y %H:%M:%S", stamp)
         except (ValueError, OverflowError, OSError):
             pass
     return "{:g} h".format(seconds / 3600.0)
+
+
+def span_label(first, last):
+    """'01.01.2026 03:00 – 04:00' on one day, both stamps in full otherwise; a single stamp for one step."""
+    if first == last:
+        return first
+    head, _, clock = last.partition(" ")
+    if clock and first.partition(" ")[0] == head:
+        return "{} – {}".format(first, clock)
+    return "{} – {}".format(first, last)
 
 
 def duration_text(seconds):
@@ -237,6 +275,21 @@ def duration_text(seconds):
         if seconds >= size and math.isclose(seconds / size, round(seconds / size), abs_tol=1e-9):
             return "{:g} {}".format(round(seconds / size), unit)
     return "{:g} s".format(seconds)
+
+
+def runs(indices):
+    """Contiguous runs of sorted indices as (first, last)."""
+    found = []
+    for index in indices:
+        if found and index == found[-1][1] + 1:
+            found[-1][1] = index
+        else:
+            found.append([index, index])
+    return [tuple(run) for run in found]
+
+
+def steps_text(count):
+    return "1 Schritt" if count == 1 else "{} Schritte".format(count)
 
 
 class Side:
@@ -260,16 +313,17 @@ class Side:
         try:
             code = self.obj.Load()
         except Exception as exc:
-            raise ComparisonError("The {} result {} could not be loaded: {}".format(self.role, self.path, exc)) from None
+            raise ComparisonError("Das {} Ergebnis {} lässt sich nicht laden: {}".format(
+                self.role_text, self.path, exc)) from None
         self.loaded = True
         if number(code) not in (None, 0.0):
-            raise ComparisonError("The {} result {} could not be loaded (Load returned {}).".format(
-                self.role, self.path, code))
+            raise ComparisonError("Das {} Ergebnis {} lässt sich nicht laden (Load gibt {} zurück).".format(
+                self.role_text, self.path, code))
         self.rows = int(number(call(self.obj, "GetNumberOfRows")) or 0)
         self.columns = int(number(call(self.obj, "GetNumberOfColumns")) or 0)
         if self.rows <= 0 or self.columns <= 0:
-            raise ComparisonError("The {} result {} holds no values ({} rows, {} columns); was it calculated?".format(
-                self.role, self.path, self.rows, self.columns))
+            raise ComparisonError("Das {} Ergebnis {} enthält keine Werte ({} Zeilen, {} Spalten); "
+                                  "wurde es gerechnet?".format(self.role_text, self.path, self.rows, self.columns))
         explicit = None
         noconv_column = None
         for column in range(self.columns):
@@ -281,7 +335,7 @@ class Side:
             calculation = is_calculation_object(owner)
             info = {"column": column, "class": class_of(owner) or "(no object)",
                     "name": name_of(owner) or ("(calculation)" if calculation else ""),
-                    "path": path_of(owner) or "(no object)", "variable": variable,
+                    "path": path_of(owner) or "(no object)", "variable": variable, "owner": owner,
                     "unit": str(call(self.obj, "GetUnit", column, default="") or "")}
             key = series_key(owner, variable)
             if key in self.series:
@@ -294,21 +348,30 @@ class Side:
         self.time_unit = str(call(self.obj, "GetUnit", self.time_column, default="") or "").strip()
         factor = TIME_UNITS.get(self.time_unit.lower().replace(" ", ""))
         if factor is None:
-            raise ComparisonError("The time axis of the {} result {} has the unit {!r}; s, min, h or d are read.".format(
-                self.role, self.path, self.time_unit))
+            raise ComparisonError("Die Zeitachse des {} Ergebnisses {} hat die Einheit {!r}; gelesen werden s, min, "
+                                  "h und d.".format(self.role_genitive, self.path, self.time_unit))
         raw = reader.read(self.obj, self.time_column, self.rows)
         for row, value in enumerate(raw):
             if value is None:
-                raise ComparisonError("The {} result {} has no time value in row {}.".format(self.role, self.path, row))
+                raise ComparisonError("Das {} Ergebnis {} hat in Zeile {} keinen Zeitwert.".format(
+                    self.role_text, self.path, row))
         self.seconds = [value * factor for value in raw]
         if any(later <= earlier for earlier, later in zip(self.seconds, self.seconds[1:])):
-            raise ComparisonError("The time axis of the {} result {} is not strictly increasing.".format(
-                self.role, self.path))
+            raise ComparisonError("Die Zeitachse des {} Ergebnisses {} steigt nicht streng an.".format(
+                self.role_genitive, self.path))
         self.absolute = self.seconds[0] >= ABSOLUTE_SECONDS
         self.row_of = {time_key(seconds): row for row, seconds in enumerate(self.seconds)}
         if noconv_column is not None:
             self.noconv_rows = [row for row, value in enumerate(reader.read(self.obj, noconv_column, self.rows))
                                 if value is not None and value != 0]
+
+    @property
+    def role_text(self):
+        return "manuelle" if self.role == "manual" else "automatische"
+
+    @property
+    def role_genitive(self):
+        return "manuellen" if self.role == "manual" else "automatischen"
 
     def release(self):
         if self.loaded:
@@ -324,25 +387,18 @@ class Side:
 
     def describe(self):
         steps = Counter(round(later - earlier, 3) for earlier, later in zip(self.seconds, self.seconds[1:]))
+        if len(steps) == 1:
+            step_text = "à " + duration_text(next(iter(steps)))
+        else:
+            step_text = "Schrittweiten " + ", ".join("{} x {}".format(duration_text(size), count)
+                                                     for size, count in sorted(steps.items()))
         return {"name": self.name, "path": self.path, "rows": self.rows, "columns": self.columns,
                 "series": len(self.series), "time_column": self.time_column, "time_unit": self.time_unit,
-                "first_time": self.label(0) if self.seconds else "", "last_time": self.label(-1) if self.seconds else "",
-                "absolute_time": self.absolute,
-                "time_steps": ", ".join("{} x {}".format(duration_text(size), count)
-                                        for size, count in sorted(steps.items())) or "-",
+                "first_time": self.label(0), "last_time": self.label(-1), "absolute_time": self.absolute,
+                "period": "{} – {}, {} {}".format(self.label(0), self.label(-1), steps_text(self.rows),
+                                                  step_text) if len(steps) else self.label(0),
                 "duplicated_columns": len(self.duplicates),
                 "nonconverged_steps": len(self.noconv_rows), "nonconverged_windows": self.windows(self.noconv_rows)}
-
-
-def runs(indices):
-    """Contiguous runs of sorted indices as (first, last)."""
-    found = []
-    for index in indices:
-        if found and index == found[-1][1] + 1:
-            found[-1][1] = index
-        else:
-            found.append([index, index])
-    return [tuple(run) for run in found]
 
 
 # ------------------------------- comparison -------------------------------
@@ -371,21 +427,85 @@ def series_sort_key(info):
     return (info["class"].casefold(), info["path"].casefold(), info["variable"])
 
 
+def equipment_of(side):
+    """Recorded equipment (not the calculation itself) by full path, with its series."""
+    found = {}
+    for key, info in side.series.items():
+        if not key[0].startswith("<"):
+            found.setdefault(key[0], []).append(info)
+    return found
+
+
+def missing_equipment(side, other):
+    """Equipment the side records with at least one variable and the other side with none at all."""
+    present = equipment_of(other)
+    rows = []
+    for path, infos in equipment_of(side).items():
+        if path in present:
+            continue
+        first = infos[0]
+        rows.append({"class": first["class"], "name": first["name"], "grid": grid_of(first["owner"]), "path": path,
+                     "variables": sorted(info["variable"] for info in infos)})
+    return sorted(rows, key=lambda row: (row["class"].casefold(), row["grid"].casefold(), row["name"].casefold(),
+                                         row["path"].casefold()))
+
+
+def off_rows(kind, values, skip):
+    """Rows in which the element is out of operation: no value, no load or de-energised (as main.py)."""
+    node = kind == "ElmTerm"
+    return [row for row, value in enumerate(values) if row not in skip and (
+        value is None or (value < ENERGIZED_MIN_PU if node else abs(value) <= OFF_LOADING))]
+
+
+def switched_off(info, manual, automatic, m_values, a_values, common_set):
+    """The element's switched-off steps on both sides; None when it is in operation on both throughout."""
+    m_off = off_rows(info["class"], m_values, set(manual.noconv_rows))
+    a_off = off_rows(info["class"], a_values, set(automatic.noconv_rows))
+    m_keys = {time_key(manual.seconds[row]) for row in m_off} & common_set
+    a_keys = {time_key(automatic.seconds[row]) for row in a_off} & common_set
+    if not m_keys and not a_keys:
+        return None
+    if m_keys == a_keys:
+        status = OFF_SAME
+    elif not a_keys:
+        status = OFF_ONLY_MANUAL
+    elif not m_keys:
+        status = OFF_ONLY_AUTOMATIC
+    else:
+        status = OFF_DIFFERENT
+    whole = (len(m_off) == manual.rows - len(manual.noconv_rows)
+             and len(a_off) == automatic.rows - len(automatic.noconv_rows))
+    return {"class": info["class"], "name": info["name"], "grid": grid_of(info["owner"]), "path": info["path"],
+            "variable": info["variable"], "status": status, "whole_period": whole and status == OFF_SAME,
+            "manual_steps": len(m_off), "automatic_steps": len(a_off),
+            "manual_windows": manual.windows(m_off), "automatic_windows": automatic.windows(a_off)}
+
+
 def compare_loaded(manual, automatic, reader, folder, progress):
     manual_keys, automatic_keys = set(manual.series), set(automatic.series)
     common = sorted(manual_keys & automatic_keys, key=lambda key: series_sort_key(manual.series[key]))
     only_manual = sorted((manual.series[key] for key in manual_keys - automatic_keys), key=series_sort_key)
     only_automatic = sorted((automatic.series[key] for key in automatic_keys - manual_keys), key=series_sort_key)
+    equipment_only_manual = missing_equipment(manual, automatic)
+    equipment_only_automatic = missing_equipment(automatic, manual)
+    write_equipment(folder / "equipment_only_manual.csv", equipment_only_manual)
+    write_equipment(folder / "equipment_only_automatic.csv", equipment_only_automatic)
     unit_differs = [(manual.series[key], automatic.series[key]) for key in common
                     if manual.series[key]["unit"] != automatic.series[key]["unit"]]
-    write_csv(folder / "series_only_manual.csv", ["class", "name", "variable", "unit", "column", "path"],
-              [[i["class"], i["name"], i["variable"], i["unit"], i["column"], i["path"]] for i in only_manual])
-    write_csv(folder / "series_only_automatic.csv", ["class", "name", "variable", "unit", "column", "path"],
-              [[i["class"], i["name"], i["variable"], i["unit"], i["column"], i["path"]] for i in only_automatic])
+    write_series_list(folder / "series_only_manual.csv", only_manual)
+    write_series_list(folder / "series_only_automatic.csv", only_automatic)
+    duplicates = [("manual", item) for item in manual.duplicates] + \
+                 [("automatic", item) for item in automatic.duplicates]
+    if duplicates:
+        write_csv(folder / "duplicated_columns.csv", ["side", "column", "first_column", "class", "name", "variable",
+                                                      "path"],
+                  [[side, i["column"], i["first_column"], i["class"], i["name"], i["variable"], i["path"]]
+                   for side, i in duplicates])
 
     common_times = sorted(set(manual.row_of) & set(automatic.row_of))
-    times_only_manual = sorted(manual.row_of[key] for key in set(manual.row_of) - set(automatic.row_of))
-    times_only_automatic = sorted(automatic.row_of[key] for key in set(automatic.row_of) - set(manual.row_of))
+    common_set = set(common_times)
+    times_only_manual = sorted(manual.row_of[key] for key in set(manual.row_of) - common_set)
+    times_only_automatic = sorted(automatic.row_of[key] for key in set(automatic.row_of) - common_set)
     write_csv(folder / "times_only_manual.csv", ["row", "time"], [[row, manual.label(row)] for row in times_only_manual])
     write_csv(folder / "times_only_automatic.csv", ["row", "time"],
               [[row, automatic.label(row)] for row in times_only_automatic])
@@ -398,6 +518,8 @@ def compare_loaded(manual, automatic, reader, folder, progress):
     step_ratio, step_worst = [0.0] * steps, [None] * steps
     totals = Counter()
     records = []
+    switched = []
+    off_checked = set()
     cells_stream = (folder / "deviating_cells.csv").open("w", encoding="utf-8-sig", newline="") \
         if WRITE_DEVIATING_CELLS else None
     try:
@@ -409,9 +531,16 @@ def compare_loaded(manual, automatic, reader, folder, progress):
             m_info, a_info = manual.series[key], automatic.series[key]
             m_values = reader.read(manual.obj, m_info["column"], manual.rows)
             a_values = reader.read(automatic.obj, a_info["column"], automatic.rows)
+            # The series are sorted by class, path and variable, so the preferred variable comes first.
+            if key[1] in OFF_VARIABLES.get(m_info["class"], ()) and key[0] not in off_checked:
+                off_checked.add(key[0])
+                found = switched_off(m_info, manual, automatic, m_values, a_values, common_set)
+                if found is not None:
+                    switched.append(found)
             abs_tol, rel_tol = tolerance(key[1])
             counts = Counter()
             issues = []
+            first_one_sided = None
             worst = None
             max_abs = max_rel = None
             sum_abs = 0.0
@@ -437,6 +566,8 @@ def compare_loaded(manual, automatic, reader, folder, progress):
                         step_ratio[step], step_worst[step] = ratio, position
                 else:
                     step_missing[step] += 1
+                    if first_one_sided is None:
+                        first_one_sided = step
                 if cells is not None:
                     cells.writerow([labels[step], kind, m_info["class"], m_info["name"], key[1], csv_number(m_value),
                                     csv_number(a_value), csv_number(diff), csv_number(relative), csv_number(ratio),
@@ -452,8 +583,9 @@ def compare_loaded(manual, automatic, reader, folder, progress):
                 "abs_tol": abs_tol, "rel_tol": rel_tol, "status": status, "counts": counts,
                 "compared": compared, "max_abs": max_abs, "max_rel": max_rel,
                 "mean_abs": sum_abs / compared if compared else None, "worst": worst, "issue_runs": runs(issues),
-                "first_issue": labels[issues[0]] if issues else "", "last_issue": labels[issues[-1]] if issues else ""})
-            progress("series {}/{} compared.".format(position + 1, len(common)))
+                "first_issue": labels[issues[0]] if issues else "", "last_issue": labels[issues[-1]] if issues else "",
+                "first_one_sided": labels[first_one_sided] if first_one_sided is not None else ""})
+            progress("Reihe {}/{} verglichen.".format(position + 1, len(common)))
     finally:
         if cells_stream is not None:
             cells_stream.close()
@@ -480,6 +612,11 @@ def compare_loaded(manual, automatic, reader, folder, progress):
         window["worst_series"] = series_title(by_position[window["worst_series"]]) \
             if window["worst_series"] is not None else "-"
 
+    write_csv(folder / "difference_windows.csv",
+              ["from", "to", "steps", "series", "deviating_cells", "one_sided_cells", "max_deviation_per_tolerance",
+               "worst_series", "worst_time"],
+              [[w["from"], w["to"], w["steps"], w["series"], w["deviating_cells"], w["one_sided_cells"],
+                csv_number(w["max_ratio"]), w["worst_series"], w["worst_time"]] for w in windows])
     write_csv(folder / "time_steps.csv",
               ["time", "manual_row", "automatic_row", "deviating_series", "one_sided_series",
                "max_deviation_per_tolerance", "worst_series"],
@@ -500,8 +637,16 @@ def compare_loaded(manual, automatic, reader, folder, progress):
                 csv_number(r["worst"]["ratio"]) if r["worst"] else "", labels[r["worst"]["step"]] if r["worst"] else "",
                 csv_number(r["worst"]["manual"]) if r["worst"] else "",
                 csv_number(r["worst"]["automatic"]) if r["worst"] else "", r["abs_tol"], r["rel_tol"],
-                r["first_issue"], r["last_issue"], window_text(r["windows"]), r["column_manual"],
+                r["first_issue"], r["last_issue"], windows_text(r["windows"]), r["column_manual"],
                 r["column_automatic"], r["path"]] for r in records])
+    switched.sort(key=lambda s: (s["whole_period"], s["status"] == OFF_SAME, s["class"] == "ElmTerm",
+                                 s["class"].casefold(), s["grid"].casefold(), s["name"].casefold()))
+    write_csv(folder / "switched_off.csv",
+              ["status", "whole_period", "class", "name", "grid", "variable", "manual_steps", "manual_windows",
+               "automatic_steps", "automatic_windows", "path"],
+              [[s["status"], s["whole_period"], s["class"], s["name"], s["grid"], s["variable"], s["manual_steps"],
+                windows_text(s["manual_windows"]), s["automatic_steps"], windows_text(s["automatic_windows"]),
+                s["path"]] for s in switched])
 
     groups = {}
     for record in records:
@@ -533,7 +678,7 @@ def compare_loaded(manual, automatic, reader, folder, progress):
 
     worst_record = max((r for r in records if r["worst"]), key=lambda r: r["worst"]["ratio"], default=None)
     structure_differs = bool(only_manual or only_automatic or unit_differs or times_only_manual
-                             or times_only_automatic or manual.duplicates or automatic.duplicates)
+                             or times_only_automatic or duplicates)
     if not common or not steps:
         verdict = VERDICT_NOT_COMPARABLE
     elif totals[DEVIATION] or totals[ONLY_MANUAL] or totals[ONLY_AUTOMATIC]:
@@ -544,10 +689,16 @@ def compare_loaded(manual, automatic, reader, folder, progress):
         verdict = VERDICT_EQUAL
     return {
         "verdict": verdict,
+        "equipment_only_manual": len(equipment_only_manual),
+        "equipment_only_automatic": len(equipment_only_automatic),
         "common_series": len(common), "series_only_manual": len(only_manual),
         "series_only_automatic": len(only_automatic), "unit_differs": len(unit_differs),
+        "duplicated_columns": len(duplicates),
         "common_steps": steps, "steps_only_manual": len(times_only_manual),
         "steps_only_automatic": len(times_only_automatic),
+        "switched_off": len([s for s in switched if not s["whole_period"]]),
+        "switched_off_differing": len([s for s in switched if s["status"] != OFF_SAME]),
+        "off_whole_period": len([s for s in switched if s["whole_period"]]),
         "cells": {kind: totals[kind] for kind in CELL_KINDS},
         "deviating_series": sum(r["status"] == SERIES_DEVIATING for r in records),
         "missing_series": sum(r["status"] == SERIES_MISSING for r in records),
@@ -560,18 +711,19 @@ def compare_loaded(manual, automatic, reader, folder, progress):
         "difference_windows": [{key: window[key] for key in ("from", "to", "steps", "series", "deviating_cells",
                                                              "one_sided_cells", "max_ratio", "worst_series",
                                                              "worst_time")} for window in windows],
-        "details": {"only_manual": only_manual, "only_automatic": only_automatic, "unit_differs": unit_differs,
+        "details": {"only_manual": only_manual, "only_automatic": only_automatic,
+                    "equipment_only_manual": equipment_only_manual,
+                    "equipment_only_automatic": equipment_only_automatic,
                     "times_only_manual": manual.windows(times_only_manual),
                     "times_only_automatic": automatic.windows(times_only_automatic),
-                    "records": records, "by_variable": by_variable, "labels": labels,
-                    "duplicates_manual": manual.duplicates, "duplicates_automatic": automatic.duplicates},
+                    "records": records, "switched": switched, "labels": labels},
     }
 
 
 def compare_pair(app, reader, index, pair, base, progress):
     if not isinstance(pair, (tuple, list)) or len(pair) not in (2, 3):
-        raise ComparisonError("Each PAIRS entry is (manual result, automatic result) or (manual, automatic, label); "
-                              "entry {} is {!r}.".format(index, pair))
+        raise ComparisonError("Jeder PAIRS-Eintrag ist (manuell, automatisch) oder (manuell, automatisch, Name); "
+                              "Eintrag {} ist {!r}.".format(index, pair))
     manual_name, automatic_name = str(pair[0]), str(pair[1])
     label = str(pair[2]) if len(pair) == 3 and pair[2] else automatic_name
     folder = base / "{:02d}_{}".format(index, slug(label))
@@ -581,16 +733,16 @@ def compare_pair(app, reader, index, pair, base, progress):
     sides = []
 
     def tell(message, force=False):
-        progress("Pair {} ({}): {}".format(index, label, message), force)
+        progress("{} {}: {}".format(index, label, message), force)
 
     try:
         manual = Side("manual", find_result(app, manual_name))
         automatic = Side("automatic", find_result(app, automatic_name))
         if manual.path == automatic.path:
-            raise ComparisonError("Both names lead to the same result object {}.".format(manual.path))
+            raise ComparisonError("Beide Namen führen zum selben Ergebnisobjekt {}.".format(manual.path))
         sides = [manual, automatic]
         for side in sides:
-            tell("loading the {} result {}.".format(side.role, side.path), True)
+            tell("lade {} Ergebnis {}.".format(side.role_text, side.path), True)
             side.open(reader)
         outcome["manual"], outcome["automatic"] = manual.describe(), automatic.describe()
         outcome.update(compare_loaded(manual, automatic, reader, folder, tell))
@@ -605,7 +757,7 @@ def compare_pair(app, reader, index, pair, base, progress):
     return outcome
 
 
-# ------------------------------- output -------------------------------
+# ------------------------------- files -------------------------------
 
 def slug(value):
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", str(value)).strip("._")[:45] or "pair"
@@ -619,19 +771,21 @@ def csv_number(value):
     return repr(value) if isinstance(value, float) else str(value)
 
 
-def text_number(value):
-    if value is None:
-        return "-"
-    if isinstance(value, float) and not math.isfinite(value):
-        return "inf"
-    return "{:.6g}".format(value)
-
-
 def write_csv(path, header, rows):
     with path.open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(header)
         writer.writerows(rows)
+
+
+def write_equipment(path, rows):
+    write_csv(path, ["class", "name", "grid", "variables", "path"],
+              [[row["class"], row["name"], row["grid"], " ".join(row["variables"]), row["path"]] for row in rows])
+
+
+def write_series_list(path, items):
+    write_csv(path, ["class", "name", "variable", "unit", "column", "path"],
+              [[i["class"], i["name"], i["variable"], i["unit"], i["column"], i["path"]] for i in items])
 
 
 def clean(value):
@@ -645,13 +799,29 @@ def clean(value):
     return value
 
 
+# ------------------------------- report.txt -------------------------------
+
+RULE = "=" * 78
+
+
+def element_label(kind, name):
+    return "{} {}".format(CLASS_LABELS.get(kind, kind), name).strip()
+
+
 def series_title(record):
-    return "{} {} | {}".format(record["class"], record["name"] or record["path"], record["variable"])
+    return "{} | {}".format(element_label(record["class"], record["name"] or record["path"]), record["variable"])
 
 
-def window_text(windows):
-    return "; ".join("{} - {} ({} steps)".format(w["from"], w["to"], w["steps"]) if w["steps"] > 1 else w["from"]
-                     for w in windows)
+def windows_text(windows):
+    return ", ".join(span_label(w["from"], w["to"]) for w in windows)
+
+
+def value_text(value, unit=""):
+    if value is None:
+        return "kein Wert"
+    if isinstance(value, float) and not math.isfinite(value):
+        return "unendlich"
+    return "{:.4g}{}".format(value, " " + unit if unit else "")
 
 
 def table(headers, rows, indent="  "):
@@ -664,189 +834,188 @@ def table(headers, rows, indent="  "):
 
 
 def tolerance_text():
-    text = "absolute {:g}, relative {:g}".format(ABS_TOL, REL_TOL)
+    text = "absolut {:g}, relativ {:g}".format(ABS_TOL, REL_TOL)
     if VARIABLE_TOLERANCES:
-        text += "; per variable: " + ", ".join("{} absolute {:g}, relative {:g}".format(name, *value)
-                                               for name, value in sorted(VARIABLE_TOLERANCES.items()))
+        text += "; je Variable: " + ", ".join("{} absolut {:g}, relativ {:g}".format(name, *value)
+                                              for name, value in sorted(VARIABLE_TOLERANCES.items()))
     return text
 
 
+def check(ok, text):
+    return ("OK   " if ok else "!!   ") + text
+
+
+def overview_row(o):
+    if "cells" not in o:
+        return [o["index"], o["label"], o["verdict"], "-", "-", "-", "-"]
+    period = "gleich" if not (o["steps_only_manual"] or o["steps_only_automatic"]) else "abweichend"
+    if not o["switched_off"] and not o["switched_off_differing"]:
+        switched = "keine"
+    elif o["switched_off_differing"]:
+        switched = "{} von {} abweichend".format(o["switched_off_differing"], o["switched_off"])
+    else:
+        switched = "{} gleich".format(o["switched_off"])
+    return [o["index"], o["label"], o["verdict"], period, switched,
+            "{} / {}".format(o["equipment_only_manual"], o["equipment_only_automatic"]),
+            o["deviating_series"] + o["missing_series"]]
+
+
 def report_lines(run, outcomes):
-    out = ["OUTAGE ASSESSMENT RESULT COMPARISON {}".format(COMPARER_VERSION), "=" * 78,
-           "Created:     {}".format(run["created"]),
-           "Project:     {}".format(run["project"]),
-           "Study case:  {}".format(run["study_case"]),
-           "Tolerance:   {}".format(tolerance_text()),
+    out = ["VERGLEICH MANUELL GERECHNETER UND AUTOMATISCHER ERGEBNISSE",
+           "Erstellt {}  |  Projekt {}  |  Studienfall {}".format(run["created"], run["project"], run["study_case"]),
+           "Toleranz: " + tolerance_text(),
            "",
-           "Two values are equal when |manual - automatic| <= max(absolute, relative * max(|manual|, |automatic|)).",
-           "'Deviation per tolerance' is |manual - automatic| divided by that allowed deviation; above 1 is a deviation.",
-           "Series are matched by recorded object (full path) and variable, time steps by their time stamp.",
-           "No value on both sides (NaN, not recorded) counts as equal; a value on one side only is a difference.",
-           "",
-           "OVERVIEW"]
-    out += table(["#", "Label", "Verdict", "Series", "Steps", "Deviating cells", "One-sided cells",
-                  "Deviating series", "Max dev/tol"],
-                 [[o["index"], o["label"], o["verdict"], o.get("common_series", "-"), o.get("common_steps", "-"),
-                   o["cells"][DEVIATION] if "cells" in o else "-",
-                   o["cells"][ONLY_MANUAL] + o["cells"][ONLY_AUTOMATIC] if "cells" in o else "-",
-                   o.get("deviating_series", "-"), text_number(o.get("max_deviation_per_tolerance"))]
-                  for o in outcomes])
+           "ÜBERSICHT"]
+    out += table(["#", "Szenario", "Ergebnis", "Zeitraum", "Freigeschaltet", "BM nur man./auto.", "Abw. Reihen"],
+                 [overview_row(o) for o in outcomes])
     for outcome in outcomes:
         out += pair_lines(outcome)
-    out += ["", "=" * 78, "FILES (one folder per pair)",
-            "  series.csv               every compared series with its counts, largest deviation and windows",
-            "  by_variable.csv          the same per class and variable",
-            "  time_steps.csv           every common time step: deviating series and the worst one",
-            "  deviating_cells.csv      every differing value (if WRITE_DEVIATING_CELLS)",
-            "  series_only_*.csv        series one side records and the other does not",
-            "  times_only_*.csv         time steps one side has and the other does not",
+    out += ["", RULE, "LESEHILFE",
+            "  OK / !!            übereinstimmend / Unterschied",
+            "  Freigeschaltet     Leitung/Trafo ohne Wert oder |Auslastung| <= {:g} %, Knoten ohne Wert oder"
+            .format(OFF_LOADING),
+            "                     unter {:g} p.u. (wie main.py); nicht konvergierte Schritte zählen nicht."
+            .format(ENERGIZED_MIN_PU),
+            "  Gleich             |manuell - automatisch| <= max(absolut, relativ * max(|manuell|, |automatisch|)).",
+            "  Reihe              ein Betriebsmittel mit einer Variable, z. B. Leitung L1 | c:loading.",
             "",
-            "Columns read in one call: {}; cell by cell: {}.".format(run["bulk_columns"], run["cell_columns"])]
+            "  Alles vollständig, mit Pfaden, je Szenario-Ordner:",
+            "    switched_off.csv           freigeschaltete Betriebsmittel beider Seiten mit allen Zeitfenstern",
+            "    series.csv                 jede verglichene Reihe mit Zählern und größter Abweichung",
+            "    difference_windows.csv     jedes Zeitfenster mit Unterschieden",
+            "    time_steps.csv             jeder gemeinsame Zeitschritt",
+            "    deviating_cells.csv        jeder einzelne abweichende Wert",
+            "    by_variable.csv            Abweichungen je Klasse und Variable",
+            "    equipment_only_*.csv       Betriebsmittel nur in einem Ergebnis",
+            "    series_only_*.csv          Reihen nur in einem Ergebnis",
+            "    times_only_*.csv           Zeitschritte nur in einem Ergebnis",
+            "  summary.json enthält dieselben Kennzahlen maschinenlesbar."]
     return out
 
 
 def pair_lines(o):
-    out = ["", "=" * 78, "PAIR {}: {}".format(o["index"], o["label"]), "Verdict: {}".format(o["verdict"]),
-           "Folder:  {}".format(o["folder"])]
+    out = ["", RULE, "{}  {}".format(o["index"], o["label"]), "    Ergebnis: {}".format(o["verdict"]), RULE]
     if o["error"]:
-        out += ["Error:   {}".format(o["error"])]
+        out += ["Fehler: {}".format(o["error"])]
         if o.get("traceback"):
             out += ["", o["traceback"]]
         if "manual" not in o:
             return out
     m, a = o["manual"], o["automatic"]
-    out += ["", "1. RESULT OBJECTS"]
-    out += table(["", "Manual", "Automatic"], [
-        ["Name", m["name"], a["name"]],
-        ["Path", m["path"], a["path"]],
-        ["Rows (time steps)", m["rows"], a["rows"]],
-        ["Columns", m["columns"], a["columns"]],
-        ["Series without time", m["series"], a["series"]],
-        ["Time column / unit", "{} / {}".format(m["time_column"], m["time_unit"]),
-         "{} / {}".format(a["time_column"], a["time_unit"])],
-        ["First time step", m["first_time"], a["first_time"]],
-        ["Last time step", m["last_time"], a["last_time"]],
-        ["Step sizes", m["time_steps"], a["time_steps"]],
-        ["Duplicated columns", m["duplicated_columns"], a["duplicated_columns"]],
-        ["Non-converged steps ({})".format(NONCONVERGED_VARIABLE), m["nonconverged_steps"], a["nonconverged_steps"]]])
+    out += ["Ergebnisobjekte", "  manuell      {}".format(m["name"]), "  automatisch  {}".format(a["name"]),
+            "", "Simulationszeitraum (erster – letzter Zeitschritt)",
+            "  manuell      {}".format(m["period"]), "  automatisch  {}".format(a["period"])]
     if "details" not in o:
         return out
     d = o["details"]
-    out += ["", "2. STRUCTURE",
-            "  Series on both sides: {}; only manual: {}; only automatic: {}; unit differs: {}".format(
-                o["common_series"], o["series_only_manual"], o["series_only_automatic"], o["unit_differs"])]
-    counts = {}
-    for side, items in (("manual", d["only_manual"]), ("automatic", d["only_automatic"])):
-        for item in items:
-            counts.setdefault((item["class"], item["variable"]), Counter())[side] += 1
-    if counts:
-        out += ["", "  Series on one side only, by class and variable:"]
-        out += table(["Class", "Variable", "Only manual", "Only automatic"],
-                     [[kind, variable, c["manual"], c["automatic"]] for (kind, variable), c in sorted(counts.items())],
-                     "    ")
-    for title, items in (("Series only in the manual result", d["only_manual"]),
-                         ("Series only in the automatic result", d["only_automatic"])):
-        if items:
-            out += ["", "  {} ({}):".format(title, len(items))]
-            out += table(["Class", "Name", "Variable", "Unit", "Path"],
-                         [[i["class"], i["name"], i["variable"], i["unit"], i["path"]] for i in items], "    ")
-    if d["unit_differs"]:
-        out += ["", "  Series with different units ({}):".format(len(d["unit_differs"]))]
-        out += table(["Class", "Name", "Variable", "Unit manual", "Unit automatic"],
-                     [[m_i["class"], m_i["name"], m_i["variable"], m_i["unit"], a_i["unit"]]
-                      for m_i, a_i in d["unit_differs"]], "    ")
-    for title, items in (("Duplicated columns in the manual result (only the first is compared)", d["duplicates_manual"]),
-                         ("Duplicated columns in the automatic result (only the first is compared)",
-                          d["duplicates_automatic"])):
-        if items:
-            out += ["", "  {} ({}):".format(title, len(items))]
-            out += table(["Column", "First column", "Class", "Name", "Variable"],
-                         [[i["column"], i["first_column"], i["class"], i["name"], i["variable"]] for i in items], "    ")
+    if not (o["steps_only_manual"] or o["steps_only_automatic"]):
+        out += ["  " + check(True, "gleiche Zeitschritte")]
+    else:
+        out += ["  " + check(False, "{} gemeinsam, {} nur manuell, {} nur automatisch".format(
+            steps_text(o["common_steps"]), o["steps_only_manual"], o["steps_only_automatic"]))]
+        for title, windows in (("nur manuell", d["times_only_manual"]), ("nur automatisch", d["times_only_automatic"])):
+            if windows:
+                out += ["       {}: {}".format(title, windows_text(windows))]
 
-    out += ["", "3. TIME AXIS",
-            "  Common time steps: {}; only manual: {}; only automatic: {}".format(
-                o["common_steps"], o["steps_only_manual"], o["steps_only_automatic"])]
-    for title, windows in (("Time steps only in the manual result", d["times_only_manual"]),
-                           ("Time steps only in the automatic result", d["times_only_automatic"])):
-        if windows:
-            out += ["", "  {}:".format(title)]
-            out += table(["From", "To", "Steps"], [[w["from"], w["to"], w["steps"]] for w in windows], "    ")
+    out += ["", "Freigeschaltete Betriebsmittel"]
+    shown = [s for s in d["switched"] if not s["whole_period"]]
+    if shown:
+        out += table(["", "Betriebsmittel", "Netz", "manuell", "automatisch"],
+                     [["OK" if s["status"] == OFF_SAME else "!!", element_label(s["class"], s["name"]),
+                       s["grid"] or "-", windows_text(s["manual_windows"]) or "-",
+                       windows_text(s["automatic_windows"]) or "-"] for s in shown])
+        differing = o["switched_off_differing"]
+        out += ["  " + check(not differing, "alle {} gleich freigeschaltet".format(len(shown)) if not differing else
+                             "{} von {} unterschiedlich freigeschaltet".format(differing, len(shown)))]
+    else:
+        out += ["  keine"]
+    if o["off_whole_period"]:
+        out += ["  Außerdem im ganzen Zeitraum ohne Last oder spannungslos, auf beiden Seiten: {} "
+                "(switched_off.csv).".format(o["off_whole_period"])]
 
-    out += ["", "4. NON-CONVERGED STEPS ({} not 0)".format(NONCONVERGED_VARIABLE)]
-    for title, side in (("Manual", m), ("Automatic", a)):
-        if side["nonconverged_windows"]:
-            out += ["  {}:".format(title)]
-            out += table(["From", "To", "Steps"],
-                         [[w["from"], w["to"], w["steps"]] for w in side["nonconverged_windows"]], "    ")
-        else:
-            out += ["  {}: none".format(title)]
+    out += ["", "Nicht konvergierte Zeitschritte"]
+    for title, side in (("manuell", m), ("automatisch", a)):
+        out += ["  {:<12} {}".format(title, "{}: {}".format(steps_text(side["nonconverged_steps"]),
+                                                            windows_text(side["nonconverged_windows"]))
+                                    if side["nonconverged_steps"] else "keine")]
+
+    out += ["", "Betriebsmittel nur in einem Ergebnis"]
+    if not (d["equipment_only_manual"] or d["equipment_only_automatic"]):
+        out += ["  " + check(True, "keine")]
+    for title, items in (("nur manuell", d["equipment_only_manual"]),
+                         ("nur automatisch", d["equipment_only_automatic"])):
+        if items:
+            out += ["  {} ({}):".format(title, len(items))]
+            out += table(["Betriebsmittel", "Netz", "aufgezeichnet"],
+                         [[element_label(i["class"], i["name"]), i["grid"] or "-", " ".join(i["variables"])]
+                          for i in items], "    ")
+    missing = {i["path"] for i in d["equipment_only_manual"] + d["equipment_only_automatic"]}
+    partial = [i for i in d["only_manual"] + d["only_automatic"] if i["path"] not in missing]
+    if partial:
+        out += ["  Außerdem fehlende Variablen bei Betriebsmitteln, die beide Ergebnisse haben: {} "
+                "(series_only_*.csv).".format(len(partial))]
+    if o["unit_differs"]:
+        out += ["  Hinweis: {} Reihen mit unterschiedlicher Einheit (series.csv).".format(o["unit_differs"])]
+    if o["duplicated_columns"]:
+        out += ["  Hinweis: {} doppelte Spalten, verglichen wird die erste (duplicated_columns.csv).".format(
+            o["duplicated_columns"])]
 
     cells = o["cells"]
-    out += ["", "5. VALUES",
-            "  Value pairs compared: {}".format(sum(cells.values())),
-            "    equal within tolerance:      {}".format(cells[EQUAL]),
-            "    deviation:                   {}".format(cells[DEVIATION]),
-            "    value only in manual:        {}".format(cells[ONLY_MANUAL]),
-            "    value only in automatic:     {}".format(cells[ONLY_AUTOMATIC]),
-            "    no value on both sides:      {}".format(cells[BOTH_MISSING]),
-            "  Series: {} equal, {} deviating, {} with values on one side only".format(
-                o["common_series"] - o["deviating_series"] - o["missing_series"], o["deviating_series"],
-                o["missing_series"])]
-    largest = o["largest_deviation"]
-    if largest:
-        out += ["  Largest deviation (per tolerance, also below 1):",
-                "    {} at {}: manual {}, automatic {}, |diff| {}, relative {}, per tolerance {}".format(
-                    largest["series"], largest["time"], text_number(largest["manual"]),
-                    text_number(largest["automatic"]), text_number(largest["abs"]), text_number(largest["rel"]),
-                    text_number(largest["ratio"])),
-                "    {}".format(largest["path"])]
+    one_sided = cells[ONLY_MANUAL] + cells[ONLY_AUTOMATIC]
+    out += ["", "Werte",
+            "  {} Reihen x {} verglichen: {} gleich, {} abweichend, {} nur auf einer Seite".format(
+                o["common_series"], steps_text(o["common_steps"]), cells[EQUAL] + cells[BOTH_MISSING],
+                cells[DEVIATION], one_sided)]
+    if not cells[DEVIATION] and not one_sided:
+        largest = o["largest_deviation"]
+        out += ["  " + check(True, "alle Werte innerhalb der Toleranz" + (
+            "; größte Differenz {}".format(value_text(largest["abs"])) if largest else ""))]
+        return out
+    out += ["  " + check(False, "abweichende Reihen: {}, Reihen mit Werten nur auf einer Seite: {}".format(
+        o["deviating_series"], len([r for r in d["records"] if r["counts"][ONLY_MANUAL] or r["counts"][ONLY_AUTOMATIC]])))]
 
-    out += ["", "6. BY CLASS AND VARIABLE"]
-    out += table(["Class", "Variable", "Unit", "Series", "Equal", "Deviating", "One-sided", "Dev. cells",
-                  "One-sided cells", "Max |diff|", "Max rel", "Max dev/tol", "Worst series", "At"],
-                 [[g["class"], g["variable"], g["unit"], g["series"], g["equal_series"], g["deviating_series"],
-                   g["missing_series"], g["cells"][DEVIATION], g["cells"][ONLY_MANUAL] + g["cells"][ONLY_AUTOMATIC],
-                   text_number(g["max_abs"]), text_number(g["max_rel"]), text_number(g["worst"]),
-                   g["worst_series"], g["worst_time"]] for g in d["by_variable"]])
+    windows = o["difference_windows"]
+    shown_windows = sorted(windows, key=lambda w: -(w["deviating_cells"] + w["one_sided_cells"]))[:REPORT_TOP]
+    shown_windows.sort(key=windows.index)
+    out += ["", "  Zeitfenster mit Unterschieden ({}{})".format(
+        len(windows), ", die {} größten".format(REPORT_TOP) if len(windows) > REPORT_TOP else "")]
+    out += table(["Zeitraum", "Schritte", "Reihen", "größte Abweichung bei"],
+                 [[span_label(w["from"], w["to"]), w["steps"], w["series"], w["worst_series"]] for w in shown_windows],
+                 "    ")
 
-    out += ["", "7. TIME WINDOWS WITH DIFFERENCES ({})".format(len(o["difference_windows"]))]
-    if o["difference_windows"]:
-        out += table(["#", "From", "To", "Steps", "Series", "Dev. cells", "One-sided cells", "Max dev/tol",
-                      "Worst series", "At"],
-                     [[n, w["from"], w["to"], w["steps"], w["series"], w["deviating_cells"], w["one_sided_cells"],
-                       text_number(w["max_ratio"]), w["worst_series"], w["worst_time"]]
-                      for n, w in enumerate(o["difference_windows"], 1)])
-    else:
-        out += ["  none"]
-
-    differing = sorted((r for r in d["records"] if r["status"] != SERIES_EQUAL),
-                       key=lambda r: (-(r["worst"]["ratio"] if r["worst"] else 0.0),
-                                      -(r["counts"][ONLY_MANUAL] + r["counts"][ONLY_AUTOMATIC]), series_sort_key(r)))
-    out += ["", "8. SERIES WITH DIFFERENCES ({}, largest deviation per tolerance first)".format(len(differing))]
-    if not differing:
-        out += ["  none"]
-    for n, r in enumerate(differing, 1):
-        c = r["counts"]
-        out += ["", "  [{}] {}  [{}]  {}".format(n, series_title(r), r["unit_manual"], r["status"]),
-                "      {}".format(r["path"]),
-                "      deviating {} of {} compared steps; value only in manual {}, only in automatic {}; "
-                "no value on both sides {}".format(c[DEVIATION], r["compared"], c[ONLY_MANUAL], c[ONLY_AUTOMATIC],
-                                                   c[BOTH_MISSING]),
-                "      tolerance absolute {:g}, relative {:g}; max |diff| {}, max relative {}, mean |diff| {}".format(
-                    r["abs_tol"], r["rel_tol"], text_number(r["max_abs"]), text_number(r["max_rel"]),
-                    text_number(r["mean_abs"]))]
-        if r["worst"]:
-            out += ["      largest at {}: manual {}, automatic {}, |diff| {}, relative {}, per tolerance {}".format(
-                d["labels"][r["worst"]["step"]], text_number(r["worst"]["manual"]),
-                text_number(r["worst"]["automatic"]), text_number(r["worst"]["abs"]), text_number(r["worst"]["rel"]),
-                text_number(r["worst"]["ratio"]))]
-        out += ["      differs at: {}".format(window_text(r["windows"]))]
-
-    equal = [r for r in d["records"] if r["status"] == SERIES_EQUAL]
-    noise = max((r["max_abs"] for r in equal if r["max_abs"] is not None), default=None)
-    out += ["", "9. SERIES WITHOUT DIFFERENCES: {} (listed in series.csv); largest |diff| among them: {}".format(
-        len(equal), text_number(noise))]
+    records = d["records"]
+    deviating = sorted((r for r in records if r["status"] == SERIES_DEVIATING), key=lambda r: -r["worst"]["ratio"])
+    if deviating:
+        out += ["", "  Größte Abweichungen ({}{})".format(
+            len(deviating), ", die {} größten".format(REPORT_TOP) if len(deviating) > REPORT_TOP else "")]
+        out += table(["Reihe", "Zeitpunkt", "manuell", "automatisch", "Differenz", "Schritte"],
+                     [[series_title(r), d["labels"][r["worst"]["step"]],
+                       value_text(r["worst"]["manual"], r["unit_manual"]),
+                       value_text(r["worst"]["automatic"], r["unit_automatic"]),
+                       value_text(r["worst"]["abs"], r["unit_manual"]), r["counts"][DEVIATION]]
+                      for r in deviating[:REPORT_TOP]], "    ")
+    one_side = sorted((r for r in records if r["counts"][ONLY_MANUAL] or r["counts"][ONLY_AUTOMATIC]),
+                      key=lambda r: -(r["counts"][ONLY_MANUAL] + r["counts"][ONLY_AUTOMATIC]))
+    if one_side:
+        out += ["", "  Werte nur auf einer Seite ({} Reihen{})".format(
+            len(one_side), ", die {} größten".format(REPORT_TOP) if len(one_side) > REPORT_TOP else "")]
+        out += table(["Reihe", "nur manuell", "nur automatisch", "ab"],
+                     [[series_title(r), r["counts"][ONLY_MANUAL], r["counts"][ONLY_AUTOMATIC], r["first_one_sided"]]
+                      for r in one_side[:REPORT_TOP]], "    ")
     return out
+
+
+def output_line(o):
+    if o.get("error"):
+        return "{} {}: {} ({})".format(o["index"], o["label"], o["verdict"], o["error"])
+    if "cells" not in o:
+        return "{} {}: {}".format(o["index"], o["label"], o["verdict"])
+    return ("{} {}: {} (Zeitraum {}; freigeschaltet {}, davon {} abweichend; Betriebsmittel nur manuell {}, nur "
+            "automatisch {}; {} Reihen abweichend, {} mit Werten nur auf einer Seite)").format(
+        o["index"], o["label"], o["verdict"],
+        "gleich" if not (o["steps_only_manual"] or o["steps_only_automatic"]) else "abweichend",
+        o["switched_off"], o["switched_off_differing"], o["equipment_only_manual"], o["equipment_only_automatic"],
+        o["deviating_series"], o["missing_series"])
 
 
 def main(app=None, pairs=None, output_directory=None):
@@ -861,8 +1030,8 @@ def main(app=None, pairs=None, output_directory=None):
     printer = attr(app, "PrintPlain", print)
     pairs = PAIRS if pairs is None else pairs
     if not pairs:
-        printer("[RESULT COMPARISON] Enter (manual, automatic, label) entries in PAIRS. ElmRes in the active study "
-                "case and project:")
+        printer("[ERGEBNISVERGLEICH] Bitte (manuell, automatisch, Name) in PAIRS eintragen. ElmRes im aktiven "
+                "Studienfall und Projekt:")
         for path in available_results(app):
             printer("  " + path)
         return None
@@ -880,7 +1049,7 @@ def main(app=None, pairs=None, output_directory=None):
     def progress(message, force=False):
         now = time.monotonic()
         if force or now - last[0] >= PROGRESS_SECONDS:
-            printer("[RESULT COMPARISON] " + message)
+            printer("[ERGEBNISVERGLEICH] " + message)
             last[0] = now
 
     reader = ColumnReader(app)
@@ -895,8 +1064,8 @@ def main(app=None, pairs=None, output_directory=None):
     finally:
         reader.close()
     case, project = call(app, "GetActiveStudyCase"), call(app, "GetActiveProject")
-    run = {"version": COMPARER_VERSION, "created": datetime.now().isoformat(timespec="seconds"),
-           "project": path_of(project) or "-", "study_case": path_of(case) or "-",
+    run = {"version": COMPARER_VERSION, "created": datetime.now().strftime("%d.%m.%Y %H:%M"),
+           "project": name_of(project) or "-", "study_case": name_of(case) or "-",
            "abs_tol": ABS_TOL, "rel_tol": REL_TOL, "variable_tolerances": VARIABLE_TOLERANCES,
            "bulk_columns": reader.bulk_columns, "cell_columns": reader.cell_columns}
     overall = max((o["verdict"] for o in outcomes), key=VERDICT_ORDER.index, default=VERDICT_EQUAL)
@@ -907,14 +1076,8 @@ def main(app=None, pairs=None, output_directory=None):
     with (folder / "report.txt").open("w", encoding="utf-8") as stream:
         stream.write("\n".join(report_lines(run, outcomes)) + "\n")
     for o in outcomes:
-        cells = o.get("cells")
-        printer("[RESULT COMPARISON] {} {}: {}{}".format(
-            o["index"], o["label"], o["verdict"],
-            " ({})".format(o["error"]) if o.get("error") else
-            " ({} series x {} steps; {} deviating, {} one-sided values; max deviation per tolerance {})".format(
-                o["common_series"], o["common_steps"], cells[DEVIATION], cells[ONLY_MANUAL] + cells[ONLY_AUTOMATIC],
-                text_number(o["max_deviation_per_tolerance"])) if cells else ""))
-    printer("[RESULT COMPARISON] Overall: {}. Report: {}".format(overall, folder / "report.txt"))
+        printer("[ERGEBNISVERGLEICH] " + output_line(o))
+    printer("[ERGEBNISVERGLEICH] Gesamt: {}. Bericht: {}".format(overall, folder / "report.txt"))
     return summary
 
 

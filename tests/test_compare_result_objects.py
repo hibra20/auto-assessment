@@ -34,6 +34,9 @@ class Obj:
     def GetFullName(self):
         return (self.parent.GetFullName() + "\\" if self.parent else "\\") + self.loc_name + "." + self.kind
 
+    def GetParent(self):
+        return self.parent
+
     def GetContents(self, pattern, recursive=0):
         found = []
         for child in self.children:
@@ -172,8 +175,9 @@ def test_identical_results_are_equal_and_the_buffer_is_removed(app, tmp_path):
     assert not [child for child in app.case.children if child.kind == "IntVec"]
     assert summary["bulk_columns"] > 0 and summary["cell_columns"] == 0
     report = (folder / "report.txt").read_text(encoding="utf-8")
-    assert "PAIR 1: Reference" in report and "Verdict: EQUAL" in report
-    assert "Overall: EQUAL" in app.messages[-1]
+    assert "1  Reference" in report and "Ergebnis: GLEICH" in report
+    assert "OK   gleiche Zeitschritte" in report and "OK   alle Werte innerhalb der Toleranz" in report
+    assert "Gesamt: GLEICH" in app.messages[-1]
 
 
 def test_deviation_in_an_outage_window_is_located(app, tmp_path):
@@ -188,7 +192,7 @@ def test_deviation_in_an_outage_window_is_located(app, tmp_path):
     assert pair["verdict"] == probe.VERDICT_DIFFERENT
     assert pair["cells"][probe.DEVIATION] == 2 and pair["deviating_series"] == 1
     [window] = pair["difference_windows"]
-    assert window["steps"] == 2 and window["series"] == 1 and window["worst_series"] == "ElmLne L1 | c:loading"
+    assert window["steps"] == 2 and window["series"] == 1 and window["worst_series"] == "Leitung L1 | c:loading"
     assert window["from"] == probe.time_label(START + 2 * HOUR, True)
     largest = pair["largest_deviation"]
     assert largest["manual"] == 50.0 and largest["automatic"] == 80.0 and largest["abs"] == 30.0
@@ -197,7 +201,8 @@ def test_deviation_in_an_outage_window_is_located(app, tmp_path):
     series = {row["name"]: row for row in read_csv(folder / "01_OA_261123-101500_C1" / "series.csv")}
     assert series["L1"]["status"] == probe.SERIES_DEVIATING and series["T1"]["status"] == probe.SERIES_EQUAL
     report = (folder / "report.txt").read_text(encoding="utf-8")
-    assert "8. SERIES WITH DIFFERENCES (1" in report and "[1] ElmLne L1 | c:loading" in report
+    values = report.split("Größte Abweichungen (1)")[1]
+    assert "Leitung L1 | c:loading" in values and "50 %" in values and "80 %" in values and "30 %" in values
 
 
 def test_values_on_one_side_only_and_on_neither_side(app, tmp_path):
@@ -213,23 +218,36 @@ def test_values_on_one_side_only_and_on_neither_side(app, tmp_path):
 
 
 def test_structure_and_time_axis_differences_are_listed(app, tmp_path):
-    extra = Obj("L2", "ElmLne", app.grid)
+    only_manual = Obj("L2", "ElmLne", app.grid)
+    only_automatic = Obj("T2", "ElmTr2", app.grid)
     manual_columns = columns(app, [50.0] * 4, [10.0] * 4, [1.0] * 4)
-    manual_columns.append(("c:loading", "%", extra, [5.0] * 4))
+    manual_columns += [("c:loading", "%", only_manual, [5.0] * 4), ("m:i1", "kA", only_manual, [0.1] * 4),
+                       ("m:P:bus1", "MW", app.line, [3.0] * 4)]
+    automatic_columns = columns(app, [50.0] * 4, [10.0] * 4, [1.0] * 4)
+    automatic_columns.append(("c:loading", "%", only_automatic, [7.0] * 4))
     Result("MAN", app.case, times(4), manual_columns)
-    Result("AUTO", app.case, times(5)[1:], columns(app, [50.0] * 4, [10.0] * 4, [1.0] * 4))
+    Result("AUTO", app.case, times(5)[1:], automatic_columns)
 
     summary, folder = run(app, tmp_path, [("MAN", "AUTO")])
 
     pair = summary["pairs"][0]
     assert pair["verdict"] == probe.VERDICT_STRUCTURE
-    assert pair["series_only_manual"] == 1 and pair["series_only_automatic"] == 0
+    assert pair["equipment_only_manual"] == 1 and pair["equipment_only_automatic"] == 1
+    assert pair["series_only_manual"] == 3 and pair["series_only_automatic"] == 1
     assert pair["common_steps"] == 3 and pair["steps_only_manual"] == 1 and pair["steps_only_automatic"] == 1
-    only = read_csv(folder / "01_AUTO" / "series_only_manual.csv")
-    assert [row["name"] for row in only] == ["L2"]
+    equipment = read_csv(folder / "01_AUTO" / "equipment_only_manual.csv")
+    assert [(row["class"], row["name"], row["grid"], row["variables"]) for row in equipment] == [
+        ("ElmLne", "L2", "Grid", "c:loading m:i1")]
+    assert [row["name"] for row in read_csv(folder / "01_AUTO" / "equipment_only_automatic.csv")] == ["T2"]
+    assert [row["name"] for row in read_csv(folder / "01_AUTO" / "series_only_manual.csv")] == ["L1", "L2", "L2"]
     report = (folder / "report.txt").read_text(encoding="utf-8")
-    assert "Series only in the manual result (1)" in report
-    assert "Time steps only in the automatic result" in report
+    section = report.split("Betriebsmittel nur in einem Ergebnis")[1].split("Werte")[0]
+    assert "nur manuell (1)" in section and "Leitung L2" in section and "c:loading m:i1" in section
+    assert "nur automatisch (1)" in section and "Trafo T2" in section
+    # A line both results record, missing one variable, is no missing equipment: only counted.
+    assert "Außerdem fehlende Variablen bei Betriebsmitteln, die beide Ergebnisse haben: 1" in section
+    assert "!!   3 Schritte gemeinsam, 1 nur manuell, 1 nur automatisch" in report
+    assert "Betriebsmittel nur manuell 1, nur automatisch 1" in app.messages[-2]
 
 
 def test_variable_tolerance_and_cell_by_cell_reading(app, tmp_path, monkeypatch):
@@ -241,7 +259,7 @@ def test_variable_tolerance_and_cell_by_cell_reading(app, tmp_path, monkeypatch)
 
     pair = summary["pairs"][0]
     assert pair["cells"][probe.DEVIATION] == 1
-    assert pair["largest_deviation"]["series"] == "ElmTerm N1 | m:u"
+    assert pair["largest_deviation"]["series"] == "Knoten N1 | m:u"
     assert summary["bulk_columns"] == 0 and summary["cell_columns"] > 0
 
 
@@ -253,7 +271,7 @@ def test_unknown_names_become_an_error_and_the_run_continues(app, tmp_path):
 
     assert [pair["verdict"] for pair in summary["pairs"]] == [probe.VERDICT_ERROR, probe.VERDICT_EQUAL]
     assert summary["verdict"] == probe.VERDICT_ERROR
-    assert "No ElmRes named 'MISSING'" in summary["pairs"][0]["error"]
+    assert "Kein ElmRes namens 'MISSING'" in summary["pairs"][0]["error"]
     json.loads((folder / "summary.json").read_text(encoding="utf-8"))
 
 
@@ -263,3 +281,42 @@ def test_empty_pairs_list_the_available_results(app, tmp_path):
     assert probe.main(app, pairs=[], output_directory=str(tmp_path)) is None
     assert any("OA_261123-101500_REF" in message for message in app.messages)
     assert not list(tmp_path.iterdir())
+
+
+def test_switched_off_equipment_and_period_are_reported(app, tmp_path):
+    # L1 is out at steps 2..3 in both runs; T1 only in the automatic run at step 4; N1 is de-energised with L1.
+    Result("MAN_C1", app.case, times(6), columns(
+        app, [50.0, 50.0, None, None, 50.0, 50.0], [10.0] * 6, [1.0, 1.0, 0.0, 0.0, 1.0, 1.0]))
+    Result("OA_C1", app.case, times(6), columns(
+        app, [50.0, 50.0, None, None, 50.0, 50.0], [10.0, 10.0, 10.0, 10.0, 0.2, 10.0],
+        [1.0, 1.0, 0.0, 0.0, 1.0, 1.0]))
+
+    summary, folder = run(app, tmp_path, [("MAN_C1", "OA_C1", "C1")])
+
+    pair = summary["pairs"][0]
+    assert pair["switched_off"] == 3 and pair["switched_off_differing"] == 1
+    rows = {row["name"]: row for row in read_csv(folder / "01_C1" / "switched_off.csv")}
+    assert rows["L1"]["status"] == probe.OFF_SAME and rows["N1"]["status"] == probe.OFF_SAME
+    assert rows["T1"]["status"] == probe.OFF_ONLY_AUTOMATIC and rows["T1"]["manual_steps"] == "0"
+    report = (folder / "report.txt").read_text(encoding="utf-8")
+    switched = report.split("Freigeschaltete Betriebsmittel")[1].split("Nicht konvergierte")[0]
+    window = probe.span_label(probe.time_label(START + 2 * HOUR, True), probe.time_label(START + 3 * HOUR, True))
+    assert "Leitung L1" in switched and window in switched
+    assert "!!   1 von 3 unterschiedlich freigeschaltet" in switched
+    # The differing element comes first.
+    assert switched.index("Trafo T1") < switched.index("Leitung L1")
+    period = report.split("Simulationszeitraum")[1].split("Freigeschaltete")[0]
+    assert "6 Schritte à 1 h" in period
+    assert "1 von 3 abweichend" in report.split("ÜBERSICHT")[1].split("=" * 78)[0]
+
+
+def test_equipment_off_the_whole_period_is_only_counted(app, tmp_path):
+    Result("MAN", app.case, times(3), columns(app, [None] * 3, [10.0] * 3, [1.0] * 3))
+    Result("AUTO", app.case, times(3), columns(app, [None] * 3, [10.0] * 3, [1.0] * 3))
+
+    summary, folder = run(app, tmp_path, [("MAN", "AUTO")])
+
+    pair = summary["pairs"][0]
+    assert pair["switched_off"] == 0 and pair["off_whole_period"] == 1
+    report = (folder / "report.txt").read_text(encoding="utf-8")
+    assert "im ganzen Zeitraum ohne Last oder spannungslos, auf beiden Seiten: 1" in report
