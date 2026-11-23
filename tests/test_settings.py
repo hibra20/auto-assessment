@@ -39,7 +39,7 @@ def test_defaults_are_the_values_of_the_existing_code():
     assert values["line_warning"] == values["transformer_warning"] == gl.LOADING_WARNING == 80.0
     assert values["line_limit"] == values["transformer_limit"] == gl.LOADING_MAX == 100.0
     assert not any(key.startswith("band") for key in values), "one voltage band in p.u. for every level"
-    assert (values["voltage_min_pu"], values["voltage_max_pu"]) == (0.95, 1.05)
+    assert (values["voltage_min_pu"], values["voltage_max_pu"]) == (0.9, 1.1)
     assert values["energized_min_pu"] == gl.ENERGIZED_MIN_PU and values["top_n"] == gl.TOP_N == 10
     assert values["max_plot_points"] == gl.MAX_PLOT_POINTS and values["max_cases"] == gl.MAX_CASES
     assert values["max_n1_times"] == gl.MAX_N1_TIMES and values["run_reference"] is gl.RUN_REFERENCE_CASE
@@ -130,15 +130,15 @@ def test_snapshot_is_fixed_once_and_names_versions_and_sources():
 
 
 def test_activated_settings_drive_the_n0_limits_and_reset_restores_them():
-    gl.activate_settings({"line_limit": 120.0, "transformer_limit": 90.0, "voltage_min_pu": 0.9, "voltage_max_pu": 1.1,
+    gl.activate_settings({"line_limit": 120.0, "transformer_limit": 90.0, "voltage_min_pu": 0.95, "voltage_max_pu": 1.05,
                           "top_n": 5, "run_reference": False})
 
     assert gl.loading_limit("line") == 120.0 and gl.loading_limit("transformer") == 90.0
     assert gl.excess({"category": "line"}, 125.0) == pytest.approx(5.0)
-    assert gl.voltage_band(220.0) == gl.voltage_band(20.0) == (0.9, 1.1), "the same band for every level"
+    assert gl.voltage_band(220.0) == gl.voltage_band(20.0) == (0.95, 1.05), "the same band for every level"
     assert gl.setting_value("top_n") == 5 and gl.setting_value("run_reference") is False
     gl.reset_settings()
-    assert gl.loading_limit("line") == 100.0 and gl.voltage_band(20.0) == (0.95, 1.05)
+    assert gl.loading_limit("line") == 100.0 and gl.voltage_band(20.0) == (0.9, 1.1)
     assert gl.setting_value("top_n") == 10 and gl.setting_value("run_reference") is True
 
 
@@ -177,19 +177,19 @@ def test_a_file_of_an_earlier_version_with_mode_still_loads(tmp_path):
 
 
 def test_editor_refuses_invalid_settings_and_restores_defaults(editor):
-    problems = editor.set_settings({"line_limit": "abc", "voltage_min_pu": "0.9"})
+    problems = editor.set_settings({"line_limit": "abc", "voltage_min_pu": "0.95"})
 
     assert problems and problems[0][0] == "line_limit"
     assert editor.settings_overrides() == {}, "nothing changes while one entry is invalid"
     assert editor.set_settings({"voltage_min_pu": "1.2"})[0][0] == "voltage_min_pu"
-    assert editor.set_settings({"voltage_min_pu": "0.9"}) == []
-    assert editor.settings_overrides() == {"voltage_min_pu": 0.9}
+    assert editor.set_settings({"voltage_min_pu": "0.95"}) == []
+    assert editor.settings_overrides() == {"voltage_min_pu": 0.95}
     overrides = editor.settings_overrides()
     assert gl.setting_source("voltage_min_pu", overrides) == gl.SOURCE_USER
     assert gl.setting_source("line_limit", overrides) == gl.SOURCE_OUTAGE_ASSESSMENT
     assert gl.SETTINGS_BY_KEY["contingency_set"]["editable"] is False
     assert "Settings" in dict(editor.summary()[0])
-    assert "Settings: Minimum voltage, every voltage level = 0.9 p.u." in editor.calculation_preview()
+    assert "Settings: Minimum voltage, every voltage level = 0.95 p.u." in editor.calculation_preview()
     editor.restore_default_settings()
     assert editor.settings_overrides() == {}
 

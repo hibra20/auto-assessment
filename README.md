@@ -254,7 +254,7 @@ Einstellungen belegen allein noch keine tatsächliche parallele Ausführung.
   hängen vom Modell ab.
 - Tabellenbegrenzungen werden im Bericht ausgewiesen; die Statistik wird vor
   der Begrenzung berechnet.
-- Das Spannungsband 0,95–1,05 p.u. ist ein Vorschlag und für das Netz zu
+- Das Spannungsband 0,9–1,1 p.u. ist ein Vorschlag und für das Netz zu
   bestätigen.
 - Was in PowerFactory noch nicht in einem echten Lauf bestätigt ist, steht in
   [docs/de/ARCHITEKTUR.md, Abschnitt 15](docs/de/ARCHITEKTUR.md#15-worauf-in-powerfactory-zu-achten-ist).

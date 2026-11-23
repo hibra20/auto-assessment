@@ -464,7 +464,7 @@ flowchart TD
 - Loading is beyond the limit when it is **strictly greater** than the limit
   (lines and transformers separately, default 100 %).
 - Voltage is beyond the band when it is strictly below the minimum or above
-  the maximum (one band for every voltage level, default 0.95–1.05 p.u.).
+  the maximum (one band for every voltage level, default 0.9–1.1 p.u.).
 - A value exactly on a limit is no violation.
 - Tolerances: 0.1 %-points for loading, 0.001 p.u. for voltage.
 
@@ -606,7 +606,7 @@ PowerFactory calculates and are shown read only.
 | Thermal limits | Maximum loading for n-0, lines / transformers | 100 % |
 | Thermal limits | Limits for n-1 and (n-1)' | use PowerFactory limits |
 | Thermal limits | Global assessment limit for n-1 and (n-1)' | 100 % |
-| Voltage limits | Minimum / maximum voltage, every voltage level | 0.95 / 1.05 p.u. |
+| Voltage limits | Minimum / maximum voltage, every voltage level | 0.9 / 1.1 p.u. |
 | Voltage limits | De-energised below | 0.1 p.u. |
 | Classification | n-0 change tolerance, loading / voltage | 0.1 %-points / 0.001 p.u. |
 | Classification | Limit tolerance, loading / voltage | 0 |
@@ -622,7 +622,7 @@ PowerFactory calculates and are shown read only.
 | Run | n-1 study times per case, at most | 2000 (at most 20 000) |
 | Contingency analysis | contingency set, categories, monitored scope, AC/DC, islanding, unsupplied load, load shedding, post-fault phases, remedial actions | read only (category B) |
 
-The voltage band of 0.95–1.05 p.u. is a Outage Assessment proposal and has to be
+The voltage band of 0.9–1.1 p.u. is a Outage Assessment proposal and has to be
 confirmed for the network. Only overrides are stored, under `settings` in the
 case configuration file. The report names every override on the quality page
 (row *Settings*, WARNING when one is active).

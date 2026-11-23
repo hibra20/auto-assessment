@@ -486,7 +486,7 @@ flowchart TD
   Grenze (Leitungen und Transformatoren getrennt, Standard 100 %).
 - Spannung liegt außerhalb des Bands, wenn sie echt unter dem Minimum oder
   über dem Maximum liegt (ein Band für jede Spannungsebene, Standard
-  0,95–1,05 p.u.).
+  0,9–1,1 p.u.).
 - Ein Wert genau auf der Grenze ist keine Verletzung.
 - Toleranzen: 0,1 %-Punkte für Auslastung, 0,001 p.u. für Spannung.
 
@@ -640,7 +640,7 @@ Einstellungen interpretieren Ergebnisse; Einstellungen der Kategorie B würden
 | Thermal limits | Maximum loading for n-0, lines / transformers | 100 % |
 | Thermal limits | Limits for n-1 and (n-1)' | use PowerFactory limits |
 | Thermal limits | Global assessment limit for n-1 and (n-1)' | 100 % |
-| Voltage limits | Minimum / maximum voltage, every voltage level | 0,95 / 1,05 p.u. |
+| Voltage limits | Minimum / maximum voltage, every voltage level | 0,9 / 1,1 p.u. |
 | Voltage limits | De-energised below | 0,1 p.u. |
 | Classification | n-0 change tolerance, loading / voltage | 0,1 %-Punkte / 0,001 p.u. |
 | Classification | Limit tolerance, loading / voltage | 0 |
@@ -656,7 +656,7 @@ Einstellungen interpretieren Ergebnisse; Einstellungen der Kategorie B würden
 | Run | n-1 study times per case, at most | 2000 (höchstens 20 000) |
 | Contingency analysis | Contingency Set, Kategorien, überwachter Umfang, AC/DC, Inselbildung, nicht versorgte Last, Lastabwurf, Post-Fault-Phasen, Abhilfemaßnahmen | nur lesend (Kategorie B) |
 
-Das Spannungsband 0,95–1,05 p.u. ist ein Vorschlag von Outage Assessment und für das
+Das Spannungsband 0,9–1,1 p.u. ist ein Vorschlag von Outage Assessment und für das
 Netz zu bestätigen. Gespeichert werden nur Abweichungen, unter `settings` in
 der Fallkonfigurationsdatei. Der Bericht nennt jede Abweichung auf der
 Qualitätsseite (Zeile *Settings*, WARNING, wenn eine aktiv ist).

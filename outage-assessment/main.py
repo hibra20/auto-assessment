@@ -49,8 +49,8 @@ LOADING_WARNING = 80.0
 LOADING_DELTA_TOLERANCE = 0.1
 VOLTAGE_DELTA_TOLERANCE = 0.001
 # Permitted voltage band in p.u. of the nominal voltage, the same for every voltage level.
-VOLTAGE_MIN = 0.95
-VOLTAGE_MAX = 1.05
+VOLTAGE_MIN = 0.9
+VOLTAGE_MAX = 1.1
 # Below this a node counts as de-energised at that time step, not as a value.
 ENERGIZED_MIN_PU = 0.1
 # Upper bound of n-1 study times per case: every study time calculates every contingency.

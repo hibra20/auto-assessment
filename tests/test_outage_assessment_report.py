@@ -538,11 +538,11 @@ def _series(category, key, values):
 
 def test_thresholds_are_strict_at_exact_limits():
     line = _series("line", "Line", [99.0, 100.0])
-    voltage = _series("voltage", "Bus", [0.95, 1.05])
+    voltage = _series("voltage", "Bus", [0.9, 1.1])
     assert gl.is_critical(line, gl.statistics(line)) is False
     assert gl.is_critical(voltage, gl.statistics(voltage)) is False
     line["points"][1] = ("01:00", 1.0, 100.0001)
-    voltage["points"][0] = ("00:00", 0.0, 0.9499)
+    voltage["points"][0] = ("00:00", 0.0, 0.8999)
     assert gl.is_critical(line, gl.statistics(line)) is True
     assert gl.is_critical(voltage, gl.statistics(voltage)) is True
 
@@ -1484,8 +1484,8 @@ def test_one_voltage_band_in_pu_applies_to_every_voltage_level():
     for nominal in (380.0, 220.0, 110.0, 20.0, None):
         assert gl.voltage_band(nominal) == (gl.VOLTAGE_MIN, gl.VOLTAGE_MAX)
     item = {'category': 'voltage', 'limits': gl.voltage_band(380.0)}
-    assert not gl.is_critical(item, {'min': 0.95, 'max': 1.05}), "on the limit is no violation"
-    assert gl.is_critical(item, {'min': 1.0, 'max': 1.051})
+    assert not gl.is_critical(item, {'min': 0.9, 'max': 1.1}), "on the limit is no violation"
+    assert gl.is_critical(item, {'min': 1.0, 'max': 1.101})
     assert "for every voltage level" in gl.voltage_limits_text()
 
 

@@ -200,13 +200,13 @@ def test_empty_register_errors_only_and_partial_coverage():
 
 def test_level_statistics_of_the_n1_reference_and_of_the_n0_qds():
     times = [T0, T0 + H]
-    reference = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 108.0, (C2, NODE, "voltage"): 0.93}),
+    reference = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 108.0, (C2, NODE, "voltage"): 0.89}),
                         T0 + H: ({C1, C2}, {(C1, LINE, "loading"): 99.0})})
     level = gl.level_statistics("RUN", "n-1", reference)
     assert level["critical"] == {"line": 1, "transformer": 0, "node": 1}
     assert level["critical_contingencies"] == 2 and level["critical_times"] == 1
     assert level["max_violation"]["loading"]["violation"] == pytest.approx(8.0)
-    assert level["max_violation"]["voltage_low"]["value"] == 0.93 and "voltage_high" not in level["max_violation"]
+    assert level["max_violation"]["voltage_low"]["value"] == 0.89 and "voltage_high" not in level["max_violation"]
     import test_cases as tc
     n0 = gl.qds_level_statistics("RUN", tc._result("REF", "Reference"))
     assert n0["monitored"] == {"line": 4, "transformer": 1, "node": 1}

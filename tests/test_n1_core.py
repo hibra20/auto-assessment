@@ -177,7 +177,7 @@ def test_values_inside_the_recording_limit_count_only_when_the_limit_proves_them
 
 def test_voltage_uses_the_p_u_band():
     reference = _read({(0, 2): (0, 1.0)})
-    scenario = _read({(0, 2): (0, 0.93)})
+    scenario = _read({(0, 2): (0, 0.89)})
     worst = gl.compare_n1(reference, scenario)["elements"][(gl.object_key(BUS), "voltage")]["worst"]
     assert worst["status"] == "NEW" and worst["limit"]["min"] == pytest.approx(gl.VOLTAGE_MIN)
 
