@@ -78,7 +78,11 @@ SCRIPT_IDENTITY = script_identity()
 VERSION_TEXT = '{} ({})'.format(PUBLISHER_VERSION, SCRIPT_IDENTITY)
 TEMPLATE_NAME = 'MASTER_OUTAGE_ASSESSMENT'
 TEMPLATE_VERSION = '7.3.0'
-DATA_CONTRACT_VERSION = '7.3'
+# The central modular template (designer-pages/MASTER_GRIDLENS). Contract 7.4 adds its tables; the three 7.3
+# templates read the same contract and ignore the new tables.
+MASTER_TEMPLATE_NAME = 'MASTER_GRIDLENS'
+MASTER_TEMPLATE_VERSION = '8.0.0'
+DATA_CONTRACT_VERSION = '7.4'
 RUN_REFERENCE_CASE = True
 # Where the planning cases come from:
 #   'gui'        open the case manager; without tkinter use the saved
@@ -321,6 +325,47 @@ TABLES = (
     ("ScriptedTimeShare", (
         ("case_order", "integer"), ("case_name", "string"), ("share_low", "integer"), ("share_mid", "integer"),
         ("share_high", "integer"), ("share_top", "integer"))),
+    # Contract 7.4 (MASTER_GRIDLENS). The page header reads this one-row table, which no band runs through, so its
+    # fields stay readable on every sheet; the page events read the chapters of the profile from it too.
+    ("ScriptedPageHeader", (
+        ("study_name", "string"), ("model_name", "string"), ("run_id", "string"), ("log_run_id", "string"),
+        ("publisher_version", "string"), ("template_version", "string"), ("data_contract_version", "string"),
+        ("report_profile", "string"), ("included_chapters", "string"))),
+    ("ScriptedChapters", (
+        ("chapter_order", "integer"), ("chapter_id", "string"), ("number_text", "string"), ("title", "string"),
+        ("profile_text", "string"), ("included", "string"))),
+    ("ScriptedStateMatrix", (
+        ("case_order", "integer"), ("case_name", "string"),
+        ("ref_status", "string"), ("ref_text", "string"), ("scenario_status", "string"), ("scenario_text", "string"),
+        ("nminus_status", "string"), ("nminus_text", "string"), ("prime_status", "string"), ("prime_text", "string"),
+        ("outage_change_text", "string"), ("contingency_change_text", "string"), ("ref_vertical_text", "string"),
+        ("scenario_vertical_text", "string"), ("verdict_text", "string"))),
+    ("ScriptedStateComparison", (
+        ("case_order", "integer"), ("state_order", "integer"), ("case_name", "string"), ("state", "string"),
+        ("status", "string"), ("lines", "string"), ("transformers", "string"), ("nodes", "string"),
+        ("extreme_text", "string"), ("scope_text", "string"), ("violation", "integer"))),
+    ("ScriptedIntensity", (
+        ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("element_name", "string"),
+        ("location_text", "string"), ("element_type", "string"), ("criterion", "string"), ("ref_text", "string"),
+        ("case_text", "string"), ("delta_text", "string"), ("hours_text", "string"), ("violation", "integer"))),
+    ("ScriptedIntensityTotals", (
+        ("case_order", "integer"), ("case_name", "string"), ("loading_ref", "number"), ("loading_case", "number"),
+        ("loading_text", "string"), ("low_text", "string"), ("high_text", "string"), ("violation", "integer"))),
+    ("ScriptedMargins", (
+        ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("element_name", "string"),
+        ("location_text", "string"), ("element_type", "string"), ("criterion", "string"), ("ref_text", "string"),
+        ("case_text", "string"), ("change_text", "string"), ("time_text", "string"), ("status", "string"),
+        ("violation", "integer"))),
+    ("ScriptedMarginTotals", (
+        ("case_order", "integer"), ("case_name", "string"), ("listed_text", "string"), ("minimum_text", "string"),
+        ("newly_negative", "integer"), ("change_text", "string"))),
+    ("ScriptedOutageEffects", (
+        ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("outage_name", "string"),
+        ("window_text", "string"), ("status", "string"), ("evidence", "string"), ("after_text", "string"),
+        ("violation", "integer"))),
+    ("ScriptedPerformance", (
+        ("row_order", "integer"), ("section", "string"), ("item", "string"), ("value_text", "string"),
+        ("note", "string"))),
 )
 REQUIRED_FIELDS = {
     "ScriptedReportMeta": (
@@ -371,6 +416,21 @@ REQUIRED_FIELDS = {
     # A case row carries only its case name, an episode row no case name.
     "ScriptedEpisodes": ("case_order", "row_order", "row_kind", "violation"),
     "ScriptedTimeShare": ("case_order", "case_name", "share_low", "share_mid", "share_high", "share_top"),
+    "ScriptedPageHeader": ("study_name", "model_name", "run_id", "log_run_id", "publisher_version", "template_version",
+                           "data_contract_version", "report_profile", "included_chapters"),
+    "ScriptedChapters": ("chapter_order", "chapter_id", "number_text", "title", "profile_text", "included"),
+    "ScriptedStateMatrix": ("case_order", "case_name", "ref_status", "ref_text", "scenario_status", "scenario_text",
+                            "nminus_status", "nminus_text", "prime_status", "prime_text", "outage_change_text",
+                            "contingency_change_text", "ref_vertical_text", "scenario_vertical_text", "verdict_text"),
+    "ScriptedStateComparison": ("case_order", "state_order", "case_name", "state", "status", "violation"),
+    "ScriptedIntensity": ("case_order", "row_order", "case_name", "element_name", "criterion", "ref_text", "case_text",
+                          "delta_text", "violation"),
+    "ScriptedIntensityTotals": ("case_order", "case_name", "loading_text", "low_text", "high_text", "violation"),
+    "ScriptedMargins": ("case_order", "row_order", "case_name", "element_name", "criterion", "ref_text", "case_text",
+                        "status", "violation"),
+    "ScriptedMarginTotals": ("case_order", "case_name", "listed_text", "minimum_text", "newly_negative", "change_text"),
+    "ScriptedOutageEffects": ("case_order", "row_order", "case_name", "outage_name", "status", "evidence", "violation"),
+    "ScriptedPerformance": ("row_order", "section", "item", "value_text"),
 }
 
 # Fields the builders compute for the script itself (summaries, log, checks) that no template shows: they are not
@@ -1401,6 +1461,22 @@ ON_OFF_CHOICES = ((True, 'on'), (False, 'off'))
 # planned outage of the calculated cases to one QDS step after the last, so REF and every case cover
 # the same time; restored afterwards. As set: the period of the ComStatsim is used unchanged.
 QDS_SPAN_OUTAGES, QDS_SPAN_CONFIGURED = 'outages', 'configured'
+# Report profiles of MASTER_GRIDLENS: which chapters print. The assessment is the same in every profile; a profile
+# changes only the pages, so another profile needs no new calculation (re-evaluate the kept run).
+REPORT_PROFILE_CHOICES = (('compact', 'compact: summary, state matrix, scope, comparison, quality, method, evidence'),
+                          ('standard', 'standard: compact plus every analysis chapter'),
+                          ('full', 'full: standard plus the technical appendix'),
+                          ('custom', 'custom: the mandatory chapters plus the chapter groups switched on'))
+REPORT_PROFILE_RANK = {'compact': 0, 'standard': 1, 'full': 2}
+# The chapter groups of the custom profile: (setting key, label, default).
+CHAPTER_GROUPS = (('chapters_cases', 'Custom profile: outages, network states, reference, scenarios, comparison', True),
+                  ('chapters_elements', 'Custom profile: line, transformer and voltage chapters', True),
+                  ('chapters_contingency', 'Custom profile: contingency assessment', True),
+                  ('chapters_intensity', 'Custom profile: intensities and network margins', True),
+                  ('chapters_episodes', 'Custom profile: violation episodes and time criticality', True),
+                  ('chapters_effectiveness', 'Custom profile: outage effectiveness', True),
+                  ('chapters_performance', 'Custom profile: performance', True),
+                  ('chapters_appendix', 'Custom profile: technical appendix', False))
 QDS_SPAN_CHOICES = ((QDS_SPAN_OUTAGES, 'first to last planned outage of the cases'),
                     (QDS_SPAN_CONFIGURED, 'as set in ComStatsim'))
 # Upper bounds of the count settings: beyond them a run takes hours or the report gets unreadable.
@@ -1472,6 +1548,12 @@ SETTINGS = (
     _setting('top_n', 'Report', 'Rows of the Top-N lists', 'rows', TOP_N, 'count'),
     _setting('max_plot_points', 'Report', 'Points per time plot, at most', 'points', MAX_PLOT_POINTS, 'count',
              note='longer series are drawn on an even grid that is the same for every case'),
+    _setting('report_profile', 'Report', 'Report profile (MASTER_GRIDLENS)', '', 'standard', 'choice',
+             applies="n-0, n-1, (n-1)'", choices=REPORT_PROFILE_CHOICES,
+             note='chapters of MASTER_GRIDLENS only; the assessment is the same in every profile and the mandatory '
+                  'chapters always print'),
+) + tuple(_setting(key, 'Report', label, '', default, 'choice', applies="n-0, n-1, (n-1)'", choices=ON_OFF_CHOICES,
+                   note='only with the report profile custom') for key, label, default in CHAPTER_GROUPS) + (
     _setting('run_reference', 'Run', 'Reference case (REF)', '', RUN_REFERENCE_CASE, 'choice', choices=ON_OFF_CHOICES,
              note='off: no comparison with a reference, every violation counts as found in the case'),
     _setting('qds_period', 'Run', 'QDS period', '', QDS_SPAN_OUTAGES, 'choice', applies="n-0, n-1, (n-1)'",
@@ -3082,6 +3164,8 @@ def case_result(case, series, labels, plot_times, time_unit):
         stats = dict(item.get('statistics') or statistics(item))
         if 'hours_over' not in stats:
             stats['hours_over'] = hours_beyond_limit(item, stats, steps)
+        if 'intensity' not in stats:
+            stats['intensity'] = violation_intensity(item, stats, steps)
         for reference_key, delta_key, _ in DELTA_KEYS:
             stats[reference_key] = None
             stats[delta_key] = None
@@ -5838,6 +5922,477 @@ def coverage_statement(results, request):
             'violation does not prove the network permissible over the whole period.'.format(start_end))
 
 
+# ---------------------------------------------------------------------------
+# Contract 7.4: the tables of the central modular template MASTER_GRIDLENS
+# ---------------------------------------------------------------------------
+
+# The chapters of MASTER_GRIDLENS in report order: (id, title, profile, group). 'mandatory' prints in every profile;
+# otherwise the smallest profile that prints the chapter; group is its switch in the custom profile. The pages carry
+# the id: a page event leaves a chapter out whose id is not in ScriptedPageHeader.included_chapters.
+REPORT_CHAPTERS = (
+    ('cover', 'Cover', 'mandatory', ''),
+    ('contents', 'Contents', 'mandatory', ''),
+    ('summary', 'Executive Summary', 'mandatory', ''),
+    ('matrix', 'Network State Matrix', 'mandatory', ''),
+    ('scope', 'Scope and Coverage', 'mandatory', ''),
+    ('outages', 'Planned Outages', 'standard', 'chapters_cases'),
+    ('states', 'Network States', 'standard', 'chapters_cases'),
+    ('reference', 'Reference Assessment', 'standard', 'chapters_cases'),
+    ('scenario', 'Scenario Assessment', 'standard', 'chapters_cases'),
+    ('relative', 'Relative Impact', 'standard', 'chapters_cases'),
+    ('comparison', 'Scenario Comparison', 'compact', 'chapters_cases'),
+    ('lines', 'Line Loading', 'standard', 'chapters_elements'),
+    ('transformers', 'Transformer Loading', 'standard', 'chapters_elements'),
+    ('voltages', 'Voltage Assessment', 'standard', 'chapters_elements'),
+    ('contingency', 'Contingency Assessment', 'standard', 'chapters_contingency'),
+    ('intensity', 'Overload Intensity', 'standard', 'chapters_intensity'),
+    ('voltageintensity', 'Voltage Violation Intensity', 'standard', 'chapters_intensity'),
+    ('margins', 'Network Margins', 'standard', 'chapters_intensity'),
+    ('episodes', 'Violation Episodes', 'standard', 'chapters_episodes'),
+    ('time', 'Time Criticality', 'standard', 'chapters_episodes'),
+    ('effectiveness', 'Outage Effectiveness', 'standard', 'chapters_effectiveness'),
+    ('quality', 'Calculation Quality', 'mandatory', ''),
+    ('performance', 'Performance', 'standard', 'chapters_performance'),
+    ('method', 'Methodology', 'mandatory', ''),
+    ('evidence', 'Calculation Evidence', 'mandatory', ''),
+    ('appendix', 'Technical Appendix', 'full', 'chapters_appendix'),
+)
+# A node whose voltage comes closer to its band than this is listed in Network Margins (p.u.).
+VOLTAGE_MARGIN_WARNING = 0.02
+STATE_LABELS = (('n-0', 'n-0 · Reference network'), ("n-0'", "n-0' · Planning network"),
+                ('n-1', 'n-1 · Reference network with contingencies'),
+                ("(n-1)'", "(n-1)' · Planning network with contingencies"))
+STATE_VIOLATION, STATE_WITHIN, STATE_NOT_EVALUATED, STATE_NOT_REQUESTED = (
+    'VIOLATION', 'WITHIN LIMITS', 'NOT EVALUATED', 'NOT REQUESTED')
+
+
+def chapter_included(level, group, profile=None):
+    """True when a chapter of `level` (and `group` in the custom profile) prints in `profile`."""
+    profile = profile or current_setting('report_profile')
+    if level == 'mandatory':
+        return True
+    if profile == 'custom':
+        return bool(current_setting(group))
+    return REPORT_PROFILE_RANK[level] <= REPORT_PROFILE_RANK.get(profile, REPORT_PROFILE_RANK['standard'])
+
+
+def included_chapters(profile=None):
+    """The ids of the chapters `profile` prints, in report order."""
+    return [chapter for chapter, _title, level, group in REPORT_CHAPTERS if chapter_included(level, group, profile)]
+
+
+def violation_intensity(item, stats, steps):
+    """How far and how long an element lies beyond its limit: {'over': PP·h} for a line or transformer, {'low': p.u.·h,
+    'high': p.u.·h} for a node; {} when it never does.
+
+    The sum over the time steps of the amount beyond the limit times the duration the step stands for, the same
+    durations as hours_over (row_steps). A step without a value adds nothing. A priority figure, no thermal model.
+    """
+    values = item.get('values')
+    if stats is None or values is None or not is_critical(item, stats):
+        return {}
+    if item['category'] in LOADING_CATEGORIES:
+        limit = loading_limit(item['category'])
+        return {'over': sum((value - limit) * step for value, step in zip(values, steps)
+                            if value != MISSING and value > limit)}
+    lower, upper = voltage_limits(item)
+    return {'low': sum((lower - value) * step for value, step in zip(values, steps) if value != MISSING and value < lower),
+            'high': sum((value - upper) * step for value, step in zip(values, steps) if value != MISSING and value > upper)}
+
+
+def intensity_text(value, unit):
+    """'12.4 PP·h', '0.031 p.u.·h'; '0' without a violation; '-' without a result."""
+    if value is None:
+        return '-'
+    if value <= 0:
+        return '0'
+    return '{:.1f} PP·h'.format(value) if unit == 'PP' else '{:.3f} p.u.·h'.format(value)
+
+
+def intensity_delta_text(case_value, ref_value, unit):
+    if case_value is None or ref_value is None:
+        return 'not comparable: no value in one of the two'
+    change = case_value - ref_value
+    if abs(change) < 1e-9:
+        return '±0'
+    return ('+' if change > 0 else '−') + intensity_text(abs(change), unit)
+
+
+def _figures_of(result):
+    """Elements over their limit per class, the highest loading and the voltage range of one QDS result."""
+    if result is None or result.get('status') != CONVERGED:
+        return None
+    lines, transformers, nodes = _violation_counts(result)
+    loading = [stats['max'] for category in LOADING_CATEGORIES for _item, stats in result['by_category'][category] if stats]
+    voltage = [stats for _item, stats in result['by_category']['voltage'] if stats]
+    return {'line': lines, 'transformer': transformers, 'node': nodes,
+            'max_loading': max(loading) if loading else None,
+            'voltage': (min(stats['min'] for stats in voltage), max(stats['max'] for stats in voltage)) if voltage else None}
+
+
+def _counts_text(counted):
+    return '{} line(s), {} transformer(s), {} node(s) over the limit'.format(
+        counted.get('line', 0), counted.get('transformer', 0), counted.get('node', 0))
+
+
+def _n0_state(figures, period):
+    if figures is None:
+        return STATE_NOT_EVALUATED, 'no QDS result'
+    status = STATE_VIOLATION if figures['line'] or figures['transformer'] or figures['node'] else STATE_WITHIN
+    extreme = []
+    if figures['max_loading'] is not None:
+        extreme.append('highest loading ' + loading_text(figures['max_loading']))
+    if figures['voltage'] is not None:
+        extreme.append('voltage {} to {}'.format(voltage_text(figures['voltage'][0]), voltage_text(figures['voltage'][1])))
+    return status, '{}; {} ({}).'.format(_counts_text(figures), ', '.join(extreme) or 'no value', period)
+
+
+def _study_times(stats):
+    """(calculated, requested) study times of n-1 statistics: the reference level keeps them at the top, the
+    scenario level in its coverage."""
+    coverage = stats.get('coverage') or {}
+    return (stats.get('times_calculated', coverage.get('times_calculated', 0)),
+            stats.get('times_requested', coverage.get('times_requested', 0)))
+
+
+def _n1_state(entry, prime):
+    """(status, text, statistics) of the n-1 field (prime False) or the (n-1)' field of one case."""
+    if not entry:
+        return STATE_NOT_REQUESTED, 'not requested in this run', None
+    if entry.get('status') != 'EVALUATED' or not entry.get('statistics'):
+        return STATE_NOT_EVALUATED, entry.get('reason') or 'not evaluated', None
+    if prime:
+        stats = entry['statistics']
+        if stats.get('level') != N1_PRIME:
+            return STATE_NOT_REQUESTED, "(n-1)' not requested in this run", None
+    else:
+        stats = entry.get('reference_statistics')
+        if not stats:
+            return STATE_NOT_EVALUATED, 'no n-1 reference statistics', None
+    coverage = stats.get('coverage') or {}
+    incomplete = coverage and (coverage.get('pairs_failed') or coverage.get('pairs_missing_time'))
+    status = STATE_VIOLATION if any(stats['critical'].values()) else STATE_NOT_EVALUATED if incomplete else STATE_WITHIN
+    return status, '{}; {} critical contingencies at {} of {} study times in the outage windows.'.format(
+        _counts_text(stats['critical']), stats.get('critical_contingencies', 0), *_study_times(stats)), stats
+
+
+def _n0_changes(case):
+    """'2 NEW · 1 WORSENED · 3 PRE_EXISTING · 0 IMPROVED · 1 RESOLVED elements' of an n-0 case against REF."""
+    statuses = [record['status'] for records in (case.get('comparison') or {}).values() for record in records]
+    if case.get('comparison') is None:
+        return 'not comparable: no comparison with the reference'
+    return ' · '.join('{} {}'.format(statuses.count(status), status) for status in (
+        STATUS_NEW, STATUS_WORSENED, STATUS_PREEXISTING, STATUS_IMPROVED, STATUS_RESOLVED)) + ' (elements)'
+
+
+def _vertical_text(n0_figures, n1_stats, label):
+    """n-0 against n-1 of the same network: never a change figure, the two use other time points (and limits)."""
+    if n0_figures is None or n1_stats is None:
+        return 'not comparable: {} lacks n-0 or n-1 results'.format(label)
+    limit = comparison_limit('loading')
+    same_limits = limit['max'] == loading_limit('line') == loading_limit('transformer')
+    n0_total = n0_figures['line'] + n0_figures['transformer'] + n0_figures['node']
+    n1_total = sum(n1_stats['critical'].values())
+    return ('n-0: {} element(s) over the limit over the simulated period; n-1: {} at the worst contingency at {} study '
+            'time(s) in the outage windows. Not the same time points{}: read side by side, not as a change.').format(
+        n0_total, n1_total, _study_times(n1_stats)[0],
+        '' if same_limits else ' and not the same thermal limits (n-1: {}, n-0: {} lines / {} transformers)'.format(
+            limit['source'], loading_text(loading_limit('line')), loading_text(loading_limit('transformer'))))
+
+
+def _state_matrix(payload, results, request):
+    """The four network states of every planning case: an absolute assessment each and the changes between them."""
+    reference = find_reference(results)
+    ref_figures = _figures_of(reference)
+    period = 'whole simulated period'
+    for order, case in planning_results(results):
+        case_figures = _figures_of(case)
+        ref_status, ref_text = _n0_state(ref_figures, period)
+        scenario_status, scenario_text = _n0_state(case_figures, period) if case_figures else (
+            STATE_NOT_EVALUATED if case.get('status') != CASE_N0_SKIPPED else STATE_NOT_REQUESTED,
+            case.get('message') or 'no QDS result')
+        n1_status, n1_text, n1_stats = _n1_state(case.get('n1'), False)
+        prime_status, prime_text, prime_stats = _n1_state(case.get('n1'), True)
+        if prime_stats is not None:
+            events = prime_stats['events']
+            contingency_change = ' · '.join('{} {}'.format(events.get(status, 0), status) for status in (
+                'NEW', 'WORSENED', 'PRE_EXISTING', 'IMPROVED', 'RESOLVED')) + ' (findings)'
+        else:
+            contingency_change = "not comparable: (n-1)' " + prime_text
+        judgement = (judged(results, case) or {}).get('assessment') if reference is not None and case_figures else None
+        verdict = 'n-0\': {}; (n-1)\': {}. Technical findings only, no operational release.'.format(
+            judgement or (scenario_status if case_figures else 'not assessed'),
+            _prime_verdict(prime_stats) if prime_stats is not None else prime_status)
+        payload['ScriptedStateMatrix'].append({
+            'case_order': order, 'case_name': case['name'],
+            'ref_status': ref_status, 'ref_text': ref_text, 'scenario_status': scenario_status,
+            'scenario_text': scenario_text, 'nminus_status': n1_status, 'nminus_text': n1_text,
+            'prime_status': prime_status, 'prime_text': prime_text,
+            'outage_change_text': _n0_changes(case) if case_figures and reference is not None else
+            'not comparable: the reference or the case has no QDS result',
+            'contingency_change_text': contingency_change,
+            'ref_vertical_text': _vertical_text(ref_figures, n1_stats, 'the reference network'),
+            'scenario_vertical_text': _vertical_text(case_figures, prime_stats, 'the planning network'),
+            'verdict_text': verdict})
+        for state_order, ((state, label), (status, figures, stats)) in enumerate(zip(STATE_LABELS, (
+                (ref_status, ref_figures, None), (scenario_status, case_figures, None), (n1_status, None, n1_stats),
+                (prime_status, None, prime_stats))), 1):
+            counted = figures if figures is not None else (stats or {}).get('critical') or {}
+            extreme = '-'
+            if figures is not None:
+                extreme = '{}; {}'.format('highest loading ' + loading_text(figures['max_loading'])
+                                          if figures['max_loading'] is not None else 'no loading value',
+                                          'voltage {} to {}'.format(*(voltage_text(value) for value in figures['voltage']))
+                                          if figures['voltage'] else 'no voltage value')
+            elif stats is not None:
+                extreme = '{} critical contingencies'.format(stats.get('critical_contingencies', 0))
+            payload['ScriptedStateComparison'].append({
+                'case_order': order, 'state_order': state_order, 'case_name': case['name'], 'state': label,
+                'status': status,
+                'lines': str(counted.get('line', 0)) if counted else '-',
+                'transformers': str(counted.get('transformer', 0)) if counted else '-',
+                'nodes': str(counted.get('node', 0)) if counted else '-',
+                'extreme_text': extreme,
+                'scope_text': period if state_order <= 2 else '{} of {} study times in the outage windows'.format(
+                    *_study_times(stats)) if stats else '-',
+                'violation': 1 if status == STATE_VIOLATION else 2 if status == STATE_NOT_EVALUATED else 0})
+
+
+def _prime_verdict(stats):
+    events = stats['events']
+    if events.get('NEW') or events.get('WORSENED'):
+        return 'NEW OR WORSENED FINDINGS'
+    if stats['critical'] and any(stats['critical'].values()):
+        return 'VIOLATIONS REMAIN (PRE-EXISTING OR IMPROVED)'
+    return 'NO LIMIT EXCEEDED'
+
+
+def _intensities(payload, results):
+    """Overload intensity of every line and transformer and voltage violation intensity of every node beyond its
+    limit in REF or a case (complete, no selection), per case against REF, and the totals per case."""
+    reference = find_reference(results)
+    rows = {category: _element_rows(results, category) for category in ('line', 'transformer', 'voltage')}
+    for order, case in planning_results(results):
+        if case.get('status') != CONVERGED:
+            continue
+        listed, totals = [], {'over': [0.0, 0.0], 'low': [0.0, 0.0], 'high': [0.0, 0.0]}
+        for category, (elements, off) in rows.items():
+            for key, item, found in elements:
+                if key in off.get(case['id'], ()):
+                    continue
+                ref_stats, case_stats = found.get(REFERENCE_ID), found.get(case['id'])
+                parts = ('over',) if category in LOADING_CATEGORIES else ('low', 'high')
+                for part in parts:
+                    ref_value = (ref_stats or {}).get('intensity', {}).get(part, 0.0) if ref_stats else None
+                    case_value = (case_stats or {}).get('intensity', {}).get(part, 0.0) if case_stats else None
+                    if not ref_value and not case_value:
+                        continue
+                    totals[part][0] += ref_value or 0.0
+                    totals[part][1] += case_value or 0.0
+                    unit = 'PP' if part == 'over' else 'pu'
+                    worse = case_value is not None and case_value > (ref_value or 0.0) + 1e-9
+                    listed.append((-(case_value or 0.0), item['element_name'].casefold(), {
+                        'case_name': case['name'], 'element_name': item['element_name'],
+                        'location_text': item.get('location') or '-', 'element_type': CATEGORY_TYPES[category],
+                        'criterion': {'over': 'loading', 'low': 'voltage low', 'high': 'voltage high'}[part],
+                        'ref_text': intensity_text(ref_value, unit) if reference is not None else 'no reference',
+                        'case_text': intensity_text(case_value, unit),
+                        'delta_text': intensity_delta_text(case_value, ref_value, unit),
+                        'hours_text': hours_text((case_stats or {}).get('hours_over') or 0.0),
+                        'violation': 1 if worse else 2 if case_value else 0}))
+        for row_order, (_rank, _name, row) in enumerate(sorted(listed, key=lambda entry: entry[:2]), 1):
+            payload['ScriptedIntensity'].append(dict(row, case_order=order, row_order=row_order))
+        payload['ScriptedIntensityTotals'].append({
+            'case_order': order, 'case_name': case['name'],
+            'loading_ref': round(totals['over'][0], 3), 'loading_case': round(totals['over'][1], 3),
+            'loading_text': '{} in REF, {} in the case ({})'.format(
+                intensity_text(totals['over'][0], 'PP'), intensity_text(totals['over'][1], 'PP'),
+                intensity_delta_text(totals['over'][1], totals['over'][0], 'PP')),
+            'low_text': '{} in REF, {} in the case'.format(intensity_text(totals['low'][0], 'pu'),
+                                                         intensity_text(totals['low'][1], 'pu')),
+            'high_text': '{} in REF, {} in the case'.format(intensity_text(totals['high'][0], 'pu'),
+                                                          intensity_text(totals['high'][1], 'pu')),
+            'violation': 1 if totals['over'][1] > totals['over'][0] + 1e-9 or totals['low'][1] > totals['low'][0] + 1e-9
+            or totals['high'][1] > totals['high'][0] + 1e-9 else 0})
+
+
+def _margin_of(item, stats):
+    """[(criterion, margin, time)] of one element: thermal margin (limit - highest loading, %-points) or the margins
+    of the lowest and highest voltage to the band (p.u.)."""
+    if stats is None:
+        return []
+    if item['category'] in LOADING_CATEGORIES:
+        return [('thermal', loading_limit(item['category']) - stats['max'], stats['time_max'])]
+    lower, upper = voltage_limits(item)
+    return [('voltage low', stats['min'] - lower, stats['time_min']), ('voltage high', upper - stats['max'], stats['time_max'])]
+
+
+def _margin_listed(item, criterion, margin):
+    if criterion == 'thermal':
+        return margin <= loading_limit(item['category']) - (loading_warning(item['category']))
+    return margin < VOLTAGE_MARGIN_WARNING
+
+
+def _margin_text(criterion, margin):
+    if margin is None:
+        return '-'
+    return '{:+.1f} %-points'.format(margin) if criterion == 'thermal' else '{:+.3f} p.u.'.format(margin)
+
+
+def _margins(payload, results):
+    """Network margins: the minimum margin of every element close to or beyond its limit (loading from the warning
+    threshold on, voltage closer than VOLTAGE_MARGIN_WARNING to the band) in REF or the case, and per case how many
+    elements are listed of how many assessed, the lowest margin and the elements whose margin turns negative."""
+    by_result = {category: _stats_by_result(results, category) for category in ('line', 'transformer', 'voltage')}
+    for order, case in planning_results(results):
+        if case.get('status') != CONVERGED:
+            continue
+        listed, assessed, newly, lowest = [], 0, 0, {}
+        for category, entries in by_result.items():
+            ref_entries, case_entries = entries.get(REFERENCE_ID, {}), entries.get(case['id'], {})
+            off = switched_off_keys(case, category)
+            for key, (item, case_stats) in case_entries.items():
+                if key in off:
+                    continue
+                assessed += 1
+                ref_margins = {criterion: (margin, moment) for criterion, margin, moment in
+                               _margin_of(item, ref_entries.get(key, (None, None))[1])}
+                for criterion, margin, moment in _margin_of(item, case_stats):
+                    ref_margin = ref_margins.get(criterion, (None, None))[0]
+                    if criterion not in lowest or margin < lowest[criterion]:
+                        lowest[criterion] = margin
+                    if margin < 0 <= (ref_margin if ref_margin is not None else 0):
+                        newly += 1
+                    if not (_margin_listed(item, criterion, margin) or (
+                            ref_margin is not None and _margin_listed(item, criterion, ref_margin))):
+                        continue
+                    status = 'NEGATIVE' if margin < 0 else 'REDUCED' if ref_margin is not None and margin < ref_margin \
+                        else 'LOW'
+                    listed.append((margin / (100.0 if criterion == 'thermal' else 1.0), item['element_name'].casefold(), {
+                        'case_name': case['name'], 'element_name': item['element_name'],
+                        'location_text': item.get('location') or '-', 'element_type': CATEGORY_TYPES[category],
+                        'criterion': criterion, 'ref_text': _margin_text(criterion, ref_margin),
+                        'case_text': _margin_text(criterion, margin),
+                        'change_text': _margin_text(criterion, margin - ref_margin) if ref_margin is not None else
+                        'not comparable: no reference value',
+                        'time_text': moment or '-', 'status': status,
+                        'violation': 1 if margin < 0 else 2 if status == 'REDUCED' else 0}))
+        for row_order, (_rank, _name, row) in enumerate(sorted(listed, key=lambda entry: entry[:2]), 1):
+            payload['ScriptedMargins'].append(dict(row, case_order=order, row_order=row_order))
+        changes = [row for _rank, _name, row in listed if row['status'] == 'REDUCED']
+        payload['ScriptedMarginTotals'].append({
+            'case_order': order, 'case_name': case['name'],
+            'listed_text': '{} margin(s) listed of {} assessed element(s): loading from the warning threshold, voltage '
+                           'closer than {:g} p.u. to the band, in REF or the case'.format(
+                               len(listed), assessed, VOLTAGE_MARGIN_WARNING),
+            'minimum_text': '; '.join('{} {}'.format(criterion, _margin_text(criterion, margin))
+                                      for criterion, margin in sorted(lowest.items())) or '-',
+            'newly_negative': newly,
+            'change_text': '{} listed margin(s) smaller than in REF (difference of the minima, not at the same time '
+                           'step)'.format(len(changes))})
+
+
+def _outage_effects_table(payload, results, request):
+    """Per case and planned outage: the effect check, its evidence and what remains after the window."""
+    plans = {plan['id']: plan for plan in request.get('cases') or ()}
+    for order, case in planning_results(results):
+        plan = plans.get(case['id'])
+        checks = case.get('outage_checks')
+        if plan is None or not checks:
+            continue
+        after = {name: (stretch, back) for name, stretch, _total, _until, back in case.get('outage_persistence') or ()}
+        windows = {record['name']: plan['windows'].get(record['key'], (None, None)) for record in plan['members']}
+        for row_order, (name, status, reason) in enumerate(checks, 1):
+            window = windows.get(name, (None, None))
+            stretch, back = after.get(name, (0.0, ''))
+            payload['ScriptedOutageEffects'].append({
+                'case_order': order, 'row_order': row_order, 'case_name': case['name'], 'outage_name': name,
+                'window_text': period_text(*window) if None not in window else 'window not readable',
+                'status': status,
+                'evidence': 'indirect (loading of the outage components in the results, no switching state): ' + reason,
+                'after_text': '{} h in effect after the window{}'.format(
+                    '{:g}'.format(stretch), ', back at ' + back if back else ', until the end of the period')
+                if stretch else 'not in effect after the window',
+                'violation': 1 if status == OUTAGE_NO_EFFECT else 2 if status == OUTAGE_UNCHECKED or stretch else 0})
+
+
+def _performance(payload, results):
+    """The time measurement of the run as far as it is known when the report tables are built; publication and PDF
+    are named as not measured here (performance.json of the run holds the publication time)."""
+    stats = RUN_STATS
+    journal = RUN_JOURNAL
+    seconds = {service: entry[1] for service, entry in stats.services.items()}
+
+    def group(name):
+        return sum(value for service, value in seconds.items() if stats.work(service)[0] == name)
+
+    coverage = payload.get('ScriptedCoverage') or []
+    contingencies = max([row.get('contingencies_defined') or 0 for row in coverage] or [0])
+    peak, measured = peak_memory()
+    rows = [
+        ('Run', 'Run ID of the log files', journal.run_id if journal is not None else 'no run log in this run',
+         'the folder of the log files on this computer'),
+        ('Run', 'Publisher', VERSION_TEXT, ''),
+        ('Run', 'Run time until the report tables were built', duration_text(stats.run_time()),
+         'measured; without the time the case manager stood open'),
+        ('Run', 'Case manager open (not counted)', duration_text(stats.waited), 'measured'),
+        ('Calculation', 'Quasi-dynamic simulations (QDS)', '{} run(s), {}'.format(
+            stats.counts.get('qds_runs', 0), duration_text(seconds.get('QDS calculation (PowerFactory)', 0.0))),
+         'PowerFactory calculation time, measured'),
+        ('Calculation', 'Contingency analyses (n-1)', '{} run(s), {}'.format(
+            stats.counts.get('n1_sweeps', 0), duration_text(seconds.get('n-1 contingency analysis (PowerFactory)', 0.0))),
+         'PowerFactory calculation time, measured'),
+        ('Calculation', 'Cases reusing another case\'s result', str(stats.counts.get('reused_cases', 0)),
+         'same planned outages and windows, no calculation of their own'),
+        ('Calculation', 'Simulated time steps', str(stats.counts.get('qds_steps', 0)), 'counted'),
+        ('Calculation', 'n-1 study times', str(stats.counts.get('n1_times', 0)), 'counted'),
+        ('Calculation', 'Contingencies defined', str(contingencies), 'largest number of any case'),
+        ('Results', 'Reading the results', '{}; {} value(s)'.format(duration_text(group('Reading the results')),
+                                                                   stats.counts.get('values', 0)), 'measured'),
+        ('Results', 'Assessment', duration_text(group('Assessment')), 'measured'),
+        ('Results', 'Putting the PowerFactory settings back', duration_text(
+            seconds.get(RESTORE_SERVICE, 0.0) + seconds.get('put the study time back after a run', 0.0)), 'measured'),
+        ('Results', 'Peak memory', memory_text(peak) if peak else 'not reliably readable', measured),
+        ('Report', 'Publication of the report tables', 'not measured yet',
+         'it follows this table; performance.json of the run holds it'),
+        ('Report', 'PDF rendering', 'not measured', PDF_RENDERING_TEXT),
+    ]
+    for row_order, (section, item, value, note) in enumerate(rows, 1):
+        payload['ScriptedPerformance'].append({'row_order': row_order, 'section': section, 'item': item,
+                                               'value_text': value, 'note': note or '-'})
+
+
+def _chapters(payload, study_case, project_name, request):
+    """The page header table and the chapters of the chosen profile."""
+    profile = current_setting('report_profile')
+    chosen = included_chapters(profile)
+    for order, (chapter, title, level, _group) in enumerate(REPORT_CHAPTERS, 1):
+        payload['ScriptedChapters'].append({
+            'chapter_order': order, 'chapter_id': chapter, 'title': title,
+            # The number of the chapter among the printed ones; a chapter left out has none.
+            'number_text': str(chosen.index(chapter) + 1) if chapter in chosen else '-',
+            'profile_text': 'mandatory' if level == 'mandatory' else 'from the {} profile'.format(level),
+            'included': '1' if chapter in chosen else '0'})
+    journal = RUN_JOURNAL
+    payload['ScriptedPageHeader'].append({
+        'study_name': object_name(study_case), 'model_name': project_name, 'run_id': request.get('run_id') or '-',
+        'log_run_id': journal.run_id if journal is not None else '-', 'publisher_version': PUBLISHER_VERSION,
+        'template_version': '{} {}'.format(MASTER_TEMPLATE_NAME, MASTER_TEMPLATE_VERSION),
+        'data_contract_version': DATA_CONTRACT_VERSION, 'report_profile': profile,
+        'included_chapters': ',' + ','.join(chosen) + ','})
+
+
+def _master_tables(payload, results, request, study_case, project_name):
+    """Every contract 7.4 table; built from the results and tables already in the payload, nothing is calculated
+    twice."""
+    _state_matrix(payload, results, request)
+    _intensities(payload, results)
+    _margins(payload, results)
+    _outage_effects_table(payload, results, request)
+    _chapters(payload, study_case, project_name, request)
+    _performance(payload, results)
+
+
 def build_cases_payload(study_case, results, project_name, result_name, request, generated_by, run_mode):
     payload = empty_payload()
     request = request or {}
@@ -5899,6 +6454,7 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
     notes = _reporting_tables(payload, results, request)
     _case_summary(payload, results, request)
     _n0_episodes(payload, results)
+    _master_tables(payload, results, request, study_case, project_name)
     meta = payload['ScriptedReportMeta'][0]
     meta.update(overall_text=overall_text(payload), critical_note=critical_note(notes), events_note=events_note(notes))
     meta['empty_tables'] = empty_tables(payload)
