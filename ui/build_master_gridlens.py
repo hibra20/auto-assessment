@@ -84,11 +84,13 @@ PAGE_PLAN = (
     ("11_Lines", "lines", "taken over", [("tables", "05_Lines.pg")]),
     ("12_Transformers", "transformers", "taken over", [("tables", "06_Transformers.pg")]),
     ("13_Voltages", "voltages", "taken over", [("tables", "07_Voltages.pg")]),
-    ("14_Contingency", "contingency", "merged", [("main", "10_Contingency.pg"), ("detail", "10_Contingencies.pg")]),
+    # The complete n-1 registers (every contingency, every n-1 episode, every single finding) are the full
+    # profile's technical appendix: on a large model they fill hundreds of sheets. Standard keeps the rankings.
+    ("14_Contingency", "contingency", "taken over", [("main", "10_Contingency.pg")]),
     ("15_Intensity", "intensity", "new", []),
     ("16_Voltageintensity", "voltageintensity", "new", []),
     ("17_Margins", "margins", "new", []),
-    ("18_Episodes", "episodes", "merged", [("tables", "08_Episodes.pg"), ("detail", "12_Episodes.pg")]),
+    ("18_Episodes", "episodes", "taken over", [("tables", "08_Episodes.pg")]),
     ("19_Time", "time", "taken over", [("main", "11_Time.pg")]),
     ("20_Effectiveness", "effectiveness", "new", []),
     ("21_Quality", "quality", "merged", [("main", "03_Quality.pg"), ("detail", "13_Qualityregister.pg")]),
@@ -100,8 +102,10 @@ PAGE_PLAN = (
     ("27_Appendixtransformers", "appendix", "taken over", [("detail", "06_Transformers.pg")]),
     ("28_Appendixvoltagelow", "appendix", "taken over", [("detail", "07_Voltagelow.pg")]),
     ("29_Appendixvoltagehigh", "appendix", "taken over", [("detail", "08_Voltagehigh.pg")]),
-    ("30_Appendixevents", "appendix", "taken over", [("detail", "11_Events.pg")]),
-    ("31_Appendixcases", "appendix", "taken over", [("detail", "16_Appendix.pg")]),
+    ("30_Appendixcontingencies", "appendix", "taken over", [("detail", "10_Contingencies.pg")]),
+    ("31_Appendixepisodes", "appendix", "taken over", [("detail", "12_Episodes.pg")]),
+    ("32_Appendixevents", "appendix", "taken over", [("detail", "11_Events.pg")]),
+    ("33_Appendixcases", "appendix", "taken over", [("detail", "16_Appendix.pg")]),
 )
 # 7.3 pages MASTER_GRIDLENS does not take over, with the reason (checked: every field they print is printed by
 # the named page; ui/inventory_designer_pages.py lists the fields per page).
