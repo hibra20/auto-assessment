@@ -279,6 +279,14 @@ Objects Outage Assessment **creates and keeps**:
 - `OA_<stamp>_N1` – a contingency analysis with one contingency per
   element, only when the study case has none
 
+Since 8.4.0 each of these values has an entry in the restore protocol
+(`restore_protocol.json`, section 12.1): original, temporary, expected and
+read-back value with the check. Step 5 shows it as a table; the *Ignored* flags
+per outage from *Detailed* on. A value that reads back otherwise after the
+restore, or that no restore step checked, ends the run as `RESTORE_FAILED`.
+The kept result objects are no change of state; `result_inventory.json` lists
+them.
+
 The temporary `IntVec` of step 6 is created and deleted in the same run.
 Outage Assessment never applies an outage itself (`IntPlannedout` has no `Apply` or
 `Reset` in PowerFactory 2026), never changes the network model, ratings,
@@ -658,7 +666,7 @@ contingencies out of a re-evaluation, not add ones that were not calculated.
 | Part | Content |
 |---|---|
 | steps | `STEP n/7` sections; one block per case run, with a blank line before |
-| line layout | `[OA 8.3.1] 17:05:51 +12.3s   message`: the version (PUBLISHER_VERSION) on every line, so that a copied part of the log names its script (23 Nov 2026), clock and run time, then the message; long messages wrap under themselves (one output call), details align under the message; only WARNING, ERROR, DIAGNOSTIC and the outcome (COMPLETE, CANCELLED, FAILED, ABORTED) are marked. Context, ComStatsim settings and the settings of the run are blocks of names and values (`RunLogger.fields`) at the start; tables have a blank line before (20 Nov 2026) |
+| line layout | `[OA 8.4.0] 17:05:51 +12.3s   message`: the version (PUBLISHER_VERSION) on every line, so that a copied part of the log names its script (23 Nov 2026), clock and run time, then the message; long messages wrap under themselves (one output call), details align under the message; only WARNING, ERROR, DIAGNOSTIC and the outcome (COMPLETE, CANCELLED, FAILED, ABORTED) are marked. Context, ComStatsim settings and the settings of the run are blocks of names and values (`RunLogger.fields`) at the start; tables have a blank line before (20 Nov 2026) |
 | plan | every case with status, outages, windows, network states, reuse |
 | applied outages | before each run: the option and every outage with *Ignored* = 0 |
 | results | verdict per case, outage effect, persistence, n-1 summary |
@@ -682,6 +690,53 @@ and case headings and the completion line show at every level.
 Below *Detailed*, warnings of one kind about many planned outages are grouped
 into one line with the names.
 
+### 12.1 Log files of a run (since 8.4.0)
+
+Every run has its own **run ID** (`20261126-143005-3fa2c1`: start time and six
+random hex digits, unique also within one second) and its own folder below
+`~/OutageAssessment/logs/<run ID>/`. The environment variable
+`OUTAGE_ASSESSMENT_LOG_DIR` or `RUN_LOG_DIR` in the script sets the parent
+folder. The output window stays the live view; the start line names the run
+ID, the block *Run outcome* at the end the folder.
+
+| File | Content | Written |
+|---|---|---|
+| `run.log` | the output window line for line, at the log level of the run | during the run |
+| `events.jsonl` | one JSON object per event (schema `outage_assessment.run_log.event`, version 1.0): run ID, event number, timestamp, run time without the case manager (`elapsed_s`) and wall time (`wall_s`), step, case, calculation, severity, event type, message, log level and whether the window showed it; the diagnosis on a failure, the outcome at the end | during the run |
+| `configuration.json` | versions, project, study case, IntReport, ComStatsim settings before the run, study time, assessments, reference, settings with their source, grid filter, n-1 scope, fixed background outages and every planning case with status, outages, windows and fingerprint | after the case manager |
+| `performance.json` | time per step, case and piece of work (with parts and call counts), split into PowerFactory calculation, reading, Python assessment, building the tables, publication, restore and logging; case manager waiting apart; counts; peak memory of the process where readable (it includes PowerFactory itself). Generating the PDF is not part of the script and is never estimated (`pdf_rendering: null`) | at the end |
+| `restore_protocol.json` | every value changed for the run (section 4): object, attribute, original value, temporary value, expected value, value read back after the restore, check (`VERIFIED`, `FAILED`, `NOT CHECKED`, `LEFT ON PURPOSE`); objects created for the run and removed again as well | at the end |
+| `result_inventory.json` | the result objects kept in the study case (QDS and n-1) with their case, and the cases that reuse another case's result | at the end |
+| `report_manifest.json` | every report table with rows, fields and cells, published or only built, and the data contract versions | after the tables are built |
+| `summary.json` | outcome of the run, outcome per phase (calculation, evaluation, tables), PowerFactory state, restore problems, incomplete cases, warnings, event counts per severity and, after a failure, the diagnosis | at the end |
+
+Lines and events are collected and appended in batches (every 200 entries,
+every 2 s, at once after a warning or an error, and at the end of the run).
+No file stays open between two writes; a failed or cancelled run keeps
+everything up to its end. If the folder cannot be written, the calculation
+goes on; the window says so once as a WARNING (at every log level) and *Run
+outcome* names *Run log: NOT saved* with the reason. The files stay on the
+computer; they name the project, the study case and PowerFactory objects, but
+no user.
+
+**Outcome of a run** (*Run outcome*, `summary.json`): `SUCCESS` (calculated,
+evaluated, tables published, state restored and verified),
+`SUCCESS_STANDALONE` (tables built and validated, not published), `PARTIAL`
+(published, but a case or an n-1 calculation without a usable result),
+`CANCELLED`, `ABORTED`, `FAILED` and `RESTORE_FAILED`. A run whose restore
+fails or stays unchecked is never a success. Each phase says whether it was
+reached, completed or failed, so that a failed publication does not look like
+a failed calculation.
+
+**Failure report**: in addition to the blocks before, *Run* (run ID and
+folder), phase and affected calculation under *Where*, values not restored
+under *PowerFactory state*, and *Last events before the failure* (the last
+events before the failure, hidden ones included).
+
+**Time measurement**: a measurement that runs inside another one is marked
+*(inside other work, counted once)* in the run summary and counted once in
+the total.
+
 ---
 
 ## 13. Error handling
@@ -704,10 +759,10 @@ into one line with the names.
 | loading without a value at some steps | no value there, assessed elsewhere (section 6.1) |
 | no loading value at all at one step | that case stops with the step: the load flow failed there |
 | memory budget exceeded | stops before the next case; state restored; calculated runs stay kept |
-| a value cannot be restored | the run stops with expected and found value |
+| a value cannot be restored or reads back otherwise | the run stops with expected and found value; outcome `RESTORE_FAILED`, an ERROR at every log level (restore protocol, section 12.1) |
 | outage windows cannot be placed on the time axis | every time step compared; note in log and report |
 | coverage below 99.9 % | never NO LIMIT EXCEEDED |
-| nothing published | exit code 1; the last log line says that no report tables were published |
+| nothing published | exit code 1; the FAILED or CANCELLED line says that no report tables were published; only the block *Run outcome* follows |
 
 All restore steps run in `finally`, so they also run after an error or an
 interruption.

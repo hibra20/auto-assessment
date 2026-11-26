@@ -58,7 +58,7 @@ MAX_N1_TIMES = 2000
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.3.1'
+PUBLISHER_VERSION = '8.4.0'
 
 
 def script_identity():
@@ -6171,7 +6171,9 @@ RUN_CONTEXT = {}
 def reset_run_context():
     RUN_CONTEXT.clear()
     RUN_CONTEXT.update(step='before step 1', case='', warnings=[], restore='not reached: nothing was changed yet',
-                       kept=[], recording_checked=False, log_level=LOG_LEVEL)
+                       kept=[], recording_checked=False, log_level=LOG_LEVEL, calculation='', phase='',
+                       phases={phase: 'not reached' for phase in ('calculation', 'evaluation', 'publication')},
+                       kept_objects=[], reused=[], incomplete=[])
 
 
 reset_run_context()
@@ -6207,23 +6209,23 @@ def log_failure(logger, exc):
             for part in textwrap.wrap(str(line), 104) or ['']:
                 logger.detail("    " + part, "ERROR")
 
-    chain = _cause_chain(exc)
-    block("Error", ["{}: {}".format(type(exc).__name__, str(exc).strip() or "(no message)")])
-    block("Version", [VERSION_TEXT])
-    step, case = RUN_CONTEXT.get('failed_at') or (RUN_CONTEXT.get('step'), RUN_CONTEXT.get('case'))
-    block("Where", [step, "case: " + case if case else ''])
-    block("Caused by", ["{}: {}".format(type(cause).__name__, str(cause).strip()) for cause in chain[1:]])
-    block("Details", [line for cause in chain for line in getattr(cause, 'details', None) or ()])
-    frames, link = [], exc.__traceback__
-    while link is not None:
-        frames.append("{}() line {}".format(link.tb_frame.f_code.co_name, link.tb_lineno))
-        link = link.tb_next
-    block("Code location in the Outage Assessment script (innermost last)", frames[-6:])
-    block("PowerFactory state", [RUN_CONTEXT.get('restore')])
-    block("Result objects kept in the study case", RUN_CONTEXT.get('kept') or ["none"])
-    block("Warnings before the failure", (RUN_CONTEXT.get('warnings') or [])[-6:])
-    block("What to do", [next((cause.hint for cause in chain if getattr(cause, 'hint', '')),
-                              "Correct the reported condition, verify the active study case, and run Outage Assessment again.")])
+    found = failure_diagnosis(exc)
+    journal_event('FAILURE', 'ERROR', found['error'], diagnosis=found)
+    block("Error", [found['error']])
+    block("Version", [found['version']])
+    block("Run", [found['run']])
+    block("Where", [found['step'], "case: " + found['case'] if found['case'] else '',
+                    "phase: " + found['phase'] if found['phase'] else '',
+                    "calculation: " + found['calculation'] if found['calculation'] else ''])
+    block("Caused by", found['caused_by'])
+    block("Details", found['details'])
+    block("Code location in the Outage Assessment script (innermost last)", found['code_location'])
+    block("PowerFactory state", [found['powerfactory_state']] + ["not restored: " + text
+                                                                 for text in found['restore_problems']])
+    block("Result objects kept in the study case", found['kept'] or ["none"])
+    block("Warnings before the failure", found['warnings'])
+    block("Last events before the failure", found['last_events'])
+    block("What to do", [found['what_to_do']])
 
 
 LOG_COMPACT, LOG_STANDARD, LOG_DETAILED, LOG_DIAGNOSTIC = LOG_LEVELS = ('compact', 'standard', 'detailed', 'diagnostic')
@@ -6312,6 +6314,20 @@ class RunLogger:
         return level not in ("WARNING", "ERROR") and not self.shows(verbosity)
 
     def _emit(self, line):
+        journal = RUN_JOURNAL
+        if journal is not None:
+            journal.line(line)
+        self._print(line)
+        if journal is not None and journal.error and not journal.error_shown:
+            # Once per run, at every log level: the window is then the only log of the run.
+            journal.error_shown = True
+            warning = "The run log files cannot be written: {}. The run goes on; this window is its only log.".format(
+                journal.error)
+            _remember_warning(warning)
+            self._print("{} {}WARNING  {}".format(self.PREFIX, datetime.now().strftime("%H:%M:%S ").ljust(self.CLOCK + 1),
+                                                  warning))
+
+    def _print(self, line):
         printer = getattr(self.app, "PrintPlain", None)
         if callable(printer):
             try:
@@ -6322,6 +6338,9 @@ class RunLogger:
         print(line, flush=True)
 
     def write(self, stage, message, step=None, level="INFO", verbosity=LOG_STANDARD):
+        # Every message is an event of the run log, also one the chosen log level does not show.
+        journal_event(stage, level, message, verbosity=normalized_log_level(verbosity),
+                      shown=not self._hidden(level, verbosity))
         if self._hidden(level, verbosity):
             return
         # `stage` and `step` are kept by the callers for the meaning of a line; the section heading shows the step.
@@ -6354,11 +6373,15 @@ class RunLogger:
     def step(self, number, title):
         RUN_CONTEXT['step'] = "STEP {}/{} \u00b7 {}".format(number, TOTAL_STEPS, title)
         RUN_CONTEXT['case'] = ''
+        RUN_CONTEXT['calculation'] = ''
         RUN_STATS.start_step(number, title)
+        journal_event('STEP', 'INFO', RUN_CONTEXT['step'])
         self.section(RUN_CONTEXT['step'])
 
     def case(self, title):
         RUN_CONTEXT['case'] = title
+        RUN_CONTEXT['calculation'] = ''
+        journal_event('CASE', 'INFO', title)
         head = "-- " + title + " "
         self._emit("")
         self._plain(head + "-" * max(3, self.WIDTH - len(head)))
@@ -6368,6 +6391,8 @@ class RunLogger:
             return
         if level == "WARNING":
             _remember_warning(message)
+        if level in ("WARNING", "ERROR"):
+            journal_event('DETAIL', level, message.strip())
         text = message if level == "INFO" else level + ": " + message
         if not text.strip():
             self._emit("")
@@ -6503,6 +6528,10 @@ class RunStats:
         # Parts of a service ({service: {part: [calls, seconds]}}), shown indented below it; they are inside its
         # time and do not count twice.
         self.parts = {}
+        # Measured blocks open now, and the seconds of a service measured inside another measured block: they are in
+        # the time of both, so the total of the measured work leaves them out once.
+        self._open = 0
+        self.nested = {}
 
     def run_time(self):
         """Seconds since the start without the time the case manager window stood open."""
@@ -6563,11 +6592,17 @@ class RunStats:
 
         class _Block:
             def __enter__(self):
+                self.inside = stats._open > 0
+                stats._open += 1
                 self.started = time.monotonic()
                 return self
 
             def __exit__(self, *_unused):
-                stats.add(service, time.monotonic() - self.started)
+                seconds = time.monotonic() - self.started
+                stats._open -= 1
+                stats.add(service, seconds)
+                if self.inside and stats._wait_started is None:
+                    stats.nested[service] = stats.nested.get(service, 0.0) + max(0.0, seconds)
                 return False
         return _Block()
 
@@ -6604,13 +6639,14 @@ class RunStats:
                 continue
             rows.append((group, '', '', ''))
             for service, calls, seconds in members:
-                rows.append(('  ' + self.work(service)[1], count_text(calls), duration_text(seconds),
-                             self.share(seconds)))
+                rows.append(('  ' + self.work(service)[1] + (' (inside other work, counted once)'
+                                                             if service in self.nested else ''),
+                             count_text(calls), duration_text(seconds), self.share(seconds)))
                 rows += [('      of which: ' + self.PART_LABELS.get(name, name), count_text(part_calls),
                           duration_text(part_seconds), self.share(part_seconds))
                          for name, (part_calls, part_seconds) in self.parts.get(service, {}).items()]
         total = self.run_time()
-        measured = sum(seconds for _, seconds in self.services.values())
+        measured = sum(seconds for _, seconds in self.services.values()) - sum(self.nested.values())
         rows.append(('Not measured on its own (messages, small checks)', '', duration_text(max(0.0, total - measured)),
                      self.share(max(0.0, total - measured))))
         rows.append(('Total run time', '', duration_text(total), '100 %'))
@@ -6682,6 +6718,645 @@ def log_run_summary(logger, stats=None):
     counted = stats.count_rows()
     if counted:
         logger.table(("What was calculated", "Number"), counted)
+
+
+# ---------------------------------------------------------------------------
+# Run log files: the persistent record of every run (text log, JSON Lines events, performance, configuration,
+# result inventory, restore protocol, report manifest and the outcome)
+# ---------------------------------------------------------------------------
+
+# Every run writes into a folder of its own below run_log_root(), named after its run ID:
+#   run.log                what the output window showed, line for line (at the log level of the run)
+#   events.jsonl           one JSON object per event, also those the chosen log level hides
+#   configuration.json     versions, project and study case, QDS settings, settings and planning cases of the run
+#   performance.json       time per step, case and piece of work, counts, logging overhead, peak memory
+#   restore_protocol.json  every PowerFactory value changed for the run and how it was put back
+#   result_inventory.json  the result objects kept in the study case and the cases that reuse another result
+#   report_manifest.json   the report tables with their rows and cells, and the versions of the data contract
+#   summary.json           the outcome of the run, its phases, warnings and, after a failure, the diagnosis
+# The files stay on this computer. They name the project, the study case and PowerFactory objects, but no user.
+LOG_SCHEMA = 'outage_assessment.run_log'
+LOG_SCHEMA_VERSION = '1.0'
+# Folder of the run log folders; empty: ~/OutageAssessment/logs. The environment variable RUN_LOG_ENVIRONMENT wins.
+RUN_LOG_DIR = ''
+RUN_LOG_ENVIRONMENT = 'OUTAGE_ASSESSMENT_LOG_DIR'
+# Lines and events are appended in batches, so that logging stays fast on a long run: every so many entries, every
+# so many seconds, and at once after a warning or an error (nothing of a failure is held back).
+JOURNAL_FLUSH_ENTRIES = 200
+JOURNAL_FLUSH_SECONDS = 2.0
+# Events kept for the failure report ("last events before the failure").
+JOURNAL_RECENT_EVENTS = 12
+RUN_LOG_FILES = ('run.log', 'events.jsonl', 'configuration.json', 'performance.json', 'restore_protocol.json',
+                 'result_inventory.json', 'report_manifest.json', 'summary.json')
+
+
+def run_log_root():
+    """The folder of the run log folders: OUTAGE_ASSESSMENT_LOG_DIR, else RUN_LOG_DIR, else ~/OutageAssessment/logs."""
+    return (os.environ.get(RUN_LOG_ENVIRONMENT) or RUN_LOG_DIR
+            or os.path.join(os.path.expanduser('~'), CONFIG_FOLDER, 'logs'))
+
+
+def new_run_id(moment=None):
+    """'20261126-143005-3fa2c1': the start of the run and six random hex digits, unique also within one second."""
+    return '{}-{}'.format((moment or datetime.now()).strftime('%Y%m%d-%H%M%S'), os.urandom(3).hex())
+
+
+def json_value(value):
+    """`value` as JSON holds it: a number that is not finite is null, a PowerFactory object 'name.Class', a mapping
+    without its private keys ('_object'), a set sorted; anything else its text."""
+    if value is None or isinstance(value, (bool, str, int)):
+        return value
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    if isinstance(value, dict):
+        return {str(key): json_value(item) for key, item in value.items() if not str(key).startswith('_')}
+    if isinstance(value, (set, frozenset)):
+        return [json_value(item) for item in sorted(value, key=str)]
+    if isinstance(value, (list, tuple)):
+        return [json_value(item) for item in value]
+    kind = class_name(value)
+    if kind:
+        return '{}.{}'.format(object_name(value), kind)
+    return str(value)
+
+
+class RunJournal:
+    """The log files of one run, in a folder of its own below run_log_root().
+
+    Lines and events wait in memory and are appended in batches (JOURNAL_FLUSH_ENTRIES, JOURNAL_FLUSH_SECONDS, at once
+    after a warning or an error and after the end of the run), so no file stays open between two writes and a
+    failed or cancelled run keeps everything up to its end. A file that cannot be written never stops the run:
+    `error` says why, the logger shows it once as a warning and the outcome of the run names it. `overhead` is the
+    time the journal took itself.
+    """
+
+    def __init__(self, root=None, run_id=None):
+        started = time.monotonic()
+        self.started = started
+        self.started_at = datetime.now().astimezone()
+        self.run_id = run_id or new_run_id()
+        self.root = root or run_log_root()
+        self.folder = os.path.join(self.root, self.run_id)
+        self.error = ''
+        self.error_shown = False
+        self.finished = False
+        self.overhead = 0.0
+        self.sequence = 0
+        self.lines = 0
+        self.severities = {}
+        self.recent = []
+        self.written = []
+        self._lines, self._events = [], []
+        self._flushed = started
+        try:
+            for _attempt in range(5):
+                try:
+                    os.makedirs(self.folder)
+                    break
+                except FileExistsError:
+                    self.run_id = new_run_id()
+                    self.folder = os.path.join(self.root, self.run_id)
+            else:
+                raise FileExistsError('no free run ID')
+        except Exception as exc:
+            self._fail('the log folder could not be created', exc)
+        self.overhead += time.monotonic() - started
+
+    def path(self, name):
+        return os.path.join(self.folder, name)
+
+    def _fail(self, what, exc):
+        if not self.error:
+            self.error = '{} ({}): {}'.format(what, self.folder, _friendly_exception(exc))
+        self._lines, self._events = [], []
+
+    def line(self, text):
+        """One output line of the window, as it was shown."""
+        started = time.monotonic()
+        if not self.error:
+            self._lines.append(text)
+            self.lines += 1
+            self._maybe_flush(False)
+        self.overhead += time.monotonic() - started
+
+    def event(self, kind, severity, message, **fields):
+        """One event: where the run is (step, case, calculation), what happened and its facts; empty facts are left
+        out. Returns the event number."""
+        started = time.monotonic()
+        self.sequence += 1
+        self.severities[severity] = self.severities.get(severity, 0) + 1
+        try:
+            entry = {'schema': LOG_SCHEMA + '.event', 'schema_version': LOG_SCHEMA_VERSION, 'run_id': self.run_id,
+                     'event': self.sequence,
+                     'time': datetime.now().astimezone().isoformat(timespec='milliseconds'),
+                     'elapsed_s': round(RUN_STATS.run_time(), 3), 'wall_s': round(started - self.started, 3),
+                     'step': RUN_CONTEXT.get('step') or '', 'case': RUN_CONTEXT.get('case') or '',
+                     'calculation': RUN_CONTEXT.get('calculation') or '', 'severity': severity, 'kind': kind,
+                     'message': message}
+            entry.update((key, json_value(value)) for key, value in fields.items()
+                         if value is not None and value != '' and value != [] and value != {})
+            self.recent.append('#{} {} {} {}: {}'.format(self.sequence, entry['time'][11:19], severity, kind,
+                                                       clip_text(message, 160)))
+            del self.recent[:-JOURNAL_RECENT_EVENTS]
+            if not self.error:
+                self._events.append(json.dumps(entry, ensure_ascii=False, separators=(',', ':')))
+                self._maybe_flush(severity in ('WARNING', 'ERROR'))
+        except Exception as exc:
+            self._fail('an event could not be recorded', exc)
+        self.overhead += time.monotonic() - started
+        return self.sequence
+
+    def _maybe_flush(self, urgent):
+        if (urgent or self.finished or len(self._lines) + len(self._events) >= JOURNAL_FLUSH_ENTRIES
+                or time.monotonic() - self._flushed >= JOURNAL_FLUSH_SECONDS):
+            self.flush()
+
+    def flush(self):
+        """Append the waiting lines and events to run.log and events.jsonl; False when they could not be written."""
+        if self.error:
+            return False
+        try:
+            for name, waiting in (('run.log', self._lines), ('events.jsonl', self._events)):
+                if waiting:
+                    with open(self.path(name), 'a', encoding='utf-8', newline='\n') as handle:
+                        handle.write('\n'.join(waiting) + '\n')
+                    del waiting[:]
+                    if name not in self.written:
+                        self.written.append(name)
+        except Exception as exc:
+            self._fail('the run log could not be written', exc)
+            return False
+        finally:
+            self._flushed = time.monotonic()
+        return True
+
+    def write_json(self, name, data):
+        """`data` as the file `name` of the run (written whole, then put in place); False when it failed."""
+        started = time.monotonic()
+        done = False
+        if not self.error:
+            temporary = self.path(name + '.part')
+            try:
+                with open(temporary, 'w', encoding='utf-8', newline='\n') as handle:
+                    json.dump(json_value(data), handle, ensure_ascii=False, indent=1)
+                    handle.write('\n')
+                os.replace(temporary, self.path(name))
+                if name not in self.written:
+                    self.written.append(name)
+                done = True
+            except Exception as exc:
+                self._fail('{} could not be written'.format(name), exc)
+        self.overhead += time.monotonic() - started
+        return done
+
+    def where(self):
+        """'saved in <folder>' or 'NOT saved: <reason>' for the outcome of the run."""
+        return 'NOT saved: ' + self.error if self.error else 'saved in ' + self.folder
+
+
+# The journal of the running run; None before the first run and in a run that was not started by
+# execute_outage_assessment().
+RUN_JOURNAL = None
+
+
+def journal_event(kind, severity, message, **fields):
+    """One event in the journal of the running run; nothing without one."""
+    journal = RUN_JOURNAL
+    if journal is not None:
+        journal.event(kind, severity, message, **fields)
+
+
+def peak_memory():
+    """(bytes, what was measured) of the peak memory of this process; (None, why not) where it is not reliably
+    readable. PowerFactory runs the script in its own process, so the figure includes PowerFactory itself."""
+    try:
+        if os.name == 'nt':
+            import ctypes
+            from ctypes import wintypes
+
+            class Counters(ctypes.Structure):
+                _fields_ = [('cb', wintypes.DWORD), ('PageFaultCount', wintypes.DWORD),
+                            ('PeakWorkingSetSize', ctypes.c_size_t), ('WorkingSetSize', ctypes.c_size_t),
+                            ('QuotaPeakPagedPoolUsage', ctypes.c_size_t), ('QuotaPagedPoolUsage', ctypes.c_size_t),
+                            ('QuotaPeakNonPagedPoolUsage', ctypes.c_size_t),
+                            ('QuotaNonPagedPoolUsage', ctypes.c_size_t), ('PagefileUsage', ctypes.c_size_t),
+                            ('PeakPagefileUsage', ctypes.c_size_t)]
+            counters = Counters()
+            counters.cb = ctypes.sizeof(Counters)
+            kernel = ctypes.WinDLL('kernel32')
+            kernel.GetCurrentProcess.restype = wintypes.HANDLE
+            kernel.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+            kernel.K32GetProcessMemoryInfo.restype = wintypes.BOOL
+            if not kernel.K32GetProcessMemoryInfo(kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+                return None, 'GetProcessMemoryInfo refused'
+            return int(counters.PeakWorkingSetSize), 'peak working set of the process (includes PowerFactory)'
+        import resource
+        import sys
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        # ru_maxrss is in bytes on macOS and in kilobytes on Linux.
+        return int(peak if sys.platform == 'darwin' else peak * 1024), 'peak resident set of the process'
+    except Exception as exc:
+        return None, 'not readable: ' + _friendly_exception(exc)
+
+
+class RestoreProtocol:
+    """Every PowerFactory value Outage Assessment changes for a run, and how it was put back.
+
+    One entry per object and attribute: the value before the run (`original`, the first one seen), the last value
+    written for the run (`temporary`), the value the restore must leave (`expected`, the original), the value read
+    back after the last restore (`actual`) and the check (`status`). Objects created for the run and removed again
+    are entries too, and so is a binding left on purpose (an empty ComStatsim.results bound to a result object).
+    Kept result objects are no change of state; result_inventory.json lists them.
+    """
+
+    VERIFIED, FAILED, OPEN, LEFT = 'VERIFIED', 'FAILED', 'NOT CHECKED', 'LEFT ON PURPOSE'
+
+    def __init__(self):
+        self.entries = {}
+
+    def _entry(self, key, obj, attribute, label):
+        entry = self.entries.get(key)
+        if entry is None:
+            entry = self.entries[key] = {
+                'object': json_value(obj) if obj is not None else '-', 'attribute': attribute, 'label': label,
+                'original': None, 'temporary': None, 'expected': None, 'actual': None, 'status': self.OPEN,
+                'writes': 0, 'checks': 0, 'failed_checks': 0, 'note': ''}
+        return entry
+
+    @staticmethod
+    def _key(obj, attribute):
+        return (object_key(obj), class_name(obj), attribute)
+
+    def changed(self, obj, attribute, original, temporary, label, known=True):
+        """A value written for the run; the first original seen is the one the restore must give back."""
+        entry = self._entry(self._key(obj, attribute), obj, attribute, label)
+        if entry['expected'] is None:
+            entry['original'] = entry['expected'] = _format_setting_value(original) if known else 'unreadable'
+        entry['temporary'] = _format_setting_value(temporary)
+        entry['writes'] += 1
+        entry['status'] = self.OPEN
+
+    def checked(self, obj, attribute, expected, label, before=None):
+        """After a restore: read `attribute` back and compare it with `expected`; True when they agree.
+        `before` is the value found just before the restore (a value PowerFactory itself moved, e.g. the study time)."""
+        entry = self._entry(self._key(obj, attribute), obj, attribute, label)
+        if entry['expected'] is None:
+            entry['original'] = entry['expected'] = _format_setting_value(expected)
+        if before is not None and entry['temporary'] is None:
+            entry['temporary'] = _format_setting_value(before)
+        known, actual = _read_setting(obj, attribute)
+        agreed = known and _same_setting(actual, expected)
+        entry['actual'] = _format_setting_value(actual) if known else 'unreadable'
+        entry['checks'] += 1
+        entry['failed_checks'] += 0 if agreed else 1
+        entry['status'] = self.VERIFIED if agreed else self.FAILED
+        return agreed
+
+    def created(self, obj, label):
+        """An object created for the run that the restore removes again."""
+        entry = self._entry(('created', id(obj)), obj, '(object)', label)
+        entry.update(original='did not exist', temporary='created for the run', expected='removed', status=self.OPEN)
+        entry['writes'] += 1
+
+    def removed(self, obj, done):
+        entry = self._entry(('created', id(obj)), obj, '(object)', 'object created for the run')
+        entry['actual'] = 'removed' if done else 'still there'
+        entry['checks'] += 1
+        entry['failed_checks'] += 0 if done else 1
+        entry['status'] = self.VERIFIED if done else self.FAILED
+
+    def left(self, obj, attribute, before, now, note):
+        """A value changed for good on purpose, with the reason."""
+        entry = self._entry(self._key(obj, attribute), obj, attribute, note)
+        entry.update(original=_format_setting_value(before) if before is not None else 'empty',
+                     temporary=_format_setting_value(now), expected=_format_setting_value(now),
+                     actual=_format_setting_value(now), status=self.LEFT, note=note)
+
+    def problems(self):
+        """Entries whose restore failed or was never checked."""
+        return [entry for entry in self.entries.values() if entry['status'] in (self.FAILED, self.OPEN)]
+
+    def problem_texts(self):
+        return ['{} [{}] of {}: expected {}, read back {} ({})'.format(
+            entry['label'], entry['attribute'], entry['object'], entry['expected'],
+            entry['actual'] if entry['actual'] is not None else 'nothing (never checked)', entry['status'])
+            for entry in self.problems()]
+
+    def counts(self):
+        counted = {}
+        for entry in self.entries.values():
+            counted[entry['status']] = counted.get(entry['status'], 0) + 1
+        return counted
+
+    def rows(self):
+        return [(entry['label'], entry['original'], entry['temporary'], entry['actual'] or '-', entry['status'])
+                for entry in self.entries.values()]
+
+    def record(self):
+        return {'schema': LOG_SCHEMA + '.restore', 'schema_version': LOG_SCHEMA_VERSION,
+                'counts': self.counts(), 'entries': list(self.entries.values())}
+
+
+def restore_protocol():
+    """The restore protocol of the running run."""
+    protocol = RUN_CONTEXT.get('restore_protocol')
+    if protocol is None:
+        protocol = RUN_CONTEXT['restore_protocol'] = RestoreProtocol()
+    return protocol
+
+
+def tracked_set(obj, attribute, value, label):
+    """Write `value` for the run outside a StateGuard (it is restored elsewhere) and enter it in the restore
+    protocol; True when it was written and reads back."""
+    known, original = _read_setting(obj, attribute)
+    restore_protocol().changed(obj, attribute, original, value, label, known)
+    return _set_scalar_attribute(obj, attribute, value)
+
+
+def log_restore_protocol(logger):
+    """Step 5: what was changed for the run and how it reads back. A failed or missing check is an error at every
+    log level; the 'Ignored' flags of the planned outages (one per outage and run) are listed from the detailed level."""
+    protocol = restore_protocol()
+    entries = list(protocol.entries.values())
+    if not entries:
+        logger.write("RESTORE", "Restore protocol: Outage Assessment changed no PowerFactory value in this run.", 5,
+                     verbosity=LOG_DETAILED)
+        return
+    counted = protocol.counts()
+    flags = [entry for entry in entries if entry['attribute'] == 'outserv' and entry['status'] == protocol.VERIFIED]
+    logger.write("RESTORE", "Restore protocol: {} value(s) or object(s) changed for the run; {} restored and verified "
+                 "by reading back, {} left on purpose, {} not restored.".format(
+                     len(entries), counted.get(protocol.VERIFIED, 0), counted.get(protocol.LEFT, 0),
+                     counted.get(protocol.FAILED, 0) + counted.get(protocol.OPEN, 0)), 5)
+    shown = entries if logger.shows(LOG_DETAILED) else [entry for entry in entries if entry not in flags]
+    logger.table(("Changed for the run", "Before", "For the run", "Read back afterwards", "Check"),
+                 [(entry['label'], entry['original'], entry['temporary'], entry['actual'] or '-', entry['status'])
+                  for entry in shown])
+    if len(shown) < len(entries):
+        logger.detail("{} 'Ignored' flag(s) of planned outages were set for single runs and are restored and verified; "
+                      "the detailed log level lists them.".format(len(entries) - len(shown)))
+    for text in protocol.problem_texts():
+        logger.write("RESTORE", "Not restored: " + text, 5, "ERROR")
+
+
+# What the outcome of a run means; summary.json and the output window use these words.
+RUN_OUTCOMES = {
+    'SUCCESS': 'calculated, evaluated and the report tables published; PowerFactory state restored and verified',
+    'SUCCESS_STANDALONE': 'calculated and evaluated; the report tables were built and validated but not published '
+                          '(the script is not below an IntReport)',
+    'PARTIAL': 'the report tables were published, but not every planning case or n-1 calculation gave a usable '
+               'result; the report names them',
+    'CANCELLED': 'cancelled before the calculation; nothing was published',
+    'ABORTED': 'stopped by the engineer during the run; nothing was published',
+    'FAILED': 'stopped by an error; nothing was published',
+    'RESTORE_FAILED': 'PowerFactory state could not be fully restored; verify the study case before going on',
+}
+RUN_PHASES = ('calculation', 'evaluation', 'publication')
+PDF_RENDERING_TEXT = ('not part of this script: generate the PDF from the IntReport after a published run; its '
+                      'render time is not measured')
+
+
+def set_phase(phase, state=None):
+    """The phase the run is in (calculation, evaluation, publication) or, with `state`, how one ended."""
+    if state is None:
+        RUN_CONTEXT['phase'] = phase
+    else:
+        RUN_CONTEXT.setdefault('phases', {})[phase] = state
+
+
+def run_outcome(exc=None):
+    """The outcome of the run (a key of RUN_OUTCOMES)."""
+    protocol = restore_protocol()
+    if isinstance(exc, StateRestoreError) or protocol.problems() or str(RUN_CONTEXT.get('restore', '')).startswith('NOT'):
+        return 'RESTORE_FAILED'
+    if isinstance(exc, OutageAssessmentCancelled):
+        return 'CANCELLED'
+    if isinstance(exc, KeyboardInterrupt):
+        return 'ABORTED'
+    if exc is not None:
+        return 'FAILED'
+    if RUN_CONTEXT.get('incomplete'):
+        return 'PARTIAL'
+    if RUN_CONTEXT.get('phases', {}).get('publication', '').startswith('built'):
+        return 'SUCCESS_STANDALONE'
+    return 'SUCCESS'
+
+
+def failure_diagnosis(exc):
+    """The facts of a failure as a mapping: what failed, where, why, what PowerFactory holds now and what to do."""
+    chain = _cause_chain(exc)
+    frames, link = [], exc.__traceback__
+    while link is not None:
+        frames.append("{}() line {}".format(link.tb_frame.f_code.co_name, link.tb_lineno))
+        link = link.tb_next
+    step, case = RUN_CONTEXT.get('failed_at') or (RUN_CONTEXT.get('step'), RUN_CONTEXT.get('case'))
+    journal = RUN_JOURNAL
+    return {
+        'error': "{}: {}".format(type(exc).__name__, str(exc).strip() or "(no message)"),
+        'type': type(exc).__name__,
+        'version': VERSION_TEXT,
+        'run': "{} · log files {}".format(journal.run_id, journal.where()) if journal is not None else '',
+        'step': step or '', 'case': case or '',
+        'phase': RUN_CONTEXT.get('phase') or '',
+        'calculation': RUN_CONTEXT.get('failed_calculation') or RUN_CONTEXT.get('calculation') or '',
+        'caused_by': ["{}: {}".format(type(cause).__name__, str(cause).strip()) for cause in chain[1:]],
+        'details': [line for cause in chain for line in getattr(cause, 'details', None) or ()],
+        'code_location': frames[-6:],
+        'powerfactory_state': RUN_CONTEXT.get('restore') or '',
+        'restore_problems': restore_protocol().problem_texts(),
+        'kept': RUN_CONTEXT.get('kept') or [],
+        'warnings': (RUN_CONTEXT.get('warnings') or [])[-6:],
+        'last_events': list(journal.recent[-8:]) if journal is not None else [],
+        'what_to_do': next((cause.hint for cause in chain if getattr(cause, 'hint', '')),
+                           "Correct the reported condition, verify the active study case, and run Outage Assessment "
+                           "again."),
+    }
+
+
+def performance_record(stats=None, journal=None):
+    """The time measurement of the run for performance.json: steps, cases, pieces of work with their parts, the
+    time split between the case manager, PowerFactory, Outage Assessment and the publication, counts, the time the
+    logging took and the peak memory."""
+    stats = stats or RUN_STATS
+    journal = journal if journal is not None else RUN_JOURNAL
+    seconds_of = {service: seconds for service, (_calls, seconds) in stats.services.items()}
+
+    def total(*services):
+        return round(sum(seconds_of.get(service, 0.0) for service in services), 3)
+
+    groups = {}
+    for service, seconds in seconds_of.items():
+        group = stats.work(service)[0]
+        groups[group] = groups.get(group, 0.0) + seconds - stats.nested.get(service, 0.0)
+    peak, measured = peak_memory()
+    return {
+        'schema': LOG_SCHEMA + '.performance', 'schema_version': LOG_SCHEMA_VERSION,
+        'run_id': journal.run_id if journal is not None else '',
+        'run_time_s': round(stats.run_time(), 3),
+        'case_manager_wait_s': round(stats.waited, 3),
+        'split_s': {
+            'powerfactory_calculation': total('QDS calculation (PowerFactory)', 'n-1 contingency analysis (PowerFactory)'),
+            'reading_results': round(groups.get('Reading the results', 0.0), 3),
+            'python_assessment': round(groups.get('Assessment', 0.0), 3),
+            'report_tables_built': total('build report tables'),
+            'report_publication': total('publish report tables'),
+            'restore': total(RESTORE_SERVICE, 'put the study time back after a run'),
+            'logging_files': round(journal.overhead, 3) if journal is not None else None,
+            'pdf_rendering': None,
+        },
+        'pdf_rendering': PDF_RENDERING_TEXT,
+        'groups_s': {group: round(seconds, 3) for group, seconds in groups.items()},
+        'steps': [{'step': number, 'title': title, 'seconds': round(seconds, 3)} for number, title, seconds in stats.steps],
+        'cases': {case: {phase: round(seconds, 3) for phase, seconds in phases.items()}
+                  for case, phases in stats.cases.items()},
+        'work': [{'work': service, 'group': stats.work(service)[0], 'label': stats.work(service)[1], 'calls': calls,
+                  'seconds': round(seconds, 3), 'inside_other_work_s': round(stats.nested.get(service, 0.0), 3),
+                  'parts': [{'part': name, 'calls': part_calls, 'seconds': round(part_seconds, 3)}
+                            for name, (part_calls, part_seconds) in stats.parts.get(service, {}).items()]}
+                 for service, (calls, seconds) in stats.services.items()],
+        'while_case_manager_open': [{'work': service, 'calls': calls, 'seconds': round(seconds, 3)}
+                                    for service, (calls, seconds) in stats.wait_services.items()],
+        'counts': dict(stats.counts),
+        'peak_memory_bytes': peak, 'peak_memory_measured': measured,
+        'log': {'lines': journal.lines, 'events': journal.sequence} if journal is not None else {},
+    }
+
+
+def log_run_outcome(logger, outcome):
+    """The outcome block at the end of every run: what was reached, the state of PowerFactory and where the log is."""
+    phases = RUN_CONTEXT.get('phases', {})
+    journal = RUN_JOURNAL
+    logger.fields("Run outcome", [
+        ("Run ID", journal.run_id if journal is not None else "-"),
+        ("Outcome", "{}: {}".format(outcome, RUN_OUTCOMES[outcome])),
+        ("Calculation", phases.get('calculation', 'not reached')),
+        ("Evaluation", phases.get('evaluation', 'not reached')),
+        ("Report tables", phases.get('publication', 'not reached')),
+        ("PDF report", PDF_RENDERING_TEXT),
+        ("PowerFactory state", RUN_CONTEXT.get('restore') or '-'),
+        ("Run log", journal.where() if journal is not None else "not started")], verbosity=LOG_COMPACT)
+    if outcome == 'RESTORE_FAILED':
+        logger.write("RESTORE", "The run is NOT a success: PowerFactory state could not be fully restored. "
+                     "Verify the study case before the next run (restore protocol above).", 7, "ERROR")
+
+
+def finish_run(logger, exc=None):
+    """End of every run (also a failed or cancelled one): the outcome in the window, then the files of the run.
+    Never raises: a failure here is shown as a warning and leaves the result of the run as it is."""
+    journal = RUN_JOURNAL
+    if journal is not None and journal.finished:
+        return RUN_CONTEXT.get('outcome')
+    try:
+        phase = RUN_CONTEXT.get('phase')
+        if exc is not None and phase in RUN_PHASES and RUN_CONTEXT.get('phases', {}).get(phase) == 'not reached':
+            set_phase(phase, 'failed: ' + _friendly_exception(exc))
+        outcome = RUN_CONTEXT['outcome'] = run_outcome(exc)
+        log_run_outcome(logger, outcome)
+        if journal is None:
+            return outcome
+        journal.event('OUTCOME', 'ERROR' if outcome in ('FAILED', 'RESTORE_FAILED', 'ABORTED') else 'INFO',
+                      RUN_OUTCOMES[outcome], outcome=outcome, phases=RUN_CONTEXT.get('phases'))
+        journal.finished = True
+        journal.flush()
+        protocol = restore_protocol()
+        journal.write_json('performance.json', performance_record(journal=journal))
+        journal.write_json('restore_protocol.json', protocol.record())
+        journal.write_json('result_inventory.json', {
+            'schema': LOG_SCHEMA + '.results', 'schema_version': LOG_SCHEMA_VERSION, 'run_id': journal.run_id,
+            'result_stamp': RUN_CONTEXT.get('result_stamp') or '',
+            're_evaluated_stamp': RUN_CONTEXT.get('evaluate_stamp') or '',
+            'kept': RUN_CONTEXT.get('kept_objects') or [],
+            'reused': RUN_CONTEXT.get('reused') or [],
+            'note': 'Kept result objects stay in the study case on purpose; they are no change of state to restore.'})
+        if RUN_CONTEXT.get('report_manifest'):
+            journal.write_json('report_manifest.json', RUN_CONTEXT['report_manifest'])
+        journal.write_json('summary.json', {
+            'schema': LOG_SCHEMA + '.summary', 'schema_version': LOG_SCHEMA_VERSION, 'run_id': journal.run_id,
+            'started': journal.started_at.isoformat(timespec='seconds'),
+            'finished': datetime.now().astimezone().isoformat(timespec='seconds'),
+            'versions': run_versions(),
+            'outcome': outcome, 'outcome_text': RUN_OUTCOMES[outcome],
+            'phases': RUN_CONTEXT.get('phases'), 'pdf_rendering': PDF_RENDERING_TEXT,
+            'powerfactory_state': RUN_CONTEXT.get('restore') or '',
+            'restore_counts': protocol.counts(), 'restore_problems': protocol.problem_texts(),
+            'incomplete': RUN_CONTEXT.get('incomplete') or [],
+            'events': journal.sequence, 'severities': dict(journal.severities),
+            'warnings': RUN_CONTEXT.get('warnings') or [],
+            'diagnosis': failure_diagnosis(exc) if exc is not None and outcome != 'CANCELLED' else None,
+            'files': list(journal.written) + ['summary.json']})
+        if journal.error:
+            logger.write("SUMMARY", "The run log files could not be written completely: {}. This window is the only "
+                         "complete log of the run.".format(journal.error), level="WARNING")
+        return outcome
+    except Exception as failure:
+        logger.write("SUMMARY", "The outcome of the run could not be recorded completely: {}.".format(
+            _friendly_exception(failure)), level="WARNING")
+        return RUN_CONTEXT.get('outcome')
+
+
+def run_versions():
+    """Every version a log, a report or a release names."""
+    return {'publisher': PUBLISHER_VERSION, 'script': SCRIPT_IDENTITY, 'template': TEMPLATE_NAME,
+            'template_version': TEMPLATE_VERSION, 'data_contract': DATA_CONTRACT_VERSION,
+            'classification': CLASSIFICATION_VERSION, 'settings': SETTINGS_VERSION,
+            'log_schema': LOG_SCHEMA_VERSION, 'case_config_schema': CASE_CONFIG_SCHEMA_VERSION}
+
+
+def run_configuration(app, study_case, qds, request, study_time_state, report):
+    """configuration.json: what the run works on and with which settings, once the case manager has closed."""
+    try:
+        project = object_name(app.GetActiveProject())
+    except Exception:
+        project = 'unknown'
+    qds_settings = {}
+    if qds is not None:
+        for attribute in ('calcPeriod', 'startTime', 'endTime', 'stepSize', 'stepUnit', 'stepNumber',
+                          PLANNED_OUTAGE_OPTION, PARALLEL_OPTION):
+            found, value = _read_setting(qds, attribute)
+            if found:
+                qds_settings[attribute] = _format_setting_value(value)
+        qds_settings['period'] = qds_period_text(qds_period(qds))
+        qds_settings['period_source'] = qds_period_source(qds)
+    return {
+        'schema': LOG_SCHEMA + '.configuration', 'schema_version': LOG_SCHEMA_VERSION,
+        'run_id': RUN_JOURNAL.run_id if RUN_JOURNAL is not None else '',
+        'versions': run_versions(),
+        'project': project, 'study_case': object_name(study_case),
+        'report': object_name(report) if report is not None else 'none (standalone run)',
+        'quasi_dynamic_simulation': object_name(qds) if qds is not None else 'none',
+        'qds_settings': qds_settings,
+        'initial_study_time': _format_study_time(study_time_state['date'], study_time_state['time']),
+        'assessments': request.get('assessments'),
+        'reference': _reference_text(request),
+        'case_source': request.get('source_text'), 'case_config_revision': request.get('revision'),
+        'log_level': request.get('log_level'),
+        'settings': request.get('settings_snapshot'),
+        'assessed_equipment': grid_scope_text(),
+        'contingency_scope': request.get('contingency_scope'),
+        're_evaluated_stamp': request.get('evaluate_stamp') or '',
+        'background_outages': [{'name': record['name'], 'window': [_format_pf_time(moment) for moment in record['window']]}
+                               for record in request.get('background') or ()],
+        'cases': [{'id': plan['id'], 'name': plan['name'], 'status': plan['status'], 'reason': plan.get('reason') or '',
+                   'warnings': plan.get('warnings') or [], 'fingerprint': plan.get('fingerprint') or '',
+                   'outages': [{'name': record['name'],
+                                'window': [_format_pf_time(moment) for moment in plan['windows'].get(record['key'], ())]}
+                               for record in plan.get('members') or ()]}
+                  for plan in request.get('cases') or ()],
+        'disabled': request.get('disabled') or [],
+        'warnings': request.get('warnings') or [],
+    }
+
+
+def report_manifest(payload, report, published):
+    """report_manifest.json: the tables of the run with their rows, fields and cells and the contract versions."""
+    tables = [{'table': name, 'rows': len(payload.get(name) or []), 'fields': len(fields),
+               'cells': len(payload.get(name) or []) * len(fields)} for name, fields in TABLES]
+    return {'schema': LOG_SCHEMA + '.report', 'schema_version': LOG_SCHEMA_VERSION,
+            'run_id': RUN_JOURNAL.run_id if RUN_JOURNAL is not None else '',
+            'versions': run_versions(), 'report': object_name(report) if report is not None else '',
+            'published': bool(published), 'validated': True,
+            'rows': sum(table['rows'] for table in tables), 'cells': sum(table['cells'] for table in tables),
+            'tables': tables, 'pdf_rendering': PDF_RENDERING_TEXT}
 
 
 def _call_without_or_with_zero(method):
@@ -10674,8 +11349,12 @@ def _restore_qds_span(guard, qds, span, logger):
     return errors
 
 
+PLANNED_OUTAGE_LABEL = "'Planned Outages' option of the ComStatsim"
+
+
 def _restore_planned_outage_option(qds, original, logger):
-    if not _set_scalar_attribute(qds, PLANNED_OUTAGE_OPTION, original):
+    written = _set_scalar_attribute(qds, PLANNED_OUTAGE_OPTION, original)
+    if not restore_protocol().checked(qds, PLANNED_OUTAGE_OPTION, original, PLANNED_OUTAGE_LABEL) or not written:
         return ["the 'Planned Outages' option ({}) could not be restored to {}"
                 .format(PLANNED_OUTAGE_OPTION, _format_setting_value(original))]
     logger.write(
@@ -10710,6 +11389,8 @@ class ResultStore:
         self.objects.append(obj)
         if case_id is not None:
             self.by_case[case_id] = object_name(obj)
+        RUN_CONTEXT.setdefault('kept_objects', []).append(
+            {'case': case_id or '', 'name': object_name(obj), 'class': class_name(obj) or 'ElmRes', 'calculation': 'n-0 QDS'})
 
     def __bool__(self):
         return bool(self.objects)
@@ -10922,6 +11603,8 @@ def ensure_default_variables(result, logger):
         if monitor is None:
             break
         added.append(monitor)
+        restore_protocol().created(monitor, "Default variables {} {} added to the QDS result object".format(
+            kind, variable))
     now = class_wide_selection(result) or set()
     if len(added) == len(missing) and all(pair in now for pair in DEFAULT_VARIABLES):
         logger.write("CALCULATION", "Added the default variables the result object '{}' did not select yet, for this "
@@ -10937,6 +11620,8 @@ def ensure_default_variables(result, logger):
                          monitor_text(result)), 4, "WARNING")
         return added
     left = _delete_monitors(added)
+    for monitor in added:
+        restore_protocol().removed(monitor, object_name(monitor) not in left)
     raise RecordingError(
         "The result object '{}' of the quasi-dynamic simulation selects none of the variables Outage Assessment "
         "assesses ({}), and Outage Assessment could not add the default variables to it. No calculation was "
@@ -10956,7 +11641,10 @@ def restore_default_variables(monitors, logger):
     """Remove the default variables ensure_default_variables added; [problem] when one stays."""
     if not monitors:
         return []
+    names = [object_name(monitor) for monitor in monitors]
     left = _delete_monitors(monitors)
+    for monitor, name in zip(monitors, names):
+        restore_protocol().removed(monitor, name not in left)
     if left:
         return ["the default variables added for the run could not be removed from the result object ({})".format(
             ", ".join(left))]
@@ -11042,6 +11730,7 @@ def _calculate_qds(app, study_case, qds, case_id, name, original_result, logger,
     """
     if announce:
         logger.case("Case {} \u00b7 {}".format(case_id, name))
+    RUN_CONTEXT['calculation'] = 'n-0 quasi-dynamic simulation (QDS) of {}'.format(case_id)
     logger.write(
         "CALCULATION",
         "Starting {} with the active ComStatsim settings; only the "
@@ -11127,6 +11816,8 @@ def _bind_empty_result(study_case, qds, case_id, logger):
         raise OutageAssessmentError("{} was calculated, but ComStatsim.results stays empty and no result object could be "
                             "created and bound in the study case.".format(case_id),
                             hint="Bind a result object to the quasi-dynamic simulation once, then run again.")
+    restore_protocol().left(qds, 'results', None, created, "ComStatsim.results was empty: the created result object "
+                            "stays bound, as one bound by hand would")
     logger.write("CALCULATION", "PowerFactory bound no result object, so Outage Assessment created the empty result object "
                  "'{}' in the study case and bound it to ComStatsim.results (it stays bound). {} is calculated "
                  "once more into it.".format(object_name(created), case_id), 4, "WARNING")
@@ -11307,6 +11998,8 @@ def _log_results_binding(qds, original_result, logger):
         logger.write("RESTORE", "ComStatsim.results was empty and is now bound to '{}'; left so for the next "
                      "runs.".format(object_name(now)), 5)
     elif not _same_object(now, original_result):
+        restore_protocol().left(qds, 'results', original_result, now, "PowerFactory bound its own result object to "
+                                "ComStatsim.results during the QDS, as a run by hand does")
         logger.write("RESTORE", "PowerFactory bound its own result object '{}' to ComStatsim.results during the QDS "
                      "(before: '{}'), as a run by hand does; left as it is.".format(
                          object_name(now), object_name(original_result)), 5)
@@ -11330,7 +12023,10 @@ def _format_setting_value(value):
         return "true" if value else "false"
     numeric = finite_number(value)
     if numeric is not None:
-        return "{:g}".format(numeric)
+        # Exact for whole numbers (a date 20140501, an epoch time): a restore check must show the value itself.
+        if numeric.is_integer() and abs(numeric) < 1e15:
+            return str(int(numeric))
+        return "{:.12g}".format(numeric)
     if class_name(value):
         return "'{}' ({})".format(object_name(value), class_name(value))
     if isinstance(value, (list, tuple)):
@@ -11409,10 +12105,17 @@ def _restore_study_time_after_run(state, logger):
 def _restore_study_time(state, logger, stage="RESTORE", step=5):
     errors = []
     study_time = state["object"]
+    protocol = restore_protocol()
+    # PowerFactory leaves the study time on the last step of a QDS; the protocol keeps the value found before.
+    moved = {attribute: _read_setting(study_time, attribute) for attribute in ("cDate", "cTime")}
     if not _set_scalar_attribute(study_time, "cDate", state["date"]):
         errors.append("SetTime.cDate could not be restored and verified.")
     if not _set_scalar_attribute(study_time, "cTime", state["time"]):
         errors.append("SetTime.cTime could not be restored and verified.")
+    for attribute, key in (("cDate", "date"), ("cTime", "time")):
+        found, before = moved[attribute]
+        protocol.checked(study_time, attribute, state[key], "Study Case time [SetTime.{}]".format(attribute),
+                         before if found else None)
     if not errors:
         logger.write(
             stage,
@@ -11525,19 +12228,23 @@ class StateGuard:
         if not known:
             return False
         self._changes.append((obj, attribute, original, label))
+        restore_protocol().changed(obj, attribute, original, value, label)
         return _set_scalar_attribute(obj, attribute, value)
 
     def restore(self):
         errors = []
+        protocol = restore_protocol()
         for obj, attribute, original, label in reversed(self._changes):
             known, current = _read_setting(obj, attribute)
             if known and _same_setting(current, original):
+                protocol.checked(obj, attribute, original, label)
                 continue
             if not _set_scalar_attribute(obj, attribute, original):
                 known, current = _read_setting(obj, attribute)
                 errors.append("{}: expected {}, read back {}".format(
                     label, _format_setting_value(original),
                     _format_setting_value(current) if known else "unreadable"))
+            protocol.checked(obj, attribute, original, label)
         self._changes = []
         return errors
 
@@ -11591,7 +12298,7 @@ def _calculate_reference(app, study_case, qds, request, records, original_result
     background = request["background"]
     name = REFERENCE_NAME if not background else "Reference (fixed outages)"
     if not background:
-        if not _set_scalar_attribute(qds, PLANNED_OUTAGE_OPTION, 0):
+        if not tracked_set(qds, PLANNED_OUTAGE_OPTION, 0, PLANNED_OUTAGE_LABEL):
             raise OutageAssessmentError(
                 "The 'Planned Outages' option [{}] could not be switched off, so a reference free of planned "
                 "outages could not be guaranteed. No calculation was started.".format(PLANNED_OUTAGE_OPTION))
@@ -11599,7 +12306,7 @@ def _calculate_reference(app, study_case, qds, request, records, original_result
                                 reference_fingerprint(request))
         result.update(description="Network state without planned outages.", run_note="iopt_maint=0: no planned outage applied")
     else:
-        if not _set_scalar_attribute(qds, PLANNED_OUTAGE_OPTION, 1):
+        if not tracked_set(qds, PLANNED_OUTAGE_OPTION, 1, PLANNED_OUTAGE_LABEL):
             raise OutageAssessmentError("The 'Planned Outages' option [{}] could not be switched on for the reference with "
                                 "fixed outages. No calculation was started.".format(PLANNED_OUTAGE_OPTION))
         logger.case("Case {} · {}".format(REFERENCE_CASE_ID, name))
@@ -12079,6 +12786,9 @@ def keep_copy(study_case, obj, name, mark):
         copy.desc = [mark]
     except Exception:
         pass
+    RUN_CONTEXT.setdefault('kept_objects', []).append(
+        {'case': RUN_CONTEXT.get('case') or '', 'name': name, 'class': class_name(copy), 'calculation': 'n-1',
+         'mark': mark})
     return copy
 
 
@@ -12185,6 +12895,7 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
     text) keeps every result as a copy named <prefix>_N1 and <prefix>_N1P.
     """
     label = label or 'case ' + plan['id']
+    RUN_CONTEXT['calculation'] = "{} contingency analysis of {}".format(N1_PRIME if prime else N1_REFERENCE, label)
     times = n1_study_times([plan['windows'][record['key']] for record in plan['members']], grid)
     if not times:
         return {'status': 'NOT EVALUATED', 'reason': 'no {} lies inside the outage windows'.format(
@@ -12983,14 +13694,19 @@ def execute_outage_assessment(app):
     Return table row counts; a standalone run returns the built counts without
     publication. Cancellation and runtime failures propagate to the entry point.
     """
-    global RUN_STATS
+    global RUN_STATS, RUN_JOURNAL
     RUN_STATS = RunStats()
     reset_run_context()
+    # The run log files of this run (a folder of its own); a folder that cannot be written is shown as a warning.
+    RUN_JOURNAL = RunJournal()
     set_log_level(saved_log_level(app))
     logger = RunLogger(app)
     logger.step(1, "Startup and context")
     logger.write(
-        "STARTUP", "Outage Assessment publisher {} started.".format(VERSION_TEXT), 1, verbosity=LOG_COMPACT)
+        "STARTUP", "Outage Assessment publisher {} started, run {}.".format(VERSION_TEXT, RUN_JOURNAL.run_id), 1,
+        verbosity=LOG_COMPACT)
+    if not RUN_JOURNAL.error:
+        logger.write("STARTUP", "Run log files: {}".format(RUN_JOURNAL.folder), 1)
     script = app.GetCurrentScript()
     study_case = app.GetActiveStudyCase()
     if script is None:
@@ -13072,6 +13788,8 @@ def execute_outage_assessment(app):
     request["settings_snapshot"] = activate_settings(request.get("settings"))
     request["contingency_scope"] = contingency_scope_text(contingencies, current_setting("contingency_grids"),
                                                           current_setting("monitoring_grids"))
+    RUN_JOURNAL.write_json('configuration.json', run_configuration(app, study_case, qds, request, study_time_state,
+                                                                   report))
     logger.fields("Settings of this run", [
         ("Assessments", ", ".join("n-0 quasi-dynamic simulation" if item == "n-0" else item
                                   for item in request.get("assessments") or ["n-0"])),
@@ -13094,8 +13812,11 @@ def execute_outage_assessment(app):
     runs = []
     n1_runs = {}
     evaluate_stamp = request.get("evaluate_stamp")
-    # The run ID of both reports: the stamp of the result objects the run keeps (or re-evaluates).
+    # The run ID of both reports: the stamp of the result objects the run keeps (or re-evaluates). The run log has
+    # its own run ID (every execution is a run of its own, also a re-evaluation); both are in summary.json.
     request["run_id"] = evaluate_stamp or result_objects.stamp
+    RUN_CONTEXT['result_stamp'], RUN_CONTEXT['evaluate_stamp'] = result_objects.stamp, evaluate_stamp or ''
+    set_phase('calculation')
     n1_grid = None if n0 else n1_only_grid(ready)
     try:
         if evaluate_stamp:
@@ -13131,7 +13852,7 @@ def execute_outage_assessment(app):
                 runs.append(_calculate_reference(app, study_case, qds, request, records, original_result, logger,
                                                  result_objects, study_time_state))
             if ready:
-                if not _set_scalar_attribute(qds, PLANNED_OUTAGE_OPTION, 1):
+                if not tracked_set(qds, PLANNED_OUTAGE_OPTION, 1, PLANNED_OUTAGE_LABEL):
                     raise OutageAssessmentError(
                         "The 'Planned Outages' option [{}] could not be switched "
                         "on, so no case run was started.".format(
@@ -13148,6 +13869,8 @@ def execute_outage_assessment(app):
                         logger.case("Case {} · {}".format(plan["id"], plan["name"]))
                         logger.detail("Same outages and windows as {}; its result is reused, no QDS run.".format(source["id"]))
                         runs.append({"id": plan["id"], "plan": plan, "reuse_of": source["id"]})
+                        RUN_CONTEXT['reused'].append({'case': plan["id"], 'reuses': source["id"],
+                                                      'fingerprint': plan["fingerprint"], 'calculation': 'n-0 QDS'})
                         RUN_STATS.count("reused_cases")
                         continue
                     run = _calculate_case(app, study_case, qds, plan, request, records, original_result, logger,
@@ -13169,6 +13892,7 @@ def execute_outage_assessment(app):
     except BaseException:
         # The restore step follows; the failure report names where the run was when it failed.
         RUN_CONTEXT['failed_at'] = (RUN_CONTEXT.get('step'), RUN_CONTEXT.get('case'))
+        RUN_CONTEXT['failed_calculation'] = RUN_CONTEXT.get('calculation') or ''
         raise
     finally:
         logger.step(5, "Restore and clean-up")
@@ -13185,6 +13909,10 @@ def execute_outage_assessment(app):
             state_errors.extend(_restore_part(RESTORE_PERIOD, lambda: _restore_qds_span(qds_guard, qds, span, logger)))
             _log_results_binding(qds, original_result, logger)
         _log_kept_results(result_objects, logger)
+        log_restore_protocol(logger)
+        if not state_errors:
+            # A value that reads back otherwise than before the run, or that no restore checked, is a failed restore too.
+            state_errors.extend(restore_protocol().problem_texts())
         RUN_CONTEXT['restore'] = ("NOT fully restored: " + "; ".join(state_errors)) if state_errors else (
             "restored and verified (Study Case time, 'Planned Outages' option, QDS period, every value Outage Assessment wrote)")
         RUN_STATS.add(RESTORE_SERVICE, time.monotonic() - restoring)
@@ -13194,6 +13922,11 @@ def execute_outage_assessment(app):
             "verify the study case manually before continuing.".format(
                 "; ".join(state_errors)))
     logger.write("RESTORE", "Original PowerFactory state restored and verified.", 5, verbosity=LOG_COMPACT)
+    set_phase('calculation', "done: {} QDS run(s), {} contingency analysis run(s), {} case(s) reuse another "
+                             "case's result".format(RUN_STATS.counts.get('qds_runs', 0),
+                                                    RUN_STATS.counts.get('n1_sweeps', 0),
+                                                    RUN_STATS.counts.get('reused_cases', 0)))
+    set_phase('evaluation')
     logger.step(6, "Evaluation (phase 2): reading and comparing the kept result objects")
     if open_column_buffer(app) is None:
         logger.write("EXTRACTION", "No IntVec could be created in the study case or in this ComPython, so results are "
@@ -13212,6 +13945,15 @@ def execute_outage_assessment(app):
     with RUN_STATS.measure("judge the cases"):
         apply_reference(results)
         judge_cases(results)
+    # A case without a usable result, or an n-1 that was requested and not evaluated, makes the run partial.
+    RUN_CONTEXT['incomplete'] = (
+        ["case {}: {}".format(result.get('id'), result.get('message') or 'failed') for result in results
+         if result.get('status') == CASE_FAILED]
+        + ["n-1 of case {}: {}".format(case.get('id'), entry.get('reason') or entry.get('status'))
+           for _order, case, entry in _n1_failed(results)])
+    set_phase('evaluation', "done: {} result(s) evaluated{}".format(
+        len(results), "; incomplete: " + "; ".join(RUN_CONTEXT['incomplete']) if RUN_CONTEXT['incomplete'] else ""))
+    set_phase('publication')
     logger.step(7, "Results and report publication")
     with RUN_STATS.measure("log the results"):
         _log_results(logger, results, request)
@@ -13248,7 +13990,11 @@ def execute_outage_assessment(app):
             "Standalone run finished: {} report table(s) built, none published; {} planning case(s), {} calculated "
             "case(s).".format(len(counts), len(request["cases"]), len(results)), 7, verbosity=LOG_COMPACT)
         logger.table(("Table", "Rows (built, not published)"), [(name, count) for name, count in counts.items() if count], verbosity=LOG_DETAILED)
+        RUN_CONTEXT['report_manifest'] = report_manifest(payload, None, False)
+        set_phase('publication', "built and validated, not published (standalone run): {} table(s), {} row(s)".format(
+            len(counts), sum(counts.values())))
         log_run_summary(logger)
+        finish_run(logger)
         return counts
     logger.write(
         "REPORT", "Preparing publication of {} report tables.".format(len(TABLES)), 7, verbosity=LOG_DETAILED)
@@ -13264,7 +14010,11 @@ def execute_outage_assessment(app):
     logger.table(
         ("Table", "Rows"),
         [(name, count) for name, count in counts.items() if count], verbosity=LOG_DETAILED)
+    RUN_CONTEXT['report_manifest'] = report_manifest(payload, report, True)
+    set_phase('publication', "done: {} table(s), {} row(s) published to '{}'".format(
+        len(counts), sum(counts.values()), object_name(report)))
     log_run_summary(logger)
+    finish_run(logger)
     return counts
 
 
@@ -13296,19 +14046,25 @@ def main():
             "{} ERROR [STARTUP] PowerFactory did not return an application object.".format(RunLogger.PREFIX),
             flush=True)
         return False
+    global RUN_JOURNAL
+    # A journal of an earlier run in the same interpreter is finished; this run opens its own.
+    RUN_JOURNAL = None
     logger = RunLogger(app)
     try:
         execute_outage_assessment(app)
         return True
     except OutageAssessmentCancelled as exc:
         logger.write("CANCELLED", "{} Report generation cancelled.".format(exc), level="INFO", verbosity=LOG_COMPACT)
+        finish_run(logger, exc)
         return False
-    except KeyboardInterrupt:
+    except KeyboardInterrupt as exc:
         logger.write(
             "ABORTED",
             "The run was cancelled. Outage Assessment attempted to restore all state; "
             "review the RESTORE messages above before continuing.",
             level="ERROR")
+        log_run_summary(logger)
+        finish_run(logger, exc)
     except BaseException as exc:
         logger.write(
             "FAILED",
@@ -13317,6 +14073,7 @@ def main():
                 _friendly_exception(exc), NO_REPORT_DATA.format(NO_REPORT_EXIT_CODE)), level="ERROR")
         log_failure(logger, exc)
         log_run_summary(logger)
+        finish_run(logger, exc)
     finally:
         # The interpreter can outlive the run; the next run starts from the defaults.
         reset_settings()

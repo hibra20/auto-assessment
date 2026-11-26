@@ -46,7 +46,7 @@ H, D = 3600.0, 86400.0
 
 
 # >>> copy of outage-assessment/main.py, written by ui/sync_case_manager_copy.py - do not edit >>>
-# Outage Assessment 8.3.1: 187 definitions.
+# Outage Assessment 8.4.0: 189 definitions.
 import hashlib
 import math
 import re
@@ -87,7 +87,7 @@ MAX_N1_TIMES = 2000
 N1_STEP_MINUTES = 60
 
 
-PUBLISHER_VERSION = '8.3.1'
+PUBLISHER_VERSION = '8.4.0'
 
 
 RUN_REFERENCE_CASE = True
@@ -729,6 +729,20 @@ class RunLogger:
         return level not in ("WARNING", "ERROR") and not self.shows(verbosity)
 
     def _emit(self, line):
+        journal = RUN_JOURNAL
+        if journal is not None:
+            journal.line(line)
+        self._print(line)
+        if journal is not None and journal.error and not journal.error_shown:
+            # Once per run, at every log level: the window is then the only log of the run.
+            journal.error_shown = True
+            warning = "The run log files cannot be written: {}. The run goes on; this window is its only log.".format(
+                journal.error)
+            _remember_warning(warning)
+            self._print("{} {}WARNING  {}".format(self.PREFIX, datetime.now().strftime("%H:%M:%S ").ljust(self.CLOCK + 1),
+                                                  warning))
+
+    def _print(self, line):
         printer = getattr(self.app, "PrintPlain", None)
         if callable(printer):
             try:
@@ -739,6 +753,9 @@ class RunLogger:
         print(line, flush=True)
 
     def write(self, stage, message, step=None, level="INFO", verbosity=LOG_STANDARD):
+        # Every message is an event of the run log, also one the chosen log level does not show.
+        journal_event(stage, level, message, verbosity=normalized_log_level(verbosity),
+                      shown=not self._hidden(level, verbosity))
         if self._hidden(level, verbosity):
             return
         # `stage` and `step` are kept by the callers for the meaning of a line; the section heading shows the step.
@@ -771,11 +788,15 @@ class RunLogger:
     def step(self, number, title):
         RUN_CONTEXT['step'] = "STEP {}/{} \u00b7 {}".format(number, TOTAL_STEPS, title)
         RUN_CONTEXT['case'] = ''
+        RUN_CONTEXT['calculation'] = ''
         RUN_STATS.start_step(number, title)
+        journal_event('STEP', 'INFO', RUN_CONTEXT['step'])
         self.section(RUN_CONTEXT['step'])
 
     def case(self, title):
         RUN_CONTEXT['case'] = title
+        RUN_CONTEXT['calculation'] = ''
+        journal_event('CASE', 'INFO', title)
         head = "-- " + title + " "
         self._emit("")
         self._plain(head + "-" * max(3, self.WIDTH - len(head)))
@@ -785,6 +806,8 @@ class RunLogger:
             return
         if level == "WARNING":
             _remember_warning(message)
+        if level in ("WARNING", "ERROR"):
+            journal_event('DETAIL', level, message.strip())
         text = message if level == "INFO" else level + ": " + message
         if not text.strip():
             self._emit("")
@@ -920,6 +943,10 @@ class RunStats:
         # Parts of a service ({service: {part: [calls, seconds]}}), shown indented below it; they are inside its
         # time and do not count twice.
         self.parts = {}
+        # Measured blocks open now, and the seconds of a service measured inside another measured block: they are in
+        # the time of both, so the total of the measured work leaves them out once.
+        self._open = 0
+        self.nested = {}
 
     def run_time(self):
         """Seconds since the start without the time the case manager window stood open."""
@@ -980,11 +1007,17 @@ class RunStats:
 
         class _Block:
             def __enter__(self):
+                self.inside = stats._open > 0
+                stats._open += 1
                 self.started = time.monotonic()
                 return self
 
             def __exit__(self, *_unused):
-                stats.add(service, time.monotonic() - self.started)
+                seconds = time.monotonic() - self.started
+                stats._open -= 1
+                stats.add(service, seconds)
+                if self.inside and stats._wait_started is None:
+                    stats.nested[service] = stats.nested.get(service, 0.0) + max(0.0, seconds)
                 return False
         return _Block()
 
@@ -1021,13 +1054,14 @@ class RunStats:
                 continue
             rows.append((group, '', '', ''))
             for service, calls, seconds in members:
-                rows.append(('  ' + self.work(service)[1], count_text(calls), duration_text(seconds),
-                             self.share(seconds)))
+                rows.append(('  ' + self.work(service)[1] + (' (inside other work, counted once)'
+                                                             if service in self.nested else ''),
+                             count_text(calls), duration_text(seconds), self.share(seconds)))
                 rows += [('      of which: ' + self.PART_LABELS.get(name, name), count_text(part_calls),
                           duration_text(part_seconds), self.share(part_seconds))
                          for name, (part_calls, part_seconds) in self.parts.get(service, {}).items()]
         total = self.run_time()
-        measured = sum(seconds for _, seconds in self.services.values())
+        measured = sum(seconds for _, seconds in self.services.values()) - sum(self.nested.values())
         rows.append(('Not measured on its own (messages, small checks)', '', duration_text(max(0.0, total - measured)),
                      self.share(max(0.0, total - measured))))
         rows.append(('Total run time', '', duration_text(total), '100 %'))
@@ -1065,6 +1099,16 @@ def duration_text(seconds):
 
 
 RUN_STATS = RunStats()
+
+
+RUN_JOURNAL = None
+
+
+def journal_event(kind, severity, message, **fields):
+    """One event in the journal of the running run; nothing without one."""
+    journal = RUN_JOURNAL
+    if journal is not None:
+        journal.event(kind, severity, message, **fields)
 
 
 def _call_without_or_with_zero(method):
@@ -4895,7 +4939,10 @@ def _format_setting_value(value):
         return "true" if value else "false"
     numeric = finite_number(value)
     if numeric is not None:
-        return "{:g}".format(numeric)
+        # Exact for whole numbers (a date 20140501, an epoch time): a restore check must show the value itself.
+        if numeric.is_integer() and abs(numeric) < 1e15:
+            return str(int(numeric))
+        return "{:.12g}".format(numeric)
     if class_name(value):
         return "'{}' ({})".format(object_name(value), class_name(value))
     if isinstance(value, (list, tuple)):

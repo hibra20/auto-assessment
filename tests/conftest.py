@@ -45,6 +45,12 @@ def pytest_sessionfinish(session, exitstatus):
 
 
 @pytest.fixture(autouse=True)
+def _run_logs_in_a_temporary_folder(tmp_path, monkeypatch):
+    """Every run writes its log files below OUTAGE_ASSESSMENT_LOG_DIR; a test never writes into the home folder."""
+    monkeypatch.setenv("OUTAGE_ASSESSMENT_LOG_DIR", str(tmp_path / "run-logs"))
+
+
+@pytest.fixture(autouse=True)
 def _bounded_gui_test(request, monkeypatch):
     """Fail on an unstubbed interaction, including in tests without a gui marker."""
     gui = request.node.get_closest_marker("gui") is not None

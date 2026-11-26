@@ -293,6 +293,15 @@ Objekte, die Outage Assessment **anlegt und behält**:
 - `OA_<stamp>_N1` – eine Contingency Analysis mit einem Fehlerfall je
   Element, nur wenn der Study Case keine hat
 
+Seit 8.4.0 trägt jeder dieser Werte einen Eintrag im Rücksetzprotokoll
+(`restore_protocol.json`, Abschnitt 12.1): ursprünglicher, temporärer,
+erwarteter und zurückgelesener Wert mit Prüfergebnis. Schritt 5 zeigt es als
+Tabelle; die *Ignored*-Flags je Außerbetriebnahme erst ab *Detailed*. Ein
+Wert, der nach dem Zurücksetzen anders zurückliest oder von keinem
+Rücksetzschritt geprüft wurde, lässt den Lauf als `RESTORE_FAILED` enden.
+Die erhaltenen Ergebnisobjekte sind keine Zustandsänderung; sie stehen in
+`result_inventory.json`.
+
 Der temporäre `IntVec` aus Schritt 6 wird im selben Lauf angelegt und
 gelöscht. Outage Assessment wendet nie selbst eine Außerbetriebnahme an
 (`IntPlannedout` hat in PowerFactory 2026 kein `Apply` oder `Reset`), ändert
@@ -693,7 +702,7 @@ Fehlerfälle weglassen, keine hinzufügen, die nicht gerechnet wurden.
 | Teil | Inhalt |
 |---|---|
 | Schritte | Abschnitte `STEP n/7`; ein Block je Falllauf, mit Leerzeile davor |
-| Zeilenaufbau | `[OA 8.3.1] 17:05:51 +12.3s   Meldung`: die Version (PUBLISHER_VERSION) in jeder Zeile, damit jeder kopierte Ausschnitt sein Skript nennt (23.11.2026), Uhrzeit und Laufzeit, dann die Meldung; lange Meldungen brechen unter sich um (ein Ausgabeaufruf), Details stehen bündig unter der Meldung; markiert sind nur WARNING, ERROR, DIAGNOSTIC und das Ergebnis (COMPLETE, CANCELLED, FAILED, ABORTED). Kontext, ComStatsim-Einstellungen und die Einstellungen des Laufs stehen vorn als Blöcke aus Name und Wert (`RunLogger.fields`); Tabellen haben eine Leerzeile davor (20.11.2026) |
+| Zeilenaufbau | `[OA 8.4.0] 17:05:51 +12.3s   Meldung`: die Version (PUBLISHER_VERSION) in jeder Zeile, damit jeder kopierte Ausschnitt sein Skript nennt (23.11.2026), Uhrzeit und Laufzeit, dann die Meldung; lange Meldungen brechen unter sich um (ein Ausgabeaufruf), Details stehen bündig unter der Meldung; markiert sind nur WARNING, ERROR, DIAGNOSTIC und das Ergebnis (COMPLETE, CANCELLED, FAILED, ABORTED). Kontext, ComStatsim-Einstellungen und die Einstellungen des Laufs stehen vorn als Blöcke aus Name und Wert (`RunLogger.fields`); Tabellen haben eine Leerzeile davor (20.11.2026) |
 | Plan | jeder Fall mit Status, Außerbetriebnahmen, Fenstern, Netzzuständen, Wiederverwendung |
 | angewendete Außerbetriebnahmen | vor jedem Lauf: die Option und jede Außerbetriebnahme mit *Ignored* = 0 |
 | Ergebnisse | Urteil je Fall, Wirkung der Außerbetriebnahmen, Nachwirkung, n-1-Zusammenfassung |
@@ -717,6 +726,55 @@ Fallüberschriften und die Abschlusszeile erscheinen in jeder Stufe.
 Unterhalb von *Detailed* werden gleichartige Warnungen zu vielen
 Außerbetriebnahmen zu einer Zeile mit den Namen zusammengefasst.
 
+### 12.1 Protokolldateien eines Laufs (seit 8.4.0)
+
+Jeder Lauf hat eine eigene **Run-ID** (`20261126-143005-3fa2c1`: Startzeit und
+sechs zufällige Hex-Ziffern, eindeutig auch innerhalb einer Sekunde) und einen
+eigenen Ordner unter `~/OutageAssessment/logs/<Run-ID>/`. Die
+Umgebungsvariable `OUTAGE_ASSESSMENT_LOG_DIR` oder `RUN_LOG_DIR` im Skript
+legt den übergeordneten Ordner fest. Das Ausgabefenster bleibt die
+Live-Anzeige; die Startzeile nennt die Run-ID, der Block *Run outcome* am Ende
+den Ordner.
+
+| Datei | Inhalt | geschrieben |
+|---|---|---|
+| `run.log` | das Ausgabefenster Zeile für Zeile, in der Log-Stufe des Laufs | laufend |
+| `events.jsonl` | ein JSON-Objekt je Ereignis (Schema `outage_assessment.run_log.event`, Version 1.0): Run-ID, Ereignisnummer, Zeitstempel, Laufzeit ohne Fallmanager (`elapsed_s`) und Wanduhrzeit (`wall_s`), Schritt, Fall, Berechnung, Severity, Ereignistyp, Meldung, Log-Stufe und ob die Meldung im Fenster sichtbar war; beim Fehler die Diagnose, am Ende das Ergebnis | laufend |
+| `configuration.json` | Versionen, Projekt, Study Case, IntReport, ComStatsim-Einstellungen vor dem Lauf, Studienzeit, Bewertungsarten, Referenz, Einstellungen mit Quelle, Netzfilter, n-1-Umfang, feste Hintergrund-Außerbetriebnahmen und jeder Planungsfall mit Status, Außerbetriebnahmen, Fenstern und Fingerabdruck | nach dem Fallmanager |
+| `performance.json` | Zeit je Schritt, Fall und Arbeit (mit Teilen und Aufrufzahlen), Aufteilung in PowerFactory-Berechnung, Einlesen, Python-Bewertung, Tabellenaufbau, Publikation, Zurücksetzen und Logging; Wartezeit im Fallmanager getrennt; Zählwerte; Spitzenspeicher des Prozesses, soweit lesbar (er enthält PowerFactory selbst). Die PDF-Erzeugung ist nicht Teil des Skripts und wird nie geschätzt (`pdf_rendering: null`) | am Ende |
+| `restore_protocol.json` | jeder für den Lauf geänderte Wert (Abschnitt 4): Objekt, Attribut, ursprünglicher Wert, temporärer Wert, erwarteter Wert, nach dem Zurücksetzen gelesener Wert, Prüfergebnis (`VERIFIED`, `FAILED`, `NOT CHECKED`, `LEFT ON PURPOSE`); für den Lauf angelegte und wieder entfernte Objekte ebenso | am Ende |
+| `result_inventory.json` | die im Study Case erhaltenen Ergebnisobjekte (QDS und n-1) mit Fall, und die Fälle, die das Ergebnis eines anderen Falls wiederverwenden | am Ende |
+| `report_manifest.json` | jede Berichtstabelle mit Zeilen, Feldern und Zellen, veröffentlicht oder nur gebaut, und die Versionen des Datenvertrags | nach dem Tabellenaufbau |
+| `summary.json` | Ergebnis des Laufs, Ergebnis je Phase (Berechnung, Auswertung, Tabellen), PowerFactory-Zustand, Rücksetzprobleme, unvollständige Fälle, Warnungen, Ereigniszahlen je Severity und nach einem Fehler die Diagnose | am Ende |
+
+Zeilen und Ereignisse werden gesammelt und in Blöcken angehängt (alle
+200 Einträge, alle 2 s, sofort nach einer Warnung oder einem Fehler und am
+Ende des Laufs). Keine Datei bleibt zwischen zwei Schreibvorgängen offen; ein
+gescheiterter oder abgebrochener Lauf behält alles bis zu seinem Ende. Kann der
+Ordner nicht geschrieben werden, läuft die Berechnung weiter; das Fenster zeigt
+das einmal als WARNING (in jeder Log-Stufe), und *Run outcome* nennt *Run log:
+NOT saved* mit dem Grund. Die Dateien bleiben auf dem Rechner; sie nennen
+Projekt, Study Case und PowerFactory-Objekte, aber keinen Benutzer.
+
+**Ergebnis eines Laufs** (*Run outcome*, `summary.json`): `SUCCESS`
+(gerechnet, ausgewertet, Tabellen veröffentlicht, Zustand zurückgesetzt und
+geprüft), `SUCCESS_STANDALONE` (Tabellen gebaut und geprüft, nicht
+veröffentlicht), `PARTIAL` (veröffentlicht, aber ein Fall oder eine n-1-Rechnung
+ohne verwertbares Ergebnis), `CANCELLED`, `ABORTED`, `FAILED` und
+`RESTORE_FAILED`. Ein Lauf, dessen Rücksetzen scheitert oder ungeprüft bleibt,
+ist nie ein Erfolg. Je Phase steht, ob sie erreicht, abgeschlossen oder
+gescheitert ist, damit eine gescheiterte Publikation nicht wie eine gescheiterte
+Berechnung aussieht.
+
+**Fehlerbericht**: zusätzlich zu den bisherigen Blöcken *Run* (Run-ID und
+Ordner), Phase und betroffene Berechnung unter *Where*, nicht zurückgesetzte
+Werte unter *PowerFactory state* und *Last events before the failure* (die
+letzten Ereignisse vor dem Fehler, auch ausgeblendete).
+
+**Zeitmessung**: Eine Messung, die innerhalb einer anderen Messung läuft, wird
+in der Laufzusammenfassung als *(inside other work, counted once)* markiert
+und in der Summe nur einmal gezählt.
+
 ---
 
 ## 13. Fehlerbehandlung
@@ -739,10 +797,10 @@ Außerbetriebnahmen zu einer Zeile mit den Namen zusammengefasst.
 | Auslastung in einzelnen Schritten ohne Wert | dort kein Wert, sonst bewertet (Abschnitt 6.1) |
 | in einem Schritt gar kein Auslastungswert | der Fall stoppt mit dem Schritt: dort ist der Lastfluss gescheitert |
 | Speicherbudget überschritten | Stopp vor dem nächsten Fall; Zustand zurückgesetzt; gerechnete Läufe bleiben erhalten |
-| ein Wert lässt sich nicht zurücksetzen | der Lauf stoppt mit erwartetem und gefundenem Wert |
+| ein Wert lässt sich nicht zurücksetzen oder liest danach anders zurück | der Lauf stoppt mit erwartetem und gefundenem Wert; Ergebnis `RESTORE_FAILED`, in jeder Log-Stufe als ERROR (Rücksetzprotokoll, Abschnitt 12.1) |
 | Fenster lassen sich nicht auf der Zeitachse platzieren | jeder Zeitschritt wird verglichen; Hinweis in Log und Bericht |
 | Abdeckung unter 99,9 % | nie NO LIMIT EXCEEDED |
-| nichts veröffentlicht | Rückgabecode 1; die letzte Logzeile sagt, dass keine Berichtstabellen veröffentlicht wurden |
+| nichts veröffentlicht | Rückgabecode 1; die FAILED- oder CANCELLED-Zeile sagt, dass keine Berichtstabellen veröffentlicht wurden; danach folgt nur der Block *Run outcome* |
 
 Alle Rücksetzschritte laufen in `finally`, also auch nach einem Fehler oder
 einem Abbruch.

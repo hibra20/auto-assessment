@@ -21,6 +21,7 @@ Schutzkoordination oder sichere elektrische Trennung.
 | [docs/de/POWERFACTORY.md](docs/de/POWERFACTORY.md) | jedes PowerFactory-Objekt und -Attribut, das Outage Assessment liest oder schreibt |
 | [docs/de/BERICHTSTABELLEN.md](docs/de/BERICHTSTABELLEN.md) | die 38 Berichtstabellen, ihre Felder und Kapitel |
 | [docs/de/STOLPERSTELLEN.md](docs/de/STOLPERSTELLEN.md) | Stolperstellen aus echten Läufen (Ausbaustufen, QDS-Zeitraum, fehlende Werte, Ergebnisobjekte, Berichtsengine) und wie das Tool sie behandelt |
+| [docs/de/ENTWICKLUNGSSTAND.md](docs/de/ENTWICKLUNGSSTAND.md) | Stand der 45 Entwicklungsaufträge (PDF-001 bis PDF-045): Ist-Zustand, nächster Schritt, was nur nativ prüfbar ist |
 
 Englische Fassungen stehen unter [docs/](docs).
 
@@ -49,6 +50,12 @@ validiert die Tabellen, veröffentlicht sie aber nicht. Das PDF wird über
 PowerFactory erzeugt.
 
 ## Konfiguration und Ergebnisse
+
+Jeder Lauf legt seine Protokolldateien unter `~/OutageAssessment/logs/<Run-ID>/`
+ab (`run.log`, `events.jsonl`, Konfiguration, Laufzeit, Rücksetzprotokoll,
+erhaltene Ergebnisobjekte, Tabellenmanifest, Ergebnis);
+`OUTAGE_ASSESSMENT_LOG_DIR` überschreibt den Ordner
+([Architektur, Abschnitt 12.1](docs/de/ARCHITEKTUR.md#121-protokolldateien-eines-laufs-seit-840)).
 
 Die Standardeinstellungen stehen am Anfang des Skripts. Die GUI und die
 Fallkonfiguration steuern die einzelnen Läufe. Konfigurationen liegen

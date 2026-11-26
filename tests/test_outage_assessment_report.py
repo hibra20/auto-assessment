@@ -293,7 +293,7 @@ class App:
 
 
 def test_table_contract_is_single_versioned_contract_seven():
-    assert gl.PUBLISHER_VERSION == "8.3.1"
+    assert gl.PUBLISHER_VERSION == "8.4.0"
     assert gl.TEMPLATE_VERSION == "7.3.0"
     assert gl.DATA_CONTRACT_VERSION == "7.3"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
@@ -1796,8 +1796,10 @@ def test_a_run_without_publication_says_that_the_report_cannot_be_generated(monk
 
     assert gl.main() is False
 
-    failed = [line for line in app.messages if "FAILED" in line]
+    # The stage line "FAILED  ..." (the outcome block below it says "Outcome ... FAILED: ...").
+    failed = [line for line in app.messages if "FAILED  " in line]
     assert failed and "No report tables were published" in failed[-1] and "ReportsNet.log" in failed[-1]
+    assert any("Outcome" in line and "FAILED: stopped by an error" in line for line in app.messages)
     assert app.report.tables == {}, "nothing was published"
     # The failure report says what, where, why, which state PowerFactory holds and what to do.
     text = "\n".join(app.messages)
@@ -1838,7 +1840,7 @@ def test_cancel_says_that_the_report_is_not_generated(monkeypatch):
 
     # Hadi, 16 Nov 2026: a cancel ends the script quietly (main() returns False); the log says no report is made.
     assert gl.main() is False
-    line = [message for message in app.messages if "CANCELLED" in message][-1]
+    line = [message for message in app.messages if "CANCELLED  " in message][-1]
     assert "Report generation cancelled" in line
     assert app.report.tables == {}
 
@@ -2157,8 +2159,12 @@ def test_cancel_returns_false_and_changes_nothing(monkeypatch, previous_report):
     assert app.qds.results is app.original_result
     assert app.qds.iopt_maint == 0 and app.outages[0].outserv == 0
     assert (app.study_time.cDate, app.study_time.cTime) == original_clock
-    assert "CANCELLED" in app.messages[-1] and "Report generation cancelled" in app.messages[-1]
-    assert "ReportsNet.log" not in app.messages[-1]
+    # The cancel line, then only the outcome block of the run (with the folder of its log files).
+    cancelled = [index for index, line in enumerate(app.messages) if "CANCELLED  " in line]
+    assert cancelled and "Report generation cancelled" in app.messages[cancelled[-1]]
+    assert "ReportsNet.log" not in app.messages[cancelled[-1]]
+    assert "Run outcome:" in "\n".join(app.messages[cancelled[-1]:])
+    assert "CANCELLED: cancelled before the calculation" in "\n".join(app.messages[cancelled[-1]:])
     assert not any("FAILED" in line for line in app.messages)
 
 
