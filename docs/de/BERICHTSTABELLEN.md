@@ -15,6 +15,17 @@ Funktionsnamen in `code` stehen in `outage-assessment/main.py`.
 
 ---
 
+Die zentrale Beschreibung jeder Tabelle steht in `TABLE_INFO` von `main.py`: der
+Datenvertrag, mit dem sie kam (`7.3` für die Tabellen, die jede Vorlage liest, `7.4`
+für die nur von MASTER_GRIDLENS gelesenen), die Sortierung ihrer Datenquelle und
+ihr Zweck. `DESIGNER_SOURCES` nennt Datenquellen, die eine veröffentlichte Tabelle
+ein zweites Mal in anderer Reihenfolge lesen (`ScriptedContingencyEventRegister`
+auf `ScriptedContingencyEvents`); keine Zeile wird zweimal veröffentlicht. Ein Feld
+aus `REQUIRED_FIELDS` ist nie leer; jedes andere darf leer sein und bedeutet dann
+„kein Wert“, nie null. Die Dictionaries entstehen daraus
+(`ui/build_master_gridlens.py`): MASTER_GRIDLENS liest alle Tabellen, die
+7.3-Vorlagen nur die Tabellen von Vertrag 7.3.
+
 ## 1. Von den Ergebnissen zum Bericht
 
 ```mermaid

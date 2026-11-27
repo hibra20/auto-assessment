@@ -327,8 +327,11 @@ def test_period_text_shortens_a_same_day_window():
 # Settings: the n-0 QDS assessment with default, changed and restored limits
 # ---------------------------------------------------------------------------
 def _comparable(payload):
-    """The published rows without the generation time, which differs between two builds."""
-    return {table: [{field: value for field, value in row.items() if field != "generation_date"} for row in rows]
+    """The published rows without what differs between any two builds: the generation time and the measured run
+    times and memory of the performance table (its items stay compared)."""
+    measured = {"ScriptedPerformance": {"value_text"}}
+    return {table: [{field: value for field, value in row.items()
+                     if field != "generation_date" and field not in measured.get(table, ())} for row in rows]
             for table, rows in payload.items()}
 
 

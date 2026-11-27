@@ -14,6 +14,16 @@ Function names in `code` refer to `outage-assessment/main.py`.
 
 ---
 
+The central description of every table is `TABLE_INFO` in `main.py`: the data
+contract it came with (`7.3` for the tables every template reads, `7.4` for those
+only MASTER_GRIDLENS reads), the order of its data source and its purpose.
+`DESIGNER_SOURCES` names data sources that read a published table a second time in
+another order (`ScriptedContingencyEventRegister` on `ScriptedContingencyEvents`);
+no row is published twice. A field of `REQUIRED_FIELDS` is never empty; any other
+may be empty and then means "no value", never zero. The dictionaries are generated
+from it (`ui/build_master_gridlens.py`): MASTER_GRIDLENS reads every table, the 7.3
+templates only the tables of contract 7.3.
+
 ## 1. From the results to the report
 
 ```mermaid

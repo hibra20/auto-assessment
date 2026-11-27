@@ -1,6 +1,6 @@
 # Inventar der Designer-Seiten
 
-Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (87 Seiten, 5 Berichte, 211 Datenquellen in den Dictionaries). Nicht von Hand bearbeiten. Englisch: [../DESIGNER_INVENTORY.md](../DESIGNER_INVENTORY.md).
+Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (87 Seiten, 5 Berichte, 181 Datenquellen in den Dictionaries). Nicht von Hand bearbeiten. Englisch: [../DESIGNER_INVENTORY.md](../DESIGNER_INVENTORY.md).
 
 ## Übersicht
 
@@ -99,9 +99,9 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (87 Seiten, 5
 | Bericht | Datenquellen | Spalten | SHA-256 (erste 12) | gleich wie |
 |---|---|---|---|---|
 | Gridlens | 52 | 609 | 1c0109c3b4b8 | – |
-| Main | 51 | 592 | 1e90b1923722 | – |
-| Detail | 51 | 592 | 35f7ef000bf3 | – |
-| Tables | 51 | 592 | 1e90b1923722 | Main |
+| Main | 41 | 499 | c298153caab6 | – |
+| Detail | 41 | 499 | 2402ef49dfeb | – |
+| Tables | 41 | 499 | c298153caab6 | Main |
 | Compat | 6 | 28 | ede41819271e | – |
 
 ## Gridlens · 00_Cover.pg
@@ -3542,9 +3542,9 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (87 Seiten, 5
 | Bericht | Unbenutzte Datenquellen |
 |---|---|
 | Gridlens | – |
-| Main | ScriptedAppendixLine, ScriptedAppendixTransformer, ScriptedAppendixVoltage, ScriptedCaseSummary, ScriptedChapters, ScriptedClassificationMatrix, ScriptedContingencyEpisodes, ScriptedContingencyRegister, ScriptedDetailLines, ScriptedDetailTransformers, ScriptedDetailVoltageHigh, ScriptedDetailVoltageLow, ScriptedEpisodes, ScriptedIntensity, ScriptedIntensityTotals, ScriptedMarginTotals, ScriptedMargins, ScriptedOutageEffects, ScriptedPageHeader, ScriptedPerformance, ScriptedQualityRegister, ScriptedScope, ScriptedStateComparison, ScriptedStateMatrix, ScriptedTimeShare, ScriptedTopLinesByCase |
-| Detail | ScriptedCaseComparison, ScriptedCaseCounts, ScriptedCaseMetrics, ScriptedCaseStatistics, ScriptedCaseStatusCounts, ScriptedCaseSummary, ScriptedCases, ScriptedChapters, ScriptedContingencyRanking, ScriptedCriticalLines, ScriptedCriticalNodes, ScriptedCriticalTransformers, ScriptedEpisodes, ScriptedIntensity, ScriptedIntensityTotals, ScriptedKpis, ScriptedLineLoadingBars, ScriptedMarginTotals, ScriptedMargins, ScriptedOutageEffects, ScriptedPageHeader, ScriptedPerformance, ScriptedPieLines, ScriptedPieTransformers, ScriptedStateComparison, ScriptedStateMatrix, ScriptedTimeCriticality, ScriptedTimeMatrix, ScriptedTimeShare |
-| Tables | ScriptedAssessmentSettings, ScriptedCaseComparison, ScriptedCaseMetrics, ScriptedCaseStatistics, ScriptedCaseStatusCounts, ScriptedCases, ScriptedChapters, ScriptedClassificationMatrix, ScriptedContingencyEpisodes, ScriptedContingencyEvents, ScriptedContingencyRanking, ScriptedContingencyRegister, ScriptedCoverage, ScriptedCriticalLines, ScriptedCriticalNodes, ScriptedCriticalTransformers, ScriptedDetailLines, ScriptedDetailTransformers, ScriptedDetailVoltageHigh, ScriptedDetailVoltageLow, ScriptedIntensity, ScriptedIntensityTotals, ScriptedKpis, ScriptedLineLoadingBars, ScriptedMarginTotals, ScriptedMargins, ScriptedOutageEffects, ScriptedPageHeader, ScriptedPerformance, ScriptedPieLines, ScriptedPieTransformers, ScriptedQualityRegister, ScriptedReferenceFindings, ScriptedResultProvenance, ScriptedScope, ScriptedStateComparison, ScriptedStateMatrix, ScriptedTimeCriticality, ScriptedTimeMatrix, ScriptedTopLinesByCase |
+| Main | ScriptedAppendixLine, ScriptedAppendixTransformer, ScriptedAppendixVoltage, ScriptedCaseSummary, ScriptedClassificationMatrix, ScriptedContingencyEpisodes, ScriptedContingencyRegister, ScriptedDetailLines, ScriptedDetailTransformers, ScriptedDetailVoltageHigh, ScriptedDetailVoltageLow, ScriptedEpisodes, ScriptedQualityRegister, ScriptedScope, ScriptedTimeShare, ScriptedTopLinesByCase |
+| Detail | ScriptedCaseComparison, ScriptedCaseCounts, ScriptedCaseMetrics, ScriptedCaseStatistics, ScriptedCaseStatusCounts, ScriptedCaseSummary, ScriptedCases, ScriptedContingencyRanking, ScriptedCriticalLines, ScriptedCriticalNodes, ScriptedCriticalTransformers, ScriptedEpisodes, ScriptedKpis, ScriptedLineLoadingBars, ScriptedPieLines, ScriptedPieTransformers, ScriptedTimeCriticality, ScriptedTimeMatrix, ScriptedTimeShare |
+| Tables | ScriptedAssessmentSettings, ScriptedCaseComparison, ScriptedCaseMetrics, ScriptedCaseStatistics, ScriptedCaseStatusCounts, ScriptedCases, ScriptedClassificationMatrix, ScriptedContingencyEpisodes, ScriptedContingencyEvents, ScriptedContingencyRanking, ScriptedContingencyRegister, ScriptedCoverage, ScriptedCriticalLines, ScriptedCriticalNodes, ScriptedCriticalTransformers, ScriptedDetailLines, ScriptedDetailTransformers, ScriptedDetailVoltageHigh, ScriptedDetailVoltageLow, ScriptedKpis, ScriptedLineLoadingBars, ScriptedPieLines, ScriptedPieTransformers, ScriptedQualityRegister, ScriptedReferenceFindings, ScriptedResultProvenance, ScriptedScope, ScriptedTimeCriticality, ScriptedTimeMatrix, ScriptedTopLinesByCase |
 | Compat | – |
 
 ### Datenquellen, die kein Bericht verwendet (veröffentlicht, nie gedruckt)

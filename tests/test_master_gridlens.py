@@ -214,3 +214,77 @@ def test_the_custom_profile_follows_its_chapter_groups():
         gl.reset_settings()
     assert "appendix" in chosen and "lines" not in chosen and "voltages" not in chosen
     assert {"cover", "contents", "summary", "matrix", "scope", "quality", "method", "evidence"} <= set(chosen)
+
+
+@pytest.mark.parametrize("report", ["MASTER_GRIDLENS", "OA_COMPATIBILITY_TEST", "MASTER_OUTAGE_ASSESSMENT",
+                                    "MASTER_OUTAGE_ASSESSMENT_DETAIL", "MASTER_OUTAGE_ASSESSMENT_TABLES"])
+def test_no_component_leaves_the_printable_width(report):
+    # Bands grow downwards over as many sheets as their rows need; across, nothing may pass the margins.
+    _dictionary_path, pages = report_files(report)
+    for path in pages:
+        root = ET.parse(path).getroot()
+        left, _top, right, _bottom = (float(value) for value in root.findtext("Margins").split(","))
+        usable = float(root.findtext("PageWidth")) - left - right
+        for band in root.find("Components"):
+            for item in band.find("Components") if band.find("Components") is not None else ():
+                rectangle = item.findtext("ClientRectangle")
+                if rectangle:
+                    x, _y, width, _height = (float(value) for value in rectangle.split(","))
+                    assert x >= 0 and x + width <= usable + 1e-6, (path.name, item.tag, x + width, usable)
+
+
+def _printed_pages(profile, settings=None):
+    """The page files a profile prints: the mandatory chapters and those included_chapters names."""
+    try:
+        gl.activate_settings(dict(settings or {}, report_profile=profile))
+        chosen = set(gl.included_chapters())
+    finally:
+        gl.reset_settings()
+    printed, chapter = [], None
+    for path, root in _pages():
+        chapter = _chapter_of(root) or chapter
+        if chapter in chosen:
+            printed.append(path.stem)
+    return printed, chosen
+
+
+APPENDIX = ["25_Appendixcritical", "26_Appendixlines", "27_Appendixtransformers", "28_Appendixvoltagelow",
+            "29_Appendixvoltagehigh", "30_Appendixcontingencies", "31_Appendixepisodes", "32_Appendixevents",
+            "33_Appendixcases"]
+
+
+@pytest.mark.parametrize("profile, settings, pages, appendix", [
+    ("compact", None, 9, False),
+    ("standard", None, 25, False),
+    ("full", None, 34, True),
+    ("custom", {"chapters_elements": False, "chapters_appendix": True}, 31, True),
+    ("custom", {group: False for group in ("chapters_cases", "chapters_elements", "chapters_contingency",
+                                           "chapters_intensity", "chapters_episodes", "chapters_effectiveness",
+                                           "chapters_performance", "chapters_appendix")}, 8, False),
+])
+def test_each_profile_prints_its_pages_in_order_with_every_mandatory_chapter(profile, settings, pages, appendix):
+    printed, chosen = _printed_pages(profile, settings)
+    every = [path.stem for path, _root in _pages()]
+    assert printed == [stem for stem in every if stem in printed], "report order"
+    assert len(printed) == pages, printed
+    assert set(APPENDIX) <= set(printed) if appendix else not set(APPENDIX) & set(printed), "all nine or none"
+    mandatory = {chapter for chapter, _title, level, _group in gl.REPORT_CHAPTERS if level == "mandatory"}
+    assert mandatory <= chosen
+    assert set(APPENDIX) <= set(every) and APPENDIX == [stem for stem in every if stem.startswith(("25_", "26_", "27_",
+                                                        "28_", "29_", "30_", "31_", "32_", "33_"))]
+
+
+def test_the_contents_lists_exactly_the_printed_chapters_for_every_profile():
+    for profile in ("compact", "standard", "full", "custom"):
+        try:
+            gl.activate_settings({"report_profile": profile})
+            payload = {"ScriptedChapters": [], "ScriptedPageHeader": []}
+            gl._chapters(payload, None, "TEST project", {"run_id": "TEST"})
+            chosen = gl.included_chapters()
+        finally:
+            gl.reset_settings()
+        listed = [row["chapter_id"] for row in payload["ScriptedChapters"] if row["included"] == "1"]
+        assert listed == chosen, profile
+        numbers = [row["number_text"] for row in payload["ScriptedChapters"] if row["included"] == "1"]
+        assert numbers == [str(index) for index in range(1, len(listed) + 1)], profile
+        assert payload["ScriptedPageHeader"][0]["included_chapters"] == "," + ",".join(chosen) + ","

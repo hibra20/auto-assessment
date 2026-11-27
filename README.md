@@ -21,6 +21,8 @@ Schutzkoordination oder sichere elektrische Trennung.
 | [docs/de/POWERFACTORY.md](docs/de/POWERFACTORY.md) | jedes PowerFactory-Objekt und -Attribut, das Outage Assessment liest oder schreibt |
 | [docs/de/BERICHTSTABELLEN.md](docs/de/BERICHTSTABELLEN.md) | die 51 Berichtstabellen (Datenvertrag 7.4), ihre Felder und Kapitel |
 | [docs/de/STOLPERSTELLEN.md](docs/de/STOLPERSTELLEN.md) | Stolperstellen aus echten Läufen (Ausbaustufen, QDS-Zeitraum, fehlende Werte, Ergebnisobjekte, Berichtsengine) und wie das Tool sie behandelt |
+| [docs/de/INSTALLATION.md](docs/de/INSTALLATION.md) | Skript und Vorlagen in PowerFactory einrichten, Kompatibilitätstest, Aktualisieren |
+| [CHANGELOG.md](CHANGELOG.md) | was sich je Publisher-Version geändert hat |
 | [docs/de/BERICHTSKONZEPT.md](docs/de/BERICHTSKONZEPT.md) | die zentrale Vorlage MASTER_GRIDLENS: Kapitel, Berichtsprofile, Gestaltungsstandard, Kompatibilitätstest, Migration |
 | [docs/de/BERICHTSSEITEN.md](docs/de/BERICHTSSEITEN.md) | jede Seite von MASTER_GRIDLENS mit Herkunft (übernommen, verändert, zusammengeführt, neu) und der Verbleib jeder 7.3-Seite |
 | [docs/de/DESIGNER_INVENTAR.md](docs/de/DESIGNER_INVENTAR.md) | Inventar aller Designer-Seiten: Datenquellen, Felder, Bänder, Diagramme, Formatierung |
@@ -157,6 +159,20 @@ beide Berichtssätze gegen den Datenvertrag. Die ausdrücklich aktivierten
 GUI-Tests prüfen zusätzlich die Bedienung. Ob `main.py` in
 PowerFactory seine Aufgabe erfüllt, zeigt der Einsatz dort; Probleme werden
 gemeldet und behoben.
+
+`outage-assessment/main.py` ist die eine Quelldatei des Programms. Nach jeder
+Änderung daran `main_qt.py` ableiten; dort wird nur der PyQt-Fensterblock von
+Hand gepflegt, alles andere kommt aus `main.py` (ein Test und die CI prüfen das):
+
+```powershell
+..\.venv\Scripts\python.exe ui/build_runtime.py
+```
+
+Bei geändertem Datenvertrag oder Layout die Designer-Dateien neu erzeugen
+(`ui/build_master_gridlens.py`, `ui/build_compatibility_report.py`,
+`ui/inventory_designer_pages.py`); ein Release-Paket baut
+`ui/build_release.py`. Einzelheiten:
+[docs/de/ARCHITEKTUR.md, Abschnitt 16](docs/de/ARCHITEKTUR.md#16-quellen-builds-und-release).
 
 Nach Änderungen am Fallmanager dessen eigenständige Kopie aktualisieren (ein
 Test schlägt sonst fehl):

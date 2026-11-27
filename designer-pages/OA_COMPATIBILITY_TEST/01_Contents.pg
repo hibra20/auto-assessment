@@ -3,11 +3,11 @@
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="6">
-    <Contents1_BandPageHeader_Quality Ref="1" type="PageHeaderBand" isKey="true">
+    <Contents1_BandPageHeader_Method Ref="1" type="PageHeaderBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,0.4,27,1</ClientRectangle>
       <Components isList="true" count="4">
-        <Contents1_DigSilentLogo_Quality Ref="2" type="Image" isKey="true">
+        <Contents1_DigSilentLogo_Method Ref="2" type="Image" isKey="true">
           <AspectRatio>True</AspectRatio>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.05,0.68,0.68</ClientRectangle>
@@ -507,12 +507,12 @@ IECAQEECAlZB8MoSIECAAAEC6QoIWOnOVmcECBAgQIBAQQICVkHwyhIgQIAAAQLpCghY6c5WZwQI
 ECBAgEBBAgJWQfDKEiBAgAABAukKCFjpzlZnBAgQIECAQEECAlZB8MoSIECAAAEC6QoIWOnOVmcE
 CBAgQIBAQQICVkHwyhIgQIAAAQLpCghY6c5WZwQIECBAgEBBAgJWQfDKEiBAgAABAukKCFjpzlZn
 BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
-          <Name>Contents1_DigSilentLogo_Quality</Name>
+          <Name>Contents1_DigSilentLogo_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <Stretch>True</Stretch>
-        </Contents1_DigSilentLogo_Quality>
-        <Contents1_HeaderLeft_Quality Ref="3" type="Text" isKey="true">
+        </Contents1_DigSilentLogo_Method>
+        <Contents1_HeaderLeft_Method Ref="3" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0.82,0,14,0.85</ClientRectangle>
@@ -520,15 +520,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8.5,Bold</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Contents1_HeaderLeft_Quality</Name>
+          <Name>Contents1_HeaderLeft_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <Text>COMPATIBILITY TEST REPORT · SYNTHETIC TEST DATA</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Contents1_HeaderLeft_Quality>
-        <Contents1_HeaderRight_Quality Ref="4" type="Text" isKey="true">
+        </Contents1_HeaderLeft_Method>
+        <Contents1_HeaderRight_Method Ref="4" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>14.7,0,12,0.85</ClientRectangle>
@@ -537,15 +537,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <HorAlignment>Right</HorAlignment>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Contents1_HeaderRight_Quality</Name>
+          <Name>Contents1_HeaderRight_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <Text>Run: {ScriptedCompatHeader.run_id}  |  Contract {ScriptedCompatHeader.contract_version}  |  {ScriptedCompatHeader.publisher_version}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Contents1_HeaderRight_Quality>
-        <Contents1_HeaderRule_Quality Ref="5" type="Text" isKey="true">
+        </Contents1_HeaderRight_Method>
+        <Contents1_HeaderRule_Method Ref="5" type="Text" isKey="true">
           <Border>Bottom;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.85,26.7,0.15</ClientRectangle>
@@ -553,20 +553,20 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,9</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Contents1_HeaderRule_Quality</Name>
+          <Name>Contents1_HeaderRule_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Contents1_HeaderRule_Quality>
+        </Contents1_HeaderRule_Method>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>Contents1_BandPageHeader_Quality</Name>
+      <Name>Contents1_BandPageHeader_Method</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
-    </Contents1_BandPageHeader_Quality>
+    </Contents1_BandPageHeader_Method>
     <Contents2_quality_TitleBand Ref="6" type="DataBand" isKey="true">
       <BeforePrintEvent>AddAnchor("compat-contents");</BeforePrintEvent>
       <Brush>Transparent</Brush>
@@ -839,11 +839,11 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
     </Contents5_MethodLevels_Band>
-    <Contents6_BandPageFooter_Quality Ref="22" type="PageFooterBand" isKey="true">
+    <Contents6_BandPageFooter_Method Ref="22" type="PageFooterBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
       <Components isList="true" count="3">
-        <Contents6_FooterRule_Quality Ref="23" type="Text" isKey="true">
+        <Contents6_FooterRule_Method Ref="23" type="Text" isKey="true">
           <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0,26.7,0.15</ClientRectangle>
@@ -851,14 +851,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,9</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Contents6_FooterRule_Quality</Name>
+          <Name>Contents6_FooterRule_Method</Name>
           <Page isRef="0" />
           <Parent isRef="22" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Contents6_FooterRule_Quality>
-        <Contents6_FooterLeft_Quality Ref="24" type="Text" isKey="true">
+        </Contents6_FooterRule_Method>
+        <Contents6_FooterLeft_Method Ref="24" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.15,16,0.75</ClientRectangle>
@@ -866,15 +866,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,7.5</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Contents6_FooterLeft_Quality</Name>
+          <Name>Contents6_FooterLeft_Method</Name>
           <Page isRef="0" />
           <Parent isRef="22" />
           <Text>SYNTHETIC TEST DATA | NOT A NETWORK ASSESSMENT</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Contents6_FooterLeft_Quality>
-        <Contents6_FooterRight_Quality Ref="25" type="Text" isKey="true">
+        </Contents6_FooterLeft_Method>
+        <Contents6_FooterRight_Method Ref="25" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>20.7,0.15,6,0.75</ClientRectangle>
@@ -883,21 +883,21 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,7.5</Font>
           <HorAlignment>Right</HorAlignment>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Contents6_FooterRight_Quality</Name>
+          <Name>Contents6_FooterRight_Method</Name>
           <Page isRef="0" />
           <Parent isRef="22" />
           <Text>Page {PageNumber} of {TotalPageCount}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Contents6_FooterRight_Quality>
+        </Contents6_FooterRight_Method>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>Contents6_BandPageFooter_Quality</Name>
+      <Name>Contents6_BandPageFooter_Method</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
-    </Contents6_BandPageFooter_Quality>
+    </Contents6_BandPageFooter_Method>
   </Components>
   <Conditions isList="true" count="0" />
   <Expressions isList="true" count="0" />

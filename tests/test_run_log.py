@@ -406,3 +406,30 @@ def test_json_values_never_break_the_log():
     assert gl.json_value({"a": float("nan"), "_object": object(), "b": {3, 1, 2}, "c": (1, "x")}) == {
         "a": None, "b": [1, 2, 3], "c": [1, "x"]}
     assert gl.json_value(PFObject("L1", "ElmLne")) == "L1.ElmLne"
+
+
+def test_a_single_log_file_that_fails_leaves_the_other_files_and_is_named(tmp_path, monkeypatch):
+    gl.RUN_JOURNAL = journal = gl.RunJournal(root=str(tmp_path))
+    app = base.App()
+    logger = gl.RunLogger(app, "compact")
+    # events.jsonl is a folder: it cannot be appended to, run.log and the JSON files still can.
+    (Path(journal.folder) / "events.jsonl").mkdir()
+    logger.write("X", "a warning", 1, "WARNING")
+    journal.flush()
+    assert journal.write_json("summary.json", {"ok": True})
+    assert "events.jsonl" in journal.file_errors and not journal.folder_error
+    assert "a warning" in (Path(journal.folder) / "run.log").read_text(encoding="utf-8")
+    shown = [line for line in app.messages if "run log file events.jsonl cannot be written" in line]
+    assert len(shown) == 1 and "the other log files are still written" in shown[0]
+    assert journal.where().startswith("saved in ") and "except events.jsonl" in journal.where()
+
+
+def test_memory_is_reported_as_now_start_and_process_peak_apart(monkeypatch):
+    monkeypatch.setattr(gl, "current_memory", lambda: (2 * 1024 ** 3, "working set"))
+    monkeypatch.setattr(gl, "peak_memory", lambda: (5 * 1024 ** 3, "highest working set since start"))
+    journal = types.SimpleNamespace(memory_at_start=1024 ** 3)
+    text = gl.memory_report(journal)
+    assert "now" in text and "at the start of the run" in text and "highest since PowerFactory started" in text
+    monkeypatch.setattr(gl, "current_memory", lambda: (None, "not readable"))
+    monkeypatch.setattr(gl, "peak_memory", lambda: (None, "not readable"))
+    assert gl.memory_report(types.SimpleNamespace(memory_at_start=None)) == "not readable on this system"

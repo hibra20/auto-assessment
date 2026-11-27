@@ -293,7 +293,7 @@ class App:
 
 
 def test_table_contract_is_single_versioned_contract_seven():
-    assert gl.PUBLISHER_VERSION == "8.5.0"
+    assert gl.PUBLISHER_VERSION == "8.6.0"
     assert gl.TEMPLATE_VERSION == "7.3.0"
     assert gl.DATA_CONTRACT_VERSION == "7.4"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
@@ -1161,20 +1161,30 @@ def test_publication_write_failure_keeps_cell_context_and_clears_partial_data():
 
 
 def _check_emitted_report_against_mrt(report):
-    """Replay recorded IntReport writes into SQLite, not the TABLES constant; both reports, from their pages.
+    """Replay recorded IntReport writes into SQLite, not the TABLES constant; every report, from its pages.
 
+    The 7.3 templates know exactly the tables of contract 7.3, MASTER_GRIDLENS knows all of them plus its own
+    sources on published tables (DESIGNER_SOURCES), which read the rows of their table.
     The host's single Scripted prefix and field type mapping are modeled here;
     this does not exercise PowerFactory's export/merge or Stimulsoft compiler.
     """
+    every_table = {name for name, _ in gl.TABLES}
+    legacy_tables = {name for name in every_table if gl.TABLE_INFO[name][0] == gl.LEGACY_CONTRACT}
     for name in REPORTS:
-        _check_emitted_report_against_template(report, report_tree(name))
+        _check_emitted_report_against_template(report, report_tree(name), legacy_tables)
+    _check_emitted_report_against_template(report, report_tree(gl.MASTER_TEMPLATE_NAME),
+                                           every_table | set(gl.DESIGNER_SOURCES))
 
 
-def _check_emitted_report_against_template(report, root):
+def _check_emitted_report_against_template(report, root, expected_sources):
     sources = list(root.find("./Dictionary/DataSources"))
     emitted = {"Scripted" + name: table
                for name, table in report.tables.items()}
-    assert set(emitted) == {source.findtext("Name") for source in sources}
+    for source, (table, _) in gl.DESIGNER_SOURCES.items():
+        if source in expected_sources and table in emitted:
+            emitted[source] = emitted[table]
+    assert {source.findtext("Name") for source in sources} == expected_sources
+    assert expected_sources <= set(emitted)
     sql_types = {0: "TEXT", 1: "INTEGER", 2: "REAL"}
     mrt_types = {"System.String": "TEXT", "System.Int32": "INTEGER",
                  "System.Double": "REAL"}

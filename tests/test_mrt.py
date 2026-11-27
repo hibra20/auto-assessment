@@ -58,8 +58,10 @@ def _data_sources(root):
 
 @both
 def test_mrt_data_sources_exactly_match_python_contract(report):
-    # Both templates read the same data contract; each shows its own chapters.
-    assert _data_sources(_root(report)) == dict(gl.TABLES)
+    # The 7.3 templates read exactly the tables of contract 7.3, as the contract publishes them; a later contract
+    # only adds tables, so these templates work with every script from contract 7.3 on.
+    legacy = {name: fields for name, fields in gl.TABLES if gl.TABLE_INFO[name][0] == gl.LEGACY_CONTRACT}
+    assert _data_sources(_root(report)) == legacy
 
 
 @both

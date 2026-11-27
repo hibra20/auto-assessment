@@ -12,16 +12,17 @@ The result is a technical **pre-assessment**. It is no release of an outage
 and no proof of n-1 security, security of supply, protection coordination or
 safe electrical isolation.
 
-Current versions: script `8.1.0` (`PUBLISHER_VERSION`), report pages `7.1.0`
-(`TEMPLATE_VERSION`), data contract `7.1` with 38 tables
-(`DATA_CONTRACT_VERSION`), settings `1.0`, classification rules `1.0`.
+Current versions (all set in the section *Versions* of `main.py`): script `8.6.0` (`PUBLISHER_VERSION`), central
+template MASTER_GRIDLENS `8.0.0` (`MASTER_TEMPLATE_VERSION`), the three 7.3 templates `7.3.0`
+(`TEMPLATE_VERSION`), data contract `7.4` with 51 tables (`DATA_CONTRACT_VERSION`), settings `1.0`,
+classification rules `1.0`, run log schema `1.0`, saved case configuration `2`.
 
 Related documents:
 
 - [CASE_MANAGER.md](CASE_MANAGER.md) – operating the case manager window
 - [CALCULATION_AND_EVALUATION.md](CALCULATION_AND_EVALUATION.md) – formulas and rules of the assessment in detail
 - [POWERFACTORY.md](POWERFACTORY.md) – every PowerFactory object and attribute Outage Assessment reads or writes
-- [REPORT_TABLES.md](REPORT_TABLES.md) – the 38 report tables and their fields
+- [REPORT_TABLES.md](REPORT_TABLES.md) – the 51 report tables and their fields
 - German version: [de/ARCHITEKTUR.md](de/ARCHITEKTUR.md)
 
 ---
@@ -54,7 +55,7 @@ flowchart LR
         RQ["resolve cases:<br/>windows, states, rules"]
         P1["phase 1: calculate<br/>REF, cases, n-1"]
         P2["phase 2: read and<br/>compare kept results"]
-        RP["build, validate,<br/>publish 38 tables"]
+        RP["build, validate,<br/>publish 51 tables"]
     end
     CFG[("~/OutageAssessment/cases/*.json")]
     OL --> IN --> CM --> RQ --> P1
@@ -244,7 +245,7 @@ value; the study case must then be checked by hand.
 
 ### Step 7 – Report
 
-Outage Assessment builds the 38 tables (see [REPORT_TABLES.md](REPORT_TABLES.md)),
+Outage Assessment builds the 51 tables (see [REPORT_TABLES.md](REPORT_TABLES.md)),
 checks every row against the data contract and publishes them to the
 `IntReport`. The report is then generated in PowerFactory from that
 `IntReport` as a separate step. Without an `IntReport` parent Outage Assessment logs
@@ -795,3 +796,76 @@ problem report usually belongs to one of them:
    stays responsive afterwards.
 5. The report renders with one page per chapter.
 6. Memory and run time of a full-year run with many cases.
+
+---
+
+## 16. Sources, builds and release
+
+| What | Leading source | Written / checked by |
+|---|---|---|
+| Program (calculation, assessment, data contract, logging, case manager model, tkinter window) | `outage-assessment/main.py` | – (changed here) |
+| PyQt variant | window block in `outage-assessment/main_qt.py` between `# >>> window of the case manager` and `# <<< end of the window of the case manager` | `ui/build_runtime.py` writes everything outside the block from `main.py` |
+| Versions | section *Versions* in `main.py` | read by `ui/build_release.py` |
+| Data contract | `TABLES`, `REQUIRED_FIELDS`, `TABLE_INFO`, `DESIGNER_SOURCES` in `main.py` | dictionaries of all four templates |
+| Designer components | `designer/components/*.xml` | pages of MASTER_GRIDLENS and of the compatibility test |
+| Page plan, new chapters | `ui/build_master_gridlens.py` | `designer-pages/MASTER_GRIDLENS/` |
+| Page changed in the designer | `designer/pages/<page>.pg` (after `--adopt`) | taken as it is |
+| Page inventory | `ui/inventory_designer_pages.py` | `docs/DESIGNER_INVENTORY.md`, `docs/de/DESIGNER_INVENTAR.md` |
+
+`main.py` stays one self-contained file that PowerFactory runs as a ComPython; nothing is loaded from the
+repository. `main_qt.py` is `main.py` with the PyQt window: a change outside the window block of `main_qt.py` is
+overwritten by the next alignment. `tests/test_runtime_equivalence.py` compares both files outside the window
+character by character and runs a complete run with both per report profile; both publish the same table values.
+
+**Making a change**
+
+1. Change `main.py`; for a change handed over to PowerFactory raise `PUBLISHER_VERSION`, for changed tables or
+   fields `DATA_CONTRACT_VERSION`, for changed assessment rules `CLASSIFICATION_VERSION`.
+2. `python3 ui/build_runtime.py` (derives `main_qt.py`), `python3 ui/sync_case_manager_copy.py`.
+3. With a changed data contract or layout: `python3 ui/build_master_gridlens.py`,
+   `python3 ui/build_compatibility_report.py`, `python3 ui/inventory_designer_pages.py`; with changed pages raise
+   `MASTER_TEMPLATE_VERSION`.
+4. Tests for both variants; CI also runs every build with `--check`.
+
+**Designer pages.** New chapters are built in the generator's page plan from the components; a chapter belongs in
+`REPORT_CHAPTERS` of `main.py` (id, title, profile) and in the page plan (pages, origin); a test keeps both equal.
+A page changed and saved in the designer is not overwritten: the generator names it and stops
+(`designer/build-state.json` holds the checksum of every file it wrote last). `--adopt <page>` makes the changed
+page the leading source in `designer/pages/`, `--force` overwrites it. Chapters taken over or merged still read
+their bands from the 7.3 pages, which stay as a source until they are replaced.
+
+**Compatibility**
+
+| Script | Template | Result |
+|---|---|---|
+| 8.6.0 (contract 7.4) | MASTER_GRIDLENS 8.0.0 | works |
+| 8.6.0 (contract 7.4) | MASTER_OUTAGE_ASSESSMENT, _DETAIL, _TABLES 7.3.0 | works: the 7.3 dictionaries read only the tables of contract 7.3 |
+| 8.3.x (contract 7.3) | 7.3 templates | works |
+| 8.3.x (contract 7.3) | MASTER_GRIDLENS 8.0.0 | does not work: ten tables are missing |
+
+**Release.** `python3 ui/build_release.py [--run-tests]` checks both builds and the versions and writes
+`dist/GridLensAssessment-<version>/` with scripts, templates, installation guide, changelog,
+`release-manifest.json` and `SHA256SUMS`, and a zip beside it. Without a native acceptance the package is a
+development release; the manifest says so. Nothing is published. Procedure and acceptance:
+[RELEASE_CHECKLIST.md](RELEASE_CHECKLIST.md).
+
+**Progress messages.** While PowerFactory calculates a QDS or a contingency analysis the script waits for the call;
+it cannot report in between. Messages come before and after every call and between the cells while the tables are
+published.
+
+---
+
+## 17. Known limits of the assessment
+
+These points are known and are fixed in a development step of their own; `tests/test_known_assessment_gaps.py`
+keeps them as expected failures, and the verdict of the network state matrix calls itself preliminary until then.
+
+| Where | Behaviour today | Effect |
+|---|---|---|
+| `_magnitude()` | a missing value counts as 0 | effect check and persistence may take a component without values as switched off |
+| `row_steps()` | a step stands for the time to the next stored time step, also across missing time steps | duration, intensity, episodes and coverage may be too long |
+| `_n0_state()`, `_n1_state()`, `_prime_verdict()` | coverage and missing values do not fully enter the status | a status may be too favourable |
+| `_intensities()` | an unknown value enters the total as 0 | the total may be too small |
+| `_coverage()` | for REF the present time steps are also the expected ones | missing REF time steps go unnoticed |
+| `_margins()` | a missing REF margin counts as 0 for "newly negative"; the change is the difference of the minima | margin changes are no coincident comparison |
+| `_vertical_text()` | n-0 and n-1 stand side by side only | no comparable vertical comparison |

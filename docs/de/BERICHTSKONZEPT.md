@@ -19,12 +19,16 @@ Felder jeder Seite stehen im [Seiteninventar](DESIGNER_INVENTAR.md).
 | Prüfung gegen den Datenvertrag | `tests/test_master_gridlens.py`, `tests/test_master_tables.py`, `tests/test_mrt.py` |
 | Lokales Rendern (Stimulsoft 2025.3.5, Kompiliermodus) | `python3 ui/build_master_gridlens.py --render DIR --profile standard` |
 
-Die Seiten werden aus den 7.3-Seiten erzeugt: Übernommene Seiten behalten ihre
-Bänder, zusammengeführte Kapitel hängen die Bänder der zweiten Seite an, neue
-Kapitel verwenden die Bänder, die PowerFactory in den 7.3-Berichten bereits
-zeichnet (Kapiteltitel, Tabellenkopf, Tabellenzeile, Textblock, Diagramm,
-Hinweis „keine Daten“). Eine Änderung am Layout wird im Generator gemacht,
-nicht in einer einzelnen `.pg`-Datei; `--check` meldet abweichende Dateien.
+Neue Kapitel und der Rahmen jeder Seite (Kopf- und Fußzeile) entstehen aus den
+Bausteinen in `designer/components/` (Seitenrahmen, Kopf- und Fußzeile,
+Kapiteltitel, Zwischenüberschrift, Tabellenkopf, Tabellenzeile, Textblock,
+Diagramm, Hinweis „keine Daten“); es sind die Bänder, die PowerFactory in den
+7.3-Berichten bereits zeichnet. Übernommene und zusammengeführte Kapitel lesen
+ihre Bänder noch aus den 7.3-Seiten. Eine Layoutänderung wird im Baustein oder
+im Generator gemacht; `--check` meldet abweichende Dateien. Eine im Designer
+geänderte und gespeicherte Seite überschreibt der Generator nicht: Er nennt sie
+und bricht ab; `--adopt <Seite>` übernimmt sie als führende Quelle nach
+`designer/pages/` (Architektur, Abschnitt 16).
 
 Einrichtung im Designer: zuerst `MASTER_GRIDLENS.dct`, dann alle `.pg` in
 Dateireihenfolge (*Open Page*), Berichtskultur en-US, Berichtseigenschaft
@@ -65,7 +69,9 @@ Dateireihenfolge (*Open Page*), Berichtskultur en-US, Berichtseigenschaft
 - **standard** (Vorgabe): compact und alle Analysekapitel.
 - **full**: standard und der technische Anhang mit den vollständigen
   n-1-Registern (jeder Ausfall, jede n-1-Episode, jeder Einzelbefund).
-- **custom**: Pflichtkapitel und die eingeschalteten Kapitelgruppen.
+- **custom**: Pflichtkapitel und die eingeschalteten Kapitelgruppen. Gewählt
+  werden acht Gruppen, nicht jedes Kapitel einzeln; eine Auswahl je Kapitel
+  braucht eine eigene Bedienung im Fallmanager und ist noch offen.
 
 Profil und Gruppen stehen im Fallmanager unter *Settings → Report and run*. Ein
 anderes Profil braucht keine neue Rechnung: den erhaltenen Lauf neu auswerten
@@ -205,8 +211,9 @@ Profils); Seiten, Datenvertrag und Python-Code bleiben eine Quelle.
    erhaltenen Lauf neu auswerten; je Profil ein PDF erzeugen.
 3. Inhalt gegen die 7.3-Berichte desselben Laufs vergleichen (jede 7.3-Seite
    ist in [BERICHTSSEITEN.md](BERICHTSSEITEN.md) einem Kapitel zugeordnet).
-4. Erst danach die 7.3-Ordner aus der Auslieferung nehmen; bis dahin lesen alle
-   vier Vorlagen denselben Datenvertrag 7.4.
+4. Erst danach die 7.3-Ordner aus der Auslieferung nehmen. Bis dahin lesen die
+   7.3-Vorlagen nur die Tabellen von Vertrag 7.3; sie passen damit zu 7.3- und
+   7.4-Skripten.
 
 Native Rendering-Tests sind bis Schritt 2 **offen**; alle Angaben zu Blattzahl
 und Darstellung stammen aus dem lokalen Rendern.

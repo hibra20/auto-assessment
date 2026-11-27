@@ -9,7 +9,7 @@
       <Name>SQLite</Name>
     </SQLite>
   </Databases>
-  <DataSources isList="true" count="52">
+  <DataSources isList="true" count="57">
     <ScriptedReportMeta Ref="2" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedReportMeta</Alias>
       <Columns isList="true" count="25">
@@ -1042,7 +1042,7 @@
     </ScriptedChapters>
     <ScriptedStateMatrix Ref="45" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedStateMatrix</Alias>
-      <Columns isList="true" count="15">
+      <Columns isList="true" count="13">
         <value>case_order,System.Int32</value>
         <value>case_name,System.String</value>
         <value>ref_status,System.String</value>
@@ -1055,8 +1055,6 @@
         <value>prime_text,System.String</value>
         <value>outage_change_text,System.String</value>
         <value>contingency_change_text,System.String</value>
-        <value>ref_vertical_text,System.String</value>
-        <value>scenario_vertical_text,System.String</value>
         <value>verdict_text,System.String</value>
       </Columns>
       <CommandTimeout>30</CommandTimeout>
@@ -1067,29 +1065,7 @@
       <Parameters isList="true" count="0" />
       <SqlCommand>SELECT * FROM "ScriptedStateMatrix" ORDER BY "case_order"</SqlCommand>
     </ScriptedStateMatrix>
-    <ScriptedStateComparison Ref="46" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
-      <Alias>ScriptedStateComparison</Alias>
-      <Columns isList="true" count="10">
-        <value>case_order,System.Int32</value>
-        <value>state_order,System.Int32</value>
-        <value>case_name,System.String</value>
-        <value>state,System.String</value>
-        <value>status,System.String</value>
-        <value>lines,System.String</value>
-        <value>transformers,System.String</value>
-        <value>nodes,System.String</value>
-        <value>extreme_text,System.String</value>
-        <value>scope_text,System.String</value>
-      </Columns>
-      <CommandTimeout>30</CommandTimeout>
-      <Dictionary isRef="0" />
-      <Key>7a3d12a750f7a8afac4ecd17dd5e6a40</Key>
-      <Name>ScriptedStateComparison</Name>
-      <NameInSource>SQLite</NameInSource>
-      <Parameters isList="true" count="0" />
-      <SqlCommand>SELECT * FROM "ScriptedStateComparison" ORDER BY "case_order", "state_order"</SqlCommand>
-    </ScriptedStateComparison>
-    <ScriptedIntensity Ref="47" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+    <ScriptedIntensity Ref="46" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedIntensity</Alias>
       <Columns isList="true" count="12">
         <value>case_order,System.Int32</value>
@@ -1113,27 +1089,7 @@
       <Parameters isList="true" count="0" />
       <SqlCommand>SELECT * FROM "ScriptedIntensity" ORDER BY "case_order", "row_order"</SqlCommand>
     </ScriptedIntensity>
-    <ScriptedIntensityTotals Ref="48" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
-      <Alias>ScriptedIntensityTotals</Alias>
-      <Columns isList="true" count="8">
-        <value>case_order,System.Int32</value>
-        <value>case_name,System.String</value>
-        <value>loading_ref,System.Double</value>
-        <value>loading_case,System.Double</value>
-        <value>loading_text,System.String</value>
-        <value>low_text,System.String</value>
-        <value>high_text,System.String</value>
-        <value>violation,System.Int32</value>
-      </Columns>
-      <CommandTimeout>30</CommandTimeout>
-      <Dictionary isRef="0" />
-      <Key>15be9661971e31a4d2a096206f3ec97d</Key>
-      <Name>ScriptedIntensityTotals</Name>
-      <NameInSource>SQLite</NameInSource>
-      <Parameters isList="true" count="0" />
-      <SqlCommand>SELECT * FROM "ScriptedIntensityTotals" ORDER BY "case_order"</SqlCommand>
-    </ScriptedIntensityTotals>
-    <ScriptedMargins Ref="49" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+    <ScriptedMargins Ref="47" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedMargins</Alias>
       <Columns isList="true" count="13">
         <value>case_order,System.Int32</value>
@@ -1158,25 +1114,7 @@
       <Parameters isList="true" count="0" />
       <SqlCommand>SELECT * FROM "ScriptedMargins" ORDER BY "case_order", "row_order"</SqlCommand>
     </ScriptedMargins>
-    <ScriptedMarginTotals Ref="50" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
-      <Alias>ScriptedMarginTotals</Alias>
-      <Columns isList="true" count="6">
-        <value>case_order,System.Int32</value>
-        <value>case_name,System.String</value>
-        <value>listed_text,System.String</value>
-        <value>minimum_text,System.String</value>
-        <value>newly_negative,System.Int32</value>
-        <value>change_text,System.String</value>
-      </Columns>
-      <CommandTimeout>30</CommandTimeout>
-      <Dictionary isRef="0" />
-      <Key>08be254dccae59f16523cbfd8937efa1</Key>
-      <Name>ScriptedMarginTotals</Name>
-      <NameInSource>SQLite</NameInSource>
-      <Parameters isList="true" count="0" />
-      <SqlCommand>SELECT * FROM "ScriptedMarginTotals" ORDER BY "case_order"</SqlCommand>
-    </ScriptedMarginTotals>
-    <ScriptedOutageEffects Ref="51" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+    <ScriptedOutageEffects Ref="48" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedOutageEffects</Alias>
       <Columns isList="true" count="9">
         <value>case_order,System.Int32</value>
@@ -1197,7 +1135,7 @@
       <Parameters isList="true" count="0" />
       <SqlCommand>SELECT * FROM "ScriptedOutageEffects" ORDER BY "case_order", "row_order"</SqlCommand>
     </ScriptedOutageEffects>
-    <ScriptedPerformance Ref="52" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+    <ScriptedPerformance Ref="49" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedPerformance</Alias>
       <Columns isList="true" count="5">
         <value>row_order,System.Int32</value>
@@ -1214,7 +1152,158 @@
       <Parameters isList="true" count="0" />
       <SqlCommand>SELECT * FROM "ScriptedPerformance" ORDER BY "row_order"</SqlCommand>
     </ScriptedPerformance>
-    <ScriptedContingencyEventRegister Ref="53" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+    <ScriptedScopeTotals Ref="50" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedScopeTotals</Alias>
+      <Columns isList="true" count="7">
+        <value>row_order,System.Int32</value>
+        <value>level,System.String</value>
+        <value>element_class,System.String</value>
+        <value>monitored,System.Int32</value>
+        <value>grids_text,System.String</value>
+        <value>critical_text,System.String</value>
+        <value>incomplete,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>8e526c6c61062e45eae65e5816ad5b05</Key>
+      <Name>ScriptedScopeTotals</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedScopeTotals" ORDER BY "row_order"</SqlCommand>
+    </ScriptedScopeTotals>
+    <ScriptedFindingClasses Ref="51" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedFindingClasses</Alias>
+      <Columns isList="true" count="7">
+        <value>class_order,System.Int32</value>
+        <value>area,System.String</value>
+        <value>finding_class,System.String</value>
+        <value>count_text,System.String</value>
+        <value>cases_text,System.String</value>
+        <value>read_in,System.String</value>
+        <value>violation,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>a970050758b4b0766b17137068047f80</Key>
+      <Name>ScriptedFindingClasses</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedFindingClasses" ORDER BY "class_order"</SqlCommand>
+    </ScriptedFindingClasses>
+    <ScriptedCriterionTotals Ref="52" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedCriterionTotals</Alias>
+      <Columns isList="true" count="11">
+        <value>group_order,System.Int32</value>
+        <value>case_order,System.Int32</value>
+        <value>criterion_group,System.String</value>
+        <value>case_name,System.String</value>
+        <value>elements_text,System.String</value>
+        <value>intensity_ref,System.Double</value>
+        <value>intensity_case,System.Double</value>
+        <value>intensity_text,System.String</value>
+        <value>margin_text,System.String</value>
+        <value>newly_negative,System.Int32</value>
+        <value>violation,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>f863a7628acf7b084c25bf03147700a5</Key>
+      <Name>ScriptedCriterionTotals</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedCriterionTotals" ORDER BY "group_order", "case_order"</SqlCommand>
+    </ScriptedCriterionTotals>
+    <ScriptedElementRanking Ref="53" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedElementRanking</Alias>
+      <Columns isList="true" count="15">
+        <value>group_order,System.Int32</value>
+        <value>criterion_group,System.String</value>
+        <value>rank,System.Int32</value>
+        <value>shown,System.Int32</value>
+        <value>element_name,System.String</value>
+        <value>element_type,System.String</value>
+        <value>location_text,System.String</value>
+        <value>status,System.String</value>
+        <value>cases_text,System.String</value>
+        <value>worst_case,System.String</value>
+        <value>peak_text,System.String</value>
+        <value>hours_text,System.String</value>
+        <value>intensity_text,System.String</value>
+        <value>ref_text,System.String</value>
+        <value>violation,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>826f32f7149d273da2800f328ba4d820</Key>
+      <Name>ScriptedElementRanking</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedElementRanking" ORDER BY "group_order", "rank"</SqlCommand>
+    </ScriptedElementRanking>
+    <ScriptedContingencyElements Ref="54" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedContingencyElements</Alias>
+      <Columns isList="true" count="11">
+        <value>rank,System.Int32</value>
+        <value>shown,System.Int32</value>
+        <value>element_name,System.String</value>
+        <value>element_type,System.String</value>
+        <value>criterion,System.String</value>
+        <value>status,System.String</value>
+        <value>findings_text,System.String</value>
+        <value>cases_text,System.String</value>
+        <value>worst_text,System.String</value>
+        <value>reference_text,System.String</value>
+        <value>violation,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>ebb16b88be4066e17b4ea4107582e661</Key>
+      <Name>ScriptedContingencyElements</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedContingencyElements" ORDER BY "rank"</SqlCommand>
+    </ScriptedContingencyElements>
+    <ScriptedEpisodeRanking Ref="55" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedEpisodeRanking</Alias>
+      <Columns isList="true" count="12">
+        <value>rank,System.Int32</value>
+        <value>shown,System.Int32</value>
+        <value>case_name,System.String</value>
+        <value>element_name,System.String</value>
+        <value>element_type,System.String</value>
+        <value>criterion,System.String</value>
+        <value>period_text,System.String</value>
+        <value>duration_text,System.String</value>
+        <value>peak_text,System.String</value>
+        <value>change_text,System.String</value>
+        <value>status,System.String</value>
+        <value>violation,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>69ca03bb00c56a9d2dfa7327c294ecef</Key>
+      <Name>ScriptedEpisodeRanking</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedEpisodeRanking" ORDER BY "rank"</SqlCommand>
+    </ScriptedEpisodeRanking>
+    <ScriptedListCounts Ref="56" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedListCounts</Alias>
+      <Columns isList="true" count="4">
+        <value>list_id,System.String</value>
+        <value>shown,System.Int32</value>
+        <value>total,System.Int32</value>
+        <value>text,System.String</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>5bb44d4395c3f02e62ea6cb390c4b3aa</Key>
+      <Name>ScriptedListCounts</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedListCounts"</SqlCommand>
+    </ScriptedListCounts>
+    <ScriptedContingencyEventRegister Ref="57" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedContingencyEventRegister</Alias>
       <Columns isList="true" count="17">
         <value>case_order,System.Int32</value>
@@ -1243,6 +1332,29 @@
       <Parameters isList="true" count="0" />
       <SqlCommand>SELECT * FROM "ScriptedContingencyEvents" ORDER BY "case_order", "row_order"</SqlCommand>
     </ScriptedContingencyEventRegister>
+    <ScriptedThermalTotals Ref="58" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedThermalTotals</Alias>
+      <Columns isList="true" count="11">
+        <value>group_order,System.Int32</value>
+        <value>case_order,System.Int32</value>
+        <value>criterion_group,System.String</value>
+        <value>case_name,System.String</value>
+        <value>elements_text,System.String</value>
+        <value>intensity_ref,System.Double</value>
+        <value>intensity_case,System.Double</value>
+        <value>intensity_text,System.String</value>
+        <value>margin_text,System.String</value>
+        <value>newly_negative,System.Int32</value>
+        <value>violation,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>cf3a339c3663e12c1bee1c5358be83e9</Key>
+      <Name>ScriptedThermalTotals</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedCriterionTotals" WHERE "criterion_group" = 'thermal' ORDER BY "case_order"</SqlCommand>
+    </ScriptedThermalTotals>
   </DataSources>
   <Relations isList="true" count="0" />
   <Resources isList="true" count="0" />

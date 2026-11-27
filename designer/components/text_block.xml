@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- a paragraph across the page -->
+<MethodLevels_Band Ref="10" type="DataBand" isKey="true">
+  <Brush>Transparent</Brush>
+  <BusinessObjectGuid isNull="true" />
+  <ClientRectangle>0,5.25,27,1.7</ClientRectangle>
+  <Components isList="true" count="1">
+    <MethodLevels_Text Ref="11" type="Text" isKey="true">
+      <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
+      <Brush>[247:248:250]</Brush>
+      <CanGrow>True</CanGrow>
+      <ClientRectangle>0.2,0.1,26.3,1.5</ClientRectangle>
+      <Conditions isList="true" count="0" />
+      <Expressions isList="true" count="0" />
+      <Font>Segoe UI,9</Font>
+      <Margins>0.3,0.3,0.1,0.1</Margins>
+      <Name>MethodLevels_Text</Name>
+      <Page isRef="0" />
+      <Parent isRef="10" />
+      <Text>What is assessed. Reference (REF) is the quasi-dynamic simulation (QDS) of the network without planned outages, or with only the fixed background outages. Every planning case is the same QDS with its own planned outages active; PowerFactory applies each one in its own window.</Text>
+      <TextBrush>[55:55:55]</TextBrush>
+      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+      <VertAlignment>Center</VertAlignment>
+    </MethodLevels_Text>
+  </Components>
+  <Conditions isList="true" count="0" />
+  <DataSourceName>ScriptedReportMeta</DataSourceName>
+  <Expressions isList="true" count="0" />
+  <Filters isList="true" count="0" />
+  <Name>MethodLevels_Band</Name>
+  <Page isRef="0" />
+  <Parent isRef="0" />
+  <Sort isList="true" count="0" />
+</MethodLevels_Band>
+    

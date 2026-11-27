@@ -3,11 +3,11 @@
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="5">
-    <Chart1_BandPageHeader_Quality Ref="1" type="PageHeaderBand" isKey="true">
+    <Chart1_BandPageHeader_Method Ref="1" type="PageHeaderBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,0.4,27,1</ClientRectangle>
       <Components isList="true" count="4">
-        <Chart1_DigSilentLogo_Quality Ref="2" type="Image" isKey="true">
+        <Chart1_DigSilentLogo_Method Ref="2" type="Image" isKey="true">
           <AspectRatio>True</AspectRatio>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.05,0.68,0.68</ClientRectangle>
@@ -507,12 +507,12 @@ IECAQEECAlZB8MoSIECAAAEC6QoIWOnOVmcECBAgQIBAQQICVkHwyhIgQIAAAQLpCghY6c5WZwQI
 ECBAgEBBAgJWQfDKEiBAgAABAukKCFjpzlZnBAgQIECAQEECAlZB8MoSIECAAAEC6QoIWOnOVmcE
 CBAgQIBAQQICVkHwyhIgQIAAAQLpCghY6c5WZwQIECBAgEBBAgJWQfDKEiBAgAABAukKCFjpzlZn
 BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
-          <Name>Chart1_DigSilentLogo_Quality</Name>
+          <Name>Chart1_DigSilentLogo_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <Stretch>True</Stretch>
-        </Chart1_DigSilentLogo_Quality>
-        <Chart1_HeaderLeft_Quality Ref="3" type="Text" isKey="true">
+        </Chart1_DigSilentLogo_Method>
+        <Chart1_HeaderLeft_Method Ref="3" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0.82,0,14,0.85</ClientRectangle>
@@ -520,15 +520,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8.5,Bold</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Chart1_HeaderLeft_Quality</Name>
+          <Name>Chart1_HeaderLeft_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <Text>COMPATIBILITY TEST REPORT · SYNTHETIC TEST DATA</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Chart1_HeaderLeft_Quality>
-        <Chart1_HeaderRight_Quality Ref="4" type="Text" isKey="true">
+        </Chart1_HeaderLeft_Method>
+        <Chart1_HeaderRight_Method Ref="4" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>14.7,0,12,0.85</ClientRectangle>
@@ -537,15 +537,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <HorAlignment>Right</HorAlignment>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Chart1_HeaderRight_Quality</Name>
+          <Name>Chart1_HeaderRight_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <Text>Run: {ScriptedCompatHeader.run_id}  |  Contract {ScriptedCompatHeader.contract_version}  |  {ScriptedCompatHeader.publisher_version}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Chart1_HeaderRight_Quality>
-        <Chart1_HeaderRule_Quality Ref="5" type="Text" isKey="true">
+        </Chart1_HeaderRight_Method>
+        <Chart1_HeaderRule_Method Ref="5" type="Text" isKey="true">
           <Border>Bottom;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.85,26.7,0.15</ClientRectangle>
@@ -553,20 +553,20 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,9</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Chart1_HeaderRule_Quality</Name>
+          <Name>Chart1_HeaderRule_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Chart1_HeaderRule_Quality>
+        </Chart1_HeaderRule_Method>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>Chart1_BandPageHeader_Quality</Name>
+      <Name>Chart1_BandPageHeader_Method</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
-    </Chart1_BandPageHeader_Quality>
+    </Chart1_BandPageHeader_Method>
     <Chart2_quality_TitleBand Ref="6" type="DataBand" isKey="true">
       <BeforePrintEvent>AddAnchor("compat-chart");</BeforePrintEvent>
       <Brush>Transparent</Brush>
@@ -895,11 +895,11 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
     </Chart4_OverloadCountsNone_Band>
-    <Chart5_BandPageFooter_Quality Ref="41" type="PageFooterBand" isKey="true">
+    <Chart5_BandPageFooter_Method Ref="41" type="PageFooterBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
       <Components isList="true" count="3">
-        <Chart5_FooterRule_Quality Ref="42" type="Text" isKey="true">
+        <Chart5_FooterRule_Method Ref="42" type="Text" isKey="true">
           <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0,26.7,0.15</ClientRectangle>
@@ -907,14 +907,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,9</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Chart5_FooterRule_Quality</Name>
+          <Name>Chart5_FooterRule_Method</Name>
           <Page isRef="0" />
           <Parent isRef="41" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Chart5_FooterRule_Quality>
-        <Chart5_FooterLeft_Quality Ref="43" type="Text" isKey="true">
+        </Chart5_FooterRule_Method>
+        <Chart5_FooterLeft_Method Ref="43" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.15,16,0.75</ClientRectangle>
@@ -922,15 +922,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,7.5</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Chart5_FooterLeft_Quality</Name>
+          <Name>Chart5_FooterLeft_Method</Name>
           <Page isRef="0" />
           <Parent isRef="41" />
           <Text>SYNTHETIC TEST DATA | NOT A NETWORK ASSESSMENT</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Chart5_FooterLeft_Quality>
-        <Chart5_FooterRight_Quality Ref="44" type="Text" isKey="true">
+        </Chart5_FooterLeft_Method>
+        <Chart5_FooterRight_Method Ref="44" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>20.7,0.15,6,0.75</ClientRectangle>
@@ -939,21 +939,21 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,7.5</Font>
           <HorAlignment>Right</HorAlignment>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Chart5_FooterRight_Quality</Name>
+          <Name>Chart5_FooterRight_Method</Name>
           <Page isRef="0" />
           <Parent isRef="41" />
           <Text>Page {PageNumber} of {TotalPageCount}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Chart5_FooterRight_Quality>
+        </Chart5_FooterRight_Method>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>Chart5_BandPageFooter_Quality</Name>
+      <Name>Chart5_BandPageFooter_Method</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
-    </Chart5_BandPageFooter_Quality>
+    </Chart5_BandPageFooter_Method>
   </Components>
   <Conditions isList="true" count="0" />
   <Expressions isList="true" count="0" />

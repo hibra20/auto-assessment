@@ -20,11 +20,15 @@ every page: [page inventory](DESIGNER_INVENTORY.md). German version:
 | Checks against the data contract | `tests/test_master_gridlens.py`, `tests/test_master_tables.py`, `tests/test_mrt.py` |
 | Local rendering (Stimulsoft 2025.3.5, compile mode) | `python3 ui/build_master_gridlens.py --render DIR --profile standard` |
 
-The pages are built from the 7.3 pages: pages taken over keep their bands,
-merged chapters append the bands of the second page, new chapters use the bands
-PowerFactory already draws in the 7.3 reports (chapter title, table header,
-table row, text block, chart, "no data" note). A layout change is made in the
-generator, not in a single `.pg` file; `--check` names files that differ.
+New chapters and the frame of every page (page header and footer) are built
+from the components in `designer/components/` (page frame, header, footer,
+chapter title, subheading, table header, table row, text block, chart, "no
+data" note); they are the bands PowerFactory already draws in the 7.3 reports.
+Chapters taken over or merged still read their bands from the 7.3 pages. A
+layout change is made in the component or the generator; `--check` names files
+that differ. A page changed and saved in the designer is not overwritten: the
+generator names it and stops; `--adopt <page>` takes it over as the leading
+source into `designer/pages/` (architecture, section 16).
 
 Setting up in the designer: `MASTER_GRIDLENS.dct` first, then every `.pg` in
 file order (*Open Page*), report culture en-US, report property
@@ -65,7 +69,9 @@ file order (*Open Page*), report culture en-US, report property
 - **standard** (default): compact and every analysis chapter.
 - **full**: standard and the technical appendix with the complete n-1
   registers (every contingency, every n-1 episode, every single finding).
-- **custom**: the mandatory chapters and the chapter groups switched on.
+- **custom**: the mandatory chapters and the chapter groups switched on. Eight
+  groups are chosen, not every chapter on its own; a choice per chapter needs
+  its own control in the case manager and is still open.
 
 Profile and groups are set in the case manager under *Settings → Report and
 run*. Another profile needs no new calculation: re-evaluate the kept run
@@ -202,8 +208,8 @@ out); pages, data contract and Python code stay one source.
    run; generate one PDF per profile.
 3. Compare the content with the 7.3 reports of the same run (every 7.3 page is
    assigned to a chapter in [REPORT_PAGES.md](REPORT_PAGES.md)).
-4. Only then take the 7.3 folders out of the delivery; until then all four
-   templates read the same data contract 7.4.
+4. Only then take the 7.3 folders out of the delivery. Until then the 7.3
+   templates read only the tables of contract 7.3; they fit 7.3 and 7.4 scripts.
 
 Native rendering tests are **open** until step 2; every figure on sheets and
 layout above comes from local rendering.

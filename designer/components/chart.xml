@@ -1,0 +1,231 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- clustered column chart on its own table, hosted in a one-row band -->
+<OverloadCountsChart_Band Ref="10" type="DataBand" isKey="true">
+  <Brush>Transparent</Brush>
+  <BusinessObjectGuid isNull="true" />
+  <ClientRectangle>0,5.25,27,7</ClientRectangle>
+  <Components isList="true" count="2">
+    <OverloadCountsChart_Title Ref="11" type="Text" isKey="true">
+      <Border>None;Transparent;0;None;False;4;Black</Border>
+      <Brush>Transparent</Brush>
+      <ClientRectangle>0,0.1,26.7,0.6</ClientRectangle>
+      <Conditions isList="true" count="0" />
+      <Expressions isList="true" count="0" />
+      <Font>Segoe UI,10,Bold</Font>
+      <Margins>0.12,0.12,0,0</Margins>
+      <Name>OverloadCountsChart_Title</Name>
+      <Page isRef="0" />
+      <Parent isRef="10" />
+      <Text>Elements over their limit per scenario (lines and transformers over 100 %, nodes outside the voltage band)</Text>
+      <TextBrush>[55:55:55]</TextBrush>
+      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+      <VertAlignment>Center</VertAlignment>
+    </OverloadCountsChart_Title>
+    <OverloadCountsColumns Ref="12" type="Stimulsoft.Report.Chart.StiChart" isKey="true">
+      <Area Ref="13" type="Stimulsoft.Report.Chart.StiClusteredColumnArea" isKey="true">
+        <BorderColor>Transparent</BorderColor>
+        <BorderThickness>1</BorderThickness>
+        <Brush>[255:255:255]</Brush>
+        <Chart isRef="12" />
+        <GridLinesHor Ref="14" type="Stimulsoft.Report.Chart.StiGridLinesHor" isKey="true">
+          <Area isRef="13" />
+          <Color>50, 105, 105, 105</Color>
+          <MinorColor>50, 105, 105, 105</MinorColor>
+        </GridLinesHor>
+        <GridLinesHorRight Ref="15" type="Stimulsoft.Report.Chart.StiGridLinesHor" isKey="true">
+          <Area isRef="13" />
+          <Color>Silver</Color>
+          <MinorColor>Gainsboro</MinorColor>
+          <Visible>False</Visible>
+        </GridLinesHorRight>
+        <GridLinesVert Ref="16" type="Stimulsoft.Report.Chart.StiGridLinesVert" isKey="true">
+          <Area isRef="13" />
+          <Color>50, 105, 105, 105</Color>
+          <MinorColor>50, 105, 105, 105</MinorColor>
+        </GridLinesVert>
+        <InterlacingHor Ref="17" type="Stimulsoft.Report.Chart.StiInterlacingHor" isKey="true">
+          <Area isRef="13" />
+          <InterlacedBrush>[10:155:155:155]</InterlacedBrush>
+        </InterlacingHor>
+        <InterlacingVert Ref="18" type="Stimulsoft.Report.Chart.StiInterlacingVert" isKey="true">
+          <Area isRef="13" />
+          <InterlacedBrush>[10:155:155:155]</InterlacedBrush>
+        </InterlacingVert>
+        <XAxis Ref="19" type="Stimulsoft.Report.Chart.StiXBottomAxis" isKey="true">
+          <Area isRef="13" />
+          <Labels Ref="20" type="Stimulsoft.Report.Chart.StiAxisLabels" isKey="true">
+            <Axis isRef="19" />
+            <Color>140, 140, 140</Color>
+            <Font>Segoe UI,8</Font>
+          </Labels>
+          <LineColor>140, 140, 140</LineColor>
+          <Title Ref="21" type="Stimulsoft.Report.Chart.StiAxisTitle" isKey="true">
+            <Color>140, 140, 140</Color>
+            <Font>Segoe UI,9,Bold</Font>
+          </Title>
+        </XAxis>
+        <XTopAxis Ref="22" type="Stimulsoft.Report.Chart.StiXTopAxis" isKey="true">
+          <Area isRef="13" />
+          <Labels Ref="23" type="Stimulsoft.Report.Chart.StiAxisLabels" isKey="true">
+            <Axis isRef="22" />
+            <Color>140, 140, 140</Color>
+            <Font>Tahoma,8</Font>
+          </Labels>
+          <LineColor>140, 140, 140</LineColor>
+        </XTopAxis>
+        <YAxis Ref="24" type="Stimulsoft.Report.Chart.StiYLeftAxis" isKey="true">
+          <Area isRef="13" />
+          <Labels Ref="25" type="Stimulsoft.Report.Chart.StiAxisLabels" isKey="true">
+            <Axis isRef="24" />
+            <Color>140, 140, 140</Color>
+            <Font>Segoe UI,8</Font>
+            <Placement>None</Placement>
+          </Labels>
+          <LineColor>140, 140, 140</LineColor>
+          <Title Ref="26" type="Stimulsoft.Report.Chart.StiAxisTitle" isKey="true">
+            <Color>140, 140, 140</Color>
+            <Direction>BottomToTop</Direction>
+            <Font>Segoe UI,9,Bold</Font>
+          </Title>
+        </YAxis>
+        <YRightAxis Ref="27" type="Stimulsoft.Report.Chart.StiYRightAxis" isKey="true">
+          <Area isRef="13" />
+          <Labels Ref="28" type="Stimulsoft.Report.Chart.StiAxisLabels" isKey="true">
+            <Axis isRef="27" />
+            <Color>140, 140, 140</Color>
+            <Font>Tahoma,8</Font>
+            <TextAlignment>Left</TextAlignment>
+          </Labels>
+          <LineColor>140, 140, 140</LineColor>
+          <Title Ref="29" type="Stimulsoft.Report.Chart.StiAxisTitle" isKey="true">
+            <Color>140, 140, 140</Color>
+            <Direction>TopToBottom</Direction>
+            <Font>Tahoma,12,Bold</Font>
+          </Title>
+        </YRightAxis>
+      </Area>
+      <Border>None;Transparent;0;None;False;4;Black</Border>
+      <Brush>[255:255:255]</Brush>
+      <ClientRectangle>0,0.8,26.7,6</ClientRectangle>
+      <Conditions isList="true" count="0" />
+      <ConstantLines isList="true" count="0" />
+      <CustomStyleName />
+      <DataSourceName>ScriptedCaseCounts</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Legend Ref="30" type="Stimulsoft.Report.Chart.StiLegend" isKey="true">
+        <BorderColor>Transparent</BorderColor>
+        <Brush>[255:255:255]</Brush>
+        <Chart isRef="12" />
+        <Direction>LeftToRight</Direction>
+        <Font>Arial,8</Font>
+        <HorAlignment>Right</HorAlignment>
+        <LabelsColor>140, 140, 140</LabelsColor>
+        <MarkerSize>10, 10</MarkerSize>
+        <ShowShadow>False</ShowShadow>
+        <TitleColor>105, 105, 105</TitleColor>
+        <TitleFont>Arial,14,Bold</TitleFont>
+        <VertAlignment>TopOutside</VertAlignment>
+      </Legend>
+      <Name>OverloadCountsColumns</Name>
+      <Page isRef="0" />
+      <Parent isRef="10" />
+      <Series isList="true" count="3">
+        <ItemOverloadCounts0 Ref="31" type="Stimulsoft.Report.Chart.StiClusteredColumnSeries" isKey="true">
+          <AllowApplyStyle>False</AllowApplyStyle>
+          <ArgumentDataColumn>ScriptedCaseCounts.case_name</ArgumentDataColumn>
+          <BorderColor>31, 119, 180</BorderColor>
+          <Brush>[31:119:180]</Brush>
+          <BrushNegative>Firebrick</BrushNegative>
+          <Chart isRef="12" />
+          <Conditions isList="true" count="0" />
+          <Filters isList="true" count="0" />
+          <SeriesLabels Ref="32" type="Stimulsoft.Report.Chart.StiCenterAxisLabels" isKey="true">
+            <BorderColor>Transparent</BorderColor>
+            <Brush>[119:255:255:255]</Brush>
+            <Chart isRef="12" />
+            <Font>Segoe UI,8</Font>
+            <LabelColor>50, 58, 69</LabelColor>
+            <MarkerSize>8, 6</MarkerSize>
+            <ValueTypeSeparator>-</ValueTypeSeparator>
+            <Width>0</Width>
+          </SeriesLabels>
+          <Title>Lines</Title>
+          <ValueDataColumn>ScriptedCaseCounts.line_count</ValueDataColumn>
+        </ItemOverloadCounts0>
+        <ItemOverloadCounts1 Ref="33" type="Stimulsoft.Report.Chart.StiClusteredColumnSeries" isKey="true">
+          <AllowApplyStyle>False</AllowApplyStyle>
+          <ArgumentDataColumn>ScriptedCaseCounts.case_name</ArgumentDataColumn>
+          <BorderColor>217, 140, 31</BorderColor>
+          <Brush>[217:140:31]</Brush>
+          <BrushNegative>Firebrick</BrushNegative>
+          <Chart isRef="12" />
+          <Conditions isList="true" count="0" />
+          <Filters isList="true" count="0" />
+          <SeriesLabels Ref="34" type="Stimulsoft.Report.Chart.StiCenterAxisLabels" isKey="true">
+            <BorderColor>Transparent</BorderColor>
+            <Brush>[119:255:255:255]</Brush>
+            <Chart isRef="12" />
+            <Font>Segoe UI,8</Font>
+            <LabelColor>50, 58, 69</LabelColor>
+            <MarkerSize>8, 6</MarkerSize>
+            <ValueTypeSeparator>-</ValueTypeSeparator>
+            <Width>0</Width>
+          </SeriesLabels>
+          <Title>Transformers</Title>
+          <ValueDataColumn>ScriptedCaseCounts.transformer_count</ValueDataColumn>
+        </ItemOverloadCounts1>
+        <ItemOverloadCounts2 Ref="35" type="Stimulsoft.Report.Chart.StiClusteredColumnSeries" isKey="true">
+          <AllowApplyStyle>False</AllowApplyStyle>
+          <ArgumentDataColumn>ScriptedCaseCounts.case_name</ArgumentDataColumn>
+          <BorderColor>120, 120, 120</BorderColor>
+          <Brush>[120:120:120]</Brush>
+          <BrushNegative>Firebrick</BrushNegative>
+          <Chart isRef="12" />
+          <Conditions isList="true" count="0" />
+          <Filters isList="true" count="0" />
+          <SeriesLabels Ref="36" type="Stimulsoft.Report.Chart.StiCenterAxisLabels" isKey="true">
+            <BorderColor>Transparent</BorderColor>
+            <Brush>[119:255:255:255]</Brush>
+            <Chart isRef="12" />
+            <Font>Segoe UI,8</Font>
+            <LabelColor>50, 58, 69</LabelColor>
+            <MarkerSize>8, 6</MarkerSize>
+            <ValueTypeSeparator>-</ValueTypeSeparator>
+            <Width>0</Width>
+          </SeriesLabels>
+          <Title>Nodes</Title>
+          <ValueDataColumn>ScriptedCaseCounts.node_count</ValueDataColumn>
+        </ItemOverloadCounts2>
+      </Series>
+      <SeriesLabels Ref="37" type="Stimulsoft.Report.Chart.StiCenterAxisLabels" isKey="true">
+        <BorderColor>Transparent</BorderColor>
+        <Brush>[119:255:255:255]</Brush>
+        <Chart isRef="12" />
+        <Font>Arial,10</Font>
+        <LabelColor>50, 58, 69</LabelColor>
+        <MarkerSize>8, 6</MarkerSize>
+        <ValueTypeSeparator>-</ValueTypeSeparator>
+        <Width>0</Width>
+      </SeriesLabels>
+      <SeriesLabelsConditions isList="true" count="0" />
+      <Sort isList="true" count="0" />
+      <Strips isList="true" count="0" />
+      <Style Ref="38" type="Stimulsoft.Report.Chart.StiStyle29" isKey="true">
+        <Conditions isList="true" count="0" />
+        <Name />
+      </Style>
+    </OverloadCountsColumns>
+  </Components>
+  <Conditions isList="true" count="0" />
+  <DataSourceName>ScriptedReportMeta</DataSourceName>
+  <Expressions isList="true" count="0" />
+  <Filters isList="true" count="1">
+    <value>_x0021_ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedCaseCounts_x002C__x0022__x0029_</value>
+  </Filters>
+  <Name>OverloadCountsChart_Band</Name>
+  <Page isRef="0" />
+  <Parent isRef="0" />
+  <Sort isList="true" count="0" />
+</OverloadCountsChart_Band>
+    

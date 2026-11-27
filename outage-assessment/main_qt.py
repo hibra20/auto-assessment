@@ -35,6 +35,32 @@ from datetime import datetime
 
 
 # ---------------------------------------------------------------------------
+# Versions
+#
+# Every version of the delivered scripts, the report templates and the files they write is set here and
+# nowhere else; the release build reads them from this module.
+#   PUBLISHER_VERSION           the script; raised with every change handed over to PowerFactory
+#   TEMPLATE_VERSION            the three 7.3 report templates (MASTER_OUTAGE_ASSESSMENT ...)
+#   MASTER_TEMPLATE_VERSION     the central template MASTER_GRIDLENS
+#   DATA_CONTRACT_VERSION       the published report tables and fields
+#   SETTINGS_VERSION            the settings and their defaults
+#   CLASSIFICATION_VERSION      the n-1 classification rules
+#   LOG_SCHEMA_VERSION          the run log files
+#   CASE_CONFIG_SCHEMA_VERSION  the saved case configuration
+# ---------------------------------------------------------------------------
+PUBLISHER_VERSION = '8.6.0'
+TEMPLATE_NAME = 'MASTER_OUTAGE_ASSESSMENT'
+TEMPLATE_VERSION = '7.3.0'
+MASTER_TEMPLATE_NAME = 'MASTER_GRIDLENS'
+MASTER_TEMPLATE_VERSION = '8.0.0'
+DATA_CONTRACT_VERSION = '7.4'
+SETTINGS_VERSION = '1.0'
+CLASSIFICATION_VERSION = '1.0'
+LOG_SCHEMA_VERSION = '1.0'
+CASE_CONFIG_SCHEMA_VERSION = 2
+
+
+# ---------------------------------------------------------------------------
 # Runtime configuration and report data contract
 # ---------------------------------------------------------------------------
 
@@ -60,7 +86,6 @@ MAX_N1_TIMES = 2000
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.5.0'
 
 
 def script_identity():
@@ -78,16 +103,9 @@ def script_identity():
 SCRIPT_IDENTITY = script_identity()
 # The version in every log line and in the failure report, so that any copied part of a log names its script.
 VERSION_TEXT = '{} ({})'.format(PUBLISHER_VERSION, SCRIPT_IDENTITY)
-TEMPLATE_NAME = 'MASTER_OUTAGE_ASSESSMENT'
-TEMPLATE_VERSION = '7.3.0'
-# The central modular template (designer-pages/MASTER_GRIDLENS). Contract 7.4 adds its tables; the three 7.3
-# templates read the same contract and ignore the new tables.
-MASTER_TEMPLATE_NAME = 'MASTER_GRIDLENS'
-MASTER_TEMPLATE_VERSION = '8.0.0'
-DATA_CONTRACT_VERSION = '7.4'
 RUN_REFERENCE_CASE = True
 # Where the planning cases come from:
-#   'gui'        open the case manager; without PyQt use the saved
+#   'gui'        open the case manager; without its window toolkit use the saved
 #                configuration, without one fall back to 'per_outage'
 #   'saved'      the configuration saved for this project, no dialog
 #   'per_outage' one case per planned outage in the simulated period
@@ -103,7 +121,6 @@ CONFIG_FOLDER, PREVIOUS_CONFIG_FOLDER = 'OutageAssessment', 'GridLens'
 # Cases receive IDs C1, C2, ...; the engineer supplies their names.
 MAX_CASES = 5
 CASE_CONFIG_SCHEMA = 'outage_assessment.cases'
-CASE_CONFIG_SCHEMA_VERSION = 2
 # Available assessments; (n-1)' requires the n-1 reference.
 N1_REFERENCE, N1_PRIME = 'n-1', "(n-1)'"
 ASSESSMENTS = ('n-0', N1_REFERENCE, N1_PRIME)
@@ -435,6 +452,77 @@ REQUIRED_FIELDS = {
     "ScriptedPerformance": ("row_order", "section", "item", "value_text"),
 }
 
+# What every published table is, for the report templates and the documentation. Per table: the data contract
+# that introduced it ('7.3' for the tables every template reads, '7.4' for those only MASTER_GRIDLENS reads), the
+# order a report reads it in (the ORDER BY of its data source; None: one row or unordered) and what it holds.
+# Empty values: a field listed in REQUIRED_FIELDS is never empty; any other field may be empty (NULL) and then
+# means "no value" - never zero. Units and the meaning of single fields: docs/REPORT_TABLES.md.
+TABLE_INFO = {
+    "ScriptedReportMeta": ("7.3", None, "one row: run, model, period, scope and the statements of the report"),
+    "ScriptedModelQuality": ("7.3", None, "model and run checks with their status"),
+    "ScriptedCases": ("7.3", '"case_order"', "every planning case with its outages, window and assessment"),
+    "ScriptedCaseMetrics": ("7.3", '"case_order"', "key figures of every case against the reference"),
+    "ScriptedKpis": ("7.3", None, "one row: the highest values of the run for the key cards"),
+    "ScriptedPieLines": ("7.3", '"sort_order"', "lines of the reference per loading class"),
+    "ScriptedPieTransformers": ("7.3", '"sort_order"', "transformers of the reference per loading class"),
+    "ScriptedCaseCounts": ("7.3", '"case_order"', "elements over their limit per case and class"),
+    "ScriptedLineLoadingBars": ("7.3", '"rank" DESC', "the most loaded lines over all runs per loading class"),
+    "ScriptedCaseComparison": ("7.3", '"block", "row_order"', "comparison of the cases in column blocks"),
+    "ScriptedCalculationRuns": ("7.3", '"run_order"', "every calculation run and its kept result object"),
+    "ScriptedTopLinesByCase": ("7.3", '"block", "row_order"', "the most loaded lines of each case"),
+    "ScriptedAppendixLine": ("7.3", '"block", "row_order"', "every line over its limit in REF or a case"),
+    "ScriptedAppendixTransformer": ("7.3", '"block", "row_order"',
+                                    "every transformer over its limit in REF or a case"),
+    "ScriptedAppendixVoltage": ("7.3", '"block", "row_order"', "every node outside its voltage band in REF or a case"),
+    "ScriptedCaseStatistics": ("7.3", "CASE \"level\" WHEN 'n-0' THEN 0 WHEN 'n-1' THEN 1 ELSE 2 END, \"case_order\"",
+                               "statistics per case and level (n-0, n-1, (n-1)')"),
+    "ScriptedCaseStatusCounts": ("7.3", '"case_order"', "n-1 findings per case and status"),
+    "ScriptedCoverage": ("7.3", "CASE \"level\" WHEN 'n-0' THEN 0 WHEN 'n-1' THEN 1 ELSE 2 END, \"case_order\"",
+                         "requested against calculated study times, contingencies and cells"),
+    "ScriptedScope": ("7.3", '"case_order", "level", "grid_name", "voltage_level", "element_class"',
+                      "monitored and critical elements per grid, voltage level and class"),
+    "ScriptedOutageWindows": ("7.3", '"row_order"', "the window of every planned outage per case"),
+    "ScriptedReferenceFindings": ("7.3", '"row_order"', "the findings of the reference network"),
+    "ScriptedCriticalLines": ("7.3", '"block", "row_order"', "the critical lines per case"),
+    "ScriptedCriticalTransformers": ("7.3", '"block", "row_order"', "the critical transformers per case"),
+    "ScriptedCriticalNodes": ("7.3", '"block", "row_order"', "the critical nodes per case"),
+    "ScriptedDetailLines": ("7.3", '"block", "row_order"', "loading matrix of the lines"),
+    "ScriptedDetailTransformers": ("7.3", '"block", "row_order"', "loading matrix of the transformers"),
+    "ScriptedDetailVoltageLow": ("7.3", '"block", "row_order"', "matrix of the lowest node voltages"),
+    "ScriptedDetailVoltageHigh": ("7.3", '"block", "row_order"', "matrix of the highest node voltages"),
+    "ScriptedClassificationMatrix": ("7.3", '"block", "row_order"', "classification of every element per case"),
+    "ScriptedContingencyRegister": ("7.3", '"case_order", "row_order"', "every contingency with its findings"),
+    "ScriptedContingencyRanking": ("7.3", '"rank"', "the critical contingencies by rank"),
+    "ScriptedContingencyEvents": ("7.3", '"criterion_order", "main_rank"',
+                                  "every single n-1 finding (study time, contingency, element)"),
+    "ScriptedContingencyEpisodes": ("7.3", '"case_order", "row_order"', "n-1 violation episodes"),
+    "ScriptedQualityRegister": ("7.3", '"row_order"', "quality findings of the n-1 evaluation"),
+    "ScriptedTimeCriticality": ("7.3", '"timestamp"', "critical study times"),
+    "ScriptedTimeMatrix": ("7.3", '"block", "row_order"', "critical time steps per case"),
+    "ScriptedAssessmentSettings": ("7.3", '"row_order"', "every setting of the run with its source"),
+    "ScriptedResultProvenance": ("7.3", '"row_order"', "the result objects every figure comes from"),
+    "ScriptedCaseSummary": ("7.3", '"case_order"', "every fact about a case in one row"),
+    "ScriptedEpisodes": ("7.3", '"case_order", "row_order"', "n-0 violation episodes"),
+    "ScriptedTimeShare": ("7.3", '"case_order"', "lines and transformers per share of the period over the limit"),
+    "ScriptedPageHeader": ("7.4", None, "one row: page header, versions and the chapters of the report profile"),
+    "ScriptedChapters": ("7.4", '"chapter_order"', "the chapters of MASTER_GRIDLENS and whether the profile prints them"),
+    "ScriptedStateMatrix": ("7.4", '"case_order"', "the four network states of every case and the changes between them"),
+    "ScriptedStateComparison": ("7.4", '"case_order", "state_order"', "the four network states side by side"),
+    "ScriptedIntensity": ("7.4", '"case_order", "row_order"', "overload and voltage violation intensity per element"),
+    "ScriptedIntensityTotals": ("7.4", '"case_order"', "intensity totals per case against REF"),
+    "ScriptedMargins": ("7.4", '"case_order", "row_order"', "thermal and voltage margins of the listed elements"),
+    "ScriptedMarginTotals": ("7.4", '"case_order"', "margins per case: listed, lowest, newly negative"),
+    "ScriptedOutageEffects": ("7.4", '"case_order", "row_order"', "effect check and persistence of every planned outage"),
+    "ScriptedPerformance": ("7.4", '"row_order"', "time measurement of the run up to the report tables"),
+}
+# Data sources of a template that read a published table a second time in another order: (table, ORDER BY). No
+# row is published twice; ScriptedContingencyEventRegister lists the single n-1 findings as a register.
+DESIGNER_SOURCES = {
+    "ScriptedContingencyEventRegister": ("ScriptedContingencyEvents", '"case_order", "row_order"'),
+}
+LEGACY_CONTRACT = "7.3"
+
+
 # Fields the builders compute for the script itself (summaries, log, checks) that no template shows: they are not
 # declared to PowerFactory and never written, so the report database holds only what the two reports print.
 DETAIL_MATRICES = ("ScriptedDetailLines", "ScriptedDetailTransformers", "ScriptedDetailVoltageLow", "ScriptedDetailVoltageHigh",
@@ -465,6 +553,7 @@ UNPUBLISHED_FIELDS.update({name: tuple(field(slot) for slot in range(DETAIL_SLOT
 TABLES = tuple((name, tuple(item for item in fields if item[0] not in UNPUBLISHED_FIELDS.get(name, ()))) for name, fields in TABLES)
 REQUIRED_FIELDS = {name: tuple(field for field in fields if field not in UNPUBLISHED_FIELDS.get(name, ()))
                    for name, fields in REQUIRED_FIELDS.items()}
+
 
 # ---------------------------------------------------------------------------
 # PowerFactory object access, result extraction and time-series utilities
@@ -1452,7 +1541,6 @@ def is_critical(item, stats):
 # editable=False are read only. Overrides are stored in the case configuration
 # under 'settings'; native storage in the PowerFactory project is not verified.
 # ---------------------------------------------------------------------------
-SETTINGS_VERSION = '1.0'
 # Origin of a setting: the tool's default, PowerFactory (read only) or the engineer.
 SOURCE_OUTAGE_ASSESSMENT, SOURCE_POWERFACTORY, SOURCE_USER = 'default', 'PowerFactory', 'user'
 CATEGORY_EVALUATION, CATEGORY_CALCULATION = 'A', 'B'
@@ -1843,7 +1931,6 @@ def loading_limits_text():
 # n-0 QDS keeps its own statuses (step_status: PRE-EXISTING, DE-ENERGISED);
 # nothing here changes them. Codes are Outage Assessment codes, not PowerFactory values.
 # ---------------------------------------------------------------------------
-CLASSIFICATION_VERSION = '1.0'
 CLASSIFICATION_STATUSES = (
     (0, 'OK'),
     (1, 'NEW'),
@@ -6122,7 +6209,10 @@ def _state_matrix(payload, results, request):
         else:
             contingency_change = "not comparable: (n-1)' " + prime_text
         judgement = (judged(results, case) or {}).get('assessment') if reference is not None and case_figures else None
-        verdict = 'n-0\': {}; (n-1)\': {}. Technical findings only, no operational release.'.format(
+        # Missing values and time steps are not yet assessed as gaps (row_steps, _magnitude): the verdict says so, so
+        # that a state without violations is not read as proof of a safe network.
+        verdict = ('n-0\': {}; (n-1)\': {}. Preliminary: values and time steps without a result are not yet assessed '
+                   'as gaps. Technical findings only, no operational release.').format(
             judgement or (scenario_status if case_figures else 'not assessed'),
             _prime_verdict(prime_stats) if prime_stats is not None else prime_status)
         payload['ScriptedStateMatrix'].append({
@@ -6330,7 +6420,6 @@ def _performance(payload, results):
 
     coverage = payload.get('ScriptedCoverage') or []
     contingencies = max([row.get('contingencies_defined') or 0 for row in coverage] or [0])
-    peak, measured = peak_memory()
     rows = [
         ('Run', 'Run ID of the log files', journal.run_id if journal is not None else 'no run log in this run',
          'the folder of the log files on this computer'),
@@ -6354,7 +6443,8 @@ def _performance(payload, results):
         ('Results', 'Assessment', duration_text(group('Assessment')), 'measured'),
         ('Results', 'Putting the PowerFactory settings back', duration_text(
             seconds.get(RESTORE_SERVICE, 0.0) + seconds.get('put the study time back after a run', 0.0)), 'measured'),
-        ('Results', 'Peak memory', memory_text(peak) if peak else 'not reliably readable', measured),
+        ('Results', 'Memory of the PowerFactory process', memory_report(journal),
+         'measured; the whole process, PowerFactory included, not the need of this run'),
         ('Report', 'Publication of the report tables', 'not measured yet',
          'it follows this table; performance.json of the run holds it'),
         ('Report', 'PDF rendering', 'not measured', PDF_RENDERING_TEXT),
@@ -6362,6 +6452,23 @@ def _performance(payload, results):
     for row_order, (section, item, value, note) in enumerate(rows, 1):
         payload['ScriptedPerformance'].append({'row_order': row_order, 'section': section, 'item': item,
                                                'value_text': value, 'note': note or '-'})
+
+
+def memory_report(journal):
+    """'1.2 GB now, 1.1 GB at the start of the run; highest since PowerFactory started 2.0 GB', leaving out what
+    this system does not tell."""
+    now, _now_measured = current_memory()
+    start = journal.memory_at_start if journal is not None else None
+    peak, _measured = peak_memory()
+    parts = []
+    if now:
+        parts.append(memory_text(now) + ' now')
+    if start:
+        parts.append(memory_text(start) + ' at the start of the run')
+    text = ', '.join(parts)
+    if peak:
+        text += ('; ' if text else '') + 'highest since PowerFactory started ' + memory_text(peak)
+    return text or 'not readable on this system'
 
 
 def _chapters(payload, study_case, project_name, request):
@@ -6877,11 +6984,14 @@ class RunLogger:
         if journal is not None:
             journal.line(line)
         self._print(line)
-        if journal is not None and journal.error and not journal.error_shown:
-            # Once per run, at every log level: the window is then the only log of the run.
-            journal.error_shown = True
-            warning = "The run log files cannot be written: {}. The run goes on; this window is its only log.".format(
-                journal.error)
+        for name, reason in journal.new_problems() if journal is not None else ():
+            # Once per problem, at every log level.
+            if name is None:
+                warning = "The run log files cannot be written: {}. The run goes on; this window is its only log.".format(
+                    reason)
+            else:
+                warning = "The run log file {} cannot be written: {}. The run goes on; the other log files are still " \
+                          "written.".format(name, reason)
             _remember_warning(warning)
             self._print("{} {}WARNING  {}".format(self.PREFIX, datetime.now().strftime("%H:%M:%S ").ljust(self.CLOCK + 1),
                                                   warning))
@@ -7295,7 +7405,6 @@ def log_run_summary(logger, stats=None):
 #   summary.json           the outcome of the run, its phases, warnings and, after a failure, the diagnosis
 # The files stay on this computer. They name the project, the study case and PowerFactory objects, but no user.
 LOG_SCHEMA = 'outage_assessment.run_log'
-LOG_SCHEMA_VERSION = '1.0'
 # Folder of the run log folders; empty: ~/OutageAssessment/logs. The environment variable RUN_LOG_ENVIRONMENT wins.
 RUN_LOG_DIR = ''
 RUN_LOG_ENVIRONMENT = 'OUTAGE_ASSESSMENT_LOG_DIR'
@@ -7344,9 +7453,11 @@ class RunJournal:
 
     Lines and events wait in memory and are appended in batches (JOURNAL_FLUSH_ENTRIES, JOURNAL_FLUSH_SECONDS, at once
     after a warning or an error and after the end of the run), so no file stays open between two writes and a
-    failed or cancelled run keeps everything up to its end. A file that cannot be written never stops the run:
-    `error` says why, the logger shows it once as a warning and the outcome of the run names it. `overhead` is the
-    time the journal took itself.
+    failed or cancelled run keeps everything up to its end. A file that cannot be written never stops the run, nor
+    the other files: `folder_error` says why nothing could be written (the folder could not be created),
+    `file_errors` which single file failed and why. The logger shows each problem once as a warning and the outcome
+    of the run names it. `overhead` is the time the journal took itself; `memory_at_start` the memory the process
+    held when the run began.
     """
 
     def __init__(self, root=None, run_id=None):
@@ -7356,9 +7467,11 @@ class RunJournal:
         self.run_id = run_id or new_run_id()
         self.root = root or run_log_root()
         self.folder = os.path.join(self.root, self.run_id)
-        self.error = ''
-        self.error_shown = False
+        self.folder_error = ''
+        self.file_errors = {}
+        self._shown = set()
         self.finished = False
+        self.memory_at_start = current_memory()[0]
         self.overhead = 0.0
         self.sequence = 0
         self.lines = 0
@@ -7378,21 +7491,49 @@ class RunJournal:
             else:
                 raise FileExistsError('no free run ID')
         except Exception as exc:
-            self._fail('the log folder could not be created', exc)
+            self.folder_error = 'the log folder could not be created ({}): {}'.format(self.folder,
+                                                                                       _friendly_exception(exc))
+            self._lines, self._events = [], []
         self.overhead += time.monotonic() - started
+
+    @property
+    def error(self):
+        """Every problem of the log files in one text; '' while every file can be written."""
+        if self.folder_error:
+            return self.folder_error
+        return '; '.join('{} could not be written: {}'.format(name, reason) for name, reason in self.file_errors.items())
+
+    def writable(self, name):
+        return not self.folder_error and name not in self.file_errors
+
+    def _fail(self, name, exc):
+        """`name` cannot be written: the problem is kept, the waiting entries of that file are dropped, the other
+        files go on."""
+        self.file_errors.setdefault(name, _friendly_exception(exc))
+        if name == 'run.log':
+            self._lines = []
+        elif name == 'events.jsonl':
+            self._events = []
+
+    def new_problems(self):
+        """[(file or None for the folder, text)] of the problems not yet shown in the window."""
+        found = []
+        if self.folder_error and None not in self._shown:
+            found.append((None, self.folder_error))
+            self._shown.add(None)
+        for name, reason in self.file_errors.items():
+            if name not in self._shown and not self.folder_error:
+                found.append((name, reason))
+                self._shown.add(name)
+        return found
 
     def path(self, name):
         return os.path.join(self.folder, name)
 
-    def _fail(self, what, exc):
-        if not self.error:
-            self.error = '{} ({}): {}'.format(what, self.folder, _friendly_exception(exc))
-        self._lines, self._events = [], []
-
     def line(self, text):
         """One output line of the window, as it was shown."""
         started = time.monotonic()
-        if not self.error:
+        if self.writable('run.log'):
             self._lines.append(text)
             self.lines += 1
             self._maybe_flush(False)
@@ -7417,11 +7558,11 @@ class RunJournal:
             self.recent.append('#{} {} {} {}: {}'.format(self.sequence, entry['time'][11:19], severity, kind,
                                                        clip_text(message, 160)))
             del self.recent[:-JOURNAL_RECENT_EVENTS]
-            if not self.error:
+            if self.writable('events.jsonl'):
                 self._events.append(json.dumps(entry, ensure_ascii=False, separators=(',', ':')))
                 self._maybe_flush(severity in ('WARNING', 'ERROR'))
         except Exception as exc:
-            self._fail('an event could not be recorded', exc)
+            self._fail('events.jsonl', exc)
         self.overhead += time.monotonic() - started
         return self.sequence
 
@@ -7431,29 +7572,30 @@ class RunJournal:
             self.flush()
 
     def flush(self):
-        """Append the waiting lines and events to run.log and events.jsonl; False when they could not be written."""
-        if self.error:
-            return False
-        try:
-            for name, waiting in (('run.log', self._lines), ('events.jsonl', self._events)):
-                if waiting:
-                    with open(self.path(name), 'a', encoding='utf-8', newline='\n') as handle:
-                        handle.write('\n'.join(waiting) + '\n')
-                    del waiting[:]
-                    if name not in self.written:
-                        self.written.append(name)
-        except Exception as exc:
-            self._fail('the run log could not be written', exc)
-            return False
-        finally:
-            self._flushed = time.monotonic()
-        return True
+        """Append the waiting lines and events to run.log and events.jsonl, each on its own; False when one of them
+        could not be written."""
+        done = True
+        for name, waiting in (('run.log', self._lines), ('events.jsonl', self._events)):
+            if not waiting or not self.writable(name):
+                done = done and self.writable(name)
+                continue
+            try:
+                with open(self.path(name), 'a', encoding='utf-8', newline='\n') as handle:
+                    handle.write('\n'.join(waiting) + '\n')
+                del waiting[:]
+                if name not in self.written:
+                    self.written.append(name)
+            except Exception as exc:
+                self._fail(name, exc)
+                done = False
+        self._flushed = time.monotonic()
+        return done
 
     def write_json(self, name, data):
         """`data` as the file `name` of the run (written whole, then put in place); False when it failed."""
         started = time.monotonic()
         done = False
-        if not self.error:
+        if self.writable(name):
             temporary = self.path(name + '.part')
             try:
                 with open(temporary, 'w', encoding='utf-8', newline='\n') as handle:
@@ -7464,13 +7606,17 @@ class RunJournal:
                     self.written.append(name)
                 done = True
             except Exception as exc:
-                self._fail('{} could not be written'.format(name), exc)
+                self._fail(name, exc)
         self.overhead += time.monotonic() - started
         return done
 
     def where(self):
-        """'saved in <folder>' or 'NOT saved: <reason>' for the outcome of the run."""
-        return 'NOT saved: ' + self.error if self.error else 'saved in ' + self.folder
+        """'saved in <folder>', 'saved in <folder> except ...' or 'NOT saved: <reason>' for the outcome of the run."""
+        if self.folder_error:
+            return 'NOT saved: ' + self.folder_error
+        if self.file_errors:
+            return 'saved in {} except {}'.format(self.folder, self.error)
+        return 'saved in ' + self.folder
 
 
 # The journal of the running run; None before the first run and in a run that was not started by
@@ -7485,35 +7631,62 @@ def journal_event(kind, severity, message, **fields):
         journal.event(kind, severity, message, **fields)
 
 
-def peak_memory():
-    """(bytes, what was measured) of the peak memory of this process; (None, why not) where it is not reliably
-    readable. PowerFactory runs the script in its own process, so the figure includes PowerFactory itself."""
+def _windows_memory_counters():
+    """PROCESS_MEMORY_COUNTERS of this process (Windows), or None."""
+    import ctypes
+    from ctypes import wintypes
+
+    class Counters(ctypes.Structure):
+        _fields_ = [('cb', wintypes.DWORD), ('PageFaultCount', wintypes.DWORD),
+                    ('PeakWorkingSetSize', ctypes.c_size_t), ('WorkingSetSize', ctypes.c_size_t),
+                    ('QuotaPeakPagedPoolUsage', ctypes.c_size_t), ('QuotaPagedPoolUsage', ctypes.c_size_t),
+                    ('QuotaPeakNonPagedPoolUsage', ctypes.c_size_t), ('QuotaNonPagedPoolUsage', ctypes.c_size_t),
+                    ('PagefileUsage', ctypes.c_size_t), ('PeakPagefileUsage', ctypes.c_size_t)]
+    counters = Counters()
+    counters.cb = ctypes.sizeof(Counters)
+    kernel = ctypes.WinDLL('kernel32')
+    kernel.GetCurrentProcess.restype = wintypes.HANDLE
+    kernel.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
+    kernel.K32GetProcessMemoryInfo.restype = wintypes.BOOL
+    if not kernel.K32GetProcessMemoryInfo(kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+        return None
+    return counters
+
+
+def current_memory():
+    """(bytes, what was measured) of the memory this process holds now: the working set on Windows, the resident
+    set on Linux; (None, why not) where it is not reliably readable (macOS without extra packages). PowerFactory runs
+    the script in its own process, so the figure includes PowerFactory itself."""
     try:
         if os.name == 'nt':
-            import ctypes
-            from ctypes import wintypes
-
-            class Counters(ctypes.Structure):
-                _fields_ = [('cb', wintypes.DWORD), ('PageFaultCount', wintypes.DWORD),
-                            ('PeakWorkingSetSize', ctypes.c_size_t), ('WorkingSetSize', ctypes.c_size_t),
-                            ('QuotaPeakPagedPoolUsage', ctypes.c_size_t), ('QuotaPagedPoolUsage', ctypes.c_size_t),
-                            ('QuotaPeakNonPagedPoolUsage', ctypes.c_size_t),
-                            ('QuotaNonPagedPoolUsage', ctypes.c_size_t), ('PagefileUsage', ctypes.c_size_t),
-                            ('PeakPagefileUsage', ctypes.c_size_t)]
-            counters = Counters()
-            counters.cb = ctypes.sizeof(Counters)
-            kernel = ctypes.WinDLL('kernel32')
-            kernel.GetCurrentProcess.restype = wintypes.HANDLE
-            kernel.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(Counters), wintypes.DWORD]
-            kernel.K32GetProcessMemoryInfo.restype = wintypes.BOOL
-            if not kernel.K32GetProcessMemoryInfo(kernel.GetCurrentProcess(), ctypes.byref(counters), counters.cb):
+            counters = _windows_memory_counters()
+            if counters is None:
                 return None, 'GetProcessMemoryInfo refused'
-            return int(counters.PeakWorkingSetSize), 'peak working set of the process (includes PowerFactory)'
+            return int(counters.WorkingSetSize), 'working set of the process (includes PowerFactory)'
+        with open('/proc/self/statm') as handle:
+            resident = int(handle.read().split()[1])
+        return resident * os.sysconf('SC_PAGE_SIZE'), 'resident set of the process (includes PowerFactory)'
+    except Exception as exc:
+        return None, 'not readable: ' + _friendly_exception(exc)
+
+
+def peak_memory():
+    """(bytes, what was measured) of the highest memory this process has held since it started; (None, why not)
+    where it is not reliably readable. It includes PowerFactory and every earlier run in the same process, so it is
+    no measure of what one run needs."""
+    try:
+        if os.name == 'nt':
+            counters = _windows_memory_counters()
+            if counters is None:
+                return None, 'GetProcessMemoryInfo refused'
+            return int(counters.PeakWorkingSetSize), ('highest working set of the process since it started '
+                                                      '(PowerFactory and earlier runs included)')
         import resource
         import sys
         peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
         # ru_maxrss is in bytes on macOS and in kilobytes on Linux.
-        return int(peak if sys.platform == 'darwin' else peak * 1024), 'peak resident set of the process'
+        return int(peak if sys.platform == 'darwin' else peak * 1024), ('highest resident set of the process since '
+                                                                        'it started (earlier runs included)')
     except Exception as exc:
         return None, 'not readable: ' + _friendly_exception(exc)
 
@@ -7748,6 +7921,7 @@ def performance_record(stats=None, journal=None):
         group = stats.work(service)[0]
         groups[group] = groups.get(group, 0.0) + seconds - stats.nested.get(service, 0.0)
     peak, measured = peak_memory()
+    now, now_measured = current_memory()
     return {
         'schema': LOG_SCHEMA + '.performance', 'schema_version': LOG_SCHEMA_VERSION,
         'run_id': journal.run_id if journal is not None else '',
@@ -7777,6 +7951,11 @@ def performance_record(stats=None, journal=None):
                                     for service, (calls, seconds) in stats.wait_services.items()],
         'counts': dict(stats.counts),
         'peak_memory_bytes': peak, 'peak_memory_measured': measured,
+        'memory': {'at_start_bytes': journal.memory_at_start if journal is not None else None,
+                   'at_end_bytes': now, 'current_measured': now_measured,
+                   'process_peak_bytes': peak, 'process_peak_measured': measured,
+                   'note': 'start and end: what the process held then; the process peak is the highest value since '
+                           'PowerFactory started, earlier runs included, not the need of this run'},
         'log': {'lines': journal.lines, 'events': journal.sequence} if journal is not None else {},
     }
 
@@ -8844,14 +9023,14 @@ def save_case_config(path, config, user=''):
 
 
 # ---------------------------------------------------------------------------
-# Case manager dialog (PyQt6 or PyQt5, Qt Widgets)
+# Case manager: the editing model shared by both variants, then the window of this variant
 #
 # Configuration only: the dialog reads the planned outages Outage Assessment already
 # collected and edits a configuration dictionary. It writes nothing into
 # PowerFactory. Every QDS starts after the dialog is closed.
 # ---------------------------------------------------------------------------
 class CaseManagerUnavailable(OutageAssessmentError):
-    """PyQt or Qt cannot open a window in this PowerFactory installation."""
+    """The window toolkit of this variant cannot open a window in this PowerFactory installation."""
 
 
 # The first column of the outage list is a check box: ticked = in the selected case.
@@ -9820,6 +9999,7 @@ def column_widths(columns, width, flexible_share=0.6):
     return widths
 
 
+# >>> window of the case manager (PyQt); main.py has the tkinter window here
 # Which PyQt the case manager loads: 'auto' reuses a binding PowerFactory already
 # loaded, otherwise tries PyQt6 and then PyQt5. Two Qt versions never share a process.
 QT_BINDING = 'auto'
@@ -12252,6 +12432,7 @@ def run_case_manager(records, config, period, config_path, user='', qds_text='',
     finally:
         sys.excepthook = previous_hook
     return dialog.outcome
+# <<< end of the window of the case manager
 
 
 # ---------------------------------------------------------------------------
@@ -14744,7 +14925,7 @@ def execute_outage_assessment(app):
     logger.write(
         "STARTUP", "Outage Assessment publisher {} started, run {}.".format(VERSION_TEXT, RUN_JOURNAL.run_id), 1,
         verbosity=LOG_COMPACT)
-    if not RUN_JOURNAL.error:
+    if not RUN_JOURNAL.folder_error:
         logger.write("STARTUP", "Run log files: {}".format(RUN_JOURNAL.folder), 1)
     script = app.GetCurrentScript()
     study_case = app.GetActiveStudyCase()

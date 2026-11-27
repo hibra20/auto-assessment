@@ -12,16 +12,17 @@ Das Ergebnis ist eine technische **Vorprüfung**. Es ist keine Freigabe einer
 Außerbetriebnahme und kein Nachweis für n-1-Sicherheit, Versorgungssicherheit,
 Schutzkoordination oder sichere elektrische Trennung.
 
-Aktuelle Versionen: Skript `8.1.0` (`PUBLISHER_VERSION`), Berichtsseiten
-`7.1.0` (`TEMPLATE_VERSION`), Datenvertrag `7.1` mit 38 Tabellen
-(`DATA_CONTRACT_VERSION`), Einstellungen `1.0`, Klassifikationsregeln `1.0`.
+Aktuelle Versionen (alle im Abschnitt *Versions* von `main.py` gesetzt): Skript `8.6.0` (`PUBLISHER_VERSION`),
+zentrale Vorlage MASTER_GRIDLENS `8.0.0` (`MASTER_TEMPLATE_VERSION`), die drei 7.3-Vorlagen `7.3.0`
+(`TEMPLATE_VERSION`), Datenvertrag `7.4` mit 51 Tabellen (`DATA_CONTRACT_VERSION`), Einstellungen `1.0`,
+Klassifikationsregeln `1.0`, Protokollschema `1.0`, gespeicherte Fallkonfiguration `2`.
 
 Weitere Dokumente:
 
 - [FALLMANAGER.md](FALLMANAGER.md) – Bedienung des Fallmanager-Fensters
 - [BERECHNUNG_UND_AUSWERTUNG.md](BERECHNUNG_UND_AUSWERTUNG.md) – Formeln und Regeln der Bewertung im Detail
 - [POWERFACTORY.md](POWERFACTORY.md) – jedes PowerFactory-Objekt und -Attribut, das Outage Assessment liest oder schreibt
-- [BERICHTSTABELLEN.md](BERICHTSTABELLEN.md) – die 38 Berichtstabellen und ihre Felder
+- [BERICHTSTABELLEN.md](BERICHTSTABELLEN.md) – die 51 Berichtstabellen und ihre Felder
 - Englische Fassung: [../ARCHITECTURE.md](../ARCHITECTURE.md)
 
 ---
@@ -54,7 +55,7 @@ flowchart LR
         RQ["Fälle auflösen:<br/>Fenster, Zustände, Regeln"]
         P1["Phase 1: rechnen<br/>REF, Fälle, n-1"]
         P2["Phase 2: erhaltene Ergebnisse<br/>lesen und vergleichen"]
-        RP["38 Tabellen bauen,<br/>prüfen, veröffentlichen"]
+        RP["51 Tabellen bauen,<br/>prüfen, veröffentlichen"]
     end
     CFG[("~/OutageAssessment/cases/*.json")]
     OL --> IN --> CM --> RQ --> P1
@@ -257,7 +258,7 @@ Case ist dann von Hand zu prüfen.
 
 ### Schritt 7 – Bericht
 
-Outage Assessment baut die 38 Tabellen (siehe [BERICHTSTABELLEN.md](BERICHTSTABELLEN.md)),
+Outage Assessment baut die 51 Tabellen (siehe [BERICHTSTABELLEN.md](BERICHTSTABELLEN.md)),
 prüft jede Zeile gegen den Datenvertrag und veröffentlicht sie an den
 `IntReport`. Der Bericht wird danach in PowerFactory aus diesem `IntReport`
 als eigener Schritt erzeugt. Ohne übergeordneten `IntReport` protokolliert
@@ -835,3 +836,79 @@ bestätigt. Eine Problemmeldung gehört meist zu einer davon:
    PowerFactory reagiert danach normal.
 5. Der Bericht rendert mit einer Seite je Kapitel.
 6. Speicher und Laufzeit eines Ganzjahreslaufs mit vielen Fällen.
+
+---
+
+## 16. Quellen, Builds und Release
+
+| Was | Führende Quelle | Erzeugt / geprüft von |
+|---|---|---|
+| Programm (Berechnung, Bewertung, Datenvertrag, Logging, Fallmanager-Modell, tkinter-Fenster) | `outage-assessment/main.py` | – (hier wird geändert) |
+| PyQt-Variante | Fensterblock in `outage-assessment/main_qt.py` zwischen `# >>> window of the case manager` und `# <<< end of the window of the case manager` | `ui/build_runtime.py` schreibt alles außerhalb des Blocks aus `main.py` |
+| Versionen | Abschnitt *Versions* in `main.py` | `ui/build_release.py` liest sie aus |
+| Datenvertrag | `TABLES`, `REQUIRED_FIELDS`, `TABLE_INFO`, `DESIGNER_SOURCES` in `main.py` | Dictionaries aller vier Vorlagen |
+| Designer-Bausteine | `designer/components/*.xml` | Seiten von MASTER_GRIDLENS und des Kompatibilitätstests |
+| Seitenplan, neue Kapitel | `ui/build_master_gridlens.py` | `designer-pages/MASTER_GRIDLENS/` |
+| im Designer geänderte Seite | `designer/pages/<Seite>.pg` (nach `--adopt`) | wird unverändert übernommen |
+| Seiteninventar | `ui/inventory_designer_pages.py` | `docs/DESIGNER_INVENTORY.md`, `docs/de/DESIGNER_INVENTAR.md` |
+
+`main.py` bleibt eine eigenständige Datei, die PowerFactory als ComPython ausführt; es wird nichts aus dem
+Repository nachgeladen. `main_qt.py` ist `main.py` mit dem PyQt-Fenster: Eine Änderung außerhalb des Fensterblocks
+von `main_qt.py` überschreibt der nächste Abgleich. Die Prüfung `tests/test_runtime_equivalence.py` vergleicht
+beide Dateien außerhalb des Fensters Zeichen für Zeichen und rechnet je Berichtsprofil einen vollständigen Lauf mit
+beiden; beide veröffentlichen dieselben Tabellenwerte.
+
+**Ablauf einer Änderung**
+
+1. `main.py` ändern; bei einer Änderung, die in PowerFactory eingespielt wird, `PUBLISHER_VERSION` anheben,
+   bei geänderten Tabellen oder Feldern `DATA_CONTRACT_VERSION`, bei geänderten Bewertungsregeln
+   `CLASSIFICATION_VERSION`.
+2. `python3 ui/build_runtime.py` (leitet `main_qt.py` ab), `python3 ui/sync_case_manager_copy.py`.
+3. Bei geändertem Datenvertrag oder Layout: `python3 ui/build_master_gridlens.py`,
+   `python3 ui/build_compatibility_report.py`, `python3 ui/inventory_designer_pages.py`; bei geänderten Seiten
+   `MASTER_TEMPLATE_VERSION` anheben.
+4. Tests für beide Varianten; die CI prüft zusätzlich jeden Build mit `--check`.
+
+**Designer-Seiten.** Neue Kapitel entstehen im Seitenplan des Generators aus den Bausteinen; ein Kapitel gehört in
+`REPORT_CHAPTERS` von `main.py` (Kennung, Titel, Profil) und in den Seitenplan (Seiten, Herkunft); ein Test hält
+beide gleich. Eine Seite, die im Designer geändert und gespeichert wurde, überschreibt der Generator nicht: Er nennt
+sie und bricht ab (`designer/build-state.json` hält die Prüfsumme jeder zuletzt geschriebenen Datei). Mit
+`--adopt <Seite>` wird die geänderte Seite zur führenden Quelle unter `designer/pages/`, mit `--force` wird sie
+überschrieben. Übernommene und zusammengeführte Kapitel lesen ihre Bänder noch aus den 7.3-Seiten; diese bleiben
+bis zur Ablösung als Quelle erhalten.
+
+**Kompatibilität**
+
+| Skript | Vorlage | Ergebnis |
+|---|---|---|
+| 8.6.0 (Vertrag 7.4) | MASTER_GRIDLENS 8.0.0 | passt |
+| 8.6.0 (Vertrag 7.4) | MASTER_OUTAGE_ASSESSMENT, _DETAIL, _TABLES 7.3.0 | passt: die 7.3-Dictionaries lesen nur die Tabellen von Vertrag 7.3 |
+| 8.3.x (Vertrag 7.3) | 7.3-Vorlagen | passt |
+| 8.3.x (Vertrag 7.3) | MASTER_GRIDLENS 8.0.0 | passt nicht: zehn Tabellen fehlen |
+
+**Release.** `python3 ui/build_release.py [--run-tests]` prüft beide Builds und die Versionen und schreibt
+`dist/GridLensAssessment-<Version>/` mit Skripten, Vorlagen, Installationsanleitung, Changelog,
+`release-manifest.json` und `SHA256SUMS`, daneben ein Zip. Ohne native Abnahme ist das Paket ein
+Entwicklungsrelease; das Manifest sagt es. Nichts wird veröffentlicht. Ablauf und Abnahme:
+[../RELEASE_CHECKLIST.md](../RELEASE_CHECKLIST.md).
+
+**Fortschrittsmeldungen.** Während PowerFactory eine QDS oder eine Contingency Analysis rechnet, wartet das Skript
+auf den Aufruf; dazwischen kann es nichts melden. Meldungen kommen vor und nach jedem Aufruf und während der
+Tabellenpublikation zwischen den Zellen.
+
+---
+
+## 17. Bekannte Grenzen der Bewertung
+
+Diese Punkte sind bekannt und werden in einer eigenen Entwicklungsstufe behoben; `tests/test_known_assessment_gaps.py`
+hält sie als erwartete Fehlschläge fest, das Urteil der Netzzustandsmatrix nennt sich bis dahin vorläufig.
+
+| Stelle | Verhalten heute | Wirkung |
+|---|---|---|
+| `_magnitude()` | ein fehlender Wert zählt als 0 | Wirksamkeitskontrolle und Nachlauf können eine Komponente ohne Werte als ausgeschaltet werten |
+| `row_steps()` | ein Schritt steht für die Zeit bis zum nächsten gespeicherten Zeitschritt, auch über fehlende Zeitschritte hinweg | Dauer, Intensität, Episoden und Abdeckung können zu lang sein |
+| `_n0_state()`, `_n1_state()`, `_prime_verdict()` | Abdeckung und fehlende Werte gehen nicht vollständig in den Status ein | ein Status kann zu günstig ausfallen |
+| `_intensities()` | ein unbekannter Wert geht als 0 in die Summe | die Summe kann zu klein sein |
+| `_coverage()` | für REF sind die vorhandenen Zeitpunkte zugleich die erwarteten | fehlende Zeitpunkte von REF fallen nicht auf |
+| `_margins()` | eine fehlende REF-Reserve zählt bei „neu negativ“ wie 0; die Änderung ist die Differenz der Minima | Reserveänderungen sind keine zeitgleichen Vergleiche |
+| `_vertical_text()` | n-0 und n-1 stehen nur nebeneinander | kein vergleichbarer vertikaler Vergleich |

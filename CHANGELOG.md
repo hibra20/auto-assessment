@@ -1,0 +1,39 @@
+# Changelog
+
+Versions of the publisher script (`PUBLISHER_VERSION` in `outage-assessment/main.py`). Template and data contract
+versions are named where they change.
+
+## 8.6.0
+
+- `main.py` is the one source of the program; `ui/build_runtime.py` derives `main_qt.py` from it and keeps only
+  the PyQt case manager window of its own. CI fails when `main_qt.py` is out of date.
+- All versions are set in one section of `main.py` (publisher, templates, data contract, settings,
+  classification, log schema, case configuration).
+- The data contract describes every table centrally (`TABLE_INFO`: contract version, order, purpose) and the
+  extra template data source on an existing table (`DESIGNER_SOURCES`); the dictionaries are generated from it.
+- The 7.3 templates read only the tables of contract 7.3 again, so they work with 7.3 and 7.4 scripts alike.
+- Designer pages: reusable components in `designer/components/`; pages changed in the designer are detected and
+  can be adopted as the leading source (`ui/build_master_gridlens.py --adopt`).
+- Run log: a log file that cannot be written no longer stops the other files; memory is reported as now, at the
+  start of the run and as the process peak since PowerFactory started (no longer as the need of the run).
+- The verdict of the network state matrix says that values and time steps without a result are not yet assessed
+  as gaps.
+- Release build `ui/build_release.py` with manifest, checksums and compatibility matrix.
+- Templates: MASTER_GRIDLENS 8.0.0 unchanged; compatibility test report rebuilt from the shared components.
+  Data contract 7.4 unchanged.
+
+## 8.5.0
+
+- Central modular template MASTER_GRIDLENS 8.0.0 (26 chapters, report profiles compact, standard, full, custom).
+- Data contract 7.4: network state matrix, intensities, margins, outage effectiveness, performance, chapters and
+  page header.
+- Compatibility test report for the report engine in PowerFactory.
+
+## 8.4.0
+
+- Run log files per run ID: text log, events, configuration, performance, restore protocol, result inventory,
+  report manifest, summary; outcome per phase; restore protocol for every value changed for a run.
+
+## 8.3.1 and earlier
+
+See the git history.

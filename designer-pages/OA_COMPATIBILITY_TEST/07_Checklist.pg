@@ -3,11 +3,11 @@
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="7">
-    <Checklist1_BandPageHeader_Quality Ref="1" type="PageHeaderBand" isKey="true">
+    <Checklist1_BandPageHeader_Method Ref="1" type="PageHeaderBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,0.4,27,1</ClientRectangle>
       <Components isList="true" count="4">
-        <Checklist1_DigSilentLogo_Quality Ref="2" type="Image" isKey="true">
+        <Checklist1_DigSilentLogo_Method Ref="2" type="Image" isKey="true">
           <AspectRatio>True</AspectRatio>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.05,0.68,0.68</ClientRectangle>
@@ -507,12 +507,12 @@ IECAQEECAlZB8MoSIECAAAEC6QoIWOnOVmcECBAgQIBAQQICVkHwyhIgQIAAAQLpCghY6c5WZwQI
 ECBAgEBBAgJWQfDKEiBAgAABAukKCFjpzlZnBAgQIECAQEECAlZB8MoSIECAAAEC6QoIWOnOVmcE
 CBAgQIBAQQICVkHwyhIgQIAAAQLpCghY6c5WZwQIECBAgEBBAgJWQfDKEiBAgAABAukKCFjpzlZn
 BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
-          <Name>Checklist1_DigSilentLogo_Quality</Name>
+          <Name>Checklist1_DigSilentLogo_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <Stretch>True</Stretch>
-        </Checklist1_DigSilentLogo_Quality>
-        <Checklist1_HeaderLeft_Quality Ref="3" type="Text" isKey="true">
+        </Checklist1_DigSilentLogo_Method>
+        <Checklist1_HeaderLeft_Method Ref="3" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0.82,0,14,0.85</ClientRectangle>
@@ -520,15 +520,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8.5,Bold</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Checklist1_HeaderLeft_Quality</Name>
+          <Name>Checklist1_HeaderLeft_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <Text>COMPATIBILITY TEST REPORT · SYNTHETIC TEST DATA</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Checklist1_HeaderLeft_Quality>
-        <Checklist1_HeaderRight_Quality Ref="4" type="Text" isKey="true">
+        </Checklist1_HeaderLeft_Method>
+        <Checklist1_HeaderRight_Method Ref="4" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>14.7,0,12,0.85</ClientRectangle>
@@ -537,15 +537,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <HorAlignment>Right</HorAlignment>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Checklist1_HeaderRight_Quality</Name>
+          <Name>Checklist1_HeaderRight_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <Text>Run: {ScriptedCompatHeader.run_id}  |  Contract {ScriptedCompatHeader.contract_version}  |  {ScriptedCompatHeader.publisher_version}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Checklist1_HeaderRight_Quality>
-        <Checklist1_HeaderRule_Quality Ref="5" type="Text" isKey="true">
+        </Checklist1_HeaderRight_Method>
+        <Checklist1_HeaderRule_Method Ref="5" type="Text" isKey="true">
           <Border>Bottom;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.85,26.7,0.15</ClientRectangle>
@@ -553,20 +553,20 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,9</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Checklist1_HeaderRule_Quality</Name>
+          <Name>Checklist1_HeaderRule_Method</Name>
           <Page isRef="0" />
           <Parent isRef="1" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Checklist1_HeaderRule_Quality>
+        </Checklist1_HeaderRule_Method>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>Checklist1_BandPageHeader_Quality</Name>
+      <Name>Checklist1_BandPageHeader_Method</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
-    </Checklist1_BandPageHeader_Quality>
+    </Checklist1_BandPageHeader_Method>
     <Checklist2_quality_TitleBand Ref="6" type="DataBand" isKey="true">
       <BeforePrintEvent>AddAnchor("compat-checklist");</BeforePrintEvent>
       <Brush>Transparent</Brush>
@@ -761,11 +761,11 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
     </Checklist6_MethodLevels_Band>
-    <Checklist7_BandPageFooter_Quality Ref="18" type="PageFooterBand" isKey="true">
+    <Checklist7_BandPageFooter_Method Ref="18" type="PageFooterBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
       <Components isList="true" count="3">
-        <Checklist7_FooterRule_Quality Ref="19" type="Text" isKey="true">
+        <Checklist7_FooterRule_Method Ref="19" type="Text" isKey="true">
           <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0,26.7,0.15</ClientRectangle>
@@ -773,14 +773,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,9</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Checklist7_FooterRule_Quality</Name>
+          <Name>Checklist7_FooterRule_Method</Name>
           <Page isRef="0" />
           <Parent isRef="18" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Checklist7_FooterRule_Quality>
-        <Checklist7_FooterLeft_Quality Ref="20" type="Text" isKey="true">
+        </Checklist7_FooterRule_Method>
+        <Checklist7_FooterLeft_Method Ref="20" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.15,16,0.75</ClientRectangle>
@@ -788,15 +788,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,7.5</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Checklist7_FooterLeft_Quality</Name>
+          <Name>Checklist7_FooterLeft_Method</Name>
           <Page isRef="0" />
           <Parent isRef="18" />
           <Text>SYNTHETIC TEST DATA | NOT A NETWORK ASSESSMENT</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Checklist7_FooterLeft_Quality>
-        <Checklist7_FooterRight_Quality Ref="21" type="Text" isKey="true">
+        </Checklist7_FooterLeft_Method>
+        <Checklist7_FooterRight_Method Ref="21" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>20.7,0.15,6,0.75</ClientRectangle>
@@ -805,21 +805,21 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,7.5</Font>
           <HorAlignment>Right</HorAlignment>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Checklist7_FooterRight_Quality</Name>
+          <Name>Checklist7_FooterRight_Method</Name>
           <Page isRef="0" />
           <Parent isRef="18" />
           <Text>Page {PageNumber} of {TotalPageCount}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Checklist7_FooterRight_Quality>
+        </Checklist7_FooterRight_Method>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>Checklist7_BandPageFooter_Quality</Name>
+      <Name>Checklist7_BandPageFooter_Method</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
-    </Checklist7_BandPageFooter_Quality>
+    </Checklist7_BandPageFooter_Method>
   </Components>
   <Conditions isList="true" count="0" />
   <Expressions isList="true" count="0" />

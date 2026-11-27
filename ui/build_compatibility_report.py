@@ -31,7 +31,7 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = ROOT / "designer-pages" / "MASTER_OUTAGE_ASSESSMENT_TABLES"
+SOURCE = ROOT / "designer-pages" / "MASTER_GRIDLENS"
 TARGET = ROOT / "designer-pages" / "OA_COMPATIBILITY_TEST"
 PROBE = ROOT / "powerfactory_tests" / "publish_compatibility_test.py"
 SPEC = importlib.util.spec_from_file_location("publish_compatibility_test", PROBE)
@@ -64,18 +64,12 @@ def encode(text):
     return "".join(out)
 
 
-def load(name):
-    return ET.parse(SOURCE / name).getroot()
+COMPONENTS = ROOT / "designer" / "components"
 
 
-QUALITY, METHOD, HISTOGRAMS = load("09_Quality.pg"), load("11_Method.pg"), load("03_Histograms.pg")
-
-
-def band(page, name):
-    found = page.find("Components/" + name)
-    if found is None:
-        raise KeyError(name)
-    return found
+def component(name):
+    """A fresh copy of a design component of designer/components/, the same ones MASTER_GRIDLENS is built from."""
+    return ET.parse(COMPONENTS / (name + ".xml")).getroot()
 
 
 class Page:
@@ -83,16 +77,16 @@ class Page:
 
     def __init__(self, key, title, anchor, subtitle):
         self.key, self.title, self.anchor = key, title, anchor
-        self.root = copy.deepcopy(QUALITY)
+        self.root = component("page")
         self.root.find("Components").clear()
         self.bands = []
         self.next_ref = 1
         self.y = 2.2
         self.count = 0
-        header = self.add(band(QUALITY, "BandPageHeader_Quality"), y=0.4)
+        header = self.add(component("page_header"), y=0.4)
         self.text(header, "HeaderLeft", HEADER_TEXT)
         self.text(header, "HeaderRight", HEADER_RIGHT)
-        title_band = self.add(band(QUALITY, "quality_TitleBand"), source="ScriptedCompatMeta")
+        title_band = self.add(component("chapter_title"), source="ScriptedCompatMeta")
         self.text(title_band, "quality_Title", title)
         self.text(title_band, "quality_Subtitle", subtitle)
         # T9: the bookmark is the chapter title (PDF outline); T3/T4: the contents links to it and asks its page.
@@ -100,7 +94,7 @@ class Page:
         event = ET.Element("BeforePrintEvent")
         event.text = 'AddAnchor("{}");'.format(anchor)
         title_band.insert(0, event)
-        self.footer = copy.deepcopy(band(QUALITY, "BandPageFooter_Quality"))
+        self.footer = component("page_footer")
 
     def child(self, parent, suffix):
         """The component below `parent` named ...`suffix` (or, failing that, containing it)."""
@@ -151,7 +145,7 @@ class Page:
 
     def paragraph(self, text):
         """A text block (the band of the method page)."""
-        element = self.add(band(METHOD, "MethodLevels_Band"), source="ScriptedCompatMeta")
+        element = self.add(component("text_block"), source="ScriptedCompatMeta")
         self.text(element, "MethodLevels_Text", text)
         return element
 
@@ -173,10 +167,10 @@ class Page:
 
 def register(page, source, columns, header_texts, conditions=()):
     """Table header and one data band on `source` with the four columns of the quality register."""
-    head = page.add(band(QUALITY, "Quality_HeaderBand"))
+    head = page.add(component("table_header"))
     for index, text in enumerate(header_texts):
         page.text(head, "Quality_H{}".format(index), text)
-    rows = page.add(band(QUALITY, "Quality_DataBand"), source=source)
+    rows = page.add(component("table_row"), source=source)
     # The quality register filters its own rows; the copy shows every row of `source`.
     page.filters(rows)
     for index, text in enumerate(columns):
@@ -199,7 +193,7 @@ def status_conditions(field, column):
 
 def note(page, table, text):
     """The 'no data' band of the histogram page, shown when `table` is empty."""
-    element = page.add(band(HISTOGRAMS, "OverloadCountsNone_Band"), source="ScriptedCompatMeta")
+    element = page.add(component("no_data_note"), source="ScriptedCompatMeta")
     page.text(element, "OverloadCountsNone_Text", text)
     page.filters(element, 'ScriptedCompatMeta.empty_tables.Contains(",{},")'.format(table))
     return element
@@ -259,7 +253,7 @@ def pages():
     built.append(("05_Empty.pg", page.finish("Empty")))
 
     page = new("compat-chart", "T7: a clustered column chart that reads its own table directly.")
-    chart_band = page.add(band(HISTOGRAMS, "OverloadCountsChart_Band"), source="ScriptedCompatMeta")
+    chart_band = page.add(component("chart"), source="ScriptedCompatMeta")
     page.text(chart_band, "OverloadCountsChart_Title", "Loading per test category (%): reference, scenario and limit")
     page.filters(chart_band, '!ScriptedCompatMeta.empty_tables.Contains(",ScriptedCompatChart,")')
     raw = ET.tostring(chart_band, encoding="unicode")

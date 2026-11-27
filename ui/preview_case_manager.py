@@ -46,12 +46,21 @@ H, D = 3600.0, 86400.0
 
 
 # >>> copy of outage-assessment/main.py, written by ui/sync_case_manager_copy.py - do not edit >>>
-# Outage Assessment 8.5.0: 191 definitions.
+# Outage Assessment 8.6.0: 191 definitions.
 import hashlib
 import math
 import re
 import textwrap
 from datetime import datetime
+
+
+PUBLISHER_VERSION = '8.6.0'
+
+
+CLASSIFICATION_VERSION = '1.0'
+
+
+CASE_CONFIG_SCHEMA_VERSION = 2
 
 
 TOP_N = 10
@@ -87,9 +96,6 @@ MAX_N1_TIMES = 2000
 N1_STEP_MINUTES = 60
 
 
-PUBLISHER_VERSION = '8.5.0'
-
-
 RUN_REFERENCE_CASE = True
 
 
@@ -106,9 +112,6 @@ MAX_CASES = 5
 
 
 CASE_CONFIG_SCHEMA = 'outage_assessment.cases'
-
-
-CASE_CONFIG_SCHEMA_VERSION = 2
 
 
 N1_REFERENCE, N1_PRIME = 'n-1', "(n-1)'"
@@ -560,9 +563,6 @@ def follows_outages(overrides=None):
     return (value if problem is None else SETTINGS_BY_KEY['qds_period']['default']) == QDS_SPAN_OUTAGES
 
 
-CLASSIFICATION_VERSION = '1.0'
-
-
 MAX_CONTINGENCY_ELEMENTS = 200
 
 
@@ -755,11 +755,14 @@ class RunLogger:
         if journal is not None:
             journal.line(line)
         self._print(line)
-        if journal is not None and journal.error and not journal.error_shown:
-            # Once per run, at every log level: the window is then the only log of the run.
-            journal.error_shown = True
-            warning = "The run log files cannot be written: {}. The run goes on; this window is its only log.".format(
-                journal.error)
+        for name, reason in journal.new_problems() if journal is not None else ():
+            # Once per problem, at every log level.
+            if name is None:
+                warning = "The run log files cannot be written: {}. The run goes on; this window is its only log.".format(
+                    reason)
+            else:
+                warning = "The run log file {} cannot be written: {}. The run goes on; the other log files are still " \
+                          "written.".format(name, reason)
             _remember_warning(warning)
             self._print("{} {}WARNING  {}".format(self.PREFIX, datetime.now().strftime("%H:%M:%S ").ljust(self.CLOCK + 1),
                                                   warning))
@@ -1966,7 +1969,7 @@ def save_case_config(path, config, user=''):
 
 
 class CaseManagerUnavailable(OutageAssessmentError):
-    """tkinter or Tcl/Tk cannot open a window in this PowerFactory installation."""
+    """The window toolkit of this variant cannot open a window in this PowerFactory installation."""
 
 
 MARK_IN_CASE, MARK_FIXED, MARK_FREE = '\u2611 in case', 'fixed', '\u2610'
@@ -2270,7 +2273,7 @@ class CaseEditor:
     """Every editing step of the case manager, without a window.
 
     The dialog only shows this state and forwards clicks, so the editing
-    rules can be tested without Tk. The configuration is a private copy; it
+    rules can be tested without a window toolkit. The configuration is a private copy; it
     reaches the caller only through "Start calculation".
     """
 
