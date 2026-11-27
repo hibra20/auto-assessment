@@ -277,6 +277,16 @@ und ohne Verrechnung eines Betriebsmittels mit einem anderen:
 | CONDITIONALLY ADMISSIBLE | Verletzungen, die PRE-EXISTING oder IMPROVED bleiben, Knoten, die der Fall spannungslos macht (die Versorgungsunterbrechung muss gewollt sein), eine Außerbetriebnahme, deren Wirkung nicht prüfbar ist |
 | TECHNICALLY ADMISSIBLE | nichts davon in den bewerteten Zuständen (OK, RESOLVED) |
 
+**n-1-Intensität** (`n1_intensity_text`), für n-1 und (n-1)' getrennt: je Betriebsmittel und Kriterium die größte
+Verletzung über alle Fehlerfälle zu einem Studienzeitpunkt, mal der Dauer, für die der Studienzeitpunkt steht
+(`row_steps` der angefragten Studienzeitpunkte), summiert; Auslastung in PP·h, Unter- und Überspannung getrennt in
+p.u.·h. Eine Zelle ohne Wert trägt nichts bei, mit fehlenden Zellen heißt die Zahl deshalb Untergrenze; ein
+einzelner Studienzeitpunkt hat keine Dauer.
+
+**Außerhalb der Fenster.** (n-1)' wird zu den Studienzeitpunkten innerhalb der Freischaltfenster gerechnet. Zeigt
+n-0', dass der Fall außerhalb davon von REF abweicht (Spill-over) oder eine Außerbetriebnahme nach ihrem Fenster
+nachwirkt, ist die n-1-Sicherheit dieser Stunden nicht bewertet: Das technische Urteil nennt es als Bedingung.
+
 Die Begründung nennt jeden negativen, offenen und bedingten Punkt, nicht nur den entscheidenden; der Umfang nennt
 die bewerteten Zustände. Die Toleranzen sind die Einstellungen des Laufs. Kein Urteil ist eine betriebliche
 Freigabe.

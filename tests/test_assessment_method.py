@@ -186,3 +186,12 @@ def test_a_missing_state_is_named_instead_of_compared():
     assert gl.vertical_comparison(result, None, True) == "not comparable: (n-1)' not requested"
     assert gl.vertical_comparison(result, {"status": "NOT EVALUATED"}, False) == "not comparable: n-1 not evaluated"
     assert gl.vertical_comparison(None, _entry, True) == "not comparable: no QDS result"
+
+
+def test_n1_outside_the_windows_where_n0_shows_an_effect_is_a_condition():
+    results, case = _case([("line", "L1", [50.0] * 4)], [("line", "L1", [60.0] * 4)], n1=_n1())
+    case["outage_persistence"] = [("Outage A", 2.0, 2.0, "t", "")]
+    verdict, reasons, _scope = gl.technical_verdict(results, case)
+    assert verdict == gl.VERDICT_CONDITIONAL
+    assert reasons == ["(n-1)': not assessed outside the outage windows, where n-0' differs from REF for 2.00 h "
+                       "(spill-over 0.00 h, lasting after a window 2.00 h)"]

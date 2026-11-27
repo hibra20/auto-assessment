@@ -298,3 +298,38 @@ def test_weak_profile_keeps_violations_on_few_elements_and_over_consecutive_stud
     # Time-coherent: some episodes span several study times (the default stress profile is random per time).
     assert max(episode["points"] for episode in stats["episode_list"]) > 1
     assert sum(stats["events"].values()) == stats["coverage"]["cells_required"]
+
+
+# ---------------------------------------------------------------------------
+# n-1 intensity: the largest violation over the contingencies per study time, times its duration
+# ---------------------------------------------------------------------------
+def test_n1_intensity_takes_the_worst_contingency_per_study_time_and_keeps_both_sides():
+    times = [T0, T0 + H, T0 + 2 * H]
+    reference = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 104.0, (C2, LINE, "loading"): 102.0}),
+                        T0 + H: ({C1, C2}, {(C1, LINE, "loading"): 90.0}),
+                        T0 + 2 * H: ({C1, C2}, {})})
+    scenario = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 104.0, (C2, LINE, "loading"): 110.0}),
+                       T0 + H: ({C1, C2}, {(C1, LINE, "loading"): 103.0, (C2, NODE, "voltage"): 0.88}),
+                       T0 + 2 * H: ({C1, C2}, {})})
+    statistics = compare(reference, scenario, times)
+    # Loading: n-1 4 PP at t0 (C1, not 4 + 2), (n-1)' 10 PP at t0 (C2) and 3 PP at t1: one hour each.
+    assert statistics["intensity"][(LINE, "loading")] == (pytest.approx(4.0), pytest.approx(13.0))
+    totals = statistics["intensity_totals"]
+    assert totals["loading"] == (pytest.approx(4.0), pytest.approx(13.0))
+    assert totals["voltage_low"][1] == pytest.approx(0.02) and totals["voltage_high"] == (0.0, 0.0), "kept apart"
+    text = gl.n1_intensity_text(statistics, True)
+    assert "loading 13.0 PP·h, voltage low 0.020 p.u.·h, voltage high 0" in text
+
+
+def test_n1_intensity_of_an_incomplete_sweep_is_called_a_lower_bound():
+    times = [T0, T0 + H]
+    reference = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 104.0}), T0 + H: ({C1, C2}, {})})
+    scenario = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 104.0})})
+    statistics = compare(reference, scenario, times)
+    assert "a lower bound: 1 study time(s) without a result" in gl.n1_intensity_text(statistics, True)
+
+
+def test_a_single_study_time_has_no_duration_for_an_intensity():
+    reference = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 104.0})})
+    statistics = compare(reference, reference, [T0])
+    assert gl.n1_intensity_text(statistics, False) == "intensity not computable: a single study time has no duration"

@@ -871,4 +871,5 @@ still open:
 | `violation_intensity()` | an element with steps without a value sums its known steps | the intensity of such an element is a lower bound |
 | `_margins()` | the change is the difference of the minima | margin changes are no coincident comparison |
 | `vertical_comparison()` | loading is compared vertically only with a global n-1 limit | with "use PowerFactory limits" only voltage is compared vertically |
+| (n-1)' outside the windows | n-1 is calculated only at study times inside the outage windows | where n-0' shows spill-over or an outage lasting after its window, the verdict names a condition instead of an assessment |
 | (n-1) convergence | a contingency without a result row is FAILED; no convergence flag of the contingency analysis is read | non-convergence and a missing row are not told apart in n-1 |

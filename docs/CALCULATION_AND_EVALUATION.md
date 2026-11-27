@@ -266,5 +266,14 @@ offsetting one element against another:
 | CONDITIONALLY ADMISSIBLE | violations that remain PRE-EXISTING or IMPROVED, nodes the case de-energises (the supply interruption has to be intended), a planned outage whose effect cannot be checked |
 | TECHNICALLY ADMISSIBLE | none of the above in the assessed states (OK, RESOLVED) |
 
+**n-1 intensity** (`n1_intensity_text`), for n-1 and (n-1)' apart: per element and criterion the largest
+violation over every contingency at a study time, times the duration that study time stands for (`row_steps` of the
+requested study times), summed; loading in PP·h, voltage low and voltage high apart in p.u.·h. A cell without a
+value adds nothing, so with missing cells the figure is called a lower bound; a single study time has no duration.
+
+**Outside the windows.** (n-1)' is calculated at the study times inside the outage windows. Where n-0' shows the case
+differing from REF outside them (spill-over) or an outage lasting after its window, the contingency security of
+those hours is not assessed: the technical verdict names it as a condition.
+
 The reasons name every negative, open and conditional point, not only the deciding one; the scope names the
 assessed states. The tolerances are the settings of the run. No verdict is an operational release.

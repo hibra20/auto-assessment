@@ -48,6 +48,12 @@ versions are named where they change.
 - Vertical comparisons n-0 -> n-1 and n-0' -> (n-1)' (`vertical_comparison`): only at study times that are QDS steps
   with a usable result, for elements both record and for criteria with the same limits; loading only with a global
   n-1 limit equal to the n-0 limits, otherwise "not comparable" with the reason.
+- n-1 intensities for n-1 and (n-1)' apart (largest violation over the contingencies per study time times its
+  duration; loading PP·h, voltage low and high p.u.·h), printed in the n-1 and (n-1)' state texts; called a lower
+  bound with missing cells. Where n-0' shows spill-over or an outage lasting after its window, the verdict names
+  the hours (n-1)' did not assess as a condition.
+- Case summary headers say what is compared: "Largest coincident increase vs REF", "Difference of maxima (other
+  times)".
 - `ScriptedStateMatrix` gains `reference_vertical_text`, `scenario_vertical_text`, `technical_verdict`,
   `verdict_reasons` and `assessed_states` (data contract 7.6).
 

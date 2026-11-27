@@ -1259,7 +1259,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G03_7_CaseSummary_H3</Name>
           <Page isRef="0" />
           <Parent isRef="57" />
-          <Text>Largest coincident increase</Text>
+          <Text>Largest coincident increase vs REF</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -1278,7 +1278,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G03_7_CaseSummary_H4</Name>
           <Page isRef="0" />
           <Parent isRef="57" />
-          <Text>Difference of maxima</Text>
+          <Text>Difference of maxima (other times)</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>

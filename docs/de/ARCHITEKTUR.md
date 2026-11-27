@@ -914,4 +914,5 @@ noch:
 | `violation_intensity()` | ein Element mit Schritten ohne Wert summiert seine bekannten Schritte | die Intensität eines solchen Elements ist eine Untergrenze |
 | `_margins()` | die Änderung ist die Differenz der Minima | Reserveänderungen sind keine zeitgleichen Vergleiche |
 | `vertical_comparison()` | Auslastung wird vertikal nur mit globaler n-1-Grenze verglichen | mit „use PowerFactory limits“ wird vertikal nur die Spannung verglichen |
+| (n-1)' außerhalb der Fenster | n-1 wird nur zu Studienzeitpunkten innerhalb der Freischaltfenster gerechnet | wo n-0' Spill-over oder Nachwirkung zeigt, nennt das Urteil eine Bedingung statt einer Bewertung |
 | (n-1)-Konvergenz | ein Fehlerfall ohne Ergebniszeile ist FAILED; kein Konvergenz-Flag der Contingency Analysis wird gelesen | Nicht-Konvergenz und fehlende Zeile sind bei n-1 nicht unterscheidbar |

@@ -2846,6 +2846,11 @@ class ScenarioAggregate:
         self.not_in_operation = 0
         self.times_calculated, self.contingencies_applicable = [], set()
         self._group_counts, self._group_size = None, -1
+        # n-1 intensity per (element, criterion): [n-1, (n-1)'] sum over the study times of the largest violation over
+        # every contingency at that time times the duration a study time stands for (row_steps of the requested times).
+        times = [moment / 3600.0 for moment in self.requested_times]
+        self.study_steps = dict(zip(self.requested_times, row_steps(times))) if len(times) > 1 else {}
+        self.intensity, self._time_peak = {}, {}
 
     @property
     def contingencies(self):
@@ -2903,6 +2908,7 @@ class ScenarioAggregate:
             self._close_episodes(index)
             return
         self.times_calculated.append(moment)
+        self._time_peak = {}
         ref_present, ref_values, ref_absent = reference
         scen_present, scen_values, scen_absent = scenario
         examined = ref_present & scen_present
@@ -2981,6 +2987,12 @@ class ScenarioAggregate:
                 self._quality(moment, '*', 'NOT_EVALUATED', 'values inside the recording limits do not prove the {} '
                               'limit'.format(criterion.replace('_', ' ')), implicit)
         self._close_episodes(index)
+        step = self.study_steps.get(moment)
+        if step:
+            for key, (ref_peak, scen_peak) in self._time_peak.items():
+                total = self.intensity.setdefault(key, [0.0, 0.0])
+                total[0] += ref_peak * step
+                total[1] += scen_peak * step
         self.time_rows.append({'time': moment, 'critical_elements': len(time_elements),
                                'critical_contingencies': len(time_contingencies), 'caused_elements': len(time_caused),
                                'reference_elements': len(time_reference), 'critical_set': time_elements,
@@ -2991,6 +3003,10 @@ class ScenarioAggregate:
         status = outcome['status']
         if status in REFERENCE_VIOLATED:
             time_reference.add(element)
+        sizes = (outcome.get('reference_violation') or 0.0, outcome.get('scenario_violation') or 0.0)
+        if sizes[0] > 0 or sizes[1] > 0:
+            peak = self._time_peak.setdefault((element, criterion), [0.0, 0.0])
+            peak[0], peak[1] = max(peak[0], sizes[0]), max(peak[1], sizes[1])
         self.events[status] += 1
         counts = self.element_status.setdefault(element, {})
         counts[(criterion, status)] = counts.get((criterion, status), 0) + 1
@@ -3152,6 +3168,9 @@ class ScenarioAggregate:
             'element_pairs': {'examined': self.examined_pairs, 'not_applicable': self.pairs_not_applicable,
                               'failed': self.pairs_failed, 'missing_time': self.pairs_missing_time},
             'register': self.register, 'time_criticality': self.time_rows,
+            'intensity': {key: tuple(value) for key, value in self.intensity.items()},
+            'intensity_totals': n1_intensity_totals(self.intensity),
+            'intensity_step_known': bool(self.study_steps),
             'episode_list': sorted(self.episodes, key=lambda item: (item['element'], item['contingency'], item['first'])),
             'events_top': [self._key(*item[2][:7], {'status': item[2][7], 'scenario_violation': item[2][8],
                                                     'change': item[2][9]})
@@ -3160,6 +3179,31 @@ class ScenarioAggregate:
             'quality': [{'time': key[0], 'contingency': key[1], 'status': key[2], 'cause': key[3], 'cells': value}
                         for key, value in sorted(self.quality.items(), key=lambda entry: (str(entry[0][0]), entry[0][1:]))],
         }
+
+
+def n1_intensity_totals(intensity):
+    """{criterion: (n-1, (n-1)')} summed over the elements: loading in PP·h, voltage low and high apart in p.u.·h."""
+    totals = {criterion: [0.0, 0.0] for criterion in ('loading', 'voltage_low', 'voltage_high')}
+    for (_element, criterion), (reference, scenario) in intensity.items():
+        totals[criterion][0] += reference
+        totals[criterion][1] += scenario
+    return {criterion: tuple(value) for criterion, value in totals.items()}
+
+
+def n1_intensity_text(stats, prime):
+    """'intensity (worst contingency per study time): loading 12.0 PP·h, voltage low 0 , high 0.010 p.u.·h' of the n-1
+    reference (prime False) or (n-1)'; a lower bound when cells are missing; '' without the figures."""
+    totals = stats.get('intensity_totals')
+    if not totals:
+        return ''
+    if not stats.get('intensity_step_known'):
+        return 'intensity not computable: a single study time has no duration'
+    side = 1 if prime else 0
+    text = 'intensity (largest violation over the contingencies per study time): loading {}, voltage low {}, ' \
+           'voltage high {}'.format(intensity_text(totals['loading'][side], 'PP'),
+                                    intensity_text(totals['voltage_low'][side], 'pu'),
+                                    intensity_text(totals['voltage_high'][side], 'pu'))
+    return text + ('; a lower bound: ' + n1_incomplete(stats) if n1_incomplete(stats) else '')
 
 
 def element_counters(statistics, element, criterion):
@@ -5839,9 +5883,10 @@ def _n1_state(entry, prime):
             return STATE_NOT_EVALUATED, 'no n-1 reference statistics', None
     incomplete = n1_incomplete(stats)
     status = STATE_VIOLATION if any(stats['critical'].values()) else STATE_INCOMPLETE if incomplete else STATE_WITHIN
-    return status, '{}; {} critical contingencies at {} of {} study times in the outage windows{}.'.format(
+    intensity = n1_intensity_text(entry['statistics'], prime)
+    return status, '{}; {} critical contingencies at {} of {} study times in the outage windows{}{}.'.format(
         _counts_text(stats['critical']), stats.get('critical_contingencies', 0), *_study_times(stats),
-        '; not conclusive: ' + incomplete if incomplete else ''), stats
+        '; not conclusive: ' + incomplete if incomplete else '', '; ' + intensity if intensity else ''), stats
 
 
 def n1_incomplete(stats):
@@ -5979,6 +6024,14 @@ def technical_verdict(results, case):
                                    if events.get(status))
             if remaining:
                 conditions.append("(n-1)': {} finding(s) with a remaining violation".format(remaining))
+            # (n-1)' is calculated inside the outage windows; where n-0' shows the case differing from REF outside
+            # them (spill-over) or an outage lasting beyond its window, the contingency security is not assessed.
+            outside = (case.get('assessment') or {}).get('spill_hours') or 0.0
+            lasting = max((stretch for _name, stretch, *_rest in case.get('outage_persistence') or ()), default=0.0)
+            if outside or lasting:
+                conditions.append("(n-1)': not assessed outside the outage windows, where n-0' differs from REF for "
+                                  "{} (spill-over {}, lasting after a window {})".format(
+                                      hours_text(max(outside, lasting)), hours_text(outside), hours_text(lasting)))
         else:
             scope.append('n-1')
     for name, status, _reason in case.get('outage_checks') or ():

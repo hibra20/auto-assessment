@@ -72,7 +72,7 @@
           <Name>CaseSummary_H3</Name>
           <Page isRef="0" />
           <Parent isRef="10" />
-          <Text>Largest coincident increase</Text>
+          <Text>Largest coincident increase vs REF</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -91,7 +91,7 @@
           <Name>CaseSummary_H4</Name>
           <Page isRef="0" />
           <Parent isRef="10" />
-          <Text>Difference of maxima</Text>
+          <Text>Difference of maxima (other times)</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
