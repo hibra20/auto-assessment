@@ -1,4 +1,4 @@
-"""The contract 7.4 tables: state matrix, intensities, margins, outage effects, performance, chapters and page header.
+"""The MASTER_GRIDLENS tables: state matrix, intensities, margins, outage effects, performance and chapter data.
 
 Synthetic cases with values that can be checked by hand; full runs use the PowerFactory stand-ins of
 test_outage_assessment_report.py.
@@ -111,11 +111,10 @@ def test_a_run_publishes_the_four_states_of_every_case(monkeypatch):
     assert len(matrix) == 1 and matrix[0]["case_name"]
     row = matrix[0]
     assert row["ref_status"] in (gl.STATE_VIOLATION, gl.STATE_WITHIN)
+    assert row["scenario_status"] in (gl.STATE_VIOLATION, gl.STATE_WITHIN)
     assert row["nminus_status"] == gl.STATE_NOT_REQUESTED, "n-1 is not ticked in this run"
-    assert "no operational release" in row["verdict_text"]
-    states = _published(app, "ScriptedStateComparison")
-    assert [state["state_order"] for state in states] == [1, 2, 3, 4]
-    assert states[2]["status"] == states[3]["status"] == gl.STATE_NOT_REQUESTED
+    assert row["prime_status"] == gl.STATE_NOT_REQUESTED
+    assert row["verdict_text"].endswith("(n-1)': NOT REQUESTED")
 
 
 def test_outage_effects_name_their_evidence_as_indirect(monkeypatch):
@@ -133,7 +132,7 @@ def test_performance_and_page_header_name_the_run_and_never_estimate(monkeypatch
 
     header = _published(app, "ScriptedPageHeader")[0]
     assert header["log_run_id"] == gl.RUN_JOURNAL.run_id and header["publisher_version"] == gl.PUBLISHER_VERSION
-    assert header["data_contract_version"] == gl.DATA_CONTRACT_VERSION == "7.4"
+    assert header["data_contract_version"] == gl.DATA_CONTRACT_VERSION
     assert header["template_version"] == "MASTER_GRIDLENS {}".format(gl.MASTER_TEMPLATE_VERSION)
     rows = {row["item"]: row for row in _published(app, "ScriptedPerformance")}
     assert rows["PDF rendering"]["value_text"] == "not measured"
@@ -145,20 +144,20 @@ def test_performance_and_page_header_name_the_run_and_never_estimate(monkeypatch
 def test_the_profile_changes_the_chapters_and_nothing_else(monkeypatch):
     compact = _run(monkeypatch, settings={"report_profile": "compact"})
     tables_compact = deepcopy(compact.report.tables)
-    full = _run(monkeypatch, settings={"report_profile": "full"})
+    detailed = _run(monkeypatch, settings={"report_profile": "detailed"})
 
-    differing = {name for name in set(tables_compact) | set(full.report.tables)
-                 if tables_compact.get(name) != full.report.tables.get(name)}
+    assert tables_compact.keys() == detailed.report.tables.keys()
+    differing = {name for name in tables_compact if tables_compact[name] != detailed.report.tables[name]}
     # The run ID, the time and the measured durations differ between any two runs; the profile adds the chapters,
     # and the evidence names the chosen profile (settings page and the settings check of the quality register).
     assert differing <= {"ReportMeta", "PageHeader", "Chapters", "Performance", "Cases", "CalculationRuns",
-                         "ResultProvenance", "AssessmentSettings", "ModelQuality"}, sorted(differing)
-    settings = [row for row in _published(full, "ScriptedModelQuality") if row["check_name"] == "Settings"]
-    assert "Report profile (MASTER_GRIDLENS) = full" in settings[0]["message"]
+                         "ResultProvenance", "AssessmentSettings", "ModelQuality", "FindingClasses", "ListCounts"}, sorted(differing)
+    settings = [row for row in _published(detailed, "ScriptedModelQuality") if row["check_name"] == "Settings"]
+    assert "Report profile (MASTER_GRIDLENS) = detailed" in settings[0]["message"]
     chapters = {row["chapter_id"]: row for row in _published(compact, "ScriptedChapters")}
-    assert chapters["appendix"]["included"] == "0" and chapters["matrix"]["included"] == "1"
-    assert chapters["lines"]["number_text"] == "-" and chapters["summary"]["number_text"] == "3"
-    assert ",appendix," in _published(full, "ScriptedPageHeader")[0]["included_chapters"]
-    for name in ("StateMatrix", "Intensity", "IntensityTotals", "Margins", "OutageEffects", "AppendixLine"):
-        assert tables_compact.get(name) == full.report.tables.get(name), name
+    assert chapters["registers"]["included"] == "0" and chapters["matrix"]["included"] == "1"
+    assert chapters["registers"]["number_text"] == "-" and chapters["summary"]["number_text"] == "2"
+    assert ",registers," in _published(detailed, "ScriptedPageHeader")[0]["included_chapters"]
+    for name in ("StateMatrix", "ScopeTotals", "Intensity", "CriterionTotals", "Margins", "OutageEffects", "ElementRanking"):
+        assert tables_compact[name] == detailed.report.tables[name], name
 

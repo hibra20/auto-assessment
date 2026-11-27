@@ -48,11 +48,7 @@ def test_the_build_state_records_every_generated_file():
     assert all(state[str(path.relative_to(ROOT))] == bm.digest(text) for path, text in wanted.items())
 
 
-def test_new_pages_come_from_the_components_not_from_the_old_reports():
-    import re
-    # Pages of the 7.3 reports are only read where a chapter takes one over (Builder.take, from the page plan);
-    # no band is loaded from a fixed 7.3 page any more.
-    assert not re.search(r'page_root\("', MASTER.read_text(encoding="utf-8"))
+def test_the_shared_components_and_standalone_compatibility_report():
     assert "MASTER_OUTAGE_ASSESSMENT" not in COMPAT.read_text(encoding="utf-8")
     for path in (ROOT / "designer" / "components").glob("*.xml"):
         ET.parse(path)
@@ -60,8 +56,8 @@ def test_new_pages_come_from_the_components_not_from_the_old_reports():
 
 def test_a_page_changed_in_the_designer_is_not_overwritten(tmp_path, monkeypatch):
     monkeypatch.setattr(bm, "ROOT", tmp_path)
-    built = bm.files()[bm.TARGET / "03_Matrix.pg"]
-    page = tmp_path / "03_Matrix.pg"
+    built = bm.files()[bm.TARGET / "02_Matrix.pg"]
+    page = tmp_path / "02_Matrix.pg"
     state = {page.name: bm.digest(built)}
     page.write_text(built.replace("Network State Matrix", "Network State Matrix (edited)"), encoding="utf-8")
     assert bm.edited_by_hand({page: built}, state) == [page.name]
@@ -75,23 +71,22 @@ def test_a_page_changed_in_the_designer_is_not_overwritten(tmp_path, monkeypatch
 def test_an_adopted_page_becomes_the_leading_source(tmp_path, monkeypatch):
     target, adopted = tmp_path / "MASTER_GRIDLENS", tmp_path / "pages"
     shutil.copytree(bm.TARGET, target)
-    page = target / "22_Performance.pg"
+    page = target / "07_Method.pg"
     page.write_text(page.read_text(encoding="utf-8").replace("Measured / source", "Source of the value"),
                     encoding="utf-8")
     monkeypatch.setattr(bm, "TARGET", target)
     monkeypatch.setattr(bm, "ADOPTED", adopted)
-    bm.adopt("22_Performance")
-    assert (adopted / "22_Performance.pg").is_file()
-    built = {name: ET.tostring(root, encoding="unicode") for name, root in bm.build_pages()}
-    assert "Source of the value" in built["22_Performance.pg"], "the adopted page is taken as it is"
-    assert "Measured / source" not in built["22_Performance.pg"]
+    bm.adopt(page.stem)
+    assert (adopted / page.name).is_file()
+    built = {name: ET.tostring(root, encoding="unicode") for name, root, _page in bm.build_pages()}
+    assert "Source of the value" in built[page.name], "the adopted page is taken as it is"
+    assert "Measured / source" not in built[page.name]
     with pytest.raises(SystemExit):
         bm.adopt("99_Nothing")
 
 
 def test_every_chapter_of_the_contract_has_pages_in_the_page_plan():
-    plan = [chapter for _stem, chapter, _action, _sources in bm.PAGE_PLAN]
-    chapters = [chapter for chapter, _title, _level, _group in bm.gl.REPORT_CHAPTERS]
-    assert [chapter for index, chapter in enumerate(plan) if chapter not in plan[:index]] == chapters
-    stems = [stem for stem, _chapter, _action, _sources in bm.PAGE_PLAN]
-    assert stems == ["{:02d}_{}".format(index, stem[3:]) for index, stem in enumerate(stems)]
+    pages = bm.build_pages()
+    chapters = [chapter for chapter, _title, _level in bm.gl.REPORT_CHAPTERS]
+    assert [chapter for _name, _root, page in pages for chapter in page.chapters] == chapters
+    assert [name for name, _root, _page in pages] == sorted(name for name, _root, _page in pages)

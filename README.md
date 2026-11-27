@@ -19,7 +19,7 @@ Schutzkoordination oder sichere elektrische Trennung.
 | [docs/de/FALLMANAGER.md](docs/de/FALLMANAGER.md) | Bedienung des Fallmanager-Fensters |
 | [docs/de/BERECHNUNG_UND_AUSWERTUNG.md](docs/de/BERECHNUNG_UND_AUSWERTUNG.md) | Formeln und Regeln der Bewertung im Detail |
 | [docs/de/POWERFACTORY.md](docs/de/POWERFACTORY.md) | jedes PowerFactory-Objekt und -Attribut, das Outage Assessment liest oder schreibt |
-| [docs/de/BERICHTSTABELLEN.md](docs/de/BERICHTSTABELLEN.md) | die 51 Berichtstabellen (Datenvertrag 7.4), ihre Felder und Kapitel |
+| [docs/de/BERICHTSTABELLEN.md](docs/de/BERICHTSTABELLEN.md) | die 55 Berichtstabellen (Datenvertrag 7.5), ihre Felder und SQL-Datenquellen |
 | [docs/de/STOLPERSTELLEN.md](docs/de/STOLPERSTELLEN.md) | Stolperstellen aus echten Läufen (Ausbaustufen, QDS-Zeitraum, fehlende Werte, Ergebnisobjekte, Berichtsengine) und wie das Tool sie behandelt |
 | [docs/de/INSTALLATION.md](docs/de/INSTALLATION.md) | Skript und Vorlagen in PowerFactory einrichten, Kompatibilitätstest, Aktualisieren |
 | [CHANGELOG.md](CHANGELOG.md) | was sich je Publisher-Version geändert hat |
@@ -40,10 +40,10 @@ Englische Fassungen stehen unter [docs/](docs).
    Freischaltungen, Referenz, Berechnungsarten und Netzfilter prüfen. Der Name
    erscheint im Bericht und nach dem Zeitstempel in den Ergebnisobjekten.
    Die Vorschau zeigt den Umfang vor dem Start.
-4. Im Stimulsoft-Designer für jeden Bericht zuerst das `.dct`-Dictionary und
-   danach die `.pg`-Seiten in Dateinamenreihenfolge importieren:
-   [MASTER_OUTAGE_ASSESSMENT](designer-pages/MASTER_OUTAGE_ASSESSMENT) und
-   [MASTER_OUTAGE_ASSESSMENT_DETAIL](designer-pages/MASTER_OUTAGE_ASSESSMENT_DETAIL).
+4. Im Stimulsoft-Designer für [MASTER_GRIDLENS](designer-pages/MASTER_GRIDLENS)
+   zuerst das `.dct`-Dictionary und danach die `.pg`-Seiten in Dateinamenreihenfolge
+   importieren. Die Vorlage 9.0.0 benötigt den Publisher 8.7.0 mit Datenvertrag 7.5.
+   Die [Installationsanleitung](docs/de/INSTALLATION.md) beschreibt auch die 7.3-Vorlagen.
 5. Nach erfolgreicher Veröffentlichung den Bericht über `IntReport` erzeugen.
 
 Die Laufzeit benötigt die Python-Standardbibliothek, das PowerFactory-Modul

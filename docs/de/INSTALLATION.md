@@ -15,10 +15,16 @@ Release in PowerFactory geprüft ist.
 
 1. Den Designer des `IntReport` öffnen.
 2. Das Dictionary `designer-pages/MASTER_GRIDLENS/MASTER_GRIDLENS.dct` öffnen.
-3. Jede `.pg` des Ordners mit *Open Page* in Dateireihenfolge öffnen (`00_Cover.pg` bis `33_Appendixcases.pg`).
+3. Jede `.pg` des Ordners mit *Open Page* in Dateireihenfolge öffnen (`00_Cover.pg` bis `24_Registermethod.pg`).
 4. Berichtskultur en-US und die Berichtseigenschaft **NumberOfPass** auf **DoublePass** setzen (Seitenzahlen im
    Inhaltsverzeichnis).
 5. Den Bericht speichern.
+
+MASTER_GRIDLENS 9.0.0 benötigt Publisher 8.7.0 und Datenvertrag 7.5. Meldet SQL eine fehlende Tabelle wie
+`ScriptedScopeTotals`, stehen die Versionen von Publisher und Datenvertrag in `report_manifest.json` des Laufs.
+`main.py` oder `main_qt.py` im selben `IntReport` aktualisieren, das passende Dictionary und die Seiten laden
+und das Skript erneut ausführen, um die Tabellen zu veröffentlichen. Das Skript übergibt `ScopeTotals` an
+`CreateTable`. In SQL stellt PowerFactory die Tabelle als `ScriptedScopeTotals` bereit.
 
 Die drei 7.3-Vorlagen (`MASTER_OUTAGE_ASSESSMENT`, `_DETAIL`, `_TABLES`; im Release-Paket unter
 `designer-pages/legacy/`) funktionieren mit diesem Skript weiter und werden genauso eingerichtet, jede in einem

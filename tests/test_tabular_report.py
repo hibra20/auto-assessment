@@ -1,4 +1,4 @@
-"""The tabular report: location of every element, n-0 violation episodes and the case summary.
+"""Location of every element, n-0 violation episodes and the case summary of the report.
 
 Synthetic data only; no PowerFactory.
 """
@@ -87,57 +87,51 @@ def _compared(reference_series, case_series, absolute=True):
     return reference, case
 
 
-def _rows(results, request=None):
+def _rows(results):
+    """ScriptedEpisodeRanking: every n-0 episode of REF and the cases, ranked."""
     payload = gl.empty_payload()
-    gl._n0_episodes(payload, results)
-    return payload["ScriptedEpisodes"]
+    gl._episode_ranking(payload, results)
+    return payload["ScriptedEpisodeRanking"]
 
 
 def test_episodes_have_start_end_duration_peak_and_the_reference_at_the_peak():
     reference, case = _compared([("line", "L1", [50.0, 60.0, 90.0, 95.0, 90.0, 60.0])],
                                 [("line", "L1", [50.0, 60.0, 101.0, 112.4, 104.0, 60.0])])
-    rows = _rows([reference, case])
-    assert [row["row_kind"] for row in rows] == ["case", "episode"], "REF has no violation: no REF section"
-    header, episode = rows
-    assert header["case_name"] == "C1 · Case C1" and header["element_name"] == ""
-    assert (episode["start_text"], episode["end_text"], episode["duration_text"]) == (
-        "2014-01-01 02:00", "2014-01-01 05:00", "3.00 h")
-    assert (episode["peak_text"], episode["peak_time"]) == ("112.4 %", "2014-01-01 03:00")
-    assert (episode["reference_text"], episode["delta_text"]) == ("95.0 %", "+17.4 pp")
+    (episode,) = _rows([reference, case])
+    assert episode["case_name"] == "Case C1", "REF has no violation: no REF episode"
+    assert (episode["period_text"], episode["duration_text"]) == ("2014-01-01 02:00 to 2014-01-01 05:00", "3.00 h")
+    assert episode["peak_text"] == "112.4 % at 2014-01-01 03:00"
+    assert episode["change_text"] == "REF 95.0 % (+17.4 pp)"
     assert (episode["criterion"], episode["status"], episode["violation"]) == ("loading", "NEW", 1)
-    assert (episode["element_name"], episode["location_text"], episode["element_type"]) == ("L1", "D7 / UW L1", "Line")
+    assert (episode["element_name"], episode["element_type"]) == ("L1", "Line")
 
 
 def test_a_missing_value_ends_an_episode():
     reference, case = _compared([("line", "L1", [50.0] * 6)], [("line", "L1", [101.0, 102.0, None, 103.0, 50.0, 50.0])])
-    episodes = [row for row in _rows([reference, case]) if row["row_kind"] == "episode"]
-    assert [(row["start_text"][-5:], row["end_text"][-5:]) for row in episodes] == [("00:00", "02:00"), ("03:00", "04:00")]
+    periods = [row["period_text"] for row in _rows([reference, case])]
+    assert [(text[11:16], text[-5:]) for text in periods] == [("00:00", "02:00"), ("03:00", "04:00")]
 
 
 def test_an_episode_at_the_end_of_the_axis_ends_one_step_later():
     reference, case = _compared([("line", "L1", [50.0] * 3)], [("line", "L1", [50.0, 101.0, 102.0])])
-    episode = _rows([reference, case])[1]
-    assert (episode["start_text"], episode["end_text"], episode["duration_text"]) == (
-        "2014-01-01 01:00", "2014-01-01 03:00", "2.00 h")
+    (episode,) = _rows([reference, case])
+    assert (episode["period_text"], episode["duration_text"]) == ("2014-01-01 01:00 to 2014-01-01 03:00", "2.00 h")
 
 
-def test_reference_episodes_come_first_and_have_no_delta():
+def test_reference_episodes_have_no_change_and_pre_existing_ones_stay_amber():
     reference, case = _compared([("transformer", "TR1", [99.0, 104.0, 104.0, 99.0])],
                                 [("transformer", "TR1", [99.0, 104.0, 104.0, 99.0])])
-    rows = _rows([reference, case])
-    assert [(row["case_order"], row["row_kind"]) for row in rows] == [(0, "case"), (0, "episode"), (1, "case"), (1, "episode")]
-    ref_episode, case_episode = rows[1], rows[3]
-    assert rows[0]["case_name"] == "REF · Reference"
-    assert (ref_episode["status"], ref_episode["reference_text"], ref_episode["delta_text"], ref_episode["violation"]) == (
-        "EXCEEDED", "", "", 2)
-    assert (case_episode["status"], case_episode["violation"]) == ("PRE-EXISTING", 2)
+    rows = {row["case_name"]: row for row in _rows([reference, case])}
+    assert (rows["REF"]["status"], rows["REF"]["change_text"], rows["REF"]["violation"]) == ("EXCEEDED", "-", 2)
+    assert (rows["Case C1"]["status"], rows["Case C1"]["violation"]) == ("PRE-EXISTING", 2)
 
 
 def test_voltage_low_and_high_are_separate_episodes_with_their_own_peak():
     reference, case = _compared([("voltage", "Bus", [1.0] * 4)], [("voltage", "Bus", [0.93, 0.92, 1.07, 1.0])])
-    episodes = [row for row in _rows([reference, case]) if row["row_kind"] == "episode"]
-    assert [(row["criterion"], row["peak_text"], row["delta_text"]) for row in episodes] == [
-        ("voltage low", "0.920 p.u.", "-0.080 p.u."), ("voltage high", "1.070 p.u.", "+0.070 p.u.")]
+    episodes = sorted(_rows([reference, case]), key=lambda row: row["criterion"])
+    assert [(row["criterion"], row["peak_text"][:10], row["change_text"]) for row in episodes] == [
+        ("voltage high", "1.070 p.u.", "REF 1.000 p.u. (+0.070 p.u.)"),
+        ("voltage low", "0.920 p.u.", "REF 1.000 p.u. (-0.080 p.u.)")]
     assert {row["element_type"] for row in episodes} == {"Node"}
 
 
@@ -146,19 +140,18 @@ def test_an_element_only_in_the_case_is_exceeded_without_a_reference_value():
     case = _result("C1", [("line", "L1", [50.0, 50.0]), ("line", "L9", [101.0, 50.0])])
     gl.reference_episodes(reference)
     gl.compare_case(case, reference, [(reference["hours"][0] * 3600.0, (reference["hours"][-1] + 1) * 3600.0)])
-    episode = _rows([reference, case])[1]
-    assert (episode["element_name"], episode["status"], episode["reference_text"], episode["delta_text"]) == (
-        "L9", "EXCEEDED", "", "")
+    (episode,) = _rows([reference, case])
+    assert (episode["element_name"], episode["status"], episode["change_text"]) == ("L9", "EXCEEDED", "REF - (-)")
 
 
 def test_a_relative_time_axis_uses_clock_labels():
     reference, case = _compared([("line", "L1", [50.0] * 3)], [("line", "L1", [50.0, 101.0, 50.0])], absolute=False)
-    episode = _rows([reference, case])[1]
-    assert (episode["start_text"], episode["end_text"]) == (gl.format_clock(1.0), gl.format_clock(2.0))
+    (episode,) = _rows([reference, case])
+    assert episode["period_text"] == "{} to {}".format(gl.format_clock(1.0), gl.format_clock(2.0))
 
 
-def test_every_episode_is_published_with_its_case_rows():
-    # Tables and calculated results are never cut.
+def test_every_episode_is_published_and_the_first_top_n_are_shown():
+    # Tables and calculated results are never cut; the decision report prints the first top_n.
     series = [("line", "L{}".format(number), [101.0 + number, 50.0]) for number in range(6)]
     reference = _result("REF", [("line", name, [50.0, 50.0]) for _, name, _ in series])
     cases = [_result(case_id, series) for case_id in ("C1", "C2")]
@@ -166,11 +159,12 @@ def test_every_episode_is_published_with_its_case_rows():
     for case in cases:
         gl.compare_case(case, reference, [(reference["hours"][0] * 3600.0, (reference["hours"][-1] + 1) * 3600.0)])
     payload = gl.empty_payload()
-    gl._n0_episodes(payload, [reference] + cases)
-    rows = payload["ScriptedEpisodes"]
-    assert len(rows) == 14 and [row["row_kind"] for row in rows].count("case") == 2
-    assert [row["element_name"] for row in rows if row["case_order"] == 1][1:] == ["L5", "L4", "L3", "L2", "L1", "L0"]
-    assert [row["row_order"] for row in rows] == list(range(1, 15))
+    gl._episode_ranking(payload, [reference] + cases)
+    rows = payload["ScriptedEpisodeRanking"]
+    assert len(rows) == 12 and [row["rank"] for row in rows] == list(range(1, 13))
+    assert [row["shown"] for row in rows] == [1] * gl.TOP_N + [0] * (12 - gl.TOP_N)
+    assert payload["ScriptedListCounts"] == [{"list_id": "episodes", "shown": gl.TOP_N, "total": 12,
+                                              "text": payload["ScriptedListCounts"][0]["text"]}]
     assert not payload["ScriptedModelQuality"], "no cut, so no note about one"
 
 
@@ -226,7 +220,7 @@ def test_case_summary_shows_no_increase_within_the_tolerance_and_names_reference
 
 
 # ---------------------------------------------------------------------------
-# Element tables (lines, transformers, nodes) and the histograms
+# Elements the case switches off itself
 # ---------------------------------------------------------------------------
 def _with_outage(reference_series, case_series, switched_off=()):
     """REF and one case compared over the whole period; `switched_off` names the case's own outaged elements."""
@@ -237,61 +231,12 @@ def _with_outage(reference_series, case_series, switched_off=()):
     return [reference, case]
 
 
-def test_element_tables_list_only_violations_ranked_with_their_share_of_the_period():
-    # No warning threshold: everything over 100 %, ranked, with the share of the time.
-    results = _with_outage(
-        [("line", "Low", [50.0] * 4), ("line", "Warn", [95.0] * 4), ("line", "Over", [101.0, 50.0, 50.0, 50.0]),
-         ("line", "Worst", [50.0] * 4)],
-        [("line", "Low", [50.0] * 4), ("line", "Warn", [99.9] * 4), ("line", "Over", [101.0, 50.0, 50.0, 50.0]),
-         ("line", "Worst", [120.0, 130.0, 50.0, 50.0])])
-    payload = gl.empty_payload()
-    gl._loading_appendix(payload, results, "line", "ScriptedAppendixLine")
-    rows = payload["ScriptedAppendixLine"]
-    assert [(row["rank"], row["element_name"]) for row in rows] == [(1, "Worst"), (2, "Over")]
-    worst, over = rows
-    assert (worst["ref_text"], worst["case_a_text"]) == ("50.0 %", "130.0 % · 50 %")
-    assert (over["ref_text"], over["case_a_text"]) == ("101.0 % · 25 %", "101.0 % · 25 %")
-    assert worst["location_text"] == "D7 / UW Worst"
-
-
 def test_an_element_the_case_switches_off_is_no_finding_of_that_case():
     results = _with_outage([("line", "Outaged", [104.0] * 4), ("line", "Other", [60.0] * 4)],
                            [("line", "Outaged", [0.0, 0.0, 0.0, 0.0]), ("line", "Other", [60.0] * 4)],
                            switched_off=("Outaged",))
-    payload = gl.empty_payload()
-    gl._loading_appendix(payload, results, "line", "ScriptedAppendixLine")
-    (row,) = payload["ScriptedAppendixLine"]
-    assert (row["element_name"], row["ref_text"], row["case_a_text"]) == ("Outaged", "104.0 % · 100 %", "switched off")
-    # Without the violation in REF the switched-off element is not listed at all, whatever its change.
-    results = _with_outage([("line", "Outaged", [90.0] * 4)], [("line", "Outaged", [0.0] * 4)], switched_off=("Outaged",))
-    payload = gl.empty_payload()
-    gl._loading_appendix(payload, results, "line", "ScriptedAppendixLine")
-    assert payload["ScriptedAppendixLine"] == []
+    assert gl._violation_counts(results[0]) == (1, 0, 0)
     assert gl._violation_counts(results[1]) == (0, 0, 0)
-
-
-def test_the_node_table_shows_the_voltage_furthest_from_the_band():
-    results = _with_outage([("voltage", "Bus", [1.0, 1.0, 1.0, 1.0])], [("voltage", "Bus", [0.93, 1.0, 1.01, 1.0])])
-    payload = gl.empty_payload()
-    gl._voltage_appendix(payload, results)
-    (row,) = payload["ScriptedAppendixVoltage"]
-    assert (row["ref_text"], row["case_a_text"], row["violation"]) == ("1.000", "0.930 · 25 %", 1)
-
-
-def test_time_share_counts_lines_and_transformers_by_the_share_of_the_period_over_the_limit():
-    hours = 20
-    over = lambda steps: [101.0] * steps + [50.0] * (hours - steps)
-    results = _with_outage(
-        [("line", "A", over(1)), ("line", "B", over(4)), ("transformer", "T", over(9)), ("line", "C", over(11)),
-         ("voltage", "Bus", [0.9] * hours)],
-        [("line", "A", over(2)), ("line", "B", over(5)), ("transformer", "T", over(10)), ("line", "C", over(20)),
-         ("voltage", "Bus", [0.9] * hours)], switched_off=("C",))
-    payload = gl.empty_payload()
-    gl._time_share(payload, results)
-    shares = [(row["case_name"], row["share_low"], row["share_mid"], row["share_high"], row["share_top"])
-              for row in payload["ScriptedTimeShare"]]
-    # REF: 5 %, 20 %, 45 %, 55 %; the case: 10 % (on the bound), 25 %, 50 % and C switched off. Nodes do not count.
-    assert shares == [("Reference", 1, 1, 1, 1), ("Case C1", 1, 1, 1, 0)]
 
 
 def test_retired_appendix_settings_in_a_saved_file_are_ignored():

@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <StiSerializer version="1.02" type="Net" application="StiPage">
+  <BeforePrintEvent>PageMethod.Skip = !(ScriptedPageHeader.included_chapters.Contains(",method,"));</BeforePrintEvent>
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="19">
@@ -626,7 +627,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G07_1_quality_TitleBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -658,7 +661,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G07_2_MethodLevels_Band</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -691,7 +696,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G07_3_MethodLevels_Band</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -724,7 +731,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G07_4_MethodLevels_Band</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -757,7 +766,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G07_5_MethodLevels_Band</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -790,7 +801,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G07_6_MethodLevels_Band</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1062,7 +1075,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedResultProvenance</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G07_9_Provenance_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1094,7 +1109,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G07_10_MethodLevels_Band</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1155,8 +1172,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedListCounts</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedListCounts.list_id_x0020__x003D__x003D__x0020__x0022_settings_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G07_12_MethodLevels_Band</Name>
       <Page isRef="0" />
@@ -1401,8 +1419,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedAssessmentSettings</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedAssessmentSettings.origin_x0020__x0021__x003D__x0020__x0022_default_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G07_14_Quality_DataBand</Name>
       <Page isRef="0" />
@@ -1602,7 +1621,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedPerformance</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G07_17_Quality_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />

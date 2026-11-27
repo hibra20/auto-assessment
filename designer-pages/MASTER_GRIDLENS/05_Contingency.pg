@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <StiSerializer version="1.02" type="Net" application="StiPage">
+  <BeforePrintEvent>PageContingency.Skip = !(ScriptedPageHeader.included_chapters.Contains(",contingency,") || ScriptedPageHeader.included_chapters.Contains(",time,"));</BeforePrintEvent>
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="20">
@@ -626,7 +627,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_contingency_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G05_1_quality_TitleBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -980,8 +983,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedCaseStatistics</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedCaseStatistics.level_x0020__x0021__x003D__x0020__x0022_n_x002D_0_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_contingency_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G05_3_Quality_DataBand</Name>
       <Page isRef="0" />
@@ -1014,8 +1018,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedCaseStatistics_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_contingency_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G05_4_OverloadCountsNone_Band</Name>
       <Page isRef="0" />
@@ -1076,8 +1081,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedListCounts</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedListCounts.list_id_x0020__x003D__x003D__x0020__x0022_contingencies_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_contingency_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G05_6_MethodLevels_Band</Name>
       <Page isRef="0" />
@@ -1214,7 +1220,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedContingencyRanking</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_contingency_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G05_8_Quality_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1274,8 +1282,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedListCounts</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedListCounts.list_id_x0020__x003D__x003D__x0020__x0022_n1_elements_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_contingency_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G05_10_MethodLevels_Band</Name>
       <Page isRef="0" />
@@ -1560,8 +1569,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedContingencyElements</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedContingencyElements.shown_x0020__x003D__x003D__x0020_1</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_contingency_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G05_12_Quality_DataBand</Name>
       <Page isRef="0" />
@@ -1627,7 +1637,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_time_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G05_13_quality_TitleBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1857,8 +1869,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>_x0021_ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedTimeCriticality_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_time_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G05_14_TimeCourse_Band</Name>
       <Page isRef="0" />
@@ -1919,8 +1932,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedListCounts</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedListCounts.list_id_x0020__x003D__x003D__x0020__x0022_episodes_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_time_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G05_16_MethodLevels_Band</Name>
       <Page isRef="0" />
@@ -2241,8 +2255,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedEpisodeRanking</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedEpisodeRanking.shown_x0020__x003D__x003D__x0020_1</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_time_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G05_18_Quality_DataBand</Name>
       <Page isRef="0" />

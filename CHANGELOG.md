@@ -3,6 +3,14 @@
 Versions of the publisher script (`PUBLISHER_VERSION` in `outage-assessment/main.py`). Template and data contract
 versions are named where they change.
 
+## 8.7.0
+
+- MASTER_GRIDLENS 9.0.0 uses data contract 7.5. The Tk and Qt scripts publish the same 55 report tables.
+- Contract 7.5 adds `ScriptedScopeTotals`, `ScriptedFindingClasses`, `ScriptedCriterionTotals`,
+  `ScriptedElementRanking`, `ScriptedContingencyElements`, `ScriptedEpisodeRanking` and `ScriptedListCounts`.
+- `ScriptedStateMatrix` now includes the four-state comparison. `ScriptedCriterionTotals` carries the
+  intensity and margin totals. Use the 9.0.0 dictionary and pages together with the 7.5 publisher.
+
 ## 8.6.0
 
 - `main.py` is the one source of the program; `ui/build_runtime.py` derives `main_qt.py` from it and keeps only

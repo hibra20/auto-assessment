@@ -1,9 +1,9 @@
 """Where the delivered files are, so that the tests need nothing else.
 
 At the end of the project only the tests, the scripts in outage-assessment/
-(main.py, main_qt.py) and the two reports as pages remain:
-designer-pages/MASTER_OUTAGE_ASSESSMENT and designer-pages/MASTER_OUTAGE_ASSESSMENT_DETAIL, each
-one .dct dictionary and one .pg file per page (Stimulsoft "Save Page"). The
+(main.py, main_qt.py) and the report as pages remain:
+designer-pages/MASTER_GRIDLENS (and the engine check designer-pages/OA_COMPATIBILITY_TEST),
+each one .dct dictionary and one .pg file per page (Stimulsoft "Save Page"). The
 report itself is assembled in the Stimulsoft designer: dictionary first, then
 Open Page in file order. The scripts are looked up in outage-assessment/ and
 the reports in designer-pages/; if they are not there, directly next to
@@ -17,7 +17,6 @@ from pathlib import Path
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-REPORTS = ("MASTER_OUTAGE_ASSESSMENT", "MASTER_OUTAGE_ASSESSMENT_DETAIL", "MASTER_OUTAGE_ASSESSMENT_TABLES")
 RUNTIME = os.environ.get("OUTAGE_ASSESSMENT_TEST_RUNTIME", "tk")
 if RUNTIME not in ("tk", "qt"):
     raise ValueError("OUTAGE_ASSESSMENT_TEST_RUNTIME must be tk or qt")

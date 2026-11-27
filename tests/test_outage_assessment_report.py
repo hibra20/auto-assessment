@@ -10,7 +10,7 @@ from xml.etree import ElementTree as ET
 import pytest
 
 
-from _paths import REPORTS, delivered, report_tree
+from _paths import delivered, report_tree
 SCRIPT = delivered("main.py")
 SPEC = importlib.util.spec_from_file_location("outage_assessment_report", SCRIPT)
 gl = importlib.util.module_from_spec(SPEC)
@@ -293,26 +293,21 @@ class App:
 
 
 def test_table_contract_is_single_versioned_contract_seven():
-    assert gl.PUBLISHER_VERSION == "8.6.0"
-    assert gl.TEMPLATE_VERSION == "7.3.0"
-    assert gl.DATA_CONTRACT_VERSION == "7.4"
+    assert gl.PUBLISHER_VERSION == "8.8.0"
+    assert gl.MASTER_TEMPLATE_VERSION == "9.1.0"
+    assert gl.DATA_CONTRACT_VERSION == "7.6"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
     assert not [field for _, fields in gl.TABLES for field, _ in fields if any(char.isdigit() for char in field)]
     assert not [name for name, _ in gl.TABLES if any(char.isdigit() for char in name)], "nor table names"
-    # Contract 7.4 adds the ten tables of MASTER_GRIDLENS (state matrix, intensities, margins, outage effects,
-    # performance, chapters and the page header).
-    assert len(gl.TABLES) == 51
-    # Contract 7.0: the statistics of the reporting core for the main (H02-H10) and the detail report (D01-D12).
-    for name in ("ScriptedCaseStatistics", "ScriptedCaseStatusCounts", "ScriptedCoverage", "ScriptedScope", "ScriptedOutageWindows",
-                 "ScriptedReferenceFindings", "ScriptedCriticalLines", "ScriptedCriticalTransformers", "ScriptedCriticalNodes",
-                 "ScriptedDetailLines", "ScriptedDetailTransformers", "ScriptedDetailVoltageLow", "ScriptedDetailVoltageHigh",
-                 "ScriptedClassificationMatrix", "ScriptedContingencyRegister",
+    assert len(gl.TABLES) == 36
+    # Contract 7.0: the statistics of the reporting core.
+    for name in ("ScriptedCaseStatistics", "ScriptedCoverage", "ScriptedScope", "ScriptedOutageWindows",
+                 "ScriptedCriticalLines", "ScriptedCriticalTransformers", "ScriptedCriticalNodes", "ScriptedContingencyRegister",
                  "ScriptedContingencyRanking", "ScriptedContingencyEvents", "ScriptedContingencyEpisodes", "ScriptedQualityRegister",
                  "ScriptedTimeCriticality", "ScriptedTimeMatrix", "ScriptedAssessmentSettings", "ScriptedResultProvenance"):
         assert name in dict(gl.TABLES)
     tables = dict(gl.TABLES)
-    for name in ("ScriptedCases", "ScriptedCaseComparison", "ScriptedCalculationRuns",
-                 "ScriptedCaseCounts", "ScriptedAppendixLine", "ScriptedTopLinesByCase"):
+    for name in ("ScriptedCases", "ScriptedCalculationRuns", "ScriptedCaseSummary", "ScriptedElementRanking"):
         assert name in tables
     # The two-case outputs of earlier contracts and the LODF ranking are gone.
     for removed in ("ScriptedPlannedOutages", "ScriptedLoadingRanking",
@@ -325,11 +320,11 @@ def test_table_contract_is_single_versioned_contract_seven():
     assert "coverage_statement" in dict(tables["ScriptedReportMeta"])
     assert "generated_by" in dict(tables["ScriptedReportMeta"])
     assert "run_mode" in dict(tables["ScriptedReportMeta"])
-    # The cover shows no Study ID; both reports carry the run ID.
-    assert "study_id" not in dict(tables["ScriptedReportMeta"]) and "run_id" in dict(tables["ScriptedReportMeta"])
+    # The cover shows no Study ID; the page header carries the run ID.
+    assert "study_id" not in dict(tables["ScriptedReportMeta"]) and "run_id" in dict(tables["ScriptedPageHeader"])
     # Only what a template prints is declared and written; the script's own figures stay unpublished.
     assert "ScriptedClassificationCounts" not in tables and "new_events" not in dict(tables["ScriptedCaseStatistics"])
-    assert "case_d_text" not in dict(tables["ScriptedDetailLines"]) and "case_f_text" in dict(tables["ScriptedCriticalLines"])
+    assert "case_f_text" in dict(tables["ScriptedCriticalLines"]) and "run_id" not in dict(tables["ScriptedReportMeta"])
 
 
 def test_reference_runs_without_and_every_outage_runs_as_its_own_case(monkeypatch):
@@ -728,8 +723,8 @@ def test_payload_validation_rejects_unknown_fields_and_booleans():
         "run_id": "R", "study_name": "S", "model_name": "M",
         "model_version": "PowerFactory 2026", "generation_date": "now",
         "generated_by": "user", "run_mode": "test",
-        "template_name": gl.TEMPLATE_NAME,
-        "template_version": gl.TEMPLATE_VERSION,
+        "template_name": gl.MASTER_TEMPLATE_NAME,
+        "template_version": gl.MASTER_TEMPLATE_VERSION,
         "data_contract_version": gl.DATA_CONTRACT_VERSION,
         "result_name": "R", "assessment_scope": "test",
         "assessment_status": "test", "voltage_limits": "x",
@@ -1161,17 +1156,15 @@ def test_publication_write_failure_keeps_cell_context_and_clears_partial_data():
 
 
 def _check_emitted_report_against_mrt(report):
-    """Replay recorded IntReport writes into SQLite, not the TABLES constant; every report, from its pages.
+    """Replay recorded IntReport writes into SQLite, not the TABLES constant; the report, from its pages.
 
-    The 7.3 templates know exactly the tables of contract 7.3, MASTER_GRIDLENS knows all of them plus its own
-    sources on published tables (DESIGNER_SOURCES), which read the rows of their table.
+    MASTER_GRIDLENS knows every published table plus its own sources on published tables (DESIGNER_SOURCES), which
+    read the rows of their table.
     The host's single Scripted prefix and field type mapping are modeled here;
     this does not exercise PowerFactory's export/merge or Stimulsoft compiler.
     """
     every_table = {name for name, _ in gl.TABLES}
-    legacy_tables = {name for name in every_table if gl.TABLE_INFO[name][0] == gl.LEGACY_CONTRACT}
-    for name in REPORTS:
-        _check_emitted_report_against_template(report, report_tree(name), legacy_tables)
+    assert {"Scripted" + name for name in report.tables} == every_table
     _check_emitted_report_against_template(report, report_tree(gl.MASTER_TEMPLATE_NAME),
                                            every_table | set(gl.DESIGNER_SOURCES))
 
@@ -1180,11 +1173,11 @@ def _check_emitted_report_against_template(report, root, expected_sources):
     sources = list(root.find("./Dictionary/DataSources"))
     emitted = {"Scripted" + name: table
                for name, table in report.tables.items()}
-    for source, (table, _) in gl.DESIGNER_SOURCES.items():
-        if source in expected_sources and table in emitted:
-            emitted[source] = emitted[table]
+    source_tables = {name: gl.DESIGNER_SOURCES.get(name, (name, None, None))[0] for name in expected_sources}
+    assert len(sources) == len(expected_sources)
     assert {source.findtext("Name") for source in sources} == expected_sources
-    assert expected_sources <= set(emitted)
+    assert set(source_tables.values()) <= set(emitted)
+    assert set(emitted).isdisjoint(gl.DESIGNER_SOURCES)
     sql_types = {0: "TEXT", 1: "INTEGER", 2: "REAL"}
     mrt_types = {"System.String": "TEXT", "System.Int32": "INTEGER",
                  "System.Double": "REAL"}
@@ -1213,7 +1206,7 @@ def _check_emitted_report_against_template(report, root, expected_sources):
                 field, kind = column.text.split(",", 1)
                 expected.append((field, mrt_types[kind]))
             actual = [(row[1], row[2]) for row in
-                      db.execute("PRAGMA table_info({})".format(quote(name)))]
+                      db.execute("PRAGMA table_info({})".format(quote(source_tables[name])))]
             assert actual == expected, "Emitted fields do not match MRT: " + name
             cursor = db.execute(source.findtext("SqlCommand"))
             assert [column[0] for column in cursor.description] == [
@@ -1227,18 +1220,18 @@ def _check_emitted_report_against_template(report, root, expected_sources):
                 r"_x([0-9A-Fa-f]{4})_",
                 lambda match: chr(int(match[1], 16)), element.text or "")
             for table, field in re.findall(r"\b(Scripted\w+)\.(\w+)\b", decoded):
-                assert table in emitted, "Unknown expression table: " + table
-                assert field in emitted[table]["fields"], (
+                assert table in source_tables, "Unknown expression source: " + table
+                assert field in emitted[source_tables[table]]["fields"], (
                     "Unknown expression field: {}.{}".format(table, field))
             if element.tag == "DataSourceName" and decoded:
-                assert decoded in emitted, "Unknown data band source: " + decoded
+                assert decoded in source_tables, "Unknown data band source: " + decoded
 
         sources_by_ref = {source.attrib["Ref"]: source.findtext("Name")
                           for source in sources}
         for relation in root.findall("./Dictionary/Relations/*"):
             for side in ("Parent", "Child"):
                 reference = relation.find(side + "Source").attrib["isRef"]
-                fields = emitted[sources_by_ref[reference]]["fields"]
+                fields = emitted[source_tables[sources_by_ref[reference]]]["fields"]
                 for column in relation.findall("./" + side + "Columns/value"):
                     assert column.text in fields
     finally:
@@ -1255,11 +1248,14 @@ def test_executed_publisher_output_matches_mrt_and_all_sql_queries(
     gl.execute_outage_assessment(app)
 
     _check_emitted_report_against_mrt(app.report)
+    assert "ScopeTotals" in app.report.tables
+    if reference:
+        assert app.report.tables["ScopeTotals"]["values"]
 
     # Empty tables must still expose the full schema during rendering.
     if not reference and not enabled:
-        assert app.report.tables["CaseComparison"]["values"] == {}
-        assert app.report.tables["CaseComparison"]["fields"]["block"] == 1
+        assert app.report.tables["CriticalLines"]["values"] == {}
+        assert app.report.tables["CriticalLines"]["fields"]["block"] == 1
     outage = app.report.tables["Cases"]
     assert outage["fields"]["priority"] == 1
     assert outage["fields"]["violation"] == 1
@@ -1275,9 +1271,11 @@ def test_executed_publisher_output_matches_mrt_and_all_sql_queries(
     ("Cases", "assessment"),
     ("Cases", "assessment_detail"),
     ("Cases", None),
-    ("CaseComparison", None),
+    ("CriticalLines", None),
     ("CalculationRuns", "result_object"),
-    ("AppendixVoltage", None),
+    ("ElementRanking", None),
+    ("ScopeTotals", None),
+    ("CriterionTotals", "criterion_group"),
 ])
 def test_emitted_schema_check_catches_missing_tables_and_fields_from_export_log(
         monkeypatch, table, field):
@@ -2494,10 +2492,8 @@ def test_every_case_is_judged_once_and_all_pages_show_that_verdict(monkeypatch):
 
     assert sorted(calls) == ["OUT01", "OUT02"]
     cases = app.report.tables["Cases"]["values"]
-    comparison = app.report.tables["CaseComparison"]["values"]
-    last = max(row for row, field in comparison if field == "element_name")
-    assert comparison[last, "element_name"] == "Assessment"
-    assert [comparison[last, "case_a_text"], comparison[last, "case_b_text"]] == [cases[1, "assessment"], cases[2, "assessment"]]
+    summary = app.report.tables["CaseSummary"]["values"]
+    assert [summary[1, "assessment"], summary[2, "assessment"]] == [cases[1, "assessment"], cases[2, "assessment"]]
 
 
 def test_windows_off_the_time_axis_are_compared_in_full_and_said_so(monkeypatch):

@@ -42,20 +42,17 @@ from datetime import datetime
 # Every version of the delivered scripts, the report templates and the files they write is set here and
 # nowhere else; the release build reads them from this module.
 #   PUBLISHER_VERSION           the script; raised with every change handed over to PowerFactory
-#   TEMPLATE_VERSION            the three 7.3 report templates (MASTER_OUTAGE_ASSESSMENT ...)
-#   MASTER_TEMPLATE_VERSION     the central template MASTER_GRIDLENS
+#   MASTER_TEMPLATE_VERSION     the report template MASTER_GRIDLENS
 #   DATA_CONTRACT_VERSION       the published report tables and fields
 #   SETTINGS_VERSION            the settings and their defaults
 #   CLASSIFICATION_VERSION      the n-1 classification rules
 #   LOG_SCHEMA_VERSION          the run log files
 #   CASE_CONFIG_SCHEMA_VERSION  the saved case configuration
 # ---------------------------------------------------------------------------
-PUBLISHER_VERSION = '8.7.0'
-TEMPLATE_NAME = 'MASTER_OUTAGE_ASSESSMENT'
-TEMPLATE_VERSION = '7.3.0'
+PUBLISHER_VERSION = '8.8.0'
 MASTER_TEMPLATE_NAME = 'MASTER_GRIDLENS'
-MASTER_TEMPLATE_VERSION = '9.0.0'
-DATA_CONTRACT_VERSION = '7.5'
+MASTER_TEMPLATE_VERSION = '9.1.0'
+DATA_CONTRACT_VERSION = '7.6'
 SETTINGS_VERSION = '1.1'
 CLASSIFICATION_VERSION = '1.0'
 LOG_SCHEMA_VERSION = '1.0'
@@ -161,10 +158,6 @@ ABSOLUTE_TIME_THRESHOLD_HOURS = 87600.0
 
 
 CASE_SLOTS = 6
-# The detail report shows three scenarios per block (repeated element and n-1 columns).
-DETAIL_SLOTS = 3
-
-
 # Slot names use letters to keep the tables visible in the PowerFactory report
 # database. Numeric slot names are incompatible with that interface. Slot 0 is REF.
 SLOT_KEYS = ('ref', 'a', 'b', 'c', 'd', 'e', 'f')
@@ -197,9 +190,6 @@ MATRIX_FIELDS = (
     (("block", "integer"), ("row_order", "integer"), ("element_name", "string"), ("ref_text", "string"))
     + _slot_fields(case_text_field, "string") + _slot_fields(case_name_field, "string")
     + (("col_count", "integer"), ("violation", "integer")))
-# The appendix matrices name where each element is (contract 7.2), so that equal names are told apart, and rank
-# the elements by their worst value (contract 7.3).
-APPENDIX_FIELDS = MATRIX_FIELDS + (("location_text", "string"), ("rank", "integer"))
 # Charts that draw REF and up to CASE_SLOTS cases: one fixed series per slot.
 SERIES_NAME_FIELDS = _slot_fields(series_name_field, "string", 0)
 SERIES_VALUE_FIELDS = _slot_fields(series_value_field, "number", 0)
@@ -229,33 +219,15 @@ TABLES = (
         ("violation", "integer"), ("case_description", "string"), ("outage_names", "string"),
         ("reference_text", "string"), ("states_text", "string"), ("windows_text", "string"),
         ("coverage_text", "string"), ("provenance_text", "string"))),
-    ("ScriptedCaseMetrics", (
-        ("case_order", "integer"), ("case_name", "string"), ("max_line_text", "string"),
-        ("max_line_element", "string"), ("coincident_delta_text", "string"), ("maxima_difference_text", "string"),
-        ("violation_hours_text", "string"), ("voltage_range_text", "string"), ("coverage_text", "string"))),
     ("ScriptedKpis", (
         ("highest_text", "string"), ("highest_caption", "string"), ("highest_violation", "integer"),
         ("delta_text", "string"), ("delta_caption", "string"))),
-    ("ScriptedPieLines", (("sort_order", "integer"), ("class_label", "string"), ("element_count", "integer"))),
-    ("ScriptedPieTransformers", (
-        ("sort_order", "integer"), ("class_label", "string"), ("element_count", "integer"))),
-    ("ScriptedCaseCounts", (
-        ("case_order", "integer"), ("case_name", "string"), ("line_count", "integer"),
-        ("transformer_count", "integer"), ("node_count", "integer"))),
-    ("ScriptedLineLoadingBars", (
-        ("rank", "integer"), ("element_name", "string"), ("max_value", "number"), ("case_name", "string"),
-        ("value_ok", "number"), ("value_warning", "number"), ("value_over", "number"))),
-    ("ScriptedCaseComparison", MATRIX_FIELDS),
     ("ScriptedCalculationRuns", (
         ("run_order", "integer"), ("run_id", "string"), ("run_kind", "string"), ("case_name", "string"),
         ("reference_text", "string"), ("period_text", "string"), ("time_steps", "integer"),
         ("elapsed_text", "string"), ("status", "string"), ("provenance_text", "string"), ("result_object", "string"),
         ("result_path", "string"), ("note", "string"))),
-    ("ScriptedTopLinesByCase", MATRIX_FIELDS),
-    ("ScriptedAppendixLine", APPENDIX_FIELDS),
-    ("ScriptedAppendixTransformer", APPENDIX_FIELDS),
-    ("ScriptedAppendixVoltage", APPENDIX_FIELDS),
-    # --- contract 7.0: statistics of the reporting core (main report H02-H10, detail report D01-D12)
+    # --- contract 7.0: statistics of the reporting core
     ("ScriptedCaseStatistics", (
         ("case_order", "integer"), ("case_name", "string"), ("level", "string"), ("assessment", "string"),
         ("critical_lines", "integer"), ("critical_transformers", "integer"), ("critical_nodes", "integer"),
@@ -264,9 +236,6 @@ TABLES = (
         ("quality_events", "integer"), ("critical_contingencies", "integer"), ("critical_times", "integer"),
         ("episodes", "integer"), ("events_text", "string"), ("contingencies_text", "string"), ("times_text", "string"),
         ("completeness_text", "string"), ("violation", "integer"))),
-    ("ScriptedCaseStatusCounts", (
-        ("case_order", "integer"), ("case_name", "string"), ("new_count", "integer"), ("worsened_count", "integer"),
-        ("improved_count", "integer"), ("resolved_count", "integer"))),
     ("ScriptedCoverage", (
         ("case_order", "integer"), ("case_name", "string"), ("level", "string"), ("times_requested", "integer"),
         ("times_calculated", "integer"), ("contingencies_defined", "integer"), ("contingencies_applicable", "integer"),
@@ -283,19 +252,9 @@ TABLES = (
         ("outage_path", "string"), ("equipment_name", "string"), ("start_text", "string"), ("end_text", "string"),
         ("start_hours", "number"), ("end_hours", "number"), ("gantt_label", "string"), ("duration_hours", "number"),
         ("duration_text", "string"))),
-    ("ScriptedReferenceFindings", (
-        ("row_order", "integer"), ("level", "string"), ("criterion_order", "integer"), ("main_rank", "integer"),
-        ("element_name", "string"), ("element_type", "string"), ("grid_name", "string"), ("criterion", "string"),
-        ("value_text", "string"), ("limit_text", "string"), ("violation_text", "string"), ("time_label", "string"),
-        ("contingency_name", "string"), ("status", "string"), ("source_text", "string"), ("violation", "integer"))),
     ("ScriptedCriticalLines", MATRIX_FIELDS),
     ("ScriptedCriticalTransformers", MATRIX_FIELDS),
     ("ScriptedCriticalNodes", MATRIX_FIELDS),
-    ("ScriptedDetailLines", MATRIX_FIELDS),
-    ("ScriptedDetailTransformers", MATRIX_FIELDS),
-    ("ScriptedDetailVoltageLow", MATRIX_FIELDS),
-    ("ScriptedDetailVoltageHigh", MATRIX_FIELDS),
-    ("ScriptedClassificationMatrix", MATRIX_FIELDS),
     ("ScriptedContingencyRegister", (
         ("case_order", "integer"), ("case_name", "string"), ("row_order", "integer"), ("level", "string"),
         ("contingency_name", "string"), ("equipment_name", "string"), ("examined_times", "integer"),
@@ -327,7 +286,7 @@ TABLES = (
     ("ScriptedResultProvenance", (
         ("row_order", "integer"), ("level", "string"), ("case_name", "string"), ("object_name", "string"),
         ("object_path", "string"), ("content_text", "string"), ("status", "string"))),
-    # Contract 7.2, tabular report: every fact about a case in one row, and the n-0 violation episodes.
+    # Contract 7.2: every fact about a case in one row.
     ("ScriptedCaseSummary", (
         ("case_order", "integer"), ("case_id", "string"), ("case_name", "string"), ("assessment", "string"),
         ("assessment_reason", "string"), ("max_loading_text", "string"), ("max_loading_element", "string"),
@@ -336,16 +295,6 @@ TABLES = (
         ("maxima_difference_text", "string"), ("lines_text", "string"), ("transformers_text", "string"),
         ("nodes_text", "string"), ("violation_hours_text", "string"), ("voltage_range_text", "string"),
         ("coverage_text", "string"), ("violation", "integer"))),
-    ("ScriptedEpisodes", (
-        ("case_order", "integer"), ("row_order", "integer"), ("row_kind", "string"), ("case_name", "string"),
-        ("element_name", "string"), ("location_text", "string"), ("element_type", "string"), ("criterion", "string"),
-        ("start_text", "string"), ("end_text", "string"), ("duration_text", "string"), ("peak_text", "string"),
-        ("peak_time", "string"), ("reference_text", "string"), ("delta_text", "string"), ("status", "string"),
-        ("violation", "integer"))),
-    # Contract 7.3: lines and transformers over their limit per case, counted by the share of the period over it.
-    ("ScriptedTimeShare", (
-        ("case_order", "integer"), ("case_name", "string"), ("share_low", "integer"), ("share_mid", "integer"),
-        ("share_high", "integer"), ("share_top", "integer"))),
     # Contract 7.4 (MASTER_GRIDLENS). The page header reads this one-row table, which no band runs through, so its
     # fields stay readable on every sheet; the page events read the chapters of the profile from it too.
     ("ScriptedPageHeader", (
@@ -414,33 +363,15 @@ REQUIRED_FIELDS = {
     "ScriptedModelQuality": ("check_id", "check_name", "status", "message"),
     "ScriptedCases": ("case_order", "case_id", "case_name", "is_reference", "simulation_status", "assessment",
                       "violation"),
-    "ScriptedCaseMetrics": ("case_order", "case_name", "max_line_text", "coincident_delta_text",
-                            "maxima_difference_text", "voltage_range_text"),
     "ScriptedKpis": ("highest_text", "highest_caption", "delta_text", "delta_caption"),
-    "ScriptedPieLines": ("sort_order", "class_label", "element_count"),
-    "ScriptedPieTransformers": ("sort_order", "class_label", "element_count"),
-    "ScriptedCaseCounts": ("case_order", "case_name", "line_count", "transformer_count", "node_count"),
-    "ScriptedLineLoadingBars": ("rank", "element_name", "max_value"),
-    "ScriptedCaseComparison": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
     "ScriptedCalculationRuns": ("run_order", "run_id", "run_kind", "case_name", "status"),
-    "ScriptedTopLinesByCase": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
-    "ScriptedAppendixLine": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
-    "ScriptedAppendixTransformer": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
-    "ScriptedAppendixVoltage": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
     "ScriptedCaseStatistics": ("case_order", "case_name", "level", "assessment", "violation"),
-    "ScriptedCaseStatusCounts": ("case_order", "case_name"),
     "ScriptedCoverage": ("case_order", "case_name", "level", "coverage_text"),
     "ScriptedScope": ("case_order", "case_name", "level", "element_class"),
     "ScriptedOutageWindows": ("row_order", "case_name", "outage_name"),
-    "ScriptedReferenceFindings": ("row_order", "level", "element_name", "criterion", "status"),
     "ScriptedCriticalLines": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
     "ScriptedCriticalTransformers": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
     "ScriptedCriticalNodes": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
-    "ScriptedDetailLines": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
-    "ScriptedDetailTransformers": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
-    "ScriptedDetailVoltageLow": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
-    "ScriptedDetailVoltageHigh": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
-    "ScriptedClassificationMatrix": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
     "ScriptedTimeMatrix": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
     "ScriptedContingencyRegister": ("case_order", "case_name", "row_order", "contingency_name"),
     "ScriptedContingencyRanking": ("rank", "contingency_name", "finding_count"),
@@ -451,9 +382,6 @@ REQUIRED_FIELDS = {
     "ScriptedAssessmentSettings": ("row_order", "setting_key", "label"),
     "ScriptedResultProvenance": ("row_order", "level", "case_name", "object_name"),
     "ScriptedCaseSummary": ("case_order", "case_id", "case_name", "assessment", "violation"),
-    # A case row carries only its case name, an episode row no case name.
-    "ScriptedEpisodes": ("case_order", "row_order", "row_kind", "violation"),
-    "ScriptedTimeShare": ("case_order", "case_name", "share_low", "share_mid", "share_high", "share_top"),
     "ScriptedPageHeader": ("study_name", "model_name", "run_id", "log_run_id", "publisher_version", "template_version",
                            "data_contract_version", "report_profile", "included_chapters"),
     "ScriptedChapters": ("chapter_order", "chapter_id", "number_text", "title", "profile_text", "included"),
@@ -482,44 +410,26 @@ REQUIRED_FIELDS = {
 }
 
 # What every published table is, for the report templates and the documentation. Per table: the data contract
-# that introduced it ('7.3' for the tables every template reads, '7.4' and '7.5' for those only MASTER_GRIDLENS reads), the
-# order a report reads it in (the ORDER BY of its data source; None: one row or unordered) and what it holds.
+# that introduced it (7.3 and earlier, 7.4 or 7.5; contract 7.6 only removed the tables of the retired 7.3 templates),
+# the order a report reads it in (the ORDER BY of its data source; None: one row or unordered) and what it holds.
 # Empty values: a field listed in REQUIRED_FIELDS is never empty; any other field may be empty (NULL) and then
 # means "no value" - never zero. Units and the meaning of single fields: docs/REPORT_TABLES.md.
 TABLE_INFO = {
     "ScriptedReportMeta": ("7.3", None, "one row: run, model, period, scope and the statements of the report"),
     "ScriptedModelQuality": ("7.3", None, "model and run checks with their status"),
     "ScriptedCases": ("7.3", '"case_order"', "every planning case with its outages, window and assessment"),
-    "ScriptedCaseMetrics": ("7.3", '"case_order"', "key figures of every case against the reference"),
     "ScriptedKpis": ("7.3", None, "one row: the highest values of the run for the key cards"),
-    "ScriptedPieLines": ("7.3", '"sort_order"', "lines of the reference per loading class"),
-    "ScriptedPieTransformers": ("7.3", '"sort_order"', "transformers of the reference per loading class"),
-    "ScriptedCaseCounts": ("7.3", '"case_order"', "elements over their limit per case and class"),
-    "ScriptedLineLoadingBars": ("7.3", '"rank" DESC', "the most loaded lines over all runs per loading class"),
-    "ScriptedCaseComparison": ("7.3", '"block", "row_order"', "comparison of the cases in column blocks"),
     "ScriptedCalculationRuns": ("7.3", '"run_order"', "every calculation run and its kept result object"),
-    "ScriptedTopLinesByCase": ("7.3", '"block", "row_order"', "the most loaded lines of each case"),
-    "ScriptedAppendixLine": ("7.3", '"block", "row_order"', "every line over its limit in REF or a case"),
-    "ScriptedAppendixTransformer": ("7.3", '"block", "row_order"',
-                                    "every transformer over its limit in REF or a case"),
-    "ScriptedAppendixVoltage": ("7.3", '"block", "row_order"', "every node outside its voltage band in REF or a case"),
     "ScriptedCaseStatistics": ("7.3", "CASE \"level\" WHEN 'n-0' THEN 0 WHEN 'n-1' THEN 1 ELSE 2 END, \"case_order\"",
                                "statistics per case and level (n-0, n-1, (n-1)')"),
-    "ScriptedCaseStatusCounts": ("7.3", '"case_order"', "n-1 findings per case and status"),
     "ScriptedCoverage": ("7.3", "CASE \"level\" WHEN 'n-0' THEN 0 WHEN 'n-1' THEN 1 ELSE 2 END, \"case_order\"",
                          "requested against calculated study times, contingencies and cells"),
     "ScriptedScope": ("7.3", '"case_order", "level", "grid_name", "voltage_level", "element_class"',
                       "monitored and critical elements per grid, voltage level and class"),
     "ScriptedOutageWindows": ("7.3", '"row_order"', "the window of every planned outage per case"),
-    "ScriptedReferenceFindings": ("7.3", '"row_order"', "the findings of the reference network"),
     "ScriptedCriticalLines": ("7.3", '"block", "row_order"', "the critical lines per case"),
     "ScriptedCriticalTransformers": ("7.3", '"block", "row_order"', "the critical transformers per case"),
     "ScriptedCriticalNodes": ("7.3", '"block", "row_order"', "the critical nodes per case"),
-    "ScriptedDetailLines": ("7.3", '"block", "row_order"', "loading matrix of the lines"),
-    "ScriptedDetailTransformers": ("7.3", '"block", "row_order"', "loading matrix of the transformers"),
-    "ScriptedDetailVoltageLow": ("7.3", '"block", "row_order"', "matrix of the lowest node voltages"),
-    "ScriptedDetailVoltageHigh": ("7.3", '"block", "row_order"', "matrix of the highest node voltages"),
-    "ScriptedClassificationMatrix": ("7.3", '"block", "row_order"', "classification of every element per case"),
     "ScriptedContingencyRegister": ("7.3", '"case_order", "row_order"', "every contingency with its findings"),
     "ScriptedContingencyRanking": ("7.3", '"rank"', "the critical contingencies by rank"),
     "ScriptedContingencyEvents": ("7.3", '"criterion_order", "main_rank"',
@@ -531,8 +441,6 @@ TABLE_INFO = {
     "ScriptedAssessmentSettings": ("7.3", '"row_order"', "every setting of the run with its source"),
     "ScriptedResultProvenance": ("7.3", '"row_order"', "the result objects every figure comes from"),
     "ScriptedCaseSummary": ("7.3", '"case_order"', "every fact about a case in one row"),
-    "ScriptedEpisodes": ("7.3", '"case_order", "row_order"', "n-0 violation episodes"),
-    "ScriptedTimeShare": ("7.3", '"case_order"', "lines and transformers per share of the period over the limit"),
     "ScriptedPageHeader": ("7.4", None, "one row: page header, versions and the chapters of the report profile"),
     "ScriptedChapters": ("7.4", '"chapter_order"', "the chapters of MASTER_GRIDLENS and whether the profile prints them"),
     "ScriptedStateMatrix": ("7.4", '"case_order"', "the four network states of every case and the changes between them"),
@@ -557,36 +465,30 @@ DESIGNER_SOURCES = {
     "ScriptedContingencyEventRegister": ("ScriptedContingencyEvents", '"case_order", "row_order"', None),
     "ScriptedThermalTotals": ("ScriptedCriterionTotals", '"case_order"', "\"criterion_group\" = 'thermal'"),
 }
-LEGACY_CONTRACT = "7.3"
 
 
 # Fields the builders compute for the script itself (summaries, log, checks) that no template shows: they are not
-# declared to PowerFactory and never written, so the report database holds only what the two reports print.
-DETAIL_MATRICES = ("ScriptedDetailLines", "ScriptedDetailTransformers", "ScriptedDetailVoltageLow", "ScriptedDetailVoltageHigh",
-                   "ScriptedClassificationMatrix")
+# declared to PowerFactory and never written, so the report database holds only what the reports print.
 UNPUBLISHED_FIELDS = {
-    "ScriptedReportMeta": ("study_description", "voltage_limits", "has_cases", "has_contingency"),
+    # Run ID, template and contract version are printed from ScriptedPageHeader.
+    "ScriptedReportMeta": ("study_description", "voltage_limits", "has_cases", "has_contingency", "run_id",
+                           "template_name", "template_version", "data_contract_version"),
     "ScriptedModelQuality": ("check_id",),
     "ScriptedCases": ("case_id", "is_reference", "simulation_status", "case_description", "windows_text"),
-    "ScriptedCaseMetrics": ("coverage_text",),
-    # The bars draw the three class values; the maximum and the window end stay the script's own figures.
-    "ScriptedLineLoadingBars": ("case_name", "max_value"),
-    "ScriptedOutageWindows": ("end_hours",),
+    # The window end stays the script's own figure.
+    "ScriptedOutageWindows": ("end_hours", "outage_path"),
     "ScriptedCalculationRuns": ("reference_text", "period_text", "provenance_text"),
-    "ScriptedTopLinesByCase": ("violation",),
     "ScriptedCaseStatistics": ("new_events", "worsened_events", "preexisting_events", "improved_events", "resolved_events",
-                               "quality_events", "critical_contingencies", "critical_times", "episodes"),
+                               "quality_events", "critical_contingencies", "critical_times", "episodes", "events_text",
+                               "contingencies_text", "times_text"),
     "ScriptedCoverage": ("pairs_examined", "pairs_not_applicable", "pairs_failed", "pairs_missing", "cells_required",
                          "cells_evaluated"),
-    "ScriptedReferenceFindings": ("status", "source_text"),
     "ScriptedContingencyRegister": ("violation_events",),
     "ScriptedContingencyEvents": ("phase", "unit", "source_text", "element_type"),
     "ScriptedContingencyEpisodes": ("phase", "source_text", "element_type"),
     "ScriptedTimeCriticality": ("chart_title", "unit"),
     "ScriptedAssessmentSettings": ("setting_key",),
 }
-UNPUBLISHED_FIELDS.update({name: tuple(field(slot) for slot in range(DETAIL_SLOTS + 1, CASE_SLOTS + 1)
-                                       for field in (case_text_field, case_name_field)) for name in DETAIL_MATRICES})
 TABLES = tuple((name, tuple(item for item in fields if item[0] not in UNPUBLISHED_FIELDS.get(name, ()))) for name, fields in TABLES)
 REQUIRED_FIELDS = {name: tuple(field for field in fields if field not in UNPUBLISHED_FIELDS.get(name, ()))
                    for name, fields in REQUIRED_FIELDS.items()}
@@ -2605,7 +2507,7 @@ def n1_summary(comparison):
 
 # ---------------------------------------------------------------------------
 # Reporting core: criteria, streaming n-1
-# comparison and the statistics of the main and the detail report.
+# comparison and the statistics of the report.
 #
 # n-0 is the QDS of the base network, n-1 the time-sweep contingency analysis
 # of the base network, (n-1)' the same sweep per planning case with its active
@@ -3271,11 +3173,6 @@ def hours_beyond_limit(item, stats, steps):
     return sum(step for value, step in zip(values, steps) if value != MISSING and (value < lower or value > upper))
 
 
-def period_hours(result):
-    """Length of the calculated period in hours: the sum of the steps every row stands for."""
-    return sum(row_steps(result['hours'])) if result.get('hours') else 0.0
-
-
 def case_result(case, series, labels, plot_times, time_unit):
     by_category = {category: [] for category in VARIABLES}
     stats_by_key = {}
@@ -3396,11 +3293,6 @@ def outage_cases(results):
     return [result for result in converged(results) if result['id'] != REFERENCE_ID]
 
 
-def case_blocks(cases):
-    """Cases in groups of CASE_SLOTS; always at least one (possibly empty) block."""
-    return [cases[start:start + CASE_SLOTS] for start in range(0, len(cases), CASE_SLOTS)] or [[]]
-
-
 def critical_keys(results, category):
     keys = set()
     for result in converged(results):
@@ -3452,11 +3344,6 @@ def paired(results, category, case=None, windowed=False):
             record = records.setdefault(item['key'], {'item': item, 'ref': None, 'outage': None})
             record[side] = stats
     return list(records.values())
-
-
-def primary(record):
-    """The case where it was calculated, otherwise REF."""
-    return record['outage'] if record['outage'] is not None else record['ref']
 
 
 def excess_function(item):
@@ -3816,11 +3703,6 @@ def limit_status(record):
     return STATUS_RESOLVED if in_ref else STATUS_OK
 
 
-def highlight(status):
-    """1 marks a violation caused or worsened by the case, 2 one already in REF."""
-    return 1 if status in CAUSED_STATUSES else 2 if status in (STATUS_PREEXISTING, STATUS_IMPROVED) else 0
-
-
 def _by_name(record):
     return record['item']['element_name'].casefold()
 
@@ -3886,23 +3768,9 @@ def _status_breakdown(statuses, both_cases):
     return ': ' + ', '.join(parts) if parts else ''
 
 
-def _voltage_excess(record):
-    lower, upper = voltage_limits(record['item'])
-    stats = primary(record)
-    return max(lower - stats['min'], stats['max'] - upper)
-
-
 def _primary_counters(results):
     reference = find_reference(results)
     return reference.get('counters', {}) if reference else {}
-
-
-def loading_classes(category):
-    """The loading classes of the pie charts: up to the warning, up to the limit, above the limit."""
-    warning, limit = loading_warning(category), loading_limit(category)
-    return (('up to {} %'.format(format_limit(warning)), lambda value: value <= warning),
-            ('{} to {} %'.format(format_limit(warning), format_limit(limit)), lambda value: value <= limit),
-            ('above {} %'.format(format_limit(limit)), lambda value: True))
 
 
 CATEGORY_LABELS = (('line', 'Line loading', 'line', 'lines'), ('transformer', 'Transformer loading', 'transformer', 'transformers'), ('voltage', 'Voltage magnitude', 'node', 'nodes'))
@@ -3919,60 +3787,16 @@ def _result_name(result):
     return REFERENCE_NAME if result['id'] == REFERENCE_ID else result['name']
 
 
-def _matrix_tables(payload, results, table, entries):
-    """Write entries (name, REF text, {case id: text}, violation[, location]) as blocks of CASE_SLOTS cases."""
-    cases = outage_cases(results)
-    for block_number, block in enumerate(case_blocks(cases), 1):
-        for order, entry in enumerate(entries, 1):
-            name, ref_text, texts, violation = entry[:4]
-            row = {
-                'block': block_number,
-                'row_order': order,
-                'element_name': name,
-                'ref_text': ref_text,
-                'col_count': len(block),
-                'violation': violation,
-            }
-            if len(entry) > 4:
-                row['location_text'] = entry[4]
-                row['rank'] = order
-            for slot, case in enumerate(block, 1):
-                row[case_name_field(slot)] = case['name']
-                row[case_text_field(slot)] = texts.get(case['id'], 'n/a')
-            payload[table].append(row)
-
-
 def _stats_by_result(results, category):
     """{result id: {element key: (item, stats)}} for REF and every calculated case."""
     ok = converged(results)
     return {result['id']: {item['key']: (item, stats) for item, stats in result['by_category'][category]} for result in ok}
 
 
-def _violation_flag(item, ref_stats, case_stats_list):
-    flags = [highlight(limit_status({'item': item, 'ref': ref_stats, 'outage': stats})) for stats in case_stats_list]
-    if not flags:
-        flags = [highlight(limit_status({'item': item, 'ref': ref_stats, 'outage': None}))]
-    return 1 if 1 in flags else 2 if 2 in flags else 0
-
-
-# A case cell of an element the case switches off itself (one of its planned outages): no value, no finding.
-SWITCHED_OFF_TEXT = 'switched off'
-
-
 def switched_off_keys(result, category):
     """Keys of the elements a case switches off itself; empty for REF."""
     return {record['item']['key'] for record in (result.get('comparison') or {}).get(category, ())
             if record.get('out_of_service')}
-
-
-def share_text(stats, result):
-    """' · 18 %': the share of the calculated period beyond the limit; '' when the element never violates it."""
-    period = period_hours(result)
-    hours = (stats or {}).get('hours_over') or 0.0
-    if not period or hours <= 0:
-        return ''
-    share = min(1.0, hours / period)
-    return ' \u00b7 {} %'.format('<1' if share < 0.005 else '{:.0f}'.format(100 * share))
 
 
 def _element_rows(results, category):
@@ -3992,72 +3816,6 @@ def _element_rows(results, category):
     return rows, off
 
 
-def _matrix_cells(results, key, found, off, text):
-    """REF text and {case id: text} of one element; 'switched off' in the case that switches it off."""
-    reference = find_reference(results)
-    ref_text = text(found[REFERENCE_ID], reference) if REFERENCE_ID in found else 'n/a'
-    texts = {}
-    for case in outage_cases(results):
-        if key in off.get(case['id'], ()):
-            texts[case['id']] = SWITCHED_OFF_TEXT
-        else:
-            texts[case['id']] = text(found[case['id']], case) if case['id'] in found else 'n/a'
-    return ref_text, texts
-
-
-def _loading_appendix(payload, results, category, table):
-    """Every line or transformer over its limit in REF or a case, ranked by its highest loading: per case the
-    maximum over the calculated period and the share of the period over the limit."""
-    rows, off = _element_rows(results, category)
-    cell = lambda stats, result: loading_text(stats['max']) + share_text(stats, result)
-    listed = []
-    for key, item, found in rows:
-        ref_text, texts = _matrix_cells(results, key, found, off, cell)
-        case_stats = [stats for result_id, stats in found.items() if result_id != REFERENCE_ID]
-        peak = max(stats['max'] for stats in found.values())
-        listed.append((-peak, item['element_name'].casefold(), item['element_name'], ref_text, texts,
-                       _violation_flag(item, found.get(REFERENCE_ID), case_stats), item.get('location') or '-'))
-    _matrix_tables(payload, results, table, [entry[2:] for entry in sorted(listed, key=lambda entry: entry[:2])])
-
-
-def worst_voltage(item, stats):
-    """The extreme of a node that lies furthest from its band (outside it, or nearest to a limit inside it)."""
-    lower, upper = voltage_limits(item)
-    return stats['min'] if lower - stats['min'] >= stats['max'] - upper else stats['max']
-
-
-def _voltage_appendix(payload, results):
-    """Every node outside its band in REF or a case, ranked by how far: per case its worst voltage over the
-    calculated period and the share of the period outside the band."""
-    rows, off = _element_rows(results, 'voltage')
-    listed = []
-    for key, item, found in rows:
-        cell = lambda stats, result, item=item: voltage_text(worst_voltage(item, stats)) + share_text(stats, result)
-        ref_text, texts = _matrix_cells(results, key, found, off, cell)
-        case_stats = [stats for result_id, stats in found.items() if result_id != REFERENCE_ID]
-        excess = max(_voltage_excess({'item': item, 'ref': None, 'outage': stats}) for stats in found.values())
-        listed.append((-excess, item['element_name'].casefold(), item['element_name'], ref_text, texts,
-                       _violation_flag(item, found.get(REFERENCE_ID), case_stats), item.get('location') or '-'))
-    _matrix_tables(payload, results, 'ScriptedAppendixVoltage', [entry[2:] for entry in sorted(listed, key=lambda entry: entry[:2])])
-
-
-def _top_lines_by_case(payload, results):
-    by_result = _stats_by_result(results, 'line')
-    ranked = {}
-    for result_id, entries in by_result.items():
-        ordered = sorted(entries.values(), key=lambda entry: (-entry[1]['max'], entry[0]['element_name'].casefold()))[:setting_value('top_n')]
-        ranked[result_id] = ['{} - {}'.format(item['element_name'], loading_text(stats['max'])) for item, stats in ordered]
-    cases = outage_cases(results)
-    rows = []
-    for rank in range(1, setting_value('top_n') + 1):
-        reference = ranked.get(REFERENCE_ID, [])
-        texts = {case['id']: ranked[case['id']][rank - 1] if rank <= len(ranked.get(case['id'], [])) else 'n/a' for case in cases}
-        if rank > len(reference) and all(text == 'n/a' for text in texts.values()):
-            break
-        rows.append((str(rank), reference[rank - 1] if rank <= len(reference) else 'n/a', texts, 0))
-    _matrix_tables(payload, results, 'ScriptedTopLinesByCase', rows)
-
-
 def _violation_counts(result):
     """Lines, transformers and nodes over their limit in the calculated period; a case's own switched-off
     equipment is no finding of it."""
@@ -4066,126 +3824,26 @@ def _violation_counts(result):
                  for category in ('line', 'transformer', 'voltage'))
 
 
-# Bands of the share of the calculated period a line or transformer is over its limit (upper bound inclusive).
-SHARE_BANDS = (('share_low', 0.10), ('share_mid', 0.25), ('share_high', 0.50), ('share_top', None))
-
-
-def _time_share(payload, results):
-    """Per result: lines and transformers over their limit, counted by the share of the period they are over it."""
-    reference = find_reference(results)
-    ordered = ([reference] if reference else []) + outage_cases(results)
-    for order, result in enumerate(ordered):
-        row = {'case_order': order, 'case_name': _result_name(result)}
-        row.update({field: 0 for field, _ in SHARE_BANDS})
-        period = period_hours(result)
-        for category in LOADING_CATEGORIES:
-            off = switched_off_keys(result, category)
-            for item, stats in result['by_category'][category]:
-                if item['key'] in off or not is_critical(item, stats):
-                    continue
-                share = (stats.get('hours_over') or 0.0) / period if period else 0.0
-                field = next(field for field, upper in SHARE_BANDS if upper is None or share <= upper)
-                row[field] += 1
-        payload['ScriptedTimeShare'].append(row)
-
-
-def _case_counts(payload, results):
-    reference = find_reference(results)
-    ordered = ([reference] if reference else []) + outage_cases(results)
-    for order, result in enumerate(ordered):
-        lines, transformers, nodes = _violation_counts(result)
-        payload['ScriptedCaseCounts'].append({
-            'case_order': order,
-            'case_name': _result_name(result),
-            'line_count': lines,
-            'transformer_count': transformers,
-            'node_count': nodes,
-        })
-
-
-def _pies(payload, results):
-    reference = find_reference(results)
-    for category, table in (('line', 'ScriptedPieLines'), ('transformer', 'ScriptedPieTransformers')):
-        classes = loading_classes(category)
-        counts = [0] * len(classes)
-        if reference is not None:
-            for _, stats in reference['by_category'][category]:
-                counts[next(index for index, (_, fits) in enumerate(classes) if fits(stats['max']))] += 1
-        for order, ((label, _), count) in enumerate(zip(classes, counts), 1):
-            payload[table].append({'sort_order': order, 'class_label': label, 'element_count': count})
-
-
-def _line_bars(payload, results):
-    best = {}
-    for result in converged(results):
-        for item, stats in result['by_category']['line']:
-            current = best.get(item['key'])
-            if current is None or stats['max'] > current[1]:
-                best[item['key']] = (item['element_name'], stats['max'], _result_name(result))
-    for rank, (name, value, case_name) in enumerate(sorted(best.values(), key=lambda entry: (-entry[1], entry[0].casefold()))[:setting_value('top_n')], 1):
-        # The bar is drawn as a stack of three series of which only the one of its loading class carries the
-        # value, so its colour follows the warning threshold and the limit of the settings.
-        warning, limit = loading_warning('line'), loading_limit('line')
-        payload['ScriptedLineLoadingBars'].append({
-            'rank': rank, 'element_name': name, 'max_value': value, 'case_name': case_name,
-            'value_ok': value if value <= warning else 0.0,
-            'value_warning': value if warning < value <= limit else 0.0,
-            'value_over': value if value > limit else 0.0})
-
-
 def _line_pairs(results, case):
     return [record for record in paired(results, 'line', case, True) if record['ref'] is not None and record['outage'] is not None]
 
 
-def _case_metrics(payload, results):
-    reference = find_reference(results)
+def _kpis(payload, results):
+    """The two key cards of the summary: the highest line loading of REF and every case, and the largest coincident
+    loading increase of a case against REF at the same time step."""
     rows = []
+    reference = find_reference(results)
     if reference is not None and reference['by_category']['line']:
         top = max(reference['by_category']['line'], key=lambda entry: (entry[1]['max'], -len(entry[0]['element_name'])))
-        voltages = [stats for _, stats in reference['by_category']['voltage']]
-        rows.append({
-            'order': 0,
-            'name': REFERENCE_NAME,
-            'max': top[1]['max'],
-            'element': top[0]['element_name'],
-            'delta': None,
-            'delta_element': '',
-            'difference': None,
-            'hours': None,
-            'coverage': None,
-            'voltage': voltages and (min(s['min'] for s in voltages), max(s['max'] for s in voltages)),
-        })
-    for order, case in enumerate(outage_cases(results), 1):
-        pairs = _line_pairs(results, case)
+        rows.append({'name': REFERENCE_NAME, 'max': top[1]['max'], 'element': top[0]['element_name'], 'delta': None})
+    for case in outage_cases(results):
         lines = [record for record in paired(results, 'line', case, True) if record['outage'] is not None]
         top = max(lines, key=lambda record: (record['outage']['max'], -len(_by_name(record))), default=None)
-        rising = max((record for record in pairs if _loading_delta(record) is not None), key=_loading_delta, default=None)
-        nodes = [record['outage'] for record in paired(results, 'voltage', case, True) if record['outage'] is not None]
-        assessment = case.get('assessment') or {}
-        rows.append({
-            'order': order,
-            'name': case['name'],
-            'max': top['outage']['max'] if top else None,
-            'element': top['item']['element_name'] if top else '-',
-            'delta': _loading_delta(rising) if rising else None,
-            'delta_element': rising['item']['element_name'] if rising else '',
-            'difference': _maxima_difference(rising) if rising else None,
-            'hours': assessment.get('caused_hours'),
-            'coverage': assessment.get('coverage'),
-            'voltage': nodes and (min(s['min'] for s in nodes), max(s['max'] for s in nodes)),
-        })
-    for row in rows:
-        payload['ScriptedCaseMetrics'].append({
-            'case_order': row['order'],
-            'case_name': row['name'],
-            'max_line_text': loading_text(row['max']),
-            'max_line_element': row['element'],
-            'coincident_delta_text': '-' if row['delta'] is None else '{} - {}'.format(delta_text(row['delta']), row['delta_element']),
-            'maxima_difference_text': delta_text(row['difference']),
-            'violation_hours_text': hours_text(row['hours']),
-            'voltage_range_text': '{:.3f}-{:.3f} p.u.'.format(*row['voltage']) if row['voltage'] else 'n/a',
-            'coverage_text': percent_text(row['coverage']) if row['order'] else 'full period',
-        })
+        rising = max((record for record in _line_pairs(results, case) if _loading_delta(record) is not None),
+                     key=_loading_delta, default=None)
+        rows.append({'name': case['name'], 'max': top['outage']['max'] if top else None,
+                     'element': top['item']['element_name'] if top else '-',
+                     'delta': _loading_delta(rising) if rising else None})
     named = [row for row in rows if row['max'] is not None]
     if named:
         top = max(named, key=lambda row: row['max'])
@@ -4621,49 +4279,6 @@ def _case_rows(payload, results, request):
         })
 
 
-COMPARISON_ROWS = (
-    ('New overloads', 'loading', (STATUS_NEW,)), ('Worsened overloads', 'loading', (STATUS_WORSENED,)),
-    ('Pre-existing or improved overloads', 'loading', (STATUS_PREEXISTING, STATUS_IMPROVED)),
-    ('Max. coincident loading increase', 'delta', None), ('New or worsened voltage violations', 'voltage', (STATUS_NEW, STATUS_WORSENED)),
-    ('Nodes de-energised by the case', 'voltage', (STATUS_DEENERGIZED,)), ('Duration of caused violations', 'hours', None),
-    ('Outage time covered by results', 'coverage', None), ('Assessment', 'verdict', None))
-
-
-def _case_comparison(payload, results):
-    """Key figures of every case side by side, REF in the first column."""
-    cases = outage_cases(results)
-    if not cases:
-        return
-    verdicts = {case['id']: judged(results, case) for case in cases}
-    entries = []
-    for label, kind, statuses in COMPARISON_ROWS:
-        texts = {}
-        caused = False
-        for case in cases:
-            values = verdicts[case['id']]
-            if values is None:
-                texts[case['id']] = 'n/a'
-                continue
-            if kind in ('loading', 'voltage'):
-                pool = values['loading_statuses'] if kind == 'loading' else values['voltage_statuses']
-                count = sum(1 for status in pool if status in statuses)
-                caused = caused or (count and statuses[0] in CAUSED_STATUSES + (STATUS_DEENERGIZED,))
-                texts[case['id']] = str(count)
-            elif kind == 'delta':
-                texts[case['id']] = delta_text(values['delta'])
-            elif kind == 'hours':
-                texts[case['id']] = hours_text(values['caused_hours'] or 0.0)
-                caused = caused or bool(values['caused_hours'])
-            elif kind == 'coverage':
-                texts[case['id']] = percent_text(values['coverage']) if values['coverage'] is not None else 'whole axis'
-            else:
-                texts[case['id']] = values['assessment']
-                caused = caused or values['violation'] == 1
-        ref_text = 'BASELINE' if kind == 'verdict' else 'full period' if kind == 'coverage' else '-'
-        entries.append((label, ref_text, texts, 1 if caused else 0))
-    _matrix_tables(payload, results, 'ScriptedCaseComparison', entries)
-
-
 def _calculation_runs(payload, results, request):
     """Evidence of every calculation: what ran, against which reference, for how long, and what was reused."""
     order = 0
@@ -4711,12 +4326,11 @@ def _calculation_runs(payload, results, request):
 
 
 # ---------------------------------------------------------------------------
-# Main and detail report tables
+# Report tables of the reporting core
 # ---------------------------------------------------------------------------
-# Both templates read the same tables; each shows its chapters. Every count is taken from the complete
-# statistics before any display limit, and both reports print the same numbers for the same run ID.
+# Every count is taken from the complete statistics before any display limit, so the decision report and the
+# registers print the same numbers for the same run ID.
 MAIN_EVENTS_PER_CRITERION = 10
-MAIN_REFERENCE_ROWS = 10
 RANKING_ROWS = 10
 CRITERION_LABELS = {'loading': 'Loading', 'voltage_low': 'Voltage low', 'voltage_high': 'Voltage high'}
 CATEGORY_TYPES = {'line': 'Line', 'transformer': 'Transformer', 'node': 'Node', 'voltage': 'Node'}
@@ -5036,7 +4650,7 @@ def _outage_windows(payload, request):
             # The window chart stacks an invisible bar of start_hours and a visible bar of this duration: the
             # range (Gantt) chart of PowerFactory 2026 SP1 does not draw the end column.
             'duration_hours': (end - start) / 3600.0 if None not in (start, end) and origin is not None else 0.0,
-            # The tabular report prints the duration as text: a number would follow the Windows culture of the export.
+            # The report prints the duration as text: a number would follow the Windows culture of the export.
             'duration_text': hours_text((end - start) / 3600.0) if None not in (start, end) else '-'})
 
 
@@ -5236,142 +4850,6 @@ def _node_cell(low, high, case_id):
             counts[status] = counts.get(status, 0) + count
     counted = _counter_text(counts)
     return ' / '.join(values) + ' p.u.' * ('inside' not in ' '.join(values)) + ('\n' + counted if counted else '')
-
-
-def _detail_matrices(payload, results, view):
-    """D04-D06b: every conspicuous element, blocks of three scenarios, each extreme with its study time and contingency."""
-    columns = _prime_columns(results)
-    for table, group, criterion in (('ScriptedDetailLines', 'line', 'loading'),
-                                    ('ScriptedDetailTransformers', 'transformer', 'loading'),
-                                    ('ScriptedDetailVoltageLow', 'node', 'voltage_low'),
-                                    ('ScriptedDetailVoltageHigh', 'node', 'voltage_high')):
-        records = [record for record in view.values()
-                   if record['group'] == group and record['criterion'] == criterion and _conspicuous(record)]
-        records.sort(key=lambda record: (record['grid'].casefold(), record['voltage_level'], record['name'].casefold()))
-        entries = []
-        for record in records:
-            name = '{}\n{}'.format(record['name'], ' · '.join(part for part in (
-                record['grid'], record['voltage_level'], criterion_limit_text(criterion, record['threshold'])) if part and part != '-'))
-            texts = {case_id: _case_cell(record, case_id, with_key=True, counters=False) for case_id, _ in columns}
-            entries.append((name, _extreme_text(criterion, record['reference'], with_key=True), texts,
-                            _record_violation(record)))
-        _block_rows(payload, table, columns, entries, DETAIL_SLOTS, [_rank(record) for record in records])
-
-
-def _classification(payload, results, view):
-    """D07: element x scenario status counters, as text in blocks of three and as full integer counters."""
-    columns = _prime_columns(results)
-    by_case = {case['id']: (order, case, entry) for order, case, entry in _n1_cases(results)}
-    records = sorted((record for record in view.values() if _conspicuous(record)),
-                     key=lambda record: (record['group'] != 'line', record['group'] != 'transformer', record['grid'].casefold(),
-                                         record['name'].casefold(), record['criterion']))
-    entries = []
-    for record in records:
-        texts = {}
-        for case_id, case_name in columns:
-            order, case, entry = by_case[case_id]
-            cell = record['cases'].get(case_id)
-            if cell is None:
-                texts[case_id] = 'n/a'
-                continue
-            if cell['switched_off']:
-                texts[case_id] = 'switched off by the case'
-                continue
-            counters = element_counters(entry['statistics'], record['element'], record['criterion'])
-            texts[case_id] = _counter_text(counters) or 'OK only'
-        entries.append((record['name'], '{} ({})'.format(CRITERION_LABELS[record['criterion']], CRITERION_UNIT[record['criterion']]),
-                        texts, _record_violation(record)))
-    _block_rows(payload, 'ScriptedClassificationMatrix', columns, entries, DETAIL_SLOTS, [_rank(record) for record in records])
-
-
-def _reference_findings(payload, results):
-    """H05/D03: n-0 base findings from the QDS REF and n-1 reference findings, thermal and voltage kept apart."""
-    rows = []
-    reference = find_reference(results)
-    if reference is not None:
-        for category in ('line', 'transformer', 'voltage'):
-            for item, stats in reference['by_category'].get(category, ()):
-                if stats is None:
-                    continue
-                if category == 'voltage':
-                    lower, upper = voltage_limits(item)
-                    checks = (('voltage_low', stats['min'], lower, stats['time_min']), ('voltage_high', stats['max'], upper, stats['time_max']))
-                else:
-                    checks = (('loading', stats['max'], loading_limit(category), stats['time_max']),)
-                for criterion, value, threshold, moment in checks:
-                    size = criterion_violation(criterion, value, threshold)
-                    warning = criterion == 'loading' and value >= loading_warning(category)
-                    if (size is None or size <= NUMERIC_TOLERANCE) and not warning:
-                        continue
-                    status = 'VIOLATED' if size is not None and size > NUMERIC_TOLERANCE else 'WARNING'
-                    rows.append((LEVEL_N0, criterion, size or 0.0, {
-                        'level': LEVEL_N0,
-                        'element_name': item['element_name'],
-                        'element_type': CATEGORY_TYPES[category],
-                        'grid_name': element_grid_name(item.get('object')) or '-',
-                        'criterion': CRITERION_LABELS[criterion],
-                        'value_text': criterion_value_text(criterion, value),
-                        'limit_text': criterion_limit_text(criterion, threshold),
-                        'violation_text': violation_amount_text(criterion, size),
-                        'time_label': moment or '-',
-                        'contingency_name': '-',
-                        'status': status,
-                        'source_text': reference.get('result_object') or REFERENCE_ID,
-                        'violation': 2 if status == 'VIOLATED' else 0,
-                    }))
-    view = _element_view(results)
-    sources = {}
-    for _order, _case, entry in _n1_cases(results):
-        sources.setdefault('n-1', _source_text(entry, N1_REFERENCE))
-    for record in view.values():
-        found = record['reference']
-        if found is None:
-            continue
-        criterion = record['criterion']
-        warning = criterion == 'loading' and found[1] >= loading_warning(record['group'])
-        if found[0] <= NUMERIC_TOLERANCE and not warning:
-            continue
-        status = 'VIOLATED' if found[0] > NUMERIC_TOLERANCE else 'WARNING'
-        rows.append((N1_REFERENCE, criterion, found[0], {
-            'level': N1_REFERENCE,
-            'element_name': record['name'],
-            'element_type': CATEGORY_TYPES[record['group']],
-            'grid_name': record['grid'],
-            'criterion': CRITERION_LABELS[criterion],
-            'value_text': criterion_value_text(criterion, found[1]),
-            'limit_text': criterion_limit_text(criterion, record['threshold']),
-            'violation_text': violation_amount_text(criterion, found[0]),
-            'time_label': _time_text(found[2]),
-            'contingency_name': element_label(found[3]) if found[3] else '-',
-            'status': status,
-            'source_text': sources.get('n-1', '-'),
-            'violation': 2 if status == 'VIOLATED' else 0,
-        }))
-    rows.sort(key=lambda row: (row[0] != LEVEL_N0, CRITERIA.index(row[1]), -row[2], row[3]['element_name'].casefold()))
-    ranks, order = {}, 0
-    for level, criterion, _size, row in rows:
-        key = (level, criterion)
-        ranks[key] = ranks.get(key, 0) + 1
-        order += 1
-        row.update(row_order=order, criterion_order=CRITERIA.index(criterion), main_rank=ranks[key] if ranks[key] <= MAIN_REFERENCE_ROWS else 0)
-        payload['ScriptedReferenceFindings'].append(row)
-
-
-def _case_status_counts(payload, results):
-    """H06 chart: findings (study time x contingency x element x criterion) per scenario and status."""
-    for order, case, entry in _n1_cases(results):
-        stats = entry['statistics']
-        if stats['level'] != N1_PRIME:
-            continue
-        events = stats['events']
-        payload['ScriptedCaseStatusCounts'].append({
-            'case_order': order,
-            'case_name': case['name'],
-            'new_count': events['NEW'],
-            'worsened_count': events['WORSENED'],
-            'improved_count': events['IMPROVED'],
-            'resolved_count': events['RESOLVED'],
-        })
 
 
 def _contingency_register(payload, results):
@@ -5706,7 +5184,7 @@ def _result_provenance(payload, results):
 
 
 # ---------------------------------------------------------------------------
-# n-0 violation episodes (tabular report)
+# n-0 violation episodes
 # ---------------------------------------------------------------------------
 EPISODE_TYPES = {'line': 'Line', 'transformer': 'Transformer', 'voltage': 'Node'}
 CRITERION_DEENERGIZED = 'de-energised'
@@ -5797,16 +5275,6 @@ def _episode_severity(item_episode):
     return rank, 0.0 if peak is None else peak if episode['criterion'] == 'voltage low' else -peak
 
 
-def _ordered_episodes(found):
-    """Elements by their most severe episode, then name; the episodes of one element in time order."""
-    by_element = {}
-    for item_episode in found:
-        by_element.setdefault((item_episode[0]['category'], item_episode[0]['key']), []).append(item_episode)
-    elements = sorted(by_element.values(), key=lambda episodes: (min(_episode_severity(entry) for entry in episodes),
-                                                                  episodes[0][0]['element_name'].casefold()))
-    return [entry for episodes in elements for entry in sorted(episodes, key=lambda entry: entry[1]['start_row'])]
-
-
 def _episode_row(case_order, result, item, episode, steps, is_reference):
     status = episode['status']
     return {
@@ -5824,43 +5292,8 @@ def _episode_row(case_order, result, item, episode, steps, is_reference):
     }
 
 
-def _n0_episodes(payload, results):
-    """ScriptedEpisodes: REF, then every calculated case; a case row ('ID · name') before the episodes of each.
-
-    Only sections with an episode are written; every episode is published.
-    """
-    sections = []
-    reference = find_reference(results)
-    if reference is not None and reference.get('episodes'):
-        sections.append((reference, _ordered_episodes(reference['episodes']), True))
-    for case in outage_cases(results):
-        found = [(record['item'], episode) for records in (case.get('comparison') or {}).values()
-                 for record in records for episode in record.get('episodes') or ()]
-        if found:
-            sections.append((case, _ordered_episodes(found), False))
-    rows = []
-    for case_order, (result, found, is_reference) in enumerate(sections, 0 if reference is not None else 1):
-        steps = row_steps(result['hours']) if result.get('hours') else []
-        order = 0 if is_reference else case_order
-        rows.extend(dict(_episode_row(order, result, item, episode, steps, is_reference), rank=rank)
-                    for rank, (item, episode) in enumerate(found))
-    names = {(0 if is_reference else case_order): '{} \u00b7 {}'.format(result['id'], _result_name(result))
-             for case_order, (result, _found, is_reference) in enumerate(sections, 0 if reference is not None else 1)}
-    table, seen = [], set()
-    for row in rows:
-        if row['case_order'] not in seen:
-            seen.add(row['case_order'])
-            table.append(dict({field: '' for field in row}, case_order=row['case_order'], row_kind='case',
-                              case_name=names[row['case_order']], violation=0))
-        table.append(row)
-    for position, row in enumerate(table, 1):
-        row.pop('rank', None)
-        row['row_order'] = position
-    payload['ScriptedEpisodes'][:] = table
-
-
 # ---------------------------------------------------------------------------
-# Case summary (tabular report): every fact about a case in one row
+# Case summary: every fact about a case in one row
 # ---------------------------------------------------------------------------
 def _status_counts_text(statuses):
     """'2 new · 1 pre-existing' from the element statuses of one category; 'none' without a finding."""
@@ -5957,10 +5390,6 @@ def _reporting_tables(payload, results, request):
     _outage_windows(payload, request)
     view = _element_view(results)
     _critical_elements(payload, results, view, notes)
-    _detail_matrices(payload, results, view)
-    _classification(payload, results, view)
-    _reference_findings(payload, results)
-    _case_status_counts(payload, results)
     _contingency_register(payload, results)
     _contingency_events(payload, results, notes)
     _episodes(payload, results)
@@ -5981,7 +5410,7 @@ def critical_note(notes):
 
 def events_note(notes):
     listed, total = notes.get('events', (0, 0))
-    return ('Top findings per criterion across every scenario. The detail report lists all {} critical single '
+    return ('Top findings per criterion across every scenario. The technical registers list all {} critical single '
             'findings.'.format(total))
 
 
@@ -6908,8 +6337,8 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
         'generation_date': datetime.now().astimezone().strftime('%Y-%m-%d %H:%M'),
         'generated_by': generated_by,
         'run_mode': run_mode,
-        'template_name': TEMPLATE_NAME,
-        'template_version': TEMPLATE_VERSION,
+        'template_name': MASTER_TEMPLATE_NAME,
+        'template_version': MASTER_TEMPLATE_VERSION,
         'data_contract_version': DATA_CONTRACT_VERSION,
         'result_name': result_name,
         'assessment_scope': '{} planning case(s); reference: {}; {}'.format(len(request.get('cases') or ()), reference['name'] if reference else 'none', grid_scope_text()),
@@ -6929,20 +6358,10 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
     _quality(payload, 'planned_outages', 'Planned outages', 'PASS' if used else 'WARNING',
              '{} found; {} assigned to a planning case; {} not calculated.'.format(len(records), len(used), len(records) - len(used)))
     _model_quality(payload, results, request)
-    _case_metrics(payload, results)
-    _pies(payload, results)
-    _case_counts(payload, results)
-    _time_share(payload, results)
-    _line_bars(payload, results)
-    _case_comparison(payload, results)
+    _kpis(payload, results)
     _calculation_runs(payload, results, request)
-    _top_lines_by_case(payload, results)
-    _loading_appendix(payload, results, 'line', 'ScriptedAppendixLine')
-    _loading_appendix(payload, results, 'transformer', 'ScriptedAppendixTransformer')
-    _voltage_appendix(payload, results)
     notes = _reporting_tables(payload, results, request)
     _case_summary(payload, results, request)
-    _n0_episodes(payload, results)
     _master_tables(payload, results, request, study_case, project_name)
     meta = payload['ScriptedReportMeta'][0]
     meta.update(overall_text=overall_text(payload), critical_note=critical_note(notes), events_note=events_note(notes))
@@ -8413,8 +7832,8 @@ def finish_run(logger, exc=None):
 
 def run_versions():
     """Every version a log, a report or a release names."""
-    return {'publisher': PUBLISHER_VERSION, 'script': SCRIPT_IDENTITY, 'template': TEMPLATE_NAME,
-            'template_version': TEMPLATE_VERSION, 'data_contract': DATA_CONTRACT_VERSION,
+    return {'publisher': PUBLISHER_VERSION, 'script': SCRIPT_IDENTITY, 'template': MASTER_TEMPLATE_NAME,
+            'template_version': MASTER_TEMPLATE_VERSION, 'data_contract': DATA_CONTRACT_VERSION,
             'classification': CLASSIFICATION_VERSION, 'settings': SETTINGS_VERSION,
             'log_schema': LOG_SCHEMA_VERSION, 'case_config_schema': CASE_CONFIG_SCHEMA_VERSION}
 
@@ -14903,12 +14322,14 @@ def _log_results(logger, results, request):
 
 
 def _log_findings(logger, payload):
-    metrics = [row for row in payload["ScriptedCaseMetrics"] if row["case_order"]]
+    metrics = [row for row in payload["ScriptedCaseSummary"] if row["case_order"] and row["max_loading_text"]]
     if metrics:
         logger.detail("Largest coincident loading increase per case (same time step as Reference):")
-        logger.table(("Case", "Max line", "Coincident delta", "Difference of maxima", "Caused", "Coverage"),
-                     [(row["case_name"], row["max_line_text"], row["coincident_delta_text"], row["maxima_difference_text"],
-                       row["violation_hours_text"], row["coverage_text"]) for row in metrics])
+        logger.table(("Case", "Max loading", "Coincident delta", "Difference of maxima", "Caused", "Coverage"),
+                     [(row["case_name"], "{} - {}".format(row["max_loading_text"], row["max_loading_element"]),
+                       row["coincident_delta_text"] if row["coincident_delta_text"] == "-" else "{} - {}".format(
+                           row["coincident_delta_text"], row["coincident_delta_element"]),
+                       row["maxima_difference_text"], row["violation_hours_text"], row["coverage_text"]) for row in metrics])
     checks = [row for row in payload["ScriptedModelQuality"] if row["status"] in ("FAIL", "WARNING")]
     if checks:
         logger.detail("Model quality findings:")
@@ -15411,7 +14832,7 @@ def execute_outage_assessment(app):
     runs = []
     n1_runs = {}
     evaluate_stamp = request.get("evaluate_stamp")
-    # The run ID of both reports: the stamp of the result objects the run keeps (or re-evaluates). The run log has
+    # The run ID of the report: the stamp of the result objects the run keeps (or re-evaluates). The run log has
     # its own run ID (every execution is a run of its own, also a re-evaluation); both are in summary.json.
     request["run_id"] = evaluate_stamp or result_objects.stamp
     RUN_CONTEXT['result_stamp'], RUN_CONTEXT['evaluate_stamp'] = result_objects.stamp, evaluate_stamp or ''

@@ -169,53 +169,41 @@ def test_every_case_is_compared_with_reference_inside_its_own_window():
 
 
 def test_case_counts_follow_the_whole_period_of_each_case():
-    payload, *_ = _payload()
+    _payload_rows, results, _request = _payload()
 
-    counts = {row["case_name"]: (row["line_count"], row["transformer_count"], row["node_count"]) for row in payload["ScriptedCaseCounts"]}
+    counts = {result["name"]: gl._violation_counts(result) for result in results}
     assert counts["Reference"] == (0, 1, 0)
     assert counts["Outage 2"][0] == 2
-    assert [row["case_order"] for row in payload["ScriptedCaseCounts"]] == [0, 1, 2, 3]
-
-
-def test_matrix_tables_continue_in_blocks_of_six_cases():
-    payload, *_ = _payload(cases=8, shifts=[{"L-380 Rhein": 30}] * 8)
-
-    rows = payload["ScriptedAppendixLine"]
-    assert {row["block"] for row in rows} == {1, 2}
-    first = [row for row in rows if row["block"] == 1][0]
-    last = [row for row in rows if row["block"] == 2][0]
-    assert first["col_count"] == 6 and last["col_count"] == 2
-    assert first["case_f_name"] == "Outage 6" and last["case_a_name"] == "Outage 7"
-    assert last.get("case_c_text") is None and last.get("case_c_name") is None, "unused slots are not written"
-    assert first["ref_text"].endswith(" %")
 
 
 def test_more_than_six_cases_are_all_assessed_and_compared():
     payload, *_ = _payload(cases=8, shifts=[{"L-380 Rhein": 30}] * 8)
 
     assert len([row for row in payload["ScriptedCases"] if not row["is_reference"]]) == 8
-    comparison = payload["ScriptedCaseComparison"]
-    assert {row["block"] for row in comparison} == {1, 2}
-    assert comparison[0]["element_name"] == "New overloads"
+    summary = payload["ScriptedCaseSummary"]
+    assert [row["case_order"] for row in summary] == list(range(9))
+    assert len(payload["ScriptedStateMatrix"]) == 8
 
 
-def test_matrix_without_outage_cases_shows_reference_only():
+def test_without_outage_cases_only_the_reference_is_summarised():
     payload, *_ = _payload(cases=0)
 
-    rows = payload["ScriptedAppendixTransformer"]
-    assert rows and all(row["col_count"] == 0 and row.get("case_a_name") is None for row in rows)
+    assert [row["case_name"] for row in payload["ScriptedCaseSummary"]] == ["Reference"]
 
 
-def test_out_of_service_elements_read_n_a():
+def test_an_element_without_a_series_in_a_case_has_no_value_there_not_zero():
     _, results, request = _payload()
     results[1] = _result("OUT01", "Outage 1", {"L-110 Hafen": 11}, request["cases"][0], results[0], drop=("L-380 Rhein",))
     gl.apply_reference(results)
 
     payload = gl.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", request, "operator", "RUN")
 
-    # L-380 Rhein is over the limit in Outage 2; Outage 1 has no series of it.
-    rhein = [row for row in payload["ScriptedAppendixLine"] if row["element_name"] == "L-380 Rhein"][0]
-    assert rhein["case_a_text"] == "n/a"
+    # L-380 Rhein is over the limit in Outage 2; Outage 1 has no series of it, so it is no finding there.
+    rhein = [row for row in payload["ScriptedElementRanking"] if row["element_name"] == "L-380 Rhein"][0]
+    assert rhein["worst_case"] == "Outage 2" and rhein["cases_text"].startswith("over the limit in 1 of 3")
+    record = [record for record in gl.paired(results, "line", results[1], True)
+              if record["item"]["element_name"] == "L-380 Rhein"]
+    assert all(entry["outage"] is None for entry in record)
 
 
 def test_switched_equipment_is_reported_out_of_service_not_resolved():
@@ -242,42 +230,32 @@ def test_contract_seven_has_no_radar_and_no_multi_line_trend_tables():
 def test_more_than_six_cases_stay_in_every_table():
     payload, *_ = _payload(cases=8)
 
-    assert len(payload["ScriptedCaseCounts"]) == 9, "tables still list every case"
-    assert [row["block"] for row in payload["ScriptedCaseComparison"]].count(2) > 0
+    assert len(payload["ScriptedCaseSummary"]) == 9, "tables still list every case"
+    assert len({row["case_order"] for row in payload["ScriptedCriterionTotals"]}) >= 8
 
 
-def test_reference_disclaimer_tables():
+def test_reference_violations_are_pre_existing_with_their_reference_value():
     payload, *_ = _payload()
 
-    classes = {row["class_label"]: row["element_count"] for row in payload["ScriptedPieLines"]}
-    assert classes == {"up to 80 %": 2, "80 to 100 %": 2, "above 100 %": 0}
-    base = [row for row in payload["ScriptedReferenceFindings"] if row["level"] == "n-0"]
-    violated = [(row["element_type"], row["element_name"], row["value_text"]) for row in base if row["status"] == "VIOLATED"]
-    assert violated == [("Transformer", "TR-West T1", "104.0 %")]
-    assert {row["status"] for row in base} <= {"VIOLATED", "WARNING"}
+    rows = {row["element_name"]: row for row in payload["ScriptedElementRanking"]}
+    transformer = rows["TR-West T1"]
+    assert (transformer["status"], transformer["ref_text"]) == ("PRE-EXISTING", "104.0 % at 2026-10-15 04:00; 7.0 PP·h")
+    assert rows["L-220 West 1"]["ref_text"] == "inside the limit"
 
 
 def test_metric_view_and_key_cards():
     payload, *_ = _payload()
 
-    metrics = {row["case_name"]: row for row in payload["ScriptedCaseMetrics"]}
-    assert metrics["Reference"]["coincident_delta_text"] == "-"
-    assert metrics["Outage 2"]["coincident_delta_text"] == "+30.0 pp - L-220 West 1"
+    metrics = {row["case_name"]: row for row in payload["ScriptedCaseSummary"]}
+    assert metrics["Reference"]["coincident_delta_text"] == ""
+    assert (metrics["Outage 2"]["coincident_delta_text"], metrics["Outage 2"]["coincident_delta_element"]) == (
+        "+30.0 pp", "L-220 West 1")
     assert metrics["Outage 2"]["maxima_difference_text"] == "+30.0 pp"
     assert metrics["Outage 2"]["violation_hours_text"] == "3.00 h"
     kpi = payload["ScriptedKpis"][0]
     assert kpi["highest_text"].startswith("114.0 %")
     assert kpi["highest_violation"] == 1
     assert kpi["delta_text"] == "+30.0 pp · Outage 2"
-
-
-def test_top_lines_by_case_rank_each_case_on_its_own():
-    payload, *_ = _payload()
-
-    first = payload["ScriptedTopLinesByCase"][0]
-    assert first["element_name"] == "1"
-    assert first["ref_text"] == "L-220 Nordring - 88.0 %"
-    assert first["case_b_text"].startswith("L-220 West 1")
 
 
 def test_calculation_evidence_lists_every_run_and_its_result_object():
@@ -292,13 +270,13 @@ def test_calculation_evidence_lists_every_run_and_its_result_object():
     assert runs[0]["time_steps"] == 6
 
 
-def test_comparison_table_flags_rows_with_caused_violations():
+def test_case_summary_flags_cases_with_caused_violations():
     payload, *_ = _payload()
 
-    rows = {row["element_name"]: row for row in payload["ScriptedCaseComparison"]}
-    assert rows["New overloads"]["case_b_text"] == "2" and rows["New overloads"]["violation"] == 1
-    assert rows["Assessment"]["ref_text"] == "BASELINE"
-    assert rows["Outage time covered by results"]["case_a_text"] == "100 %"
+    rows = {row["case_name"]: row for row in payload["ScriptedCaseSummary"]}
+    assert rows["Outage 2"]["lines_text"] == "2 new" and rows["Outage 2"]["violation"] == 1
+    assert rows["Reference"]["assessment"] == "BASELINE"
+    assert rows["Outage 1"]["coverage_text"] == "100 %"
 
 
 def test_report_states_what_the_assessment_does_and_does_not_prove():
@@ -360,7 +338,6 @@ def test_changed_assessment_limits_change_only_the_assessment_and_restore_cleanl
 
     cases = {row["case_name"]: row["assessment"] for row in changed["ScriptedCases"]}
     assert cases["Outage 2"] != gl.ASSESSMENT_LOADING, "no line exceeds 150 %"
-    assert {row["class_label"] for row in changed["ScriptedPieLines"]} == {"up to 120 %", "120 to 150 %", "above 150 %"}
     quality = {row["check_id"]: row for row in changed["ScriptedModelQuality"]}
     assert "lines" in quality["limit_loading"]["message"] and "150" in quality["limit_loading"]["message"]
     assert quality["settings"]["status"] == "WARNING" and "Outage Assessment default 100 %" in quality["settings"]["message"]
@@ -587,18 +564,6 @@ def test_without_n1_the_time_criticality_shows_the_qds_steps_of_reference_and_ev
     again = gl.empty_payload()
     gl._time_criticality(again, results, {})
     assert again["ScriptedTimeCriticality"] == chart and again["ScriptedTimeMatrix"] == matrix
-
-
-def test_the_line_bars_carry_their_value_only_in_the_series_of_their_loading_class():
-    payload, *_ = _payload()
-    warning, limit = gl.loading_warning("line"), gl.loading_limit("line")
-    for row in payload["ScriptedLineLoadingBars"]:
-        values = (row["value_ok"], row["value_warning"], row["value_over"])
-        assert sorted(values)[:2] == [0.0, 0.0], "exactly one class holds the value"
-        value = max(values)
-        expected = 0 if value <= warning else 1 if value <= limit else 2
-        assert values[expected] == value
-    assert "max_value" not in dict(dict(gl.TABLES)["ScriptedLineLoadingBars"]), "kept by the script, not published"
 
 
 def test_the_window_chart_gets_the_duration_of_every_window():

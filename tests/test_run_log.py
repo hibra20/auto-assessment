@@ -345,7 +345,7 @@ def test_configuration_and_result_inventory_name_what_the_run_worked_on(monkeypa
     folder = _folder()
     configuration = _json(folder, "configuration.json")
     assert configuration["project"] == "Model" and configuration["study_case"] == app.study.loc_name
-    assert configuration["versions"]["template_version"] == gl.TEMPLATE_VERSION
+    assert configuration["versions"]["template_version"] == gl.MASTER_TEMPLATE_VERSION
     assert configuration["qds_settings"]["iopt_maint"] == "0", "the value before the run"
     assert [case["outages"][0]["name"] for case in configuration["cases"]] == ["FS1", "FS2"]
     assert all(case["fingerprint"] for case in configuration["cases"])

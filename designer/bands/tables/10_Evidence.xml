@@ -1,0 +1,398 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Bands report="tables" page="10_Evidence.pg">
+  <Components>
+    <Evidence_HeaderBand Ref="10" type="HeaderBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <ClientRectangle>0,5.25,27,0.62</ClientRectangle>
+      <Components isList="true" count="9">
+        <Evidence_H0 Ref="11" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,1.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Center</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_H0</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Run</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_H0>
+        <Evidence_H1 Ref="12" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>1.6,0,2.4,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_H1</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Kind</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_H1>
+        <Evidence_H2 Ref="13" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>4,0,3.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_H2</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Case</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_H2>
+        <Evidence_H3 Ref="14" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>7.6,0,1.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Center</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_H3</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Time steps</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_H3>
+        <Evidence_H4 Ref="15" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>9.2,0,1.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Center</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_H4</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Duration</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_H4>
+        <Evidence_H5 Ref="16" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>10.8,0,2.2,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Center</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_H5</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Status</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_H5>
+        <Evidence_H6 Ref="17" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>13,0,4.4,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_H6</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Result object in PowerFactory</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_H6>
+        <Evidence_H7 Ref="18" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>17.4,0,6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_H7</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>PowerFactory path</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_H7>
+        <Evidence_H8 Ref="19" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>23.4,0,3.3,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_H8</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Note</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_H8>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <Expressions isList="true" count="0" />
+      <Name>Evidence_HeaderBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+    </Evidence_HeaderBand>
+    <Evidence_DataBand Ref="20" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <CanBreak>True</CanBreak>
+      <ClientRectangle>0,6.27,27,0.55</ClientRectangle>
+      <Components isList="true" count="9">
+        <Evidence_C0 Ref="21" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,1.6,0.55</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Center</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_C0</Name>
+          <Page isRef="0" />
+          <Parent isRef="20" />
+          <Text>{ScriptedCalculationRuns.run_id}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_C0>
+        <Evidence_C1 Ref="22" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>1.6,0,2.4,0.55</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_C1</Name>
+          <Page isRef="0" />
+          <Parent isRef="20" />
+          <Text>{ScriptedCalculationRuns.run_kind}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_C1>
+        <Evidence_C2 Ref="23" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>4,0,3.6,0.55</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_C2</Name>
+          <Page isRef="0" />
+          <Parent isRef="20" />
+          <Text>{ScriptedCalculationRuns.case_name}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_C2>
+        <Evidence_C3 Ref="24" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>7.6,0,1.6,0.55</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Center</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_C3</Name>
+          <Page isRef="0" />
+          <Parent isRef="20" />
+          <Text>{ScriptedCalculationRuns.time_steps}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_C3>
+        <Evidence_C4 Ref="25" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>9.2,0,1.6,0.55</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Center</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_C4</Name>
+          <Page isRef="0" />
+          <Parent isRef="20" />
+          <Text>{ScriptedCalculationRuns.elapsed_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_C4>
+        <Evidence_C5 Ref="26" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>10.8,0,2.2,0.55</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Center</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_C5</Name>
+          <Page isRef="0" />
+          <Parent isRef="20" />
+          <Text>{ScriptedCalculationRuns.status}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_C5>
+        <Evidence_C6 Ref="27" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>13,0,4.4,0.55</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_C6</Name>
+          <Page isRef="0" />
+          <Parent isRef="20" />
+          <Text>{ScriptedCalculationRuns.result_object}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_C6>
+        <Evidence_C7 Ref="28" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>17.4,0,6,0.55</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_C7</Name>
+          <Page isRef="0" />
+          <Parent isRef="20" />
+          <Text>{ScriptedCalculationRuns.result_path}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_C7>
+        <Evidence_C8 Ref="29" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>23.4,0,3.3,0.55</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Evidence_C8</Name>
+          <Page isRef="0" />
+          <Parent isRef="20" />
+          <Text>{ScriptedCalculationRuns.note}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Evidence_C8>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedCalculationRuns</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Name>Evidence_DataBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </Evidence_DataBand>
+    <EvidenceNone_Band Ref="30" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <ClientRectangle>0,7.22,27,1</ClientRectangle>
+      <Components isList="true" count="1">
+        <EvidenceNone_Text Ref="31" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
+          <Brush>[247:248:250]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <Margins>0.3,0.3,0.1,0.1</Margins>
+          <Name>EvidenceNone_Text</Name>
+          <Page isRef="0" />
+          <Parent isRef="30" />
+          <Text>No calculation was executed.</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </EvidenceNone_Text>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedReportMeta</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedCalculationRuns_x002C__x0022__x0029_</value>
+      </Filters>
+      <Name>EvidenceNone_Band</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </EvidenceNone_Band>
+  </Components>
+</Bands>

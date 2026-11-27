@@ -36,9 +36,9 @@ def test_the_package_holds_the_scripts_templates_and_instructions(release):
     for name in ("main.py", "main_qt.py", "CHANGELOG.md", "INSTALLATION.md", "INSTALLATION.de.md",
                  "release-manifest.json", "SHA256SUMS", "designer-pages/MASTER_GRIDLENS/MASTER_GRIDLENS.dct",
                  "designer-pages/MASTER_GRIDLENS/00_Cover.pg", "designer-pages/OA_COMPATIBILITY_TEST/00_Cover.pg",
-                 "powerfactory_tests/publish_compatibility_test.py",
-                 "designer-pages/legacy/MASTER_OUTAGE_ASSESSMENT/MASTER_OUTAGE_ASSESSMENT.dct"):
+                 "powerfactory_tests/publish_compatibility_test.py"):
         assert (folder / name).is_file(), name
+    assert not (folder / "designer-pages" / "legacy").exists(), "the 7.3 templates are retired"
     assert (folder / "main.py").read_bytes() == delivered("main.py", runtime="tk").read_bytes()
     with zipfile.ZipFile(archive) as handle:
         names = set(handle.namelist())
@@ -53,7 +53,7 @@ def test_the_manifest_names_every_version_from_main_py(release):
     versions = manifest["versions"]
     assert versions["publisher"] == found["PUBLISHER_VERSION"] == manifest["release_version"]
     assert versions["template"] == found["MASTER_TEMPLATE_VERSION"]
-    assert versions["legacy_template"] == found["TEMPLATE_VERSION"]
+    assert "legacy_template" not in versions
     for key in ("data_contract", "classification", "logging_schema", "settings", "case_configuration"):
         assert versions[key], key
     assert manifest["git"]["commit"] and manifest["git"]["working_tree"]

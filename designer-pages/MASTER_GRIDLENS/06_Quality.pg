@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <StiSerializer version="1.02" type="Net" application="StiPage">
+  <BeforePrintEvent>PageQuality.Skip = !(ScriptedPageHeader.included_chapters.Contains(",effectiveness,") || ScriptedPageHeader.included_chapters.Contains(",quality,"));</BeforePrintEvent>
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="14">
@@ -626,7 +627,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_effectiveness_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G06_1_quality_TitleBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -872,7 +875,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedOutageEffects</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_effectiveness_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G06_3_Quality_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -904,8 +909,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedOutageEffects_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_effectiveness_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G06_4_OverloadCountsNone_Band</Name>
       <Page isRef="0" />
@@ -971,7 +977,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_quality_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G06_5_quality_TitleBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1443,7 +1451,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedCoverage</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_quality_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G06_7_Coverage_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1475,8 +1485,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedCoverage_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_quality_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G06_8_CoverageNone_Band</Name>
       <Page isRef="0" />
@@ -1537,8 +1548,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedListCounts</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedListCounts.list_id_x0020__x003D__x003D__x0020__x0022_checks_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_quality_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G06_10_MethodLevels_Band</Name>
       <Page isRef="0" />
@@ -1714,8 +1726,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedModelQuality</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedModelQuality.status_x0020__x0021__x003D__x0020__x0022_PASS_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_quality_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G06_12_Quality_DataBand</Name>
       <Page isRef="0" />

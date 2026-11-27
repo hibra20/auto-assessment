@@ -1,7 +1,8 @@
 # Outage Assessment – wie jede Berichtstabelle berechnet und erstellt wird
 
-Outage Assessment veröffentlicht **41 Tabellen** (Datenvertrag 7.3), die die Berichte
-lesen: `MASTER_OUTAGE_ASSESSMENT` (Hauptbericht), `MASTER_OUTAGE_ASSESSMENT_DETAIL`
+Outage Assessment veröffentlicht **55 Tabellen** nach Datenvertrag 7.5. `MASTER_GRIDLENS` liest alle 55.
+Die folgenden Berichte lesen die 41 Tabellen aus Datenvertrag 7.3:
+`MASTER_OUTAGE_ASSESSMENT` (Hauptbericht), `MASTER_OUTAGE_ASSESSMENT_DETAIL`
 (technischer Detailbericht) und `MASTER_OUTAGE_ASSESSMENT_TABLES` (Tabellenbericht, nur n-0,
 soll beide ersetzen), gehalten als Pages in `designer-pages/<Bericht>/`
 (ein `.dct`-Dictionary und je Seite eine `.pg`-Datei). Für dieselbe Run-ID
@@ -15,27 +16,34 @@ Funktionsnamen in `code` stehen in `outage-assessment/main.py`.
 
 ---
 
-Die zentrale Beschreibung jeder Tabelle steht in `TABLE_INFO` von `main.py`: der
-Datenvertrag, mit dem sie kam (`7.3` für die Tabellen, die jede Vorlage liest, `7.4`
-für die nur von MASTER_GRIDLENS gelesenen), die Sortierung ihrer Datenquelle und
-ihr Zweck. `DESIGNER_SOURCES` nennt Datenquellen, die eine veröffentlichte Tabelle
-ein zweites Mal in anderer Reihenfolge lesen (`ScriptedContingencyEventRegister`
-auf `ScriptedContingencyEvents`); keine Zeile wird zweimal veröffentlicht. Ein Feld
-aus `REQUIRED_FIELDS` ist nie leer; jedes andere darf leer sein und bedeutet dann
-„kein Wert“, nie null. Die Dictionaries entstehen daraus
-(`ui/build_master_gridlens.py`): MASTER_GRIDLENS liest alle Tabellen, die
-7.3-Vorlagen nur die Tabellen von Vertrag 7.3.
+`TABLE_INFO` in `main.py` enthält die Vertragsversion, die SQL-Sortierung und den Zweck jeder Tabelle.
+Der Dictionary-Generator `ui/build_master_gridlens.py` verwendet `DESIGNER_SOURCES` für zusätzliche Abfragen
+auf veröffentlichten Tabellen. Felder aus `REQUIRED_FIELDS` haben immer einen Wert. Andere Felder dürfen
+`NULL` sein.
+
+| Datenquelle im Designer | SQL-Tabelle | Abfrage |
+|---|---|---|
+| `ScriptedContingencyEventRegister` | `ScriptedContingencyEvents` | Sortiert nach `case_order`, dann nach `row_order` |
+| `ScriptedThermalTotals` | `ScriptedCriterionTotals` | Filtert `criterion_group = 'thermal'` und sortiert nach `case_order` |
+
+Datenvertrag 7.5 ergänzt `ScriptedScopeTotals`, `ScriptedFindingClasses`, `ScriptedCriterionTotals`,
+`ScriptedElementRanking`, `ScriptedContingencyElements`, `ScriptedEpisodeRanking` und `ScriptedListCounts`.
+Das Deckblatt liest `ScriptedScopeTotals` nach `row_order`. `_scope_totals` erstellt die Tabelle aus
+`ScriptedScope`, der Aufschlüsselung nach Fall, Netz, Spannungsebene und Betriebsmittelklasse.
+Der frühere Zustandsvergleich `ScriptedStateComparison` ist jetzt Teil von `ScriptedStateMatrix`.
+`ScriptedCriterionTotals` enthält die Summen aus den früheren Tabellen `ScriptedIntensityTotals` und
+`ScriptedMarginTotals`.
 
 ## 1. Von den Ergebnissen zum Bericht
 
 ```mermaid
 flowchart LR
-    A["Phase 2:<br/>ein Ergebnis je Lauf<br/>(REF und jeder Fall)"] --> B["build_cases_payload:<br/>51 Zeilenlisten"]
+    A["Phase 2:<br/>ein Ergebnis je Lauf<br/>(REF und jeder Fall)"] --> B["build_cases_payload:<br/>55 Zeilenlisten"]
     B --> C["validate_payload:<br/>Felder, Typen, Pflichtwerte"]
     C --> D{"unter einem<br/>IntReport?"}
     D -- ja --> E["publish_report:<br/>Reset, CreateTable,<br/>CreateField, SetValue"]
     D -- nein --> F["eigenständiger Lauf:<br/>Tabellen gebaut, nicht veröffentlicht"]
-    E --> G["beide Berichte lesen Scripted…"]
+    E --> G["Stimulsoft liest Scripted…"]
 ```
 
 1. **Phase 2** liefert je Lauf ein Ergebnis: REF und jeder Planungsfall, jedes
@@ -43,7 +51,7 @@ flowchart LR
    für einen Fall, dem Vergleich mit REF zu denselben Zeitschritten, dem
    Urteil und der n-1-Statistik.
 2. **`build_cases_payload`** macht aus den Ergebnissen und der Anfrage (Fälle,
-   Außerbetriebnahmen, Einstellungen) 51 Zeilenlisten.
+   Außerbetriebnahmen, Einstellungen) 55 Zeilenlisten.
 3. **`validate_payload`** prüft jede Zeile: nur deklarierte Felder (`TABLES`),
    der richtige Typ (Text, Ganzzahl, endliche Zahl), jedes Pflichtfeld
    (`REQUIRED_FIELDS`) gefüllt, genau eine Zeile in `ScriptedReportMeta`. Namen
@@ -54,11 +62,8 @@ flowchart LR
    je gefüllter Zelle. Jede Zeile wird veröffentlicht: keine Tabelle, kein
    Register und keine Liste der n-1-Einzelbefunde wird gekürzt.
 
-**Veröffentlicht wird nur, was gedruckt wird.** Felder, die das Skript für sich
-berechnet (Zusammenfassungen, Log, Prüfungen) und die kein Bericht zeigt,
-stehen in `UNPUBLISHED_FIELDS`; sie werden weder bei PowerFactory deklariert
-noch geschrieben. Ungenutzte Fall-Slots einer Matrixzeile bleiben leer. Ein
-Test schlägt fehl, wenn ein deklariertes Feld in keinem Bericht vorkommt.
+Der Publisher schreibt die im Datenvertrag deklarierten Felder. `UNPUBLISHED_FIELDS` führt die intern
+verwendeten Werte auf. Ungenutzte Fall-Slots einer Matrixzeile bleiben leer.
 
 ---
 
@@ -389,28 +394,27 @@ Rechenzeitraums über der Grenze: `share_low` bis 10 %, `share_mid` über 10 bis
 50 %, `share_top` über 50 % (Obergrenzen eingeschlossen). Das zweite Histogramm des Tabellenberichts stapelt die
 vier Anzahlen je Lauf.
 
-### 3.38–3.47 Vertrag 7.4: Tabellen der Vorlage MASTER_GRIDLENS
+### 3.38 Tabellen für MASTER_GRIDLENS
 
-Nur MASTER_GRIDLENS druckt diese Tabellen; die 7.3-Vorlagen lesen denselben Vertrag und übergehen sie. Alle
-Werte bildet Python (`_master_tables` in `build_cases_payload`) aus Ergebnissen, die schon für die anderen
-Tabellen bestehen; es wird nichts ein zweites Mal gerechnet. Texte sind fertig formatiert; Zahlen nur dort, wo
-ein Diagramm sie braucht. „-“ heißt: kein Wert. „not comparable: …“ nennt, warum ein Vergleich fehlt.
+`_master_tables` erstellt diese Tabellen aus den Bewertungsergebnissen. Sie enthalten formatierte Berichtstexte,
+Sortierschlüssel und Zahlen für Diagramme und andere Auswertungen.
 
 | Tabelle | Zeilen | Felder (Typ) und Bedeutung |
 |---|---|---|
-| `ScriptedPageHeader` | genau eine; kein Band durchläuft sie | `study_name`, `model_name`, `run_id` (Kopfzeile); `log_run_id` (Ordner der Protokolldateien, „-“ ohne Protokoll); `publisher_version`, `template_version` („MASTER_GRIDLENS 8.0.0“), `data_contract_version` (Fußzeile); `report_profile`; `included_chapters` („,cover,contents,…,“ – die Kapitel des Profils, von den Seitenereignissen gelesen) |
-| `ScriptedChapters` | je Kapitel eine, in Berichtsreihenfolge | `chapter_order` (int, Sortierung), `chapter_id`, `number_text` (Nummer unter den gedruckten Kapiteln, „-“ wenn nicht gedruckt), `title`, `profile_text` („mandatory“ oder kleinstes Profil), `included` („1“/„0“) |
-| `ScriptedStateMatrix` | je Planungsfall eine | je Zustand Status und Text: `ref_*` (n-0), `scenario_*` (n-0'), `nminus_*` (n-1), `prime_*` ((n-1)'); Status VIOLATION, WITHIN LIMITS, NOT EVALUATED, NOT REQUESTED. `outage_change_text` (n-0 → n-0': NEW, WORSENED, PRE-EXISTING, IMPROVED, RESOLVED je Element), `contingency_change_text` (n-1 → (n-1)': je Befund), `ref_vertical_text`, `scenario_vertical_text` (n-0 neben n-1: nie als Änderung, andere Zeitpunkte und gegebenenfalls andere Grenzwerte), `verdict_text` (technisches Urteil, keine Freigabe) |
-| `ScriptedStateComparison` | je Fall vier, `state_order` 1–4 | `state`, `status`, `lines`, `transformers`, `nodes` (Anzahl über dem Grenzwert, Text), `extreme_text` (höchste Auslastung, Spannungsbereich; n-1: kritische Ausfälle), `scope_text` (bewerteter Zeitraum oder Studienzeitpunkte) |
+| `ScriptedPageHeader` | genau eine | `study_name`, `model_name`, `run_id` (Kopfzeile), `log_run_id` (Protokollordner), `publisher_version`, `template_version`, `data_contract_version` (Fußzeile), `report_profile`, `included_chapters` (Kapitel-IDs für die Seitenereignisse) |
+| `ScriptedChapters` | je Kapitel eine, in Berichtsreihenfolge | `chapter_order`, `chapter_id`, `number_text` (Nummer unter den gedruckten Kapiteln), `title`, `profile_text`, `included` („1“/„0“) |
+| `ScriptedStateMatrix` | je Planungsfall eine | `case_order`, `case_name`, Status und Text je Zustand in `ref_*`, `scenario_*`, `nminus_*` und `prime_*`. `outage_change_text` beschreibt den n-0-Vergleich je Betriebsmittel, `contingency_change_text` den n-1-Vergleich je Befund und `verdict_text` das technische Urteil. |
 | `ScriptedIntensity` | je Fall jedes Element über seinem Grenzwert in REF oder im Fall | `criterion` (loading, voltage low, voltage high), `ref_text`, `case_text` (PP·h bzw. p.u.·h, „0“ ohne Verletzung, „-“ ohne Ergebnis), `delta_text` (Fall − REF), `hours_text` (Stunden über dem Grenzwert im Fall), `violation` (1 Fall höher als REF, 2 gleich oder kleiner, aber vorhanden) |
-| `ScriptedIntensityTotals` | je Fall eine | `loading_ref`, `loading_case` (number, PP·h, für das Diagramm), `loading_text`, `low_text`, `high_text` (Summen je Fall, Unter- und Überspannung getrennt), `violation` |
 | `ScriptedMargins` | je Fall jede Reserve ab der Warnschwelle (Auslastung) oder näher als 0,02 p.u. am Band, in REF oder im Fall | `criterion` (thermal, voltage low, voltage high), `ref_text`, `case_text` (%-Punkte bzw. p.u., negativ = jenseits der Grenze), `change_text` (Differenz der Minima, nicht zum selben Zeitschritt), `time_text` (Zeit der kleinsten Reserve im Fall), `status` (NEGATIVE, REDUCED, LOW), `violation` |
-| `ScriptedMarginTotals` | je Fall eine | `listed_text` (gelistete Reserven von bewerteten Elementen, mit Auswahlregel), `minimum_text`, `newly_negative` (int), `change_text` |
 | `ScriptedOutageEffects` | je Fall und Außerbetriebnahme | `window_text`, `status` (APPLIED, EFFECT SEEN, NO EFFECT, NOT CHECKABLE), `evidence` (ausdrücklich indirekt: Auslastung der Komponenten, kein Schaltzustand), `after_text` (Nachwirkung nach dem Fenster), `violation` |
 | `ScriptedPerformance` | je Messgröße eine | `section`, `item`, `value_text`, `note` (gemessen, gezählt oder „not measured“; keine Schätzung) |
-
-Für das Ausfallregister in Registerreihenfolge liest MASTER_GRIDLENS die Tabelle `ScriptedContingencyEvents` ein
-zweites Mal unter dem Namen `ScriptedContingencyEventRegister` (sortiert nach Fall und Zeile).
+| `ScriptedScopeTotals` | je Bewertungsebene und Betriebsmittelklasse eine | `row_order`, `level`, `element_class`, `monitored` (größte Anzahl über die Läufe), `grids_text`, `critical_text` (REF und kritischster Fall, sofern vorhanden), `incomplete` (größte Anzahl über die Läufe) |
+| `ScriptedFindingClasses` | je Befund- oder Qualitätsklasse eine | `class_order`, `area`, `finding_class`, `count_text`, `cases_text`, `read_in`, `violation` |
+| `ScriptedCriterionTotals` | je berechnetem Fall und Kriteriengruppe eine | `group_order`, `case_order`, `criterion_group`, `case_name`, `elements_text`, `intensity_ref`, `intensity_case`, `intensity_text`, `margin_text`, `newly_negative`, `violation` |
+| `ScriptedElementRanking` | je n-0-Betriebsmittel jenseits des Grenzwerts eine | `group_order`, `criterion_group`, `rank`, `shown`, `element_name`, `element_type`, `location_text`, `status`, `cases_text`, `worst_case`, `peak_text`, `hours_text`, `intensity_text`, `ref_text`, `violation` |
+| `ScriptedContingencyElements` | je Betriebsmittel und Kriterium mit n-1-Befund eine | Rangliste mit betroffenen Fällen, stärkster Grenzverletzung und Referenzergebnis |
+| `ScriptedEpisodeRanking` | je n-0-Episode eine | Rangliste mit Fall, Betriebsmittel, Kriterium, Zeitraum, Dauer, Spitze, Änderung und Status |
+| `ScriptedListCounts` | je Liste mit Anzahlzeile eine | `list_id`, `shown`, `total`, `text` |
 
 ---
 

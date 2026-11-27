@@ -46,7 +46,7 @@ H, D = 3600.0, 86400.0
 
 
 # >>> copy of outage-assessment/main.py, written by ui/sync_case_manager_copy.py - do not edit >>>
-# Outage Assessment 8.6.0: 191 definitions.
+# Outage Assessment 8.8.0: 192 definitions.
 import hashlib
 import math
 import re
@@ -54,7 +54,7 @@ import textwrap
 from datetime import datetime
 
 
-PUBLISHER_VERSION = '8.6.0'
+PUBLISHER_VERSION = '8.8.0'
 
 
 CLASSIFICATION_VERSION = '1.0'
@@ -243,20 +243,14 @@ ON_OFF_CHOICES = ((True, 'on'), (False, 'off'))
 QDS_SPAN_OUTAGES, QDS_SPAN_CONFIGURED = 'outages', 'configured'
 
 
-REPORT_PROFILE_CHOICES = (('compact', 'compact: summary, state matrix, scope, comparison, quality, method, evidence'),
-                          ('standard', 'standard: compact plus every analysis chapter'),
-                          ('full', 'full: standard plus the technical appendix'),
-                          ('custom', 'custom: the mandatory chapters plus the chapter groups switched on'))
+PROFILE_COMPACT, PROFILE_DETAILED = 'compact', 'detailed'
 
 
-CHAPTER_GROUPS = (('chapters_cases', 'Custom profile: outages, network states, reference, scenarios, comparison', True),
-                  ('chapters_elements', 'Custom profile: line, transformer and voltage chapters', True),
-                  ('chapters_contingency', 'Custom profile: contingency assessment', True),
-                  ('chapters_intensity', 'Custom profile: intensities and network margins', True),
-                  ('chapters_episodes', 'Custom profile: violation episodes and time criticality', True),
-                  ('chapters_effectiveness', 'Custom profile: outage effectiveness', True),
-                  ('chapters_performance', 'Custom profile: performance', True),
-                  ('chapters_appendix', 'Custom profile: technical appendix', False))
+REPORT_PROFILE_CHOICES = ((PROFILE_COMPACT, 'compact: the decision report, rankings instead of complete registers'),
+                          (PROFILE_DETAILED, 'detailed: the decision report plus the complete technical registers'))
+
+
+RENAMED_CHOICES = {'report_profile': {'standard': PROFILE_COMPACT, 'custom': PROFILE_COMPACT, 'full': PROFILE_DETAILED}}
 
 
 QDS_SPAN_CHOICES = ((QDS_SPAN_OUTAGES, 'first to last planned outage of the cases'),
@@ -335,12 +329,9 @@ SETTINGS = (
     _setting('top_n', 'Report', 'Rows of the Top-N lists', 'rows', TOP_N, 'count'),
     _setting('max_plot_points', 'Report', 'Points per time plot, at most', 'points', MAX_PLOT_POINTS, 'count',
              note='longer series are drawn on an even grid that is the same for every case'),
-    _setting('report_profile', 'Report', 'Report profile (MASTER_GRIDLENS)', '', 'standard', 'choice',
+    _setting('report_profile', 'Report', 'Report profile (MASTER_GRIDLENS)', '', PROFILE_COMPACT, 'choice',
              applies="n-0, n-1, (n-1)'", choices=REPORT_PROFILE_CHOICES,
-             note='chapters of MASTER_GRIDLENS only; the assessment is the same in every profile and the mandatory '
-                  'chapters always print'),
-) + tuple(_setting(key, 'Report', label, '', default, 'choice', applies="n-0, n-1, (n-1)'", choices=ON_OFF_CHOICES,
-                   note='only with the report profile custom') for key, label, default in CHAPTER_GROUPS) + (
+             note='pages of MASTER_GRIDLENS only; the assessment and the published tables are the same in both'),
     _setting('run_reference', 'Run', 'Reference case (REF)', '', RUN_REFERENCE_CASE, 'choice', choices=ON_OFF_CHOICES,
              note='off: no comparison with a reference, every violation counts as found in the case'),
     _setting('qds_period', 'Run', 'QDS period', '', QDS_SPAN_OUTAGES, 'choice', applies="n-0, n-1, (n-1)'",
@@ -396,6 +387,7 @@ def parse_setting(key, text):
     if setting['kind'] == 'elements':
         return parse_elements(key, text)
     if setting['kind'] == 'choice':
+        text = RENAMED_CHOICES.get(key, {}).get(text, text) if isinstance(text, str) else text
         return (text, None) if any(text == value and type(text) is type(value) for value, _ in setting['choices']) else (
             None, '{}: choose one of {}'.format(setting['label'], ', '.join(label for _, label in setting['choices'])))
     value = text if isinstance(text, (int, float)) and not isinstance(text, bool) else None
@@ -437,7 +429,9 @@ def parse_grids(key, value):
     return tuple(sorted(names, key=str.casefold)), None
 
 
-RETIRED_SETTINGS = ('contingency_elements', 'loading_appendix_delta', 'voltage_appendix_delta')
+RETIRED_SETTINGS = ('contingency_elements', 'loading_appendix_delta', 'voltage_appendix_delta', 'chapters_cases',
+                    'chapters_elements', 'chapters_contingency', 'chapters_intensity', 'chapters_episodes',
+                    'chapters_effectiveness', 'chapters_performance', 'chapters_appendix')
 
 
 def validate_settings(overrides):

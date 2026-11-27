@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <StiSerializer version="1.02" type="Net" application="StiPage">
+  <BeforePrintEvent>PageCases.Skip = !(ScriptedPageHeader.included_chapters.Contains(",outages,") || ScriptedPageHeader.included_chapters.Contains(",scenario,"));</BeforePrintEvent>
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="11">
@@ -626,7 +627,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_outages_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G03_1_quality_TitleBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -829,8 +832,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>_x0021_ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedOutageWindows_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_outages_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G03_2_OutageGantt_Band</Name>
       <Page isRef="0" />
@@ -1074,7 +1078,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedOutageWindows</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_outages_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G03_4_Quality_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1106,8 +1112,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedOutageWindows_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_outages_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G03_5_OverloadCountsNone_Band</Name>
       <Page isRef="0" />
@@ -1173,7 +1180,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_scenario_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G03_6_quality_TitleBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1616,7 +1625,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedCaseSummary</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_scenario_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G03_8_CaseSummary_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1648,8 +1659,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedCaseSummary_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_scenario_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G03_9_CaseSummaryNone_Band</Name>
       <Page isRef="0" />

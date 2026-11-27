@@ -631,9 +631,6 @@ def test_the_contract_seven_tables_of_one_case_come_from_the_reporting_core():
     payload, notes = gl.empty_payload(), {}
     view = gl._element_view(results)
     gl._critical_elements(payload, results, view, notes)
-    gl._detail_matrices(payload, results, view)
-    gl._classification(payload, results, view)
-    gl._case_status_counts(payload, results)
     gl._contingency_register(payload, results)
     gl._contingency_events(payload, results, notes)
     gl._episodes(payload, results)
@@ -641,18 +638,15 @@ def test_the_contract_seven_tables_of_one_case_come_from_the_reporting_core():
     gl._time_criticality(payload, results, notes)
 
     # L1 and L3 become overloaded under C1 and C3 at both study times (NEW); L2 is switched off by the case.
-    assert payload["ScriptedCaseStatusCounts"] == [{"case_order": 1, "case_name": "Case 1", "new_count": 8, "worsened_count": 0,
-                                                    "improved_count": 0, "resolved_count": 0}]
+    events = entry["statistics"]["events"]
+    assert (events["NEW"], events["WORSENED"], events["IMPROVED"], events["RESOLVED"]) == (8, 0, 0, 0)
     critical = payload["ScriptedCriticalLines"]
     assert [(row["element_name"], row["ref_text"], row["case_a_text"], row["violation"]) for row in critical] == [
         ("L1", "90.0 % (max 100 %)", "110.0 %\nN 4", 1), ("L3", "90.0 % (max 100 %)", "110.0 %\nN 4", 1)]
     assert notes["line"] == (2, 2) and "2 of 2 lines" in gl.critical_note(notes)
-    detail = payload["ScriptedDetailLines"][0]
-    assert detail["case_a_text"].startswith("110.0 %\n") and detail["ref_text"].startswith("90.0 %\n")
     l1 = next(key for key, name in entry["statistics"]["meta"]["elements"].items() if name == "L1")
     counts = gl.element_counters(entry["statistics"], l1, "loading")
     assert counts["NEW"] == 4 and counts["NOT_APPLICABLE"] == 2 and counts["OK"] == 0
-    assert payload["ScriptedClassificationMatrix"][0]["case_a_text"] == "N 4 · Q 2"
     register = {row["contingency_name"]: row for row in payload["ScriptedContingencyRegister"]}
     assert register["C1"]["new_events"] == 4 and register["C2"]["not_applicable_times"] == 2
     assert payload["ScriptedContingencyRanking"] == [{"rank": 1, "contingency_name": "C1", "finding_count": 4},
@@ -685,9 +679,9 @@ def test_block_tables_publish_every_row_in_every_block():
     payload = gl.empty_payload()
     columns = [("C{}".format(n), "Case {}".format(n)) for n in range(1, 5)]
     entries = [("E{}".format(n), "-", {}, 0) for n in range(1, 7000)]
-    gl._block_rows(payload, "ScriptedDetailLines", columns, entries, 3, priority=list(range(len(entries))))
+    gl._block_rows(payload, "ScriptedCriticalLines", columns, entries, 3, priority=list(range(len(entries))))
 
-    rows = payload["ScriptedDetailLines"]
+    rows = payload["ScriptedCriticalLines"]
     assert len(rows) == 2 * len(entries) and {row["block"] for row in rows} == {1, 2}
     assert not payload["ScriptedModelQuality"]
     assert not hasattr(gl, "MAX_TABLE_ROWS") and not hasattr(gl, "_fair_cut")

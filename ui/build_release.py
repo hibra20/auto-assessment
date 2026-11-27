@@ -8,7 +8,6 @@ The package dist/GridLensAssessment-<publisher version>/ holds what is installed
     designer-pages/MASTER_GRIDLENS/     the central report template (.dct + .pg)
     designer-pages/OA_COMPATIBILITY_TEST/ and powerfactory_tests/publish_compatibility_test.py
                                         the native compatibility test of the report engine
-    designer-pages/legacy/...           the three 7.3 templates, still readable with this script
     INSTALLATION.md, INSTALLATION.de.md, CHANGELOG.md
     release-manifest.json, SHA256SUMS
 
@@ -42,10 +41,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = {"tk": ROOT / "outage-assessment" / "main.py", "qt": ROOT / "outage-assessment" / "main_qt.py"}
-VERSIONS = ("PUBLISHER_VERSION", "TEMPLATE_VERSION", "MASTER_TEMPLATE_VERSION", "DATA_CONTRACT_VERSION",
+VERSIONS = ("PUBLISHER_VERSION", "MASTER_TEMPLATE_VERSION", "DATA_CONTRACT_VERSION",
             "CLASSIFICATION_VERSION", "LOG_SCHEMA_VERSION", "SETTINGS_VERSION", "CASE_CONFIG_SCHEMA_VERSION")
-TEMPLATES = {"MASTER_GRIDLENS": "central template", "OA_COMPATIBILITY_TEST": "native compatibility test"}
-LEGACY = ("MASTER_OUTAGE_ASSESSMENT", "MASTER_OUTAGE_ASSESSMENT_DETAIL", "MASTER_OUTAGE_ASSESSMENT_TABLES")
+TEMPLATES = {"MASTER_GRIDLENS": "report template", "OA_COMPATIBILITY_TEST": "native compatibility test"}
 FIXED_DATE = (2026, 1, 1, 0, 0, 0)
 
 
@@ -122,13 +120,18 @@ def compatibility(found):
          "template": "MASTER_GRIDLENS {}".format(found["MASTER_TEMPLATE_VERSION"]), "works": True,
          "note": "the template reads every table of contract {}".format(found["DATA_CONTRACT_VERSION"])},
         {"script": "publisher {} (contract {})".format(found["PUBLISHER_VERSION"], found["DATA_CONTRACT_VERSION"]),
-         "template": "MASTER_OUTAGE_ASSESSMENT, _DETAIL, _TABLES {}".format(found["TEMPLATE_VERSION"]), "works": True,
-         "note": "the 7.3 templates read only the tables of contract 7.3, which this script still publishes"},
-        {"script": "publisher 8.3.x (contract 7.3)", "template": "MASTER_OUTAGE_ASSESSMENT, _DETAIL, _TABLES 7.3.0",
-         "works": True, "note": "unchanged"},
+         "template": "MASTER_OUTAGE_ASSESSMENT, _DETAIL, _TABLES 7.3.0", "works": False,
+         "note": "the 7.3 templates are retired; contract 7.6 no longer publishes the tables only they read"},
         {"script": "publisher 8.3.x (contract 7.3)", "template": "MASTER_GRIDLENS {}".format(
             found["MASTER_TEMPLATE_VERSION"]), "works": False,
-         "note": "contract 7.3 lacks the tables of the central template (ScriptedPageHeader and nine more)"},
+         "note": "contract 7.3 lacks the tables introduced for MASTER_GRIDLENS"},
+        {"script": "publisher 8.5.x or 8.6.x (contract 7.4)", "template": "MASTER_GRIDLENS {}".format(
+            found["MASTER_TEMPLATE_VERSION"]), "works": False,
+         "note": "contract 7.4 lacks ScriptedScopeTotals and the other tables introduced in contract 7.5"},
+        {"script": "publisher 8.7.x (contract 7.5)", "template": "MASTER_GRIDLENS {}".format(
+            found["MASTER_TEMPLATE_VERSION"]), "works": False,
+         "note": "the {} dictionary no longer declares the 7.3 tables 8.7 still publishes; use publisher {}".format(
+             found["MASTER_TEMPLATE_VERSION"], found["PUBLISHER_VERSION"])},
     ]
 
 
@@ -146,9 +149,6 @@ def package(out, found, tests, native):
     for template in TEMPLATES:
         for path in sorted((ROOT / "designer-pages" / template).glob("*")):
             copies["designer-pages/{}/{}".format(template, path.name)] = path
-    for template in LEGACY:
-        for path in sorted((ROOT / "designer-pages" / template).glob("*")):
-            copies["designer-pages/legacy/{}/{}".format(template, path.name)] = path
     if native:
         copies["native-validation" + Path(native).suffix] = Path(native)
     for relative, source in copies.items():
@@ -164,7 +164,7 @@ def package(out, found, tests, native):
         "release_kind": "validated" if native else "development",
         "versions": {
             "publisher": found["PUBLISHER_VERSION"], "template": found["MASTER_TEMPLATE_VERSION"],
-            "legacy_template": found["TEMPLATE_VERSION"], "data_contract": found["DATA_CONTRACT_VERSION"],
+            "data_contract": found["DATA_CONTRACT_VERSION"],
             "classification": found["CLASSIFICATION_VERSION"], "logging_schema": found["LOG_SCHEMA_VERSION"],
             "settings": found["SETTINGS_VERSION"], "case_configuration": found["CASE_CONFIG_SCHEMA_VERSION"]},
         "git": {"commit": commit or "unknown", "working_tree": "unknown" if dirty is None else (
@@ -174,9 +174,7 @@ def package(out, found, tests, native):
                          "native-validation" + Path(native).suffix]},
         "gui_variants": {"main.py": "tkinter (standard library)",
                          "main_qt.py": "PyQt6 or PyQt5, installed in PowerFactory's Python"},
-        "templates": dict({template: TEMPLATES[template] for template in TEMPLATES},
-                          **{"legacy/" + template: "7.3 template, kept until MASTER_GRIDLENS is validated"
-                             for template in LEGACY}),
+        "templates": dict(TEMPLATES),
         "compatibility": compatibility(found),
         "tests": tests or "not run by this release build (use --run-tests)",
         "native_validation": "done: see native-validation" + Path(native).suffix if native else

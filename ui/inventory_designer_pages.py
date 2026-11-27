@@ -57,7 +57,7 @@ WORDS = {
         "red_head": ("Field", "Reports"),
         "red_titles": "Chapter titles in more than one report", "title_head": ("Title", "Reports and pages"),
         "unused": "Data sources no page of the report uses", "unused_head": ("Report", "Unused data sources"),
-        "shared": "Data sources per report", "shared_head": ("Data source", "Main", "Detail", "Tables"),
+        "shared": "Data sources per report", "shared_head": ("Data source",),
         "text": "texts", "conditions_n": "{n} condition(s), colours {colours}",
         "on": "on", "off": "off", "sheet": "{w} × {h} cm, {o}", "default": "default",
         "nowhere": "Data sources no report uses (published, never printed)",
@@ -88,14 +88,13 @@ WORDS = {
         "red_head": ("Feld", "Berichte"),
         "red_titles": "Kapiteltitel in mehr als einem Bericht", "title_head": ("Titel", "Berichte und Seiten"),
         "unused": "Datenquellen, die keine Seite des Berichts verwendet", "unused_head": ("Bericht", "Unbenutzte Datenquellen"),
-        "shared": "Datenquellen je Bericht", "shared_head": ("Datenquelle", "Haupt", "Detail", "Tabellen"),
+        "shared": "Datenquellen je Bericht", "shared_head": ("Datenquelle",),
         "text": "Texte", "conditions_n": "{n} Bedingung(en), Farben {colours}",
         "on": "an", "off": "aus", "sheet": "{w} × {h} cm, {o}", "default": "Standard",
         "nowhere": "Datenquellen, die kein Bericht verwendet (veröffentlicht, nie gedruckt)",
     },
 }
-SHORT = {"MASTER_OUTAGE_ASSESSMENT": "Main", "MASTER_OUTAGE_ASSESSMENT_DETAIL": "Detail",
-         "MASTER_OUTAGE_ASSESSMENT_TABLES": "Tables", "MASTER_GRIDLENS": "Gridlens", "OA_COMPATIBILITY_TEST": "Compat"}
+SHORT = {"MASTER_GRIDLENS": "Gridlens", "OA_COMPATIBILITY_TEST": "Compat"}
 
 
 def decode(text):

@@ -1,0 +1,360 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Bands report="detail" page="02_Scope.pg">
+  <Components>
+    <Scope_HeaderBand Ref="10" type="HeaderBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <ClientRectangle>0,5.25,27,0.62</ClientRectangle>
+      <Components isList="true" count="8">
+        <Scope_H0 Ref="11" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,4.4,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_H0</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Case</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_H0>
+        <Scope_H1 Ref="12" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>4.4,0,1.8,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_H1</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Level</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_H1>
+        <Scope_H2 Ref="13" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>6.2,0,6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_H2</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Grid</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_H2>
+        <Scope_H3 Ref="14" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>12.2,0,2.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_H3</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Voltage level</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_H3>
+        <Scope_H4 Ref="15" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>14.8,0,2.8,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_H4</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Class</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_H4>
+        <Scope_H5 Ref="16" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>17.6,0,2.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_H5</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Monitored</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_H5>
+        <Scope_H6 Ref="17" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>20.2,0,2.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_H6</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Critical</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_H6>
+        <Scope_H7 Ref="18" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>22.8,0,3.9,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_H7</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Not completely evaluable</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_H7>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <Expressions isList="true" count="0" />
+      <Name>Scope_HeaderBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+    </Scope_HeaderBand>
+    <Scope_DataBand Ref="19" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <CanBreak>True</CanBreak>
+      <ClientRectangle>0,6.67,27,0.5</ClientRectangle>
+      <Components isList="true" count="8">
+        <Scope_C0 Ref="20" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,4.4,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_C0</Name>
+          <Page isRef="0" />
+          <Parent isRef="19" />
+          <Text>{ScriptedScope.case_name}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_C0>
+        <Scope_C1 Ref="21" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>4.4,0,1.8,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_C1</Name>
+          <Page isRef="0" />
+          <Parent isRef="19" />
+          <Text>{ScriptedScope.level}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_C1>
+        <Scope_C2 Ref="22" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>6.2,0,6,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_C2</Name>
+          <Page isRef="0" />
+          <Parent isRef="19" />
+          <Text>{ScriptedScope.grid_name}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_C2>
+        <Scope_C3 Ref="23" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>12.2,0,2.6,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_C3</Name>
+          <Page isRef="0" />
+          <Parent isRef="19" />
+          <Text>{ScriptedScope.voltage_level}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_C3>
+        <Scope_C4 Ref="24" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>14.8,0,2.8,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_C4</Name>
+          <Page isRef="0" />
+          <Parent isRef="19" />
+          <Text>{ScriptedScope.element_class}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_C4>
+        <Scope_C5 Ref="25" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>17.6,0,2.6,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_C5</Name>
+          <Page isRef="0" />
+          <Parent isRef="19" />
+          <Text>{ScriptedScope.monitored}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_C5>
+        <Scope_C6 Ref="26" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>20.2,0,2.6,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_C6</Name>
+          <Page isRef="0" />
+          <Parent isRef="19" />
+          <Text>{ScriptedScope.critical}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_C6>
+        <Scope_C7 Ref="27" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>22.8,0,3.9,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Scope_C7</Name>
+          <Page isRef="0" />
+          <Parent isRef="19" />
+          <Text>{ScriptedScope.incomplete}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Scope_C7>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedScope</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Name>Scope_DataBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </Scope_DataBand>
+    <ScopeNone_Band Ref="28" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <ClientRectangle>0,7.97,27,1</ClientRectangle>
+      <Components isList="true" count="1">
+        <ScopeNone_Text Ref="29" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
+          <Brush>[247:248:250]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <Margins>0.3,0.3,0.1,0.1</Margins>
+          <Name>ScopeNone_Text</Name>
+          <Page isRef="0" />
+          <Parent isRef="28" />
+          <Text>No evaluated result.</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </ScopeNone_Text>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedReportMeta</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedScope_x002C__x0022__x0029_</value>
+      </Filters>
+      <Name>ScopeNone_Band</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </ScopeNone_Band>
+  </Components>
+</Bands>

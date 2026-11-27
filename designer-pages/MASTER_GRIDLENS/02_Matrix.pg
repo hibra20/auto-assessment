@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <StiSerializer version="1.02" type="Net" application="StiPage">
+  <BeforePrintEvent>PageMatrix.Skip = !(ScriptedPageHeader.included_chapters.Contains(",matrix,"));</BeforePrintEvent>
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="6">
@@ -626,7 +627,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_matrix_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G02_1_quality_TitleBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -667,8 +670,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedStateMatrix</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedStateMatrix.case_order_x0020__x003D__x003D__x0020_1</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_matrix_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G02_2_Quality_DataBand</Name>
       <Page isRef="0" />
@@ -836,7 +840,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedStateMatrix</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_matrix_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G02_3_Quality_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -868,8 +874,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedStateMatrix_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_matrix_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G02_4_OverloadCountsNone_Band</Name>
       <Page isRef="0" />

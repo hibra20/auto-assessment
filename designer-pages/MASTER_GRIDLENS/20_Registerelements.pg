@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <StiSerializer version="1.02" type="Net" application="StiPage">
-  <BeforePrintEvent>PageRegisterelements.Skip = !ScriptedPageHeader.included_chapters.Contains(",registers,");</BeforePrintEvent>
+  <BeforePrintEvent>PageRegisterelements.Skip = !(ScriptedPageHeader.included_chapters.Contains(",registers,"));</BeforePrintEvent>
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="17">

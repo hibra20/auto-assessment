@@ -1,0 +1,460 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Bands report="detail" page="12_Episodes.pg">
+  <Components>
+    <Episodes_HeaderBand Ref="10" type="HeaderBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <ClientRectangle>0,5.25,27,0.62</ClientRectangle>
+      <Components isList="true" count="10">
+        <Episodes_H0 Ref="11" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,3,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_H0</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Case</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_H0>
+        <Episodes_H1 Ref="12" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>3,0,3.2,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_H1</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Contingency</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_H1>
+        <Episodes_H2 Ref="13" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>6.2,0,3.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_H2</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Element</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_H2>
+        <Episodes_H3 Ref="14" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>9.8,0,2.2,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_H3</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Criterion</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_H3>
+        <Episodes_H4 Ref="15" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>12,0,2.4,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_H4</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Status</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_H4>
+        <Episodes_H5 Ref="16" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>14.4,0,2.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_H5</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>First</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_H5>
+        <Episodes_H6 Ref="17" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>17,0,2.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_H6</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Last</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_H6>
+        <Episodes_H7 Ref="18" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>19.6,0,1.3,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_H7</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Points</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_H7>
+        <Episodes_H8 Ref="19" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>20.9,0,2.3,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_H8</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Peak beyond limit</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_H8>
+        <Episodes_H9 Ref="20" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>23.2,0,3.5,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_H9</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Peak at</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_H9>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <Expressions isList="true" count="0" />
+      <Name>Episodes_HeaderBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+    </Episodes_HeaderBand>
+    <Episodes_DataBand Ref="21" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <CanBreak>True</CanBreak>
+      <ClientRectangle>0,6.67,27,0.5</ClientRectangle>
+      <Components isList="true" count="10">
+        <Episodes_C0 Ref="22" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,3,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_C0</Name>
+          <Page isRef="0" />
+          <Parent isRef="21" />
+          <Text>{ScriptedContingencyEpisodes.case_name}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_C0>
+        <Episodes_C1 Ref="23" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>3,0,3.2,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_C1</Name>
+          <Page isRef="0" />
+          <Parent isRef="21" />
+          <Text>{ScriptedContingencyEpisodes.contingency_name}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_C1>
+        <Episodes_C2 Ref="24" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>6.2,0,3.6,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_C2</Name>
+          <Page isRef="0" />
+          <Parent isRef="21" />
+          <Text>{ScriptedContingencyEpisodes.element_name}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_C2>
+        <Episodes_C3 Ref="25" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>9.8,0,2.2,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_C3</Name>
+          <Page isRef="0" />
+          <Parent isRef="21" />
+          <Text>{ScriptedContingencyEpisodes.criterion}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_C3>
+        <Episodes_C4 Ref="26" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>12,0,2.4,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_C4</Name>
+          <Page isRef="0" />
+          <Parent isRef="21" />
+          <Text>{ScriptedContingencyEpisodes.status}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_C4>
+        <Episodes_C5 Ref="27" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>14.4,0,2.6,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_C5</Name>
+          <Page isRef="0" />
+          <Parent isRef="21" />
+          <Text>{ScriptedContingencyEpisodes.first_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_C5>
+        <Episodes_C6 Ref="28" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>17,0,2.6,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_C6</Name>
+          <Page isRef="0" />
+          <Parent isRef="21" />
+          <Text>{ScriptedContingencyEpisodes.last_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_C6>
+        <Episodes_C7 Ref="29" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>19.6,0,1.3,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_C7</Name>
+          <Page isRef="0" />
+          <Parent isRef="21" />
+          <Text>{ScriptedContingencyEpisodes.points}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_C7>
+        <Episodes_C8 Ref="30" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>20.9,0,2.3,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_C8</Name>
+          <Page isRef="0" />
+          <Parent isRef="21" />
+          <Text>{ScriptedContingencyEpisodes.peak_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_C8>
+        <Episodes_C9 Ref="31" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>23.2,0,3.5,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedContingencyEpisodes.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Episodes_C9</Name>
+          <Page isRef="0" />
+          <Parent isRef="21" />
+          <Text>{ScriptedContingencyEpisodes.peak_time}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Episodes_C9>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedContingencyEpisodes</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Name>Episodes_DataBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </Episodes_DataBand>
+    <EpisodesNone_Band Ref="32" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <ClientRectangle>0,7.97,27,1</ClientRectangle>
+      <Components isList="true" count="1">
+        <EpisodesNone_Text Ref="33" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
+          <Brush>[247:248:250]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <Margins>0.3,0.3,0.1,0.1</Margins>
+          <Name>EpisodesNone_Text</Name>
+          <Page isRef="0" />
+          <Parent isRef="32" />
+          <Text>No critical episode. {ScriptedReportMeta.contingency_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </EpisodesNone_Text>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedReportMeta</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedContingencyEpisodes_x002C__x0022__x0029_</value>
+      </Filters>
+      <Name>EpisodesNone_Band</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </EpisodesNone_Band>
+  </Components>
+</Bands>

@@ -1,12 +1,12 @@
 """Build the central report designer-pages/MASTER_GRIDLENS (development tool, not part of the delivery).
 
-    python3 ui/build_master_gridlens.py [--check] [--render DIR [--profile NAME] [--payload PROFILE]]
+    python3 ui/build_master_gridlens.py [--check] [--render DIR [--profile NAME] [--payload PROFILE] [--chapters A,B]]
 
 MASTER_GRIDLENS is one engineering decision report in twelve chapters (REPORT_CHAPTERS in main.py) on eight page
 files, plus the technical registers of the detailed profile on five more. A page file holds one or more chapters one
 after the other, so a short chapter does not take a sheet of its own. The pages are built from the design components
-(designer/components/) and from single bands of the three 7.3 reports, which are only read; PAGE_PLAN lists the page
-files, DROPPED the 7.3 pages none of whose bands is used, with the reason.
+(designer/components/) and from the band library designer/bands/ (single bands taken over from the retired 7.3
+reports, one file per former page); PAGE_PLAN lists the page files.
 
 What every page gets:
 - one page header and footer: Study, Model, Run from ScriptedPageHeader (a one-row table no band runs through, so
@@ -19,8 +19,7 @@ What every page gets:
 
 The decision report prints rankings and totals; a ranking table is published complete and the page filters its
 first rows (shown = 1), with the line of ScriptedListCounts that says how many it shows of how many. The dictionary
-is the data contract of main.py plus its DESIGNER_SOURCES. The script also writes the dictionaries of the three 7.3
-reports from contract 7.3.
+is the data contract of main.py plus its DESIGNER_SOURCES.
 
 --check tells whether the files are up to date (exit code 1 if not). --render renders the report locally with the
 Stimulsoft harness from a fictitious payload of ui/render_demo.py; it is not the engine inside PowerFactory.
@@ -42,8 +41,8 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 PAGES = ROOT / "designer-pages"
 TARGET = PAGES / "MASTER_GRIDLENS"
-SOURCES = {"main": PAGES / "MASTER_OUTAGE_ASSESSMENT", "detail": PAGES / "MASTER_OUTAGE_ASSESSMENT_DETAIL",
-           "tables": PAGES / "MASTER_OUTAGE_ASSESSMENT_TABLES"}
+# Bands taken over from the retired 7.3 reports (main, detail, tables): designer/bands/<report>/<former page>.xml.
+BANDS = ROOT / "designer" / "bands"
 SCRIPT = ROOT / "outage-assessment" / "main.py"
 
 
@@ -112,7 +111,8 @@ STATUS_COLOURS = {"red": ("[145:13:48]", "[255:232:237]"), "amber": ("[122:86:0]
 
 
 def page_root(report, name):
-    return ET.parse(SOURCES[report] / name).getroot()
+    """The bands of the band library taken from page `name` of the 7.3 report `report`."""
+    return ET.parse(BANDS / report / (Path(name).stem + ".xml")).getroot()
 
 
 COMPONENTS = ROOT / "designer" / "components"
@@ -210,10 +210,12 @@ def state_conditions(field):
 
 class Builder:
     """One page file of MASTER_GRIDLENS: the frame, then chapters, sections, tables and charts from the design
-    components (designer/components/) and single bands of the 7.3 pages, one below the other."""
+    components (designer/components/) and bands of the band library (designer/bands/), one below the other."""
 
-    def __init__(self, stem):
+    def __init__(self, stem, chapter=None):
         self.stem = stem
+        # The chapter a page file goes on with until its first chapter title (the last one of the file before).
+        self.start = chapter
         self.name = "Page" + stem[3:]
         self.prefix = "G{}_".format(stem[:2])
         self.parts = 0
@@ -250,7 +252,7 @@ class Builder:
         return element
 
     def band(self, report, page, tag, source=None):
-        """One band of a 7.3 page, as it is there (its own header band goes with a data band only if asked)."""
+        """One band of the band library, as it is there (its own header band goes with a data band only if asked)."""
         root = page_root(report, page)
         if report == "detail":
             root = ET.fromstring(ET.tostring(root, encoding="unicode").replace(
@@ -261,7 +263,7 @@ class Builder:
         return self.add(found, source, gap=0.2)
 
     def bands(self, report, page, skip=()):
-        """Every content band of a 7.3 page except its title (a register taken over as it is)."""
+        """Every band the library holds of a former 7.3 page (a register taken over as it is)."""
         root = page_root(report, page)
         for item in root.find("Components"):
             if item.get("type") in ("PageHeaderBand", "PageFooterBand") or item.tag.endswith("_TitleBand") \
@@ -396,16 +398,38 @@ class Builder:
         self.note(filters_table, empty)
         return band
 
+    def last_chapter(self):
+        """The chapter the page file ends with: the next file goes on with it."""
+        return (self.chapters or [self.start])[-1]
+
+    def _select_chapters(self):
+        """Every data band of a chapter that can be left out (SELECTABLE_CHAPTERS) prints only when the chapter is in
+        ScriptedPageHeader.included_chapters; a header band prints only with the rows of its data band. The chapters
+        of the page file, in order."""
+        chapter, found = self.start, []
+        for band in self.root.find("Components"):
+            if band.get("type") in ("PageHeaderBand", "PageFooterBand"):
+                continue
+            chapter = band.get("chapter") or chapter
+            if chapter is not None and chapter not in found:
+                found.append(chapter)
+            if chapter in gl.SELECTABLE_CHAPTERS and band.get("type") == "DataBand":
+                filters = [value.text for value in band.findall("Filters/value")]
+                set_list(band, "Filters", filters + [encode(chapter_filter(chapter))])
+        return found
+
     def finish(self, skip_unless=None, continues=False):
-        """Page event (a register page prints only when its chapter is in the profile), whether the page goes on
-        on the sheet the page before ends on, name, guid, Refs."""
+        """Chapter filters, page event (the page prints only when one of its chapters does), whether the page goes
+        on on the sheet the page before ends on, name, guid, Refs."""
+        found = self._select_chapters()
         self._keep_titles()
         if continues:
             set_tag(self.root, "PrintOnPreviousPage", "True")
-        if skip_unless:
+        optional = [chapter for chapter in found if chapter not in gl.MANDATORY_CHAPTERS]
+        if skip_unless or (optional and len(optional) == len(found)):
             event = ET.Element("BeforePrintEvent")
-            event.text = '{}.Skip = !ScriptedPageHeader.included_chapters.Contains(",{},");'.format(
-                self.name, skip_unless)
+            event.text = '{}.Skip = !({});'.format(self.name, " || ".join(
+                chapter_filter(chapter) for chapter in ([skip_unless] if skip_unless else optional)))
             self.root.insert(0, event)
         container = self.root.find("Components")
         header = next(item for item in container if item.get("type") == "PageHeaderBand")
@@ -422,6 +446,11 @@ class Builder:
         self._count()
         renumber(self.root)
         return self.root
+
+
+def chapter_filter(chapter):
+    """True while `chapter` is printed (ScriptedPageHeader is one row no band runs through: readable anywhere)."""
+    return 'ScriptedPageHeader.included_chapters.Contains(",{},")'.format(chapter)
 
 
 def renumber(root):
@@ -843,65 +872,6 @@ PAGE_PLAN = (
     ("23_Registerrecords", register_records, "registers", True),
     ("24_Registermethod", register_method, "registers", True),
 )
-# 7.3 pages no band of which MASTER_GRIDLENS uses, with the reason (the fields they print and where they went).
-DROPPED = (
-    ("main", "00_Cover.pg", "one cover for the one report (cover band of the tabular report)",
-     "ein Deckblatt für den einen Bericht (Deckblatt des Tabellenberichts)"),
-    ("detail", "00_Cover.pg", "one cover for the one report (cover band of the tabular report)",
-     "ein Deckblatt für den einen Bericht (Deckblatt des Tabellenberichts)"),
-    ("main", "01_Contents.pg", "contents built from ScriptedChapters on the cover page",
-     "Inhaltsverzeichnis aus ScriptedChapters auf der Deckblattseite"),
-    ("detail", "01_Contents.pg", "contents built from ScriptedChapters on the cover page",
-     "Inhaltsverzeichnis aus ScriptedChapters auf der Deckblattseite"),
-    ("tables", "01_Contents.pg", "contents built from ScriptedChapters on the cover page",
-     "Inhaltsverzeichnis aus ScriptedChapters auf der Deckblattseite"),
-    ("main", "06_Reference.pg", "the reference network is assessed once in the state matrix; its single findings are "
-     "in the element rankings and registers", "das Referenznetz wird einmal in der Zustandsmatrix bewertet; seine "
-     "Einzelbefunde stehen in den Ranglisten und Registern"),
-    ("detail", "04_Basefindings.pg", "the reference network is assessed once in the state matrix; its single findings "
-     "are in the element rankings and registers", "das Referenznetz wird einmal in der Zustandsmatrix bewertet; seine "
-     "Einzelbefunde stehen in den Ranglisten und Registern"),
-    ("main", "07_Comparison.pg", "the case summary (Scenario Comparison) and the thermal and voltage totals hold the "
-     "same figures per case", "Fallübersicht (Szenariovergleich) und thermische und Spannungssummen enthalten dieselben "
-     "Kennzahlen je Fall"),
-    ("main", "08_Metrics.pg", "the case summary (Scenario Comparison) holds the same figures per case",
-     "die Fallübersicht (Szenariovergleich) enthält dieselben Kennzahlen je Fall"),
-    ("main", "12_Evidence.pg", "result objects and settings are under Methodology and Evidence and in the registers",
-     "Ergebnisobjekte und Einstellungen stehen unter Methodik und Nachweis und in den Registern"),
-    ("detail", "03_Register.pg", "the planned outages with their windows are under Planned Outages",
-     "die geplanten Ausfälle mit ihren Fenstern stehen unter Geplante Ausfälle"),
-    ("detail", "05_Lines.pg", "condensed into the n-1 element ranking; per case in the critical elements register",
-     "verdichtet in der n-1-Rangliste; je Fall im Register der kritischen Betriebsmittel"),
-    ("detail", "06_Transformers.pg", "condensed into the n-1 element ranking; per case in the critical elements "
-     "register", "verdichtet in der n-1-Rangliste; je Fall im Register der kritischen Betriebsmittel"),
-    ("detail", "07_Voltagelow.pg", "condensed into the n-1 element ranking; per case in the critical elements register",
-     "verdichtet in der n-1-Rangliste; je Fall im Register der kritischen Betriebsmittel"),
-    ("detail", "08_Voltagehigh.pg", "condensed into the n-1 element ranking; per case in the critical elements "
-     "register", "verdichtet in der n-1-Rangliste; je Fall im Register der kritischen Betriebsmittel"),
-    ("detail", "09_Classification.pg", "the classes per element are in the n-1 element ranking and the critical "
-     "elements register", "die Klassen je Betriebsmittel stehen in der n-1-Rangliste und im Register der kritischen "
-     "Betriebsmittel"),
-    ("detail", "16_Appendix.pg", "the most loaded lines per case are in the element ranking and the case summary",
-     "die am höchsten belasteten Leitungen je Fall stehen in der Rangliste und der Fallübersicht"),
-    ("detail", "17_Appa.pg", "lines over their limit: element ranking and intensity register",
-     "Leitungen über der Grenze: Rangliste und Intensitätsregister"),
-    ("detail", "18_Appb.pg", "transformers over their limit: element ranking and intensity register",
-     "Transformatoren über der Grenze: Rangliste und Intensitätsregister"),
-    ("detail", "19_Appc.pg", "nodes outside their band: element ranking and intensity register",
-     "Knoten außerhalb des Bandes: Rangliste und Intensitätsregister"),
-    ("tables", "04_Outages.pg", "the planned outages with their windows are under Planned Outages",
-     "die geplanten Ausfälle mit ihren Fenstern stehen unter Geplante Ausfälle"),
-    ("tables", "05_Lines.pg", "lines over their limit: element ranking and intensity register",
-     "Leitungen über der Grenze: Rangliste und Intensitätsregister"),
-    ("tables", "06_Transformers.pg", "transformers over their limit: element ranking and intensity register",
-     "Transformatoren über der Grenze: Rangliste und Intensitätsregister"),
-    ("tables", "07_Voltages.pg", "nodes outside their band: element ranking and intensity register",
-     "Knoten außerhalb des Bandes: Rangliste und Intensitätsregister"),
-    ("tables", "08_Episodes.pg", "the n-0 episodes are in the episode ranking and its register",
-     "die n-0-Episoden stehen in der Episodenrangliste und ihrem Register"),
-    ("tables", "09_Quality.pg", "the checks are under Calculation Quality and in the registers",
-     "die Prüfungen stehen unter Berechnungsqualität und in den Registern"),
-)
 # The methodology of the decision report, one paragraph each; the 7.3 method pages and METHOD_ADDITIONS are the
 # method details of the registers.
 METHOD_TEXT = (
@@ -942,41 +912,37 @@ def adopted(stem):
 
 def build_pages():
     """[(file name, page root, Builder or None)] of every page file in report order."""
-    pages = []
+    pages, chapter = [], None
     for stem, build, only, continues in PAGE_PLAN:
         own = adopted(stem)
         if own is not None:
             # A page changed in the designer and adopted with --adopt: it is taken as it is.
             pages.append((stem + ".pg", own, None))
             continue
-        page = Builder(stem)
+        page = Builder(stem, chapter)
         build(page)
         pages.append((stem + ".pg", page.finish(only, continues), page))
+        chapter = page.last_chapter()
     return pages
 
 
 TYPES = {"string": "System.String", "integer": "System.Int32", "number": "System.Double"}
 
 
-def dictionary_for(base, legacy=False):
-    """The dictionary of a report, from the data contract of main.py (TABLES, TABLE_INFO, DESIGNER_SOURCES).
+def dictionary_for(base):
+    """The dictionary of MASTER_GRIDLENS, from the data contract of main.py (TABLES, TABLE_INFO, DESIGNER_SOURCES).
 
-    `base` is the report's present dictionary: its database entry, the key of every source it already has and,
-    for a 7.3 report, its SQL are kept, so the designer sees the same sources it knows. MASTER_GRIDLENS reads every
-    table of the contract with the order of TABLE_INFO, plus the extra sources of DESIGNER_SOURCES. A 7.3 report
-    (`legacy`) reads only the tables of contract 7.3: it then works with every script that publishes contract 7.3
-    or later, because a later contract only adds tables.
+    `base` is the present dictionary: its database entry and the key of every source it already has are kept, so the
+    designer sees the same sources it knows. It reads every table of the contract with the order of TABLE_INFO, plus
+    the extra sources of DESIGNER_SOURCES.
     """
     root = ET.parse(base).getroot()
     sources = root.find("DataSources")
     existing = {source.tag: source for source in sources}
     template = existing["ScriptedModelQuality"]
     tables = dict(gl.TABLES)
-    wanted = [(name, name, gl.TABLE_INFO[name][1]) for name in tables
-              if not legacy or gl.TABLE_INFO[name][0] == gl.LEGACY_CONTRACT]
-    wanted = [(name, table, order, None) for name, table, order in wanted]
-    if not legacy:
-        wanted += [(name, table, order, where) for name, (table, order, where) in sorted(gl.DESIGNER_SOURCES.items())]
+    wanted = [(name, name, gl.TABLE_INFO[name][1], None) for name in tables]
+    wanted += [(name, table, order, where) for name, (table, order, where) in sorted(gl.DESIGNER_SOURCES.items())]
     elements = []
     for name, table, order, where in wanted:
         element = copy.deepcopy(existing.get(name, template))
@@ -984,9 +950,8 @@ def dictionary_for(base, legacy=False):
         element.find("Alias").text = element.find("Name").text = name
         if name not in existing:
             element.find("Key").text = hashlib.md5(name.encode("utf-8")).hexdigest()
-        if not legacy or name not in existing:
-            element.find("SqlCommand").text = 'SELECT * FROM "{}"'.format(table) + (" WHERE " + where if where else "") + (
-                " ORDER BY " + order if order else "")
+        element.find("SqlCommand").text = 'SELECT * FROM "{}"'.format(table) + (" WHERE " + where if where else "") + (
+            " ORDER BY " + order if order else "")
         set_list(element, "Columns", ["{},{}".format(field, TYPES[kind]) for field, kind in tables[table]])
         elements.append(element)
     sources.clear()
@@ -1002,51 +967,35 @@ DOC_WORDS = {
            "intro": "Erzeugt von `ui/build_master_gridlens.py` aus seinem Seitenplan; nicht von Hand bearbeiten. "
                     "Englisch: [../REPORT_PAGES.md](../REPORT_PAGES.md). Konzept und Gestaltungsstandard: "
                     "[BERICHTSKONZEPT.md](BERICHTSKONZEPT.md).",
-           "pages": "Seitendateien", "head": ("Datei", "Kapitel", "Profil", "Bänder aus 7.3", "Datenquellen",
-                                              "Native Prüfung"),
-           "native": "offen", "every": "jedes", "only": "nur detailed", "none": "nur Bausteine",
-           "fate": "Verbleib jeder 7.3-Seite", "fate_head": ("Bericht", "Seite", "in MASTER_GRIDLENS"),
-           "left": "entfällt: ", "bands": "Bänder in ", "reports": {"main": "Haupt", "detail": "Detail",
-                                                                    "tables": "Tabellen"}},
+           "pages": "Seitendateien", "head": ("Datei", "Kapitel", "Profil", "Bänder aus designer/bands",
+                                              "Datenquellen", "Native Prüfung"),
+           "native": "offen", "every": "jedes", "only": "nur detailed", "none": "nur Bausteine"},
     "en": {"title": "Pages of MASTER_GRIDLENS", "path": ROOT / "docs" / "REPORT_PAGES.md",
            "intro": "Generated by `ui/build_master_gridlens.py` from its page plan; do not edit by hand. German: "
                     "[de/BERICHTSSEITEN.md](de/BERICHTSSEITEN.md). Concept and design standard: "
                     "[REPORT_CONCEPT.md](REPORT_CONCEPT.md).",
-           "pages": "Page files", "head": ("File", "Chapters", "Profile", "Bands from 7.3", "Data sources",
-                                           "Native check"),
-           "native": "open", "every": "every", "only": "detailed only", "none": "components only",
-           "fate": "Where every 7.3 page went", "fate_head": ("Report", "Page", "in MASTER_GRIDLENS"),
-           "left": "left out: ", "bands": "bands in ", "reports": {"main": "main", "detail": "detail",
-                                                                   "tables": "tables"}},
+           "pages": "Page files", "head": ("File", "Chapters", "Profile", "Bands from designer/bands",
+                                           "Data sources", "Native check"),
+           "native": "open", "every": "every", "only": "detailed only", "none": "components only"},
 }
 
 
 def page_documents(pages):
-    """The page list of MASTER_GRIDLENS in German and English: chapters, profile, 7.3 bands, sources."""
+    """The page list of MASTER_GRIDLENS in German and English: chapters, profile, library bands, sources."""
     out = {}
-    for language, w in DOC_WORDS.items():
+    for w in DOC_WORDS.values():
         rows = []
-        fate = {}
         for (_stem, _build, only, _continues), (name, root, page) in zip(PAGE_PLAN, pages):
             used = sorted({element.text for element in root.iter("DataSourceName") if element.text} |
                           set(re.findall(r"\{(Scripted[A-Za-z]+)\.", ET.tostring(root, encoding="unicode"))))
             taken = sorted(set(page.used)) if page is not None else []
-            for report, source in taken:
-                fate.setdefault((report, source), []).append(name)
             chapters = ", ".join(CHAPTER_TITLES[chapter] for chapter in page.chapters) if page is not None else "-"
             rows.append((name, chapters or "-", w["only"] if only else w["every"],
-                         ", ".join("{} {}".format(w["reports"][report], source) for report, source in taken)
+                         ", ".join("{}/{}".format(report, Path(source).stem) for report, source in taken)
                          or w["none"], ", ".join(used), w["native"]))
-        texts = {key: w["bands"] + ", ".join(names) for key, names in fate.items()}
-        for report, source, reason_en, reason_de in DROPPED:
-            texts[(report, source)] = w["left"] + (reason_de if language == "de" else reason_en)
-        every = sorted((report, path.name) for report, folder in SOURCES.items() for path in folder.glob("*.pg"))
         lines = ["# " + w["title"], "", w["intro"], "", "## " + w["pages"], ""]
         lines += ["| " + " | ".join(w["head"]) + " |", "|" + "---|" * len(w["head"])]
         lines += ["| " + " | ".join(cell.replace("|", "\\|") for cell in row) + " |" for row in rows]
-        lines += ["", "## " + w["fate"], "", "| " + " | ".join(w["fate_head"]) + " |", "|---|---|---|"]
-        lines += ["| {} | {} | {} |".format(w["reports"][report], name, texts.get((report, name), "?"))
-                  for report, name in every]
         out[w["path"]] = "\n".join(lines) + "\n"
     return out
 
@@ -1056,22 +1005,24 @@ def files():
     pages = build_pages()
     out.update((TARGET / name, serialize(root)) for name, root, _page in pages)
     out.update(page_documents(pages))
-    # The 7.3 reports keep the tables of contract 7.3; their pages stay as they are.
-    for folder in SOURCES.values():
-        path = next(folder.glob("*.dct"))
-        out[path] = serialize(dictionary_for(path, legacy=True))
     return out
 
 
-def render(out, profile, payload_profile):
+def render(out, profile, payload_profile, chapters=None):
     sys.path.insert(0, str(ROOT / "ui"))
     import render_demo
-    render_demo.gl.activate_settings({"report_profile": profile})
+    settings = {"report_profile": profile}
+    if chapters is not None:
+        settings["report_chapters"] = [chapter for chapter in chapters.split(",") if chapter]
+    render_demo.gl.activate_settings(settings)
     payload = render_demo.build(payload_profile)
     render_demo.gl.reset_settings()
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     data = out / "master.xml"
+    # As the publisher writes it: a table no printed chapter reads has no rows.
+    written = render_demo.gl.printed_tables(render_demo.gl.included_chapters(profile, settings.get("report_chapters")))
+    payload = {name: rows if name in written else [] for name, rows in payload.items()}
     render_demo.write_data(payload, TARGET, data)
     command = ["dotnet", "run", "-c", "Release", "--", str(TARGET), str(data), str(out), "--full", "--compile",
                "--dump", "--layout", "--double-pass", "--mark", render_demo.MARK]
@@ -1086,21 +1037,20 @@ def main():
     parser.add_argument("--render", metavar="DIR")
     parser.add_argument("--profile", default=gl.PROFILE_COMPACT, choices=[value for value, _ in gl.REPORT_PROFILE_CHOICES])
     parser.add_argument("--payload", default="standard")
+    parser.add_argument("--chapters", help="with --render: the chapters of the decision report, comma-separated "
+                        "(default: every chapter)")
     parser.add_argument("--adopt", metavar="STEM", action="append", help="keep a page changed in the designer")
     parser.add_argument("--force", action="store_true", help="overwrite pages changed by hand")
     args = parser.parse_args()
     for stem in args.adopt or ():
         adopt(stem)
     if args.render:
-        return render(args.render, args.profile, args.payload)
+        return render(args.render, args.profile, args.payload, args.chapters)
     wanted = files()
     if args.check:
         stale = [str(path.relative_to(ROOT)) for path, text in wanted.items()
                  if not path.is_file() or path.read_text(encoding="utf-8") != text]
         extra = [path.name for path in TARGET.glob("*") if path not in wanted] if TARGET.is_dir() else []
-        missing_fate = [line for text in wanted.values() if isinstance(text, str) for line in text.splitlines()
-                        if line.endswith("| ? |")]
-        extra += missing_fate
         if stale or extra:
             print("out of date: " + ", ".join(stale + extra) + " (run python3 ui/build_master_gridlens.py)")
             return 1

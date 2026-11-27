@@ -1,0 +1,114 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Bands report="main" page="02_Overall.pg">
+  <Components>
+    <KpiBand Ref="10" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <ClientRectangle>0,5.25,27,4.6</ClientRectangle>
+      <Components isList="true" count="4">
+        <KpiHighest Ref="11" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.6000000238418579;Solid;False;4;Black</Border>
+          <Brush>[243:244:248]</Brush>
+          <ClientRectangle>1,0.8,11.8,2.2</ClientRectangle>
+          <Conditions isList="true" count="1">
+            <value>ScriptedKpis.highest_violation,EqualTo,_x0031_,,Numeric,[145:13:48],[248:222:230],Segoe_x0020_UI_x002C_16_x002C_Bold,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,16,Bold</Font>
+          <Margins>0.6,0.4,0.2,0</Margins>
+          <Name>KpiHighest</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>{ScriptedKpis.highest_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+        </KpiHighest>
+        <KpiHighestCaption Ref="12" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.6000000238418579;Solid;False;4;Black</Border>
+          <Brush>[243:244:248]</Brush>
+          <ClientRectangle>1,3,11.8,1</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,9</Font>
+          <Margins>0.6,0.4,0,0</Margins>
+          <Name>KpiHighestCaption</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>{ScriptedKpis.highest_caption}</Text>
+          <TextBrush>[90:90:90]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+        </KpiHighestCaption>
+        <KpiDelta Ref="13" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.6000000238418579;Solid;False;4;Black</Border>
+          <Brush>[243:244:248]</Brush>
+          <ClientRectangle>14,0.8,11.8,2.2</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,16,Bold</Font>
+          <Margins>0.6,0.4,0.2,0</Margins>
+          <Name>KpiDelta</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>{ScriptedKpis.delta_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+        </KpiDelta>
+        <KpiDeltaCaption Ref="14" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.6000000238418579;Solid;False;4;Black</Border>
+          <Brush>[243:244:248]</Brush>
+          <ClientRectangle>14,3,11.8,1</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,9</Font>
+          <Margins>0.6,0.4,0,0</Margins>
+          <Name>KpiDeltaCaption</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>{ScriptedKpis.delta_caption}</Text>
+          <TextBrush>[90:90:90]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+        </KpiDeltaCaption>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedKpis</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Name>KpiBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </KpiBand>
+    <OverallText_Band Ref="15" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <ClientRectangle>0,10.65,27,1.4</ClientRectangle>
+      <Components isList="true" count="1">
+        <OverallText_Text Ref="16" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
+          <Brush>[247:248:250]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0.2,0.1,26.3,1.2</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,9</Font>
+          <Margins>0.3,0.3,0.1,0.1</Margins>
+          <Name>OverallText_Text</Name>
+          <Page isRef="0" />
+          <Parent isRef="15" />
+          <Text>{ScriptedReportMeta.overall_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </OverallText_Text>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedReportMeta</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Name>OverallText_Band</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </OverallText_Band>
+  </Components>
+</Bands>

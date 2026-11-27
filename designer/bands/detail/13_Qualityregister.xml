@@ -1,0 +1,341 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Bands report="detail" page="13_Qualityregister.pg">
+  <Components>
+    <QualityRegister_HeaderBand Ref="10" type="HeaderBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <ClientRectangle>0,5.25,27,0.62</ClientRectangle>
+      <Components isList="true" count="7">
+        <QualityRegister_H0 Ref="11" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,3.8,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_H0</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Case</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_H0>
+        <QualityRegister_H1 Ref="12" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>3.8,0,1.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_H1</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Level</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_H1>
+        <QualityRegister_H2 Ref="13" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>5.4,0,2.8,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_H2</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Status</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_H2>
+        <QualityRegister_H3 Ref="14" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>8.2,0,7,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_H3</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Cause</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_H3>
+        <QualityRegister_H4 Ref="15" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>15.2,0,3.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_H4</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Contingency</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_H4>
+        <QualityRegister_H5 Ref="16" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>18.8,0,5,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_H5</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Study times</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_H5>
+        <QualityRegister_H6 Ref="17" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>23.8,0,2.9,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_H6</Name>
+          <Page isRef="0" />
+          <Parent isRef="10" />
+          <Text>Cells</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_H6>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <Expressions isList="true" count="0" />
+      <Name>QualityRegister_HeaderBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+    </QualityRegister_HeaderBand>
+    <QualityRegister_DataBand Ref="18" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <CanBreak>True</CanBreak>
+      <ClientRectangle>0,6.67,27,0.5</ClientRectangle>
+      <Components isList="true" count="7">
+        <QualityRegister_C0 Ref="19" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,3.8,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_C0</Name>
+          <Page isRef="0" />
+          <Parent isRef="18" />
+          <Text>{ScriptedQualityRegister.case_name}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_C0>
+        <QualityRegister_C1 Ref="20" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>3.8,0,1.6,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_C1</Name>
+          <Page isRef="0" />
+          <Parent isRef="18" />
+          <Text>{ScriptedQualityRegister.level}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_C1>
+        <QualityRegister_C2 Ref="21" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>5.4,0,2.8,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_C2</Name>
+          <Page isRef="0" />
+          <Parent isRef="18" />
+          <Text>{ScriptedQualityRegister.status}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_C2>
+        <QualityRegister_C3 Ref="22" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>8.2,0,7,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_C3</Name>
+          <Page isRef="0" />
+          <Parent isRef="18" />
+          <Text>{ScriptedQualityRegister.cause}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_C3>
+        <QualityRegister_C4 Ref="23" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>15.2,0,3.6,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_C4</Name>
+          <Page isRef="0" />
+          <Parent isRef="18" />
+          <Text>{ScriptedQualityRegister.contingency_name}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_C4>
+        <QualityRegister_C5 Ref="24" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>18.8,0,5,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_C5</Name>
+          <Page isRef="0" />
+          <Parent isRef="18" />
+          <Text>{ScriptedQualityRegister.time_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_C5>
+        <QualityRegister_C6 Ref="25" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>23.8,0,2.9,0.5</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedQualityRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>QualityRegister_C6</Name>
+          <Page isRef="0" />
+          <Parent isRef="18" />
+          <Text>{ScriptedQualityRegister.cells}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegister_C6>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedQualityRegister</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Name>QualityRegister_DataBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </QualityRegister_DataBand>
+    <QualityRegisterNone_Band Ref="26" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <ClientRectangle>0,7.97,27,1</ClientRectangle>
+      <Components isList="true" count="1">
+        <QualityRegisterNone_Text Ref="27" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
+          <Brush>[247:248:250]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <Margins>0.3,0.3,0.1,0.1</Margins>
+          <Name>QualityRegisterNone_Text</Name>
+          <Page isRef="0" />
+          <Parent isRef="26" />
+          <Text>No quality status in the evaluated results.</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </QualityRegisterNone_Text>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedReportMeta</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedQualityRegister_x002C__x0022__x0029_</value>
+      </Filters>
+      <Name>QualityRegisterNone_Band</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </QualityRegisterNone_Band>
+  </Components>
+</Bands>

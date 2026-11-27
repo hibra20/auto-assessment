@@ -1,5 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <StiSerializer version="1.02" type="Net" application="StiPage">
+  <BeforePrintEvent>PageAssessment.Skip = !(ScriptedPageHeader.included_chapters.Contains(",thermal,") || ScriptedPageHeader.included_chapters.Contains(",voltage,"));</BeforePrintEvent>
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="19">
@@ -626,7 +627,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_thermal_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G04_1_quality_TitleBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -830,8 +833,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>_x0021_ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedCriterionTotals_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_thermal_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G04_2_OverloadCountsChart_Band</Name>
       <Page isRef="0" />
@@ -864,8 +868,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedCriterionTotals_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_thermal_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G04_3_OverloadCountsNone_Band</Name>
       <Page isRef="0" />
@@ -1076,8 +1081,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedCriterionTotals</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedCriterionTotals.criterion_group_x0020__x003D__x003D__x0020__x0022_thermal_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_thermal_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G04_5_Quality_DataBand</Name>
       <Page isRef="0" />
@@ -1138,8 +1144,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedListCounts</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedListCounts.list_id_x0020__x003D__x003D__x0020__x0022_thermal_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_thermal_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G04_7_MethodLevels_Band</Name>
       <Page isRef="0" />
@@ -1466,9 +1473,10 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedElementRanking</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="2">
+      <Filters isList="true" count="3">
         <value>ScriptedElementRanking.criterion_group_x0020__x003D__x003D__x0020__x0022_thermal_x0022_</value>
         <value>ScriptedElementRanking.shown_x0020__x003D__x003D__x0020_1</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_thermal_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G04_9_Quality_DataBand</Name>
       <Page isRef="0" />
@@ -1534,7 +1542,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_voltage_x002C__x0022__x0029_</value>
+      </Filters>
       <Name>G04_10_quality_TitleBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
@@ -1744,8 +1754,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedCriterionTotals</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedCriterionTotals.criterion_group_x0020__x003D__x003D__x0020__x0022_voltage_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_voltage_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G04_12_Quality_DataBand</Name>
       <Page isRef="0" />
@@ -1778,8 +1789,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedCriterionTotals_x002C__x0022__x0029_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_voltage_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G04_13_OverloadCountsNone_Band</Name>
       <Page isRef="0" />
@@ -1840,8 +1852,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedListCounts</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="1">
+      <Filters isList="true" count="2">
         <value>ScriptedListCounts.list_id_x0020__x003D__x003D__x0020__x0022_voltage_x0022_</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_voltage_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G04_15_MethodLevels_Band</Name>
       <Page isRef="0" />
@@ -2168,9 +2181,10 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedElementRanking</DataSourceName>
       <Expressions isList="true" count="0" />
-      <Filters isList="true" count="2">
+      <Filters isList="true" count="3">
         <value>ScriptedElementRanking.criterion_group_x0020__x003D__x003D__x0020__x0022_voltage_x0022_</value>
         <value>ScriptedElementRanking.shown_x0020__x003D__x003D__x0020_1</value>
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_voltage_x002C__x0022__x0029_</value>
       </Filters>
       <Name>G04_17_Quality_DataBand</Name>
       <Page isRef="0" />

@@ -7,7 +7,7 @@ import importlib.util
 import re
 from xml.etree import ElementTree as ET
 
-from _paths import REPORTS, delivered, report_files
+from _paths import delivered, report_files
 
 SPEC = importlib.util.spec_from_file_location("outage_assessment_contract", delivered("main.py"))
 gl = importlib.util.module_from_spec(SPEC)
@@ -20,11 +20,12 @@ def _sources(report):
     found = {}
     for source in ET.parse(dictionary).getroot().find("DataSources"):
         sql = source.findtext("SqlCommand")
-        table = re.search(r'FROM "([^"]+)"', sql).group(1)
-        order = re.search(r" ORDER BY (.*)$", sql)
-        found[source.findtext("Name")] = (table, order.group(1) if order else None,
-                                          tuple((value.text.split(",")[0], TYPES[value.text.split(",")[1]])
-                                                for value in source.findall("Columns/value")))
+        query = re.fullmatch(r'SELECT \* FROM "([^"]+)"(?: WHERE (.*?))?(?: ORDER BY (.*))?', sql)
+        assert query, (report, sql)
+        name = source.findtext("Name")
+        assert name == source.tag == source.findtext("Alias") and name not in found, (report, name)
+        found[name] = (*query.groups(), tuple((field, TYPES[kind]) for field, kind in
+                                             (value.text.split(",", 1) for value in source.findall("Columns/value"))))
     return found
 
 
@@ -32,7 +33,7 @@ def test_every_table_is_described_once():
     assert set(gl.TABLE_INFO) == set(dict(gl.TABLES)) == set(gl.REQUIRED_FIELDS)
     assert len(gl.TABLES) == len(dict(gl.TABLES)), "no table declared twice"
     for name, (since, order, purpose) in gl.TABLE_INFO.items():
-        assert since in (gl.LEGACY_CONTRACT, gl.DATA_CONTRACT_VERSION), name
+        assert since in ("7.3", "7.4", "7.5"), name
         assert purpose and purpose == purpose.strip(), name
         fields = {field for field, _kind in dict(gl.TABLES)[name]}
         assert set(gl.REQUIRED_FIELDS[name]) <= fields, name
@@ -41,28 +42,36 @@ def test_every_table_is_described_once():
 
 
 def test_designer_sources_read_a_published_table_and_publish_nothing_twice():
-    for name, (table, order) in gl.DESIGNER_SOURCES.items():
-        assert name not in dict(gl.TABLES) and table in dict(gl.TABLES)
-        assert order and order != gl.TABLE_INFO[table][1], "another order is the only reason for a second source"
-    assert "ScriptedContingencyEventRegister" in gl.DESIGNER_SOURCES
+    tables = dict(gl.TABLES)
+    assert {name: table for name, (table, _order, _where) in gl.DESIGNER_SOURCES.items()} == {
+        "ScriptedContingencyEventRegister": "ScriptedContingencyEvents",
+        "ScriptedThermalTotals": "ScriptedCriterionTotals",
+    }
+    for name, (table, order, where) in gl.DESIGNER_SOURCES.items():
+        assert name not in tables and table in tables
+        assert where or order != gl.TABLE_INFO[table][1], name
+        fields = dict(tables[table])
+        assert set(re.findall(r'"([a-z_]+)"', " ".join(filter(None, (order, where))))) <= fields.keys(), name
 
 
 def test_master_gridlens_reads_the_whole_contract_in_the_contract_order():
     sources = _sources("MASTER_GRIDLENS")
     tables = dict(gl.TABLES)
-    expected = {name: (name, gl.TABLE_INFO[name][1], tables[name]) for name in tables}
-    expected.update((name, (table, order, tables[table])) for name, (table, order) in gl.DESIGNER_SOURCES.items())
+    expected = {name: (name, None, gl.TABLE_INFO[name][1], tables[name]) for name in tables}
+    expected.update((name, (table, where, order, tables[table]))
+                    for name, (table, order, where) in gl.DESIGNER_SOURCES.items())
     assert sources == expected
 
 
-def test_the_7_3_templates_read_only_contract_7_3_and_keep_their_own_order():
-    legacy = {name for name, (since, _order, _purpose) in gl.TABLE_INFO.items() if since == gl.LEGACY_CONTRACT}
-    for report in REPORTS:
-        sources = _sources(report)
-        assert set(sources) == legacy, report
-        assert all(table == name for name, (table, _order, _columns) in sources.items()), report
-    detail = _sources("MASTER_OUTAGE_ASSESSMENT_DETAIL")["ScriptedContingencyEvents"][1]
-    assert detail == gl.DESIGNER_SOURCES["ScriptedContingencyEventRegister"][1], "the detail report's register order"
+def test_the_tables_of_the_retired_7_3_templates_are_no_longer_published():
+    # Contract 7.6 removed every table only MASTER_OUTAGE_ASSESSMENT, _DETAIL or _TABLES read.
+    retired = {"ScriptedAppendixLine", "ScriptedAppendixTransformer", "ScriptedAppendixVoltage", "ScriptedCaseComparison",
+               "ScriptedCaseCounts", "ScriptedCaseMetrics", "ScriptedCaseStatusCounts", "ScriptedClassificationMatrix",
+               "ScriptedDetailLines", "ScriptedDetailTransformers", "ScriptedDetailVoltageHigh", "ScriptedDetailVoltageLow",
+               "ScriptedEpisodes", "ScriptedPieLines", "ScriptedPieTransformers", "ScriptedReferenceFindings",
+               "ScriptedTimeShare", "ScriptedTopLinesByCase", "ScriptedLineLoadingBars"}
+    assert not retired & set(dict(gl.TABLES))
+    assert gl.DATA_CONTRACT_VERSION == "7.6"
 
 
 def test_required_fields_are_never_empty_and_other_fields_may_be():

@@ -1,6 +1,7 @@
 # Outage Assessment – how every report table is calculated and built
 
-Outage Assessment publishes **41 tables** (data contract 7.3) that the reports read:
+Outage Assessment publishes **55 tables** under data contract 7.5. `MASTER_GRIDLENS` reads all 55.
+The following reports read the 41 tables of contract 7.3:
 `MASTER_OUTAGE_ASSESSMENT` (main report), `MASTER_OUTAGE_ASSESSMENT_DETAIL` (technical detail
 report) and `MASTER_OUTAGE_ASSESSMENT_TABLES` (tabular report, n-0 only, meant to replace both), kept as pages in `designer-pages/<report>/` (one `.dct` dictionary and
 one `.pg` file per page). For the same run ID both reports print the same
@@ -14,26 +15,32 @@ Function names in `code` refer to `outage-assessment/main.py`.
 
 ---
 
-The central description of every table is `TABLE_INFO` in `main.py`: the data
-contract it came with (`7.3` for the tables every template reads, `7.4` for those
-only MASTER_GRIDLENS reads), the order of its data source and its purpose.
-`DESIGNER_SOURCES` names data sources that read a published table a second time in
-another order (`ScriptedContingencyEventRegister` on `ScriptedContingencyEvents`);
-no row is published twice. A field of `REQUIRED_FIELDS` is never empty; any other
-may be empty and then means "no value", never zero. The dictionaries are generated
-from it (`ui/build_master_gridlens.py`): MASTER_GRIDLENS reads every table, the 7.3
-templates only the tables of contract 7.3.
+`TABLE_INFO` in `main.py` records the contract version, default SQL sort order and purpose of each table.
+The dictionary generator `ui/build_master_gridlens.py` uses `DESIGNER_SOURCES` for additional queries against
+published tables. Fields listed in `REQUIRED_FIELDS` always have values. Other fields may be `NULL`.
+
+| Designer data source | SQL table | Query behavior |
+|---|---|---|
+| `ScriptedContingencyEventRegister` | `ScriptedContingencyEvents` | Sort by `case_order`, then `row_order` |
+| `ScriptedThermalTotals` | `ScriptedCriterionTotals` | Select `criterion_group = 'thermal'` and sort by `case_order` |
+
+Contract 7.5 adds `ScriptedScopeTotals`, `ScriptedFindingClasses`, `ScriptedCriterionTotals`,
+`ScriptedElementRanking`, `ScriptedContingencyElements`, `ScriptedEpisodeRanking` and `ScriptedListCounts`.
+The cover reads `ScriptedScopeTotals` in `row_order`. `_scope_totals` builds it from `ScriptedScope`,
+which remains the detailed breakdown by case, grid, voltage level and element class. The former
+`ScriptedStateComparison` is now part of `ScriptedStateMatrix`. `ScriptedCriterionTotals` carries the
+intensity and margin totals previously published as `ScriptedIntensityTotals` and `ScriptedMarginTotals`.
 
 ## 1. From the results to the report
 
 ```mermaid
 flowchart LR
-    A["phase 2:<br/>one result per run<br/>(REF and every case)"] --> B["build_cases_payload:<br/>51 lists of rows"]
+    A["phase 2:<br/>one result per run<br/>(REF and every case)"] --> B["build_cases_payload:<br/>55 lists of rows"]
     B --> C["validate_payload:<br/>fields, types, required values"]
     C --> D{"below an<br/>IntReport?"}
     D -- yes --> E["publish_report:<br/>Reset, CreateTable,<br/>CreateField, SetValue"]
     D -- no --> F["standalone run:<br/>tables built, not published"]
-    E --> G["both reports read Scripted…"]
+    E --> G["Stimulsoft reads Scripted…"]
 ```
 
 1. **Phase 2** produces one result per run: REF and every planning case, each
@@ -41,7 +48,7 @@ flowchart LR
    case, the comparison with REF at the same time steps, the verdict and the
    n-1 statistics.
 2. **`build_cases_payload`** turns the results and the request (cases,
-   outages, settings) into 51 lists of rows.
+   outages, settings) into 55 lists of rows.
 3. **`validate_payload`** checks every row: only declared fields (`TABLES`),
    the right type (string, integer, finite number), every required field
    (`REQUIRED_FIELDS`) filled, exactly one row in `ScriptedReportMeta`. Names
@@ -52,11 +59,8 @@ flowchart LR
    per filled cell. Every row is published: no table, register or list of
    single n-1 findings is cut.
 
-**Only what is printed is published.** Fields the script computes for itself
-(summaries, log, checks) and no report shows are listed in
-`UNPUBLISHED_FIELDS`; they are neither declared to PowerFactory nor written.
-Unused case slots of a matrix row stay empty. A test fails when a declared
-field is used by neither report.
+The publisher writes the fields declared in the report contract. `UNPUBLISHED_FIELDS` lists values used
+internally by the script. Unused case slots of a matrix row stay empty.
 
 ---
 
@@ -379,28 +383,27 @@ run (without the equipment a case switches off itself), counted by the share of 
 over it: `share_low` up to 10 %, `share_mid` over 10 to 25 %, `share_high` over 25 to 50 %, `share_top` over
 50 % (upper bounds inclusive). The second histogram of the tabular report stacks the four counts per run.
 
-### 3.38–3.47 Contract 7.4: tables of the MASTER_GRIDLENS template
+### 3.38 Tables for MASTER_GRIDLENS
 
-Only MASTER_GRIDLENS prints these tables; the 7.3 templates read the same contract and pass them by. Python forms
-every value (`_master_tables` in `build_cases_payload`) from results that already exist for the other tables;
-nothing is calculated twice. Texts come formatted; numbers only where a chart needs them. "-" means no value;
-"not comparable: …" names why a comparison is missing.
+`_master_tables` uses the assessment results to build these tables. They contain formatted report text,
+sort keys and numeric values used by charts and other consumers.
 
 | Table | Rows | Fields (type) and meaning |
 |---|---|---|
-| `ScriptedPageHeader` | exactly one; no band runs through it | `study_name`, `model_name`, `run_id` (page header); `log_run_id` (folder of the log files, "-" without a log); `publisher_version`, `template_version` ("MASTER_GRIDLENS 8.0.0"), `data_contract_version` (page footer); `report_profile`; `included_chapters` (",cover,contents,…," – the chapters of the profile, read by the page events) |
-| `ScriptedChapters` | one per chapter, in report order | `chapter_order` (int, order), `chapter_id`, `number_text` (number among the printed chapters, "-" when not printed), `title`, `profile_text` ("mandatory" or the smallest profile), `included` ("1"/"0") |
-| `ScriptedStateMatrix` | one per planning case | status and text per state: `ref_*` (n-0), `scenario_*` (n-0'), `nminus_*` (n-1), `prime_*` ((n-1)'); status VIOLATION, WITHIN LIMITS, NOT EVALUATED, NOT REQUESTED. `outage_change_text` (n-0 → n-0': NEW, WORSENED, PRE-EXISTING, IMPROVED, RESOLVED per element), `contingency_change_text` (n-1 → (n-1)': per finding), `ref_vertical_text`, `scenario_vertical_text` (n-0 beside n-1: never a change, other time points and possibly other limits), `verdict_text` (technical verdict, no release) |
-| `ScriptedStateComparison` | four per case, `state_order` 1–4 | `state`, `status`, `lines`, `transformers`, `nodes` (number over the limit, text), `extreme_text` (highest loading, voltage range; n-1: critical contingencies), `scope_text` (period or study times assessed) |
+| `ScriptedPageHeader` | exactly one | `study_name`, `model_name`, `run_id` (page header), `log_run_id` (log folder), `publisher_version`, `template_version`, `data_contract_version` (page footer), `report_profile`, `included_chapters` (chapter IDs read by page events) |
+| `ScriptedChapters` | one per chapter, in report order | `chapter_order`, `chapter_id`, `number_text` (number among printed chapters), `title`, `profile_text`, `included` ("1"/"0") |
+| `ScriptedStateMatrix` | one per planning case | `case_order`, `case_name`, status and text per state in `ref_*`, `scenario_*`, `nminus_*`, and `prime_*`. `outage_change_text` describes the n-0 comparison per element, `contingency_change_text` describes the n-1 comparison per finding, and `verdict_text` gives the technical verdict. |
 | `ScriptedIntensity` | per case every element over its limit in REF or the case | `criterion` (loading, voltage low, voltage high), `ref_text`, `case_text` (PP·h or p.u.·h, "0" without a violation, "-" without a result), `delta_text` (case − REF), `hours_text` (hours over the limit in the case), `violation` (1 case higher than REF, 2 equal or lower but present) |
-| `ScriptedIntensityTotals` | one per case | `loading_ref`, `loading_case` (number, PP·h, for the chart), `loading_text`, `low_text`, `high_text` (totals per case, under- and overvoltage apart), `violation` |
 | `ScriptedMargins` | per case every margin from the warning threshold (loading) or closer than 0.02 p.u. to the band, in REF or the case | `criterion` (thermal, voltage low, voltage high), `ref_text`, `case_text` (%-points or p.u., negative = beyond the limit), `change_text` (difference of the minima, not at the same time step), `time_text` (time of the smallest margin in the case), `status` (NEGATIVE, REDUCED, LOW), `violation` |
-| `ScriptedMarginTotals` | one per case | `listed_text` (margins listed of assessed elements, with the selection rule), `minimum_text`, `newly_negative` (int), `change_text` |
 | `ScriptedOutageEffects` | per case and planned outage | `window_text`, `status` (APPLIED, EFFECT SEEN, NO EFFECT, NOT CHECKABLE), `evidence` (stated as indirect: loading of the components, no switching state), `after_text` (effect after the window), `violation` |
 | `ScriptedPerformance` | one per measured item | `section`, `item`, `value_text`, `note` (measured, counted or "not measured"; no estimate) |
-
-For the contingency register in register order MASTER_GRIDLENS reads the table `ScriptedContingencyEvents` a
-second time as `ScriptedContingencyEventRegister` (ordered by case and row).
+| `ScriptedScopeTotals` | one per assessment level and element class | `row_order`, `level`, `element_class`, `monitored` (largest count across the runs), `grids_text`, `critical_text` (REF and worst case when available), `incomplete` (largest count across the runs) |
+| `ScriptedFindingClasses` | one per finding or quality class | `class_order`, `area`, `finding_class`, `count_text`, `cases_text`, `read_in`, `violation` |
+| `ScriptedCriterionTotals` | one per calculated case and criterion group | `group_order`, `case_order`, `criterion_group`, `case_name`, `elements_text`, `intensity_ref`, `intensity_case`, `intensity_text`, `margin_text`, `newly_negative`, `violation` |
+| `ScriptedElementRanking` | one per n-0 element beyond its limit | `group_order`, `criterion_group`, `rank`, `shown`, `element_name`, `element_type`, `location_text`, `status`, `cases_text`, `worst_case`, `peak_text`, `hours_text`, `intensity_text`, `ref_text`, `violation` |
+| `ScriptedContingencyElements` | one per element and criterion with an n-1 finding | Ranked findings with affected cases, worst occurrence and the reference result |
+| `ScriptedEpisodeRanking` | one per n-0 episode | Ranked episodes with the case, element, criterion, period, duration, peak, change and status |
+| `ScriptedListCounts` | one per list with a count line | `list_id`, `shown`, `total`, `text` |
 
 ---
 

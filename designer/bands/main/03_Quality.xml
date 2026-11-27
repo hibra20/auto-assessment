@@ -1,0 +1,685 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
+<Bands report="main" page="03_Quality.pg">
+  <Components>
+    <Coverage_HeaderBand Ref="12" type="HeaderBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <ClientRectangle>0,6.95,27,0.62</ClientRectangle>
+      <Components isList="true" count="11">
+        <Coverage_H0 Ref="13" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,4,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H0</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>Case</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H0>
+        <Coverage_H1 Ref="14" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>4,0,1.6,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H1</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>Level</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H1>
+        <Coverage_H2 Ref="15" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>5.6,0,2,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H2</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>Study times requested</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H2>
+        <Coverage_H3 Ref="16" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>7.6,0,1.9,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H3</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>Calculated</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H3>
+        <Coverage_H4 Ref="17" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>9.5,0,2,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H4</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>Contin- gencies defined</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H4>
+        <Coverage_H5 Ref="18" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>11.5,0,1.9,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H5</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>Applicable</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H5>
+        <Coverage_H6 Ref="19" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>13.4,0,1.9,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H6</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>FAILED cells</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H6>
+        <Coverage_H7 Ref="20" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>15.3,0,2.2,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H7</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>NOT EVALUATED cells</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H7>
+        <Coverage_H8 Ref="21" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>17.5,0,2.2,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H8</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>NOT APPLICABLE cells</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H8>
+        <Coverage_H9 Ref="22" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>19.7,0,2.2,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H9</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>NOT COMPARABLE cells</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H9>
+        <Coverage_H10 Ref="23" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>21.9,0,4.8,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_H10</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>Coverage</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_H10>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <Expressions isList="true" count="0" />
+      <Name>Coverage_HeaderBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+    </Coverage_HeaderBand>
+    <Coverage_DataBand Ref="24" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <CanBreak>True</CanBreak>
+      <ClientRectangle>0,8.37,27,0.55</ClientRectangle>
+      <Components isList="true" count="11">
+        <Coverage_C0 Ref="25" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,4,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C0</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.case_name}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C0>
+        <Coverage_C1 Ref="26" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>4,0,1.6,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C1</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.level}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C1>
+        <Coverage_C2 Ref="27" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>5.6,0,2,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C2</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.times_requested}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C2>
+        <Coverage_C3 Ref="28" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>7.6,0,1.9,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C3</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.times_calculated}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C3>
+        <Coverage_C4 Ref="29" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>9.5,0,2,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C4</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.contingencies_defined}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C4>
+        <Coverage_C5 Ref="30" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>11.5,0,1.9,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C5</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.contingencies_applicable}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C5>
+        <Coverage_C6 Ref="31" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>13.4,0,1.9,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C6</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.failed_cells}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C6>
+        <Coverage_C7 Ref="32" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>15.3,0,2.2,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C7</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.not_evaluated_cells}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C7>
+        <Coverage_C8 Ref="33" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>17.5,0,2.2,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C8</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.not_applicable_cells}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C8>
+        <Coverage_C9 Ref="34" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>19.7,0,2.2,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <HorAlignment>Right</HorAlignment>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C9</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.not_comparable_cells}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C9>
+        <Coverage_C10 Ref="35" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>21.9,0,4.8,0.55</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+            <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Coverage_C10</Name>
+          <Page isRef="0" />
+          <Parent isRef="24" />
+          <Text>{ScriptedCoverage.coverage_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Coverage_C10>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedCoverage</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Name>Coverage_DataBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </Coverage_DataBand>
+    <CoverageNone_Band Ref="36" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <ClientRectangle>0,9.72,27,1</ClientRectangle>
+      <Components isList="true" count="1">
+        <CoverageNone_Text Ref="37" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
+          <Brush>[247:248:250]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <Margins>0.3,0.3,0.1,0.1</Margins>
+          <Name>CoverageNone_Text</Name>
+          <Page isRef="0" />
+          <Parent isRef="36" />
+          <Text>No calculation result to cover.</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </CoverageNone_Text>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedReportMeta</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedCoverage_x002C__x0022__x0029_</value>
+      </Filters>
+      <Name>CoverageNone_Band</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </CoverageNone_Band>
+    <Quality_HeaderBand Ref="40" type="HeaderBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <ClientRectangle>0,13.22,27,0.62</ClientRectangle>
+      <Components isList="true" count="4">
+        <Quality_H0 Ref="41" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,6.4,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Quality_H0</Name>
+          <Page isRef="0" />
+          <Parent isRef="40" />
+          <Text>Check</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Quality_H0>
+        <Quality_H1 Ref="42" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>6.4,0,2.4,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Quality_H1</Name>
+          <Page isRef="0" />
+          <Parent isRef="40" />
+          <Text>Status</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Quality_H1>
+        <Quality_H2 Ref="43" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>8.8,0,13.8,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Quality_H2</Name>
+          <Page isRef="0" />
+          <Parent isRef="40" />
+          <Text>Details</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Quality_H2>
+        <Quality_H3 Ref="44" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>22.6,0,4.1,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Quality_H3</Name>
+          <Page isRef="0" />
+          <Parent isRef="40" />
+          <Text>Equipment</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Quality_H3>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <Expressions isList="true" count="0" />
+      <Name>Quality_HeaderBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+    </Quality_HeaderBand>
+    <Quality_DataBand Ref="45" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <CanBreak>True</CanBreak>
+      <ClientRectangle>0,14.64,27,0.62</ClientRectangle>
+      <Components isList="true" count="4">
+        <Quality_C0 Ref="46" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,0,6.4,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Quality_C0</Name>
+          <Page isRef="0" />
+          <Parent isRef="45" />
+          <Text>{ScriptedModelQuality.check_name}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Quality_C0>
+        <Quality_C1 Ref="47" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>6.4,0,2.4,0.62</ClientRectangle>
+          <Conditions isList="true" count="2">
+            <value>ScriptedModelQuality.status,EqualTo,FAIL,,String,[145:13:48],Transparent,Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
+            <value>ScriptedModelQuality.status,EqualTo,WARNING,,String,[145:13:48],Transparent,Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
+          </Conditions>
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Quality_C1</Name>
+          <Page isRef="0" />
+          <Parent isRef="45" />
+          <Text>{ScriptedModelQuality.status}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Quality_C1>
+        <Quality_C2 Ref="48" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>8.8,0,13.8,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Quality_C2</Name>
+          <Page isRef="0" />
+          <Parent isRef="45" />
+          <Text>{ScriptedModelQuality.message}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Quality_C2>
+        <Quality_C3 Ref="49" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>22.6,0,4.1,0.62</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8.5</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>Quality_C3</Name>
+          <Page isRef="0" />
+          <Parent isRef="45" />
+          <Text>{ScriptedModelQuality.affected_element}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Quality_C3>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedModelQuality</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Name>Quality_DataBand</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </Quality_DataBand>
+  </Components>
+</Bands>

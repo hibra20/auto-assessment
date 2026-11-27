@@ -15,10 +15,16 @@ release has been validated in PowerFactory.
 
 1. Open the designer of the `IntReport`.
 2. Open the dictionary `designer-pages/MASTER_GRIDLENS/MASTER_GRIDLENS.dct`.
-3. Open every `.pg` of that folder with *Open Page*, in file order (`00_Cover.pg` to `33_Appendixcases.pg`).
+3. Open every `.pg` of that folder with *Open Page*, in file order (`00_Cover.pg` to `24_Registermethod.pg`).
 4. Set the report culture to en-US and the report property **NumberOfPass** to **DoublePass** (page numbers in
    the contents).
 5. Save the report.
+
+MASTER_GRIDLENS 9.0.0 requires publisher 8.7.0 and data contract 7.5. If SQL reports a missing table such
+as `ScriptedScopeTotals`, check the publisher and contract versions in the run's `report_manifest.json`.
+Update `main.py` or `main_qt.py` in the same `IntReport`, load the matching dictionary and pages, and run
+the script again to republish the tables. The script passes `ScopeTotals` to `CreateTable`, and PowerFactory
+exposes it to SQL as `ScriptedScopeTotals`.
 
 The three 7.3 templates (`MASTER_OUTAGE_ASSESSMENT`, `_DETAIL`, `_TABLES`; in a release package under
 `designer-pages/legacy/`) still work with this script and are set up the same way, each in its own `IntReport`.
