@@ -49,7 +49,7 @@ def test_both_scripts_are_identical_outside_the_case_manager_window():
 def test_both_scripts_declare_the_same_versions_and_contract():
     tk, qt = _load("tk"), _load("qt")
     for name in ("PUBLISHER_VERSION", "MASTER_TEMPLATE_VERSION", "DATA_CONTRACT_VERSION",
-                 "SETTINGS_VERSION", "CLASSIFICATION_VERSION", "LOG_SCHEMA_VERSION", "CASE_CONFIG_SCHEMA_VERSION",
+                 "SETTINGS_VERSION", "CLASSIFICATION_VERSION", "VERDICT_RULES_VERSION", "LOG_SCHEMA_VERSION", "CASE_CONFIG_SCHEMA_VERSION",
                  "TABLES", "REQUIRED_FIELDS", "UNPUBLISHED_FIELDS", "REPORT_CHAPTERS", "REPORT_PROFILE_CHOICES"):
         assert getattr(tk, name) == getattr(qt, name), name
     assert [setting["key"] for setting in tk.SETTINGS] == [setting["key"] for setting in qt.SETTINGS]

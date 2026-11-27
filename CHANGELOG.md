@@ -36,6 +36,20 @@ versions are named where they change.
 - An unknown REF value proves no worsening: intensities without a REF value are counted apart, not summed as zero,
   and never called higher than REF; a negative margin without a REF margin is not "newly negative" (amber, not red).
 - The verdict caveat of the state matrix and the method text say how missing results are treated.
+- Convergence is read from the `b:noconv` flag alone, never from the data: a flagged step did not converge, a step
+  without a flag value (or a result without the flag) has an unknown convergence; both are left out and make the
+  result incomplete. A converged step without any branch value is no longer called non-converged: its values stay
+  "no value" and it is counted apart. Log, quality checks and coverage name the three kinds apart.
+- Technical verdict per planning case (`technical_verdict`, verdict rules 1.0, new `VERDICT_RULES_VERSION` in the
+  run log and release manifest): NOT ADMISSIBLE (NEW, WORSENED), NOT CONCLUSIVE (incomplete or not comparable
+  results, an outage without effect), CONDITIONALLY ADMISSIBLE (remaining PRE-EXISTING or IMPROVED violations,
+  de-energised nodes, effect not checkable), TECHNICALLY ADMISSIBLE; no compensation between elements, every reason
+  named, no operational release. Printed in colour in the state matrix and summed up in the summary.
+- Vertical comparisons n-0 -> n-1 and n-0' -> (n-1)' (`vertical_comparison`): only at study times that are QDS steps
+  with a usable result, for elements both record and for criteria with the same limits; loading only with a global
+  n-1 limit equal to the n-0 limits, otherwise "not comparable" with the reason.
+- `ScriptedStateMatrix` gains `reference_vertical_text`, `scenario_vertical_text`, `technical_verdict`,
+  `verdict_reasons` and `assessed_states` (data contract 7.6).
 
 ## 8.7.0
 

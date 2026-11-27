@@ -684,8 +684,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Brush>Transparent</Brush>
       <BusinessObjectGuid isNull="true" />
       <CanBreak>False</CanBreak>
-      <ClientRectangle>0,5.22,27,2.5</ClientRectangle>
-      <Components isList="true" count="7">
+      <ClientRectangle>0,5.22,27,3.85</ClientRectangle>
+      <Components isList="true" count="10">
         <G02_MatrixCase Ref="13" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
@@ -710,7 +710,12 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Brush>Transparent</Brush>
           <CanGrow>False</CanGrow>
           <ClientRectangle>9,0,17.7,0.55</ClientRectangle>
-          <Conditions isList="true" count="0" />
+          <Conditions isList="true" count="4">
+            <value>ScriptedStateMatrix.technical_verdict,EqualTo,NOT_x0020_ADMISSIBLE,,String,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
+            <value>ScriptedStateMatrix.technical_verdict,EqualTo,NOT_x0020_CONCLUSIVE,,String,[90:90:90],[235:235:235],Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
+            <value>ScriptedStateMatrix.technical_verdict,EqualTo,CONDITIONALLY_x0020_ADMISSIBLE,,String,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
+            <value>ScriptedStateMatrix.technical_verdict,EqualTo,TECHNICALLY_x0020_ADMISSIBLE,,String,[0:97:48],[226:240:230],Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
+          </Conditions>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8.5,Bold</Font>
           <GrowToHeight>False</GrowToHeight>
@@ -718,7 +723,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G02_MatrixVerdict</Name>
           <Page isRef="0" />
           <Parent isRef="12" />
-          <Text>{ScriptedStateMatrix.verdict_text}</Text>
+          <Text>TECHNICAL VERDICT: {ScriptedStateMatrix.technical_verdict} (assessed: {ScriptedStateMatrix.assessed_states})</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -840,6 +845,63 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <VertAlignment>Center</VertAlignment>
           <WordWrap>True</WordWrap>
         </G02_MatrixContingency>
+        <G02_MatrixVreference Ref="20" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>False</CanGrow>
+          <ClientRectangle>0,2.45,13.35,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,7.5</Font>
+          <GrowToHeight>False</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>G02_MatrixVreference</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>n-0 -&gt; n-1: {ScriptedStateMatrix.reference_vertical_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+          <WordWrap>True</WordWrap>
+        </G02_MatrixVreference>
+        <G02_MatrixVscenario Ref="21" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>False</CanGrow>
+          <ClientRectangle>13.35,2.45,13.35,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,7.5</Font>
+          <GrowToHeight>False</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>G02_MatrixVscenario</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>n-0' -&gt; (n-1)': {ScriptedStateMatrix.scenario_vertical_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+          <WordWrap>True</WordWrap>
+        </G02_MatrixVscenario>
+        <G02_MatrixReasons Ref="22" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0,3,26.7,0.75</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,7.5</Font>
+          <GrowToHeight>False</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>G02_MatrixReasons</Name>
+          <Page isRef="0" />
+          <Parent isRef="12" />
+          <Text>{ScriptedStateMatrix.verdict_text}. Reasons: {ScriptedStateMatrix.verdict_reasons}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+          <WordWrap>True</WordWrap>
+        </G02_MatrixReasons>
       </Components>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedStateMatrix</DataSourceName>
@@ -851,13 +913,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Page isRef="0" />
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
+      <CanGrow>True</CanGrow>
     </G02_3_Quality_DataBand>
-    <G02_4_OverloadCountsNone_Band Ref="20" type="DataBand" isKey="true">
+    <G02_4_OverloadCountsNone_Band Ref="23" type="DataBand" isKey="true">
       <Brush>Transparent</Brush>
       <BusinessObjectGuid isNull="true" />
       <ClientRectangle>0,6.04,27,1</ClientRectangle>
       <Components isList="true" count="1">
-        <G02_4_OverloadCountsNone_Text Ref="21" type="Text" isKey="true">
+        <G02_4_OverloadCountsNone_Text Ref="24" type="Text" isKey="true">
           <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
           <Brush>[247:248:250]</Brush>
           <CanGrow>True</CanGrow>
@@ -868,7 +931,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.3,0.3,0.1,0.1</Margins>
           <Name>G02_4_OverloadCountsNone_Text</Name>
           <Page isRef="0" />
-          <Parent isRef="20" />
+          <Parent isRef="23" />
           <Text>No planning case was assessed: the matrix has no case.</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -887,11 +950,11 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
     </G02_4_OverloadCountsNone_Band>
-    <G02_F_BandPageFooter_Method Ref="22" type="PageFooterBand" isKey="true">
+    <G02_F_BandPageFooter_Method Ref="25" type="PageFooterBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
       <Components isList="true" count="3">
-        <G02_F_FooterRule_Method Ref="23" type="Text" isKey="true">
+        <G02_F_FooterRule_Method Ref="26" type="Text" isKey="true">
           <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0,26.7,0.15</ClientRectangle>
@@ -901,12 +964,12 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G02_F_FooterRule_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="22" />
+          <Parent isRef="25" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G02_F_FooterRule_Method>
-        <G02_F_FooterLeft_Method Ref="24" type="Text" isKey="true">
+        <G02_F_FooterLeft_Method Ref="27" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.15,20.6,0.75</ClientRectangle>
@@ -916,13 +979,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G02_F_FooterLeft_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="22" />
+          <Parent isRef="25" />
           <Text>PRE-ASSESSMENT | NOT FOR OPERATIONAL USE  ·  {ScriptedPageHeader.template_version} · contract {ScriptedPageHeader.data_contract_version} · publisher {ScriptedPageHeader.publisher_version}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G02_F_FooterLeft_Method>
-        <G02_F_FooterRight_Method Ref="25" type="Text" isKey="true">
+        <G02_F_FooterRight_Method Ref="28" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>20.7,0.15,6,0.75</ClientRectangle>
@@ -933,7 +996,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G02_F_FooterRight_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="22" />
+          <Parent isRef="25" />
           <Text>Page {PageNumber} of {TotalPageCount}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>

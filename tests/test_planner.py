@@ -565,14 +565,14 @@ class _LongElmRes:
         self.rows = rows
         line = gl_obj("Line", "ElmLne")
         node = gl_obj("Bus", "ElmTerm")
-        self.objects = (None, line, node)
-        self.variables = ("b:tnow", "c:loading", "m:u")
-        self.units = ("h", "%", "p.u.")
+        self.objects = (None, line, node, gl_obj("Quasi-Dynamic Simulation", "ComStatsim"))
+        self.variables = ("b:tnow", "c:loading", "m:u", "b:noconv")
+        self.units = ("h", "%", "p.u.", "")
         loading = [round(rng.uniform(40, 120), 1) for _ in range(rows)]
         loading[10] = loading[20] = max(loading) + 1  # a tie: the first time counts
         voltage = [rng.uniform(0.9, 1.1) for _ in range(rows)]
         voltage[100:130] = [0.0] * 30
-        self.columns = ([float(row) for row in range(rows)], loading, voltage)
+        self.columns = ([float(row) for row in range(rows)], loading, voltage, [0.0] * rows)
 
     def GetNumberOfRows(self):
         return self.rows

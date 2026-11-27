@@ -32,7 +32,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 | Bericht | Datenquellen | Spalten | SHA-256 (erste 12) | gleich wie |
 |---|---|---|---|---|
-| Gridlens | 38 | 431 | c41bc4a19647 | – |
+| Gridlens | 38 | 436 | 148cc094f2e9 | – |
 | Compat | 6 | 28 | ede41819271e | – |
 
 ## Gridlens · 00_Cover.pg
@@ -99,10 +99,10 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Lesezeichen**: Network State Matrix
 - **Verweise**: keine
 - **Abhängig von**: ScriptedPageHeader, ScriptedReportMeta, ScriptedStateMatrix
-- **Verwendete Felder**: ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedStateMatrix: case_name, case_order, contingency_change_text, nminus_status, nminus_text, outage_change_text, prime_status, prime_text, ref_status, ref_text, scenario_status, scenario_text, verdict_text
+- **Verwendete Felder**: ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedStateMatrix: assessed_states, case_name, case_order, contingency_change_text, nminus_status, nminus_text, outage_change_text, prime_status, prime_text, ref_status, ref_text, reference_vertical_text, scenario_status, scenario_text, scenario_vertical_text, technical_verdict, verdict_reasons, verdict_text
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
-- **Bedingte Formatierung**: 20 Bedingung(en), Farben 0:97:48, 122:86:0, 145:13:48, 226:240:230, 235:235:235, 255:232:237, 255:243:205, 90:90:90
-- **Schriften**: Segoe UI,7.5 (8), Segoe UI,9 (4), Segoe UI,8.5,Bold (3), Segoe UI,8 (1), Segoe UI,15,Bold (1), Segoe UI,8.5 (1)
+- **Bedingte Formatierung**: 24 Bedingung(en), Farben 0:97:48, 122:86:0, 145:13:48, 226:240:230, 235:235:235, 255:232:237, 255:243:205, 90:90:90
+- **Schriften**: Segoe UI,7.5 (11), Segoe UI,9 (4), Segoe UI,8.5,Bold (3), Segoe UI,8 (1), Segoe UI,15,Bold (1), Segoe UI,8.5 (1)
 - **PowerFactory-Kompatibilität**: kein GroupHeaderBand; Feldnamen ohne Ziffern; leere Listen selbstschließend; eingebettetes Logo 27 kB
 
 **Bänder**
@@ -111,7 +111,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 |---|---|---|---|---|---|---|
 | G02_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",matrix,") | – | Standard | – |
 | G02_2_Quality_DataBand (1 Texte) | DataBand | ScriptedStateMatrix | ScriptedStateMatrix.case_order == 1; ScriptedPageHeader.included_chapters.Contains(",matrix,") | – | True | – |
-| G02_3_Quality_DataBand (7 Texte) | DataBand | ScriptedStateMatrix | ScriptedPageHeader.included_chapters.Contains(",matrix,") | – | False | – |
+| G02_3_Quality_DataBand (10 Texte) | DataBand | ScriptedStateMatrix | ScriptedPageHeader.included_chapters.Contains(",matrix,") | – | False | – |
 | G02_4_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedStateMatrix,"); ScriptedPageHeader.included_chapters.Contains(",matrix,") | – | Standard | – |
 
 ## Gridlens · 03_Cases.pg
@@ -280,7 +280,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Verwendete Felder**: ScriptedAssessmentSettings: label, origin, section, status, unit, value_text; ScriptedListCounts: list_id, text; ScriptedPageHeader: data_contract_version, included_chapters, log_run_id, model_name, publisher_version, report_profile, run_id, study_name, template_version; ScriptedPerformance: item, note, section, value_text; ScriptedResultProvenance: case_name, content_text, level, object_name, object_path, status
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
 - **Bedingte Formatierung**: 0 Bedingung(en), Farben keine
-- **Schriften**: Segoe UI,8 (11), Segoe UI,9 (10), Segoe UI,8,Bold (10), Segoe UI,8.5,Bold (7), Segoe UI,8.5 (5), Segoe UI,11,Bold (3), Segoe UI,7.5 (3), Segoe UI,15,Bold (1), Segoe UI,8.5,Italic (1)
+- **Schriften**: Segoe UI,8 (11), Segoe UI,9 (11), Segoe UI,8,Bold (10), Segoe UI,8.5,Bold (7), Segoe UI,8.5 (5), Segoe UI,11,Bold (3), Segoe UI,7.5 (3), Segoe UI,15,Bold (1), Segoe UI,8.5,Italic (1)
 - **PowerFactory-Kompatibilität**: kein GroupHeaderBand; Feldnamen ohne Ziffern; leere Listen selbstschließend; eingebettetes Logo 27 kB
 
 **Bänder**
@@ -293,17 +293,18 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 | G07_4_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
 | G07_5_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
 | G07_6_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
-| G07_7_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G07_8_Provenance_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G07_9_Provenance_DataBand (6 Texte) | DataBand | ScriptedResultProvenance | ScriptedPageHeader.included_chapters.Contains(",method,") | – | True | – |
-| G07_10_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
-| G07_11_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G07_12_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "settings"; ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
-| G07_13_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G07_14_Quality_DataBand (6 Texte) | DataBand | ScriptedAssessmentSettings | ScriptedAssessmentSettings.origin != "default"; ScriptedPageHeader.included_chapters.Contains(",method,") | – | True | – |
-| G07_15_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G07_16_Quality_HeaderBand (4 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G07_17_Quality_DataBand (4 Texte) | DataBand | ScriptedPerformance | ScriptedPageHeader.included_chapters.Contains(",method,") | – | True | – |
+| G07_7_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
+| G07_8_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
+| G07_9_Provenance_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G07_10_Provenance_DataBand (6 Texte) | DataBand | ScriptedResultProvenance | ScriptedPageHeader.included_chapters.Contains(",method,") | – | True | – |
+| G07_11_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
+| G07_12_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
+| G07_13_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "settings"; ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
+| G07_14_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G07_15_Quality_DataBand (6 Texte) | DataBand | ScriptedAssessmentSettings | ScriptedAssessmentSettings.origin != "default"; ScriptedPageHeader.included_chapters.Contains(",method,") | – | True | – |
+| G07_16_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
+| G07_17_Quality_HeaderBand (4 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G07_18_Quality_DataBand (4 Texte) | DataBand | ScriptedPerformance | ScriptedPageHeader.included_chapters.Contains(",method,") | – | True | – |
 
 ## Gridlens · 20_Registerelements.pg
 

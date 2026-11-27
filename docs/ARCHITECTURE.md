@@ -14,7 +14,7 @@ safe electrical isolation.
 
 Current versions (all set in the section *Versions* of `main.py`): script `8.8.0` (`PUBLISHER_VERSION`), report
 template MASTER_GRIDLENS `9.1.0` (`MASTER_TEMPLATE_VERSION`), data contract `7.6` with 36 tables
-(`DATA_CONTRACT_VERSION`), settings `1.2`, classification rules `1.0`, run log schema `1.0`, saved case
+(`DATA_CONTRACT_VERSION`), settings `1.2`, classification rules `1.0`, verdict rules `1.0` (`VERDICT_RULES_VERSION`), run log schema `1.0`, saved case
 configuration `2`. The 7.3 templates are retired.
 
 Related documents:
@@ -870,4 +870,5 @@ still open:
 | `time_step_counts()` | expected time steps are the grid from the first to the last row of a result | time steps missing before the first or after the last row are not noticed |
 | `violation_intensity()` | an element with steps without a value sums its known steps | the intensity of such an element is a lower bound |
 | `_margins()` | the change is the difference of the minima | margin changes are no coincident comparison |
-| `_vertical_text()` | n-0 and n-1 stand side by side only | no comparable vertical comparison |
+| `vertical_comparison()` | loading is compared vertically only with a global n-1 limit | with "use PowerFactory limits" only voltage is compared vertically |
+| (n-1) convergence | a contingency without a result row is FAILED; no convergence flag of the contingency analysis is read | non-convergence and a missing row are not told apart in n-1 |

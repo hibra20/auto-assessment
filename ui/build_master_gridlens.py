@@ -202,6 +202,10 @@ def violation_conditions(field):
     return [condition(field, "1", "red", "Numeric"), condition(field, "2", "amber", "Numeric", False)]
 
 
+VERDICT_COLOURS = {gl.VERDICT_NOT_ADMISSIBLE: "red", gl.VERDICT_NOT_CONCLUSIVE: "grey", gl.VERDICT_CONDITIONAL: "amber",
+                   gl.VERDICT_ADMISSIBLE: "green"}
+
+
 def state_conditions(field):
     return [condition(field, gl.STATE_VIOLATION, "red"), condition(field, gl.STATE_WITHIN, "green", bold=False),
             condition(field, gl.STATE_INCOMPLETE, "amber", bold=False),
@@ -546,7 +550,8 @@ def matrix(page):
     set_tag(block, "CanBreak", "False")
     _cells(page, block, (
         ("Case", 0, 0, 9.0, 0.55, "{ScriptedStateMatrix.case_name}", None),
-        ("Verdict", 9.0, 0, 17.7, 0.55, "{ScriptedStateMatrix.verdict_text}", None),
+        ("Verdict", 9.0, 0, 17.7, 0.55, "TECHNICAL VERDICT: {ScriptedStateMatrix.technical_verdict} (assessed: "
+         "{ScriptedStateMatrix.assessed_states})", "technical_verdict"),
         ("Scenario", 0, 0.6, 8.9, 1.25, "n-0' · PLANNING NETWORK: {ScriptedStateMatrix.scenario_status}\n"
          "{ScriptedStateMatrix.scenario_text}", "scenario_status"),
         ("Nminus", 8.9, 0.6, 8.9, 1.25, "n-1 · REFERENCE NETWORK WITH CONTINGENCIES: {ScriptedStateMatrix.nminus_status}"
@@ -554,7 +559,11 @@ def matrix(page):
         ("Prime", 17.8, 0.6, 8.9, 1.25, "(n-1)' · PLANNING NETWORK WITH CONTINGENCIES: "
          "{ScriptedStateMatrix.prime_status}\n{ScriptedStateMatrix.prime_text}", "prime_status"),
         ("Outage", 0, 1.9, 13.35, 0.5, "n-0 -> n-0': {ScriptedStateMatrix.outage_change_text}", None),
-        ("Contingency", 13.35, 1.9, 13.35, 0.5, "n-1 -> (n-1)': {ScriptedStateMatrix.contingency_change_text}", None)))
+        ("Contingency", 13.35, 1.9, 13.35, 0.5, "n-1 -> (n-1)': {ScriptedStateMatrix.contingency_change_text}", None),
+        ("Vreference", 0, 2.45, 13.35, 0.5, "n-0 -> n-1: {ScriptedStateMatrix.reference_vertical_text}", None),
+        ("Vscenario", 13.35, 2.45, 13.35, 0.5, "n-0' -> (n-1)': {ScriptedStateMatrix.scenario_vertical_text}", None),
+        ("Reasons", 0, 3.0, 26.7, 0.75, "{ScriptedStateMatrix.verdict_text}. Reasons: "
+         "{ScriptedStateMatrix.verdict_reasons}", None)))
     page.note("ScriptedStateMatrix", "No planning case was assessed: the matrix has no case.")
 
 
@@ -574,13 +583,18 @@ def _cells(page, band, boxes):
         rectangle(cell, x=x, y=y, width=width, height=height)
         set_tag(cell, "WordWrap", "True")
         set_tag(cell, "GrowToHeight", "False")
-        set_tag(cell, "CanGrow", "False")
+        # Only the last box of a block may grow downwards (no box below it to cover): a long text is never cut.
+        set_tag(cell, "CanGrow", "True" if name == "Reasons" else "False")
         set_tag(cell, "VertAlignment", "Center")
         set_tag(cell, "Font", "Segoe UI,8.5,Bold" if name in ("Case", "Verdict") else "Segoe UI,7.5")
-        set_list(cell, "Conditions", state_conditions("ScriptedStateMatrix." + status) if status else [])
+        set_list(cell, "Conditions", [] if not status else
+                 [condition("ScriptedStateMatrix." + status, verdict, colour) for verdict, colour in VERDICT_COLOURS.items()]
+                 if status == "technical_verdict" else state_conditions("ScriptedStateMatrix." + status))
         container.append(cell)
     container.attrib = {"isList": "true", "count": str(len(boxes))}
     rectangle(band, height=max(y + height for _n, _x, y, _w, height, _t, _s in boxes) + 0.1)
+    if any(name == "Reasons" for name, *_rest in boxes):
+        set_tag(band, "CanGrow", "True")
 
 
 def cases(page):
@@ -879,8 +893,12 @@ METHOD_TEXT = (
     "States. REF is the quasi-dynamic simulation (QDS) of the network without the planned outages (only fixed "
     "background outages). A planning case is the same QDS with its planned outages active in their windows (n-0'). "
     "n-1 and (n-1)' are the contingency analyses of REF and of the case at the study times in the outage windows. "
-    "Every state is assessed on its own against the limits; n-0 and n-1 use other time points and are read side by "
-    "side, never as a change.",
+    "Every state is assessed on its own against the limits (absolute). Horizontal comparisons (n-0 -> n-0', "
+    "n-1 -> (n-1)') are coincident: the same time step, element and criterion; a difference of two maxima at other "
+    "times is printed apart and never called a change. Vertical comparisons (n-0 -> n-1, n-0' -> (n-1)') count "
+    "only study times that are QDS time steps with a usable result, only elements both record and only criteria "
+    "with the same limits; loading needs a global n-1 limit equal to the n-0 limits, otherwise it reads 'not "
+    "comparable'.",
     "Classification. A case is compared with REF at the same time steps inside its outage windows: NEW (only the case "
     "violates the limit), WORSENED (both, the case by more than the tolerance), PRE-EXISTING (both, within the "
     "tolerance), IMPROVED and RESOLVED. (n-1)' is compared with n-1 for the same study time, contingency, element, "
@@ -890,6 +908,12 @@ METHOD_TEXT = (
     "limit, in %-points x hours (PP·h); voltage intensity is formed the same way below and above the band, in p.u.·h. "
     "The thermal margin is the limit minus the highest loading, the voltage margins the distance of the extreme "
     "voltages to the band. Both rank findings; neither is a thermal model.",
+    "Technical verdict (rules " + gl.VERDICT_RULES_VERSION + "), per case and without offsetting one element against "
+    "another: NOT ADMISSIBLE with a NEW or WORSENED finding in n-0' or (n-1)'; NOT CONCLUSIVE with incomplete or "
+    "not comparable results or a planned outage without effect; CONDITIONALLY ADMISSIBLE with violations that "
+    "remain PRE-EXISTING or IMPROVED, nodes the case de-energises or an effect that cannot be checked; TECHNICALLY "
+    "ADMISSIBLE otherwise (OK, RESOLVED). Tolerances are the settings of the run (Methodology and Evidence). No "
+    "verdict is an operational release.",
     "Rankings. A ranking puts what the planned outages cause (NEW, WORSENED) before what is there already, then the "
     "largest intensity or violation first. Every ranking is published complete; this report shows its first rows "
     "(setting 'Rows of the Top-N lists') and says how many there are. The detailed profile prints every list in full; "

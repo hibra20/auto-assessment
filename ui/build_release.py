@@ -42,7 +42,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPTS = {"tk": ROOT / "outage-assessment" / "main.py", "qt": ROOT / "outage-assessment" / "main_qt.py"}
 VERSIONS = ("PUBLISHER_VERSION", "MASTER_TEMPLATE_VERSION", "DATA_CONTRACT_VERSION",
-            "CLASSIFICATION_VERSION", "LOG_SCHEMA_VERSION", "SETTINGS_VERSION", "CASE_CONFIG_SCHEMA_VERSION")
+            "CLASSIFICATION_VERSION", "VERDICT_RULES_VERSION", "LOG_SCHEMA_VERSION", "SETTINGS_VERSION", "CASE_CONFIG_SCHEMA_VERSION")
 TEMPLATES = {"MASTER_GRIDLENS": "report template", "OA_COMPATIBILITY_TEST": "native compatibility test"}
 FIXED_DATE = (2026, 1, 1, 0, 0, 0)
 
@@ -165,7 +165,8 @@ def package(out, found, tests, native):
         "versions": {
             "publisher": found["PUBLISHER_VERSION"], "template": found["MASTER_TEMPLATE_VERSION"],
             "data_contract": found["DATA_CONTRACT_VERSION"],
-            "classification": found["CLASSIFICATION_VERSION"], "logging_schema": found["LOG_SCHEMA_VERSION"],
+            "classification": found["CLASSIFICATION_VERSION"], "verdict_rules": found["VERDICT_RULES_VERSION"],
+            "logging_schema": found["LOG_SCHEMA_VERSION"],
             "settings": found["SETTINGS_VERSION"], "case_configuration": found["CASE_CONFIG_SCHEMA_VERSION"]},
         "git": {"commit": commit or "unknown", "working_tree": "unknown" if dirty is None else (
             "clean" if not dirty else "not clean: the package holds uncommitted changes")},

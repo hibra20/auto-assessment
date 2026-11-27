@@ -584,7 +584,7 @@
     </ScriptedChapters>
     <ScriptedStateMatrix Ref="26" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedStateMatrix</Alias>
-      <Columns isList="true" count="13">
+      <Columns isList="true" count="18">
         <value>case_order,System.Int32</value>
         <value>case_name,System.String</value>
         <value>ref_status,System.String</value>
@@ -598,6 +598,11 @@
         <value>outage_change_text,System.String</value>
         <value>contingency_change_text,System.String</value>
         <value>verdict_text,System.String</value>
+        <value>reference_vertical_text,System.String</value>
+        <value>scenario_vertical_text,System.String</value>
+        <value>technical_verdict,System.String</value>
+        <value>verdict_reasons,System.String</value>
+        <value>assessed_states,System.String</value>
       </Columns>
       <CommandTimeout>30</CommandTimeout>
       <Dictionary isRef="0" />

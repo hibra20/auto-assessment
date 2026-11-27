@@ -235,3 +235,36 @@ report gives findings, no release.
 **Effectiveness of a planned outage**: from the loading of its components in
 its window (APPLIED, EFFECT SEEN, NO EFFECT, NOT CHECKABLE) and what remains
 after it. The evidence is indirect; no switching state is read.
+
+## 10. Convergence, comparisons and the technical verdict
+
+**Convergence** is read from PowerFactory's flag `b:noconv` of the QDS alone, never from the values. A step with
+the flag not 0 did not converge; a step whose flag has no value, and every step of a result without the flag, has
+an unknown convergence. Both are left out of the assessment and make the result incomplete. A step reported as
+converged where no line or transformer has a value is no non-convergence: its values stay "no value", the step is
+counted as "converged without any branch value" and the result is incomplete there. The log, the quality checks
+and the coverage table name the three kinds apart. (n-1): a contingency without a result row is FAILED; a
+convergence flag of the contingency analysis is not read yet.
+
+**Four states, four directions.** Each state (n-0, n-0', n-1, (n-1)') is assessed on its own against the limits.
+Horizontal: n-0 -> n-0' and n-1 -> (n-1)' compare the same time step, element, criterion (and for n-1 contingency
+and phase); the coincident change is the change, the difference of two maxima at other times is printed apart.
+Vertical: n-0 -> n-1 and n-0' -> (n-1)' (`vertical_comparison`) count only study times that are a QDS time step
+with a usable result, only elements both record, and only criteria with the same limits (`vertical_criteria`):
+voltage while the n-1 voltage limit tolerance is 0; loading only with a global n-1 assessment limit equal to both
+n-0 limits and a tolerance of 0. With "use PowerFactory limits" n-1 refers to a rating whose post-fault definition
+is not verified, so loading reads "not comparable". Counted are distinct elements critical only with a
+contingency, and critical already without one.
+
+**Technical verdict per case** (`technical_verdict`, `VERDICT_RULES_VERSION` 1.0), in this order and without
+offsetting one element against another:
+
+| Verdict | When |
+|---|---|
+| NOT ADMISSIBLE | a NEW or WORSENED finding in n-0' or (n-1)' (EXCEEDED without a REF value counts as NEW); certain also with gaps |
+| NOT CONCLUSIVE | incomplete or not comparable results: n-0' coverage below 100 % or unusable steps in the windows, n-1 incomplete (study times, failed or missing runs, cells FAILED, NOT EVALUATED, NOT COMPARABLE), a requested calculation without result, no REF; or a planned outage without effect in the results |
+| CONDITIONALLY ADMISSIBLE | violations that remain PRE-EXISTING or IMPROVED, nodes the case de-energises (the supply interruption has to be intended), a planned outage whose effect cannot be checked |
+| TECHNICALLY ADMISSIBLE | none of the above in the assessed states (OK, RESOLVED) |
+
+The reasons name every negative, open and conditional point, not only the deciding one; the scope names the
+assessed states. The tolerances are the settings of the run. No verdict is an operational release.

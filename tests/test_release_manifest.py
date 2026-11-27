@@ -54,7 +54,7 @@ def test_the_manifest_names_every_version_from_main_py(release):
     assert versions["publisher"] == found["PUBLISHER_VERSION"] == manifest["release_version"]
     assert versions["template"] == found["MASTER_TEMPLATE_VERSION"]
     assert "legacy_template" not in versions
-    for key in ("data_contract", "classification", "logging_schema", "settings", "case_configuration"):
+    for key in ("data_contract", "classification", "verdict_rules", "logging_schema", "settings", "case_configuration"):
         assert versions[key], key
     assert manifest["git"]["commit"] and manifest["git"]["working_tree"]
 

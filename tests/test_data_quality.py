@@ -44,10 +44,15 @@ def test_a_regular_axis_has_no_gap_and_a_small_jitter_is_none():
     assert gl.axis_gap_rows([0.0, 1.0, 2.0, 3.2, 4.2, 5.2]) == set()
 
 
-def test_expected_present_and_converged_time_steps_are_counted_apart():
-    result = {"hours": [0.0, 1.0, 4.0, 5.0], "counters": {"nonconverged_rows": [3]}}
-    assert gl.time_step_counts(result) == (6, 4, 3)
-    assert gl.time_step_counts({"hours": []}) == (0, 0, 0)
+def test_expected_present_flagged_unknown_and_unvalued_time_steps_are_counted_apart():
+    result = {"hours": [0.0, 1.0, 4.0, 5.0, 6.0, 7.0],
+              "counters": {"nonconverged_rows": [3], "convergence_unknown_rows": [4], "unvalued_rows": [5]}}
+    counts = gl.time_step_counts(result)
+    assert counts == (8, 6, 1, 1, 1) and gl.usable_steps(counts) == 3
+    assert gl.time_steps_gap_text(counts) == (
+        "5 of 8 time steps without a usable result (2 missing, 1 not converged (b:noconv flag), 1 convergence not "
+        "recorded, 1 converged without any branch value)")
+    assert gl.time_step_counts({"hours": []}) == (0, 0, 0, 0, 0)
 
 
 def test_window_coverage_does_not_count_missing_time_steps():
@@ -119,11 +124,13 @@ FIGURES_OK = {"line": 0, "transformer": 0, "node": 0, "max_loading": 80.0, "volt
 
 
 def test_an_n0_state_without_violation_but_with_missing_time_steps_is_incomplete():
-    status, text = gl._n0_state(FIGURES_OK, "whole simulated period", (6, 4, 3))
+    status, text = gl._n0_state(FIGURES_OK, "whole simulated period", (6, 4, 1, 0, 0))
     assert status == gl.STATE_INCOMPLETE
-    assert "3 of 6 time steps without a converged result (2 missing, 1 not converged)" in text
-    assert gl._n0_state(FIGURES_OK, "whole simulated period", (6, 6, 6))[0] == gl.STATE_WITHIN
-    assert gl._n0_state(dict(FIGURES_OK, line=1), "p", (6, 4, 3))[0] == gl.STATE_VIOLATION, "a violation is certain"
+    assert "3 of 6 time steps without a usable result (2 missing, 1 not converged (b:noconv flag))" in text
+    assert gl._n0_state(FIGURES_OK, "whole simulated period", (6, 6, 0, 0, 0))[0] == gl.STATE_WITHIN
+    assert gl._n0_state(FIGURES_OK, "p", (6, 6, 0, 1, 0))[0] == gl.STATE_INCOMPLETE, "unknown convergence"
+    assert gl._n0_state(FIGURES_OK, "p", (6, 6, 0, 0, 1))[0] == gl.STATE_INCOMPLETE, "converged without values"
+    assert gl._n0_state(dict(FIGURES_OK, line=1), "p", (6, 4, 1, 0, 0))[0] == gl.STATE_VIOLATION, "a violation is certain"
 
 
 def _n1_stats(events=None, critical=None, coverage=None, times=(4, 4)):
@@ -158,6 +165,16 @@ def test_a_case_with_non_converged_steps_in_its_window_is_not_assessed_as_ok():
     assert gl.assess_case([reference, case], case)["assessment"] == gl.ASSESSMENT_INCOMPLETE
 
 
+@pytest.mark.parametrize("counter", ["nonconverged_rows", "convergence_unknown_rows", "unvalued_rows"])
+def test_a_case_with_unusable_steps_in_its_window_is_not_assessed_as_ok(counter):
+    reference = tr._result("REF", [("line", "L1", [50.0] * 4)])
+    case = tr._result("C1", [("line", "L1", [60.0] * 4)])
+    case["counters"] = {counter: [2]}
+    gl.compare_case(case, reference, [(reference["hours"][0] * 3600.0, (reference["hours"][-1] + 1) * 3600.0)])
+    assert case["assessment"][counter] == 1
+    assert gl.assess_case([reference, case], case)["assessment"] == gl.ASSESSMENT_INCOMPLETE
+
+
 def test_the_coverage_table_counts_missing_reference_time_steps():
     reference = tr._result("REF", [("line", "L1", [50.0] * 4)])
     reference["hours"] = [reference["hours"][0] + offset for offset in (0.0, 1.0, 4.0, 5.0)]
@@ -165,7 +182,7 @@ def test_the_coverage_table_counts_missing_reference_time_steps():
     gl._coverage(payload, [reference])
     [row] = payload["ScriptedCoverage"]
     assert (row["times_requested"], row["times_calculated"], row["violation"]) == (6, 4, 2)
-    assert "2 of 6 time steps without a converged result (2 missing, 0 not converged)" in row["coverage_text"]
+    assert "2 of 6 time steps without a usable result (2 missing)" in row["coverage_text"]
 
 
 # ---------------------------------------------------------------------------

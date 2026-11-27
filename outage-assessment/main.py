@@ -42,6 +42,7 @@ from datetime import datetime
 #   DATA_CONTRACT_VERSION       the published report tables and fields
 #   SETTINGS_VERSION            the settings and their defaults
 #   CLASSIFICATION_VERSION      the n-1 classification rules
+#   VERDICT_RULES_VERSION       the rules of the technical verdict per case (technical_verdict)
 #   LOG_SCHEMA_VERSION          the run log files
 #   CASE_CONFIG_SCHEMA_VERSION  the saved case configuration
 # ---------------------------------------------------------------------------
@@ -51,6 +52,7 @@ MASTER_TEMPLATE_VERSION = '9.1.0'
 DATA_CONTRACT_VERSION = '7.6'
 SETTINGS_VERSION = '1.2'
 CLASSIFICATION_VERSION = '1.0'
+VERDICT_RULES_VERSION = '1.0'
 LOG_SCHEMA_VERSION = '1.0'
 CASE_CONFIG_SCHEMA_VERSION = 2
 
@@ -304,7 +306,9 @@ TABLES = (
         ("case_order", "integer"), ("case_name", "string"),
         ("ref_status", "string"), ("ref_text", "string"), ("scenario_status", "string"), ("scenario_text", "string"),
         ("nminus_status", "string"), ("nminus_text", "string"), ("prime_status", "string"), ("prime_text", "string"),
-        ("outage_change_text", "string"), ("contingency_change_text", "string"), ("verdict_text", "string"))),
+        ("outage_change_text", "string"), ("contingency_change_text", "string"), ("verdict_text", "string"),
+        ("reference_vertical_text", "string"), ("scenario_vertical_text", "string"), ("technical_verdict", "string"),
+        ("verdict_reasons", "string"), ("assessed_states", "string"))),
     ("ScriptedIntensity", (
         ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("element_name", "string"),
         ("location_text", "string"), ("element_type", "string"), ("criterion", "string"), ("ref_text", "string"),
@@ -383,7 +387,8 @@ REQUIRED_FIELDS = {
     "ScriptedChapters": ("chapter_order", "chapter_id", "number_text", "title", "profile_text", "included"),
     "ScriptedStateMatrix": ("case_order", "case_name", "ref_status", "ref_text", "scenario_status", "scenario_text",
                             "nminus_status", "nminus_text", "prime_status", "prime_text", "outage_change_text",
-                            "contingency_change_text", "verdict_text"),
+                            "contingency_change_text", "verdict_text", "reference_vertical_text",
+                            "scenario_vertical_text", "technical_verdict", "verdict_reasons", "assessed_states"),
     "ScriptedIntensity": ("case_order", "row_order", "case_name", "element_name", "criterion", "ref_text", "case_text",
                           "delta_text", "violation"),
     "ScriptedMargins": ("case_order", "row_order", "case_name", "element_name", "criterion", "ref_text", "case_text",
@@ -1026,18 +1031,26 @@ def collect_series(elmres, counters=None):
         raise RuntimeError('Reading this result object needs about {} for {} series x {} time steps, {}. Choose fewer '
                            'grids in Settings -> Network scope, or a shorter period or larger QDS step.'.format(
                                memory_text(needed), len(chosen), rows, problem))
-    # Steps PowerFactory flags as not converged (b:noconv not 0): no element has a value there.
-    flagged = set()
+    # Convergence comes from PowerFactory's flag only, never from the values: b:noconv not 0 is a load flow that did
+    # not converge; a step whose flag has no value - or every step when the flag is not recorded - has an unknown
+    # convergence. Both are left out of the assessment, no element has a value there.
+    flagged, unknown = set(), set()
     if noconv_column is not None:
-        flagged = {row for row, value in enumerate(read_column(elmres, noconv_column, rows))
-                   if value is not None and value != 0}
+        for row, value in enumerate(read_column(elmres, noconv_column, rows)):
+            if value is None:
+                unknown.add(row)
+            elif value != 0:
+                flagged.add(row)
+    else:
+        unknown = set(range(rows))
     skip = bytearray(rows)
-    for row in flagged:
+    for row in flagged | unknown:
         skip[row] = 1
     series = []
     dark_series = 0
     energized = setting_value('energized_min_pu')
-    # Rows where at least one line or transformer has a loading value; a row without any means a failed load flow.
+    # Rows where at least one line or transformer has a loading value; a converged row without any is a data problem
+    # (counted and named), not a load flow that failed - convergence is read from the flag alone.
     valued = bytearray(rows)
     branches = 0
     # The Python share of the series loop: its time without the PowerFactory calls and the conversion of read_column.
@@ -1067,14 +1080,14 @@ def collect_series(elmres, counters=None):
         if counters is not None:
             counters['deenergized_steps'] += dark
         if not is_voltage:
-            if missing == len(values) - len(flagged):
+            if missing == len(values) - len(flagged | unknown):
                 if counters is not None:
                     counters['unvalued_branches'] += 1
                 continue
             branches += 1
             if counters is not None:
                 counters['loading_gap_steps'] += missing
-        if dark == len(values) - len(flagged):
+        if dark == len(values) - len(flagged | unknown):
             dark_series += 1
             if counters is not None:
                 counters['deenergized_nodes'] += 1
@@ -1113,24 +1126,19 @@ def collect_series(elmres, counters=None):
         })
     RUN_STATS.part(READ_SERVICE, READ_CHECK, time.monotonic() - looping - (
         sum(RUN_STATS.part_seconds(READ_SERVICE, name) for name in (READ_COLUMNS, READ_CELLS, READ_CONVERT)) - calls_before))
-    # A step where no line or transformer has a loading value is a load flow that did not converge, also where
-    # PowerFactory recorded no flag; like a flagged step it is no value of any element.
+    # A converged step where no line or transformer has a loading value: the values stay as read (no value is no
+    # measurement); the step is counted as a step without values and makes the result incomplete.
     unvalued = [row for row in range(rows) if not valued[row] and not skip[row]] if branches else []
-    if unvalued:
-        for item in series:
-            for row in unvalued:
-                item['values'][row] = MISSING
-            item['statistics'] = array_statistics(item['values'], labels)
-        series = [item for item in series if item['statistics'] is not None]
-    excluded = sorted(flagged | set(unvalued))
     if counters is not None:
-        counters['nonconverged_rows'] = excluded
+        counters['nonconverged_rows'] = sorted(flagged)
+        counters['convergence_unknown_rows'] = sorted(unknown)
+        counters['unvalued_rows'] = unvalued
         counters['nonconverged_flagged'] = len(flagged)
         counters['nonconverged_flag'] = noconv_column is not None
-    if excluded and len(excluded) == rows:
-        raise RuntimeError('The load flow of the quasi-dynamic simulation converged at none of its {} time steps{}. '
-                           'Read the PowerFactory messages of the quasi-dynamic simulation.'.format(
-                               rows, ' ({} flagged by {})'.format(len(flagged), NONCONVERGED_VARIABLE) if flagged else ''))
+    if flagged and len(flagged) == rows:
+        raise RuntimeError('The load flow of the quasi-dynamic simulation converged at none of its {} time steps ({} '
+                           'flagged by {}). Read the PowerFactory messages of the quasi-dynamic simulation.'.format(
+                               rows, len(flagged), NONCONVERGED_VARIABLE))
     if not series:
         raise RuntimeError(missing_series_message(recorded, dark_series))
     return (series, labels, plot_times, time_unit, absolute, origin)
@@ -1141,8 +1149,24 @@ NONCONVERGED_VARIABLE = 'b:noconv'
 
 
 def nonconverged_rows(result):
-    """Rows of a result whose load flow did not converge; left out of every assessment."""
+    """Rows PowerFactory flags as not converged (b:noconv not 0); left out of every assessment."""
     return set((result or {}).get('counters', {}).get('nonconverged_rows') or ())
+
+
+def convergence_unknown_rows(result):
+    """Rows without a convergence flag value (or every row when b:noconv is not recorded); left out of every
+    assessment, the result is incomplete there."""
+    return set((result or {}).get('counters', {}).get('convergence_unknown_rows') or ())
+
+
+def unvalued_rows(result):
+    """Converged rows where no line or transformer has a loading value: no measurement, the result is incomplete."""
+    return set((result or {}).get('counters', {}).get('unvalued_rows') or ())
+
+
+def unusable_rows(result):
+    """Rows not assessed: not converged by the flag, or convergence unknown."""
+    return nonconverged_rows(result) | convergence_unknown_rows(result)
 
 
 def missing_series_message(recorded, dark_series=0):
@@ -1437,16 +1461,35 @@ def axis_gap_rows(hours):
 
 
 def time_step_counts(result):
-    """(expected, present, converged) time steps of a QDS result: the nominal grid from its first to its last row,
-    the rows present, and those of them with a converged load flow. Steps before the first and after the last row
-    are not known to the result and not counted."""
+    """(expected, present, not converged, convergence unknown, without values) time steps of a QDS result: the nominal
+    grid from its first to its last row, the rows present, the rows PowerFactory flags as not converged (b:noconv),
+    the rows without a flag value and the converged rows where no branch has a value. Steps before the first and
+    after the last row are not known to the result and not counted."""
     hours = list(result.get('hours') or ())
     if not hours:
-        return 0, 0, 0
+        return 0, 0, 0, 0, 0
     step = nominal_step(hours)
     expected = int(round((hours[-1] - hours[0]) / step)) + 1 if step else len(hours)
-    present = len(hours)
-    return max(expected, present), present, present - len(nonconverged_rows(result) & set(range(present)))
+    rows = set(range(len(hours)))
+    return (max(expected, len(hours)), len(hours), len(nonconverged_rows(result) & rows),
+            len(convergence_unknown_rows(result) & rows), len(unvalued_rows(result) & rows))
+
+
+def usable_steps(counts):
+    """Time steps with a converged result and values: present minus flagged, unknown and unvalued."""
+    _expected, present, flagged, unknown, unvalued = counts
+    return present - flagged - unknown - unvalued
+
+
+def time_steps_gap_text(counts):
+    """'3 of 6 time steps without a usable result (2 missing, 1 not converged)'; '' when every step is usable."""
+    expected, present, flagged, unknown, unvalued = counts
+    if usable_steps(counts) >= expected:
+        return ''
+    parts = [(expected - present, 'missing'), (flagged, 'not converged ({} flag)'.format(NONCONVERGED_VARIABLE)),
+             (unknown, 'convergence not recorded'), (unvalued, 'converged without any branch value')]
+    return '{} of {} time steps without a usable result ({})'.format(
+        expected - usable_steps(counts), expected, ', '.join('{} {}'.format(count, text) for count, text in parts if count))
 
 
 def window_coverage(hours, steps, windows):
@@ -3643,10 +3686,15 @@ def compare_case(result, reference, windows, out_of_service_keys=()):
         raise OutageAssessmentError('the time series of {} were already released; a case can only be compared right after '
                             'its extraction'.format(', '.join(missing[:3])))
     spill = _spill_rows(case_items, ref_items, inside, len(hours)) if reference is not None and mappable and windows else []
-    # A step without a converged load flow in the case or in REF has no value to compare.
-    unconverged = nonconverged_rows(result) | nonconverged_rows(reference)
-    rows = sorted((set(inside) | set(spill)) - unconverged)
-    assessment['nonconverged_rows'] = len((set(inside) | set(spill)) & unconverged)
+    # A step not converged by the flag, or without a flag value, in the case or in REF has no value to compare; a
+    # converged step without any branch value is compared where values exist and makes the result incomplete.
+    assessed = set(inside) | set(spill)
+    unconverged = unusable_rows(result) | unusable_rows(reference)
+    rows = sorted(assessed - unconverged)
+    assessment['nonconverged_rows'] = len(assessed & (nonconverged_rows(result) | nonconverged_rows(reference)))
+    assessment['convergence_unknown_rows'] = len(assessed & (convergence_unknown_rows(result) |
+                                                             convergence_unknown_rows(reference)))
+    assessment['unvalued_rows'] = len(assessed & (unvalued_rows(result) | unvalued_rows(reference)))
     assessment['spill_rows'] = len(spill)
     assessment['spill_hours'] = sum(steps[row] for row in spill)
     assessment['rows'] = len(rows)
@@ -4056,14 +4104,22 @@ def _model_quality(payload, results, request=None):
         message = '{} evaluated; {} the limit in at least one case.'.format(_counted(evaluated, singular, plural), _counted(exceeded, 'exceeds', 'exceed')) if evaluated else 'No {} evaluated.'.format(singular)
         _quality(payload, 'series_' + category, label, 'PASS' if evaluated else 'WARNING', message,
                  _counted(exceeded, singular, plural) if exceeded else '-')
-    unconverged = [(_result_name(result), len(nonconverged_rows(result)), len(result.get('labels') or ()))
-                   for result in converged(results) if nonconverged_rows(result)]
-    if unconverged:
-        _quality(payload, 'nonconverged', 'Load flow not converged', 'WARNING',
-                 'Time steps without a converged load flow are left out of the assessment and of the comparison with '
-                 'Reference: {}.'.format('; '.join('{} {} of {}'.format(name, _counted(count, 'step', 'steps'), total)
-                                                   for name, count, total in unconverged)),
-                 ', '.join(name for name, _count, _total in unconverged))
+    for check, title, rows_of, text in (
+            ('nonconverged', 'Load flow not converged', nonconverged_rows,
+             'Time steps PowerFactory flags as not converged ({}) are left out of the assessment and of the comparison '
+             'with Reference'.format(NONCONVERGED_VARIABLE)),
+            ('convergence_unknown', 'Convergence not recorded', convergence_unknown_rows,
+             'Time steps without a value of the convergence flag {} (or a result without the flag) are left out of the '
+             'assessment; their convergence is unknown, the result is incomplete'.format(NONCONVERGED_VARIABLE)),
+            ('unvalued_steps', 'Converged steps without values', unvalued_rows,
+             'Time steps PowerFactory reports as converged, where no line or transformer has a loading value: no '
+             'measurement, the result is incomplete there')):
+        found = [(_result_name(result), len(rows_of(result)), len(result.get('labels') or ()))
+                 for result in converged(results) if rows_of(result)]
+        if found:
+            _quality(payload, check, title, 'WARNING', '{}: {}.'.format(text, '; '.join(
+                '{} {} of {}'.format(name, _counted(count, 'step', 'steps'), total) for name, count, total in found)),
+                ', '.join(name for name, _count, _total in found))
     counters = _primary_counters(results)
     if (counters.get('dc_nodes') or counters.get('internal_nodes') or counters.get('deenergized_nodes')
             or counters.get('deenergized_steps')):
@@ -4174,7 +4230,8 @@ def assess_case(results, case):
         verdict = ASSESSMENT_VOLTAGE
     elif dark:
         verdict = ASSESSMENT_DEENERGIZED
-    elif (coverage is not None and coverage < COVERAGE_COMPLETE) or assessment.get('nonconverged_rows'):
+    elif (coverage is not None and coverage < COVERAGE_COMPLETE) or any(
+            assessment.get(key) for key in ('nonconverged_rows', 'convergence_unknown_rows', 'unvalued_rows')):
         # Nothing found, but part of the outage time has no result rows or no converged load flow:
         # that is no evidence of a secure state.
         verdict = ASSESSMENT_INCOMPLETE
@@ -4690,14 +4747,14 @@ def _coverage(payload, results):
     table = payload['ScriptedCoverage']
     expected_ref = time_step_counts(reference)[0] if reference is not None else 0
     if reference is not None:
-        expected, present, converged = time_step_counts(reference)
-        table.append(_coverage_row(0, REFERENCE_NAME, LEVEL_N0, expected, converged, {},
-                                   _time_steps_text('whole simulated period', expected, present, converged)))
+        counts = time_step_counts(reference)
+        table.append(_coverage_row(0, REFERENCE_NAME, LEVEL_N0, counts[0], usable_steps(counts), {},
+                                   _time_steps_text('whole simulated period', counts)))
     for order, case in planning_results(results):
         if case['status'] == CONVERGED:
-            expected, present, converged = time_step_counts(case)
-            table.append(_coverage_row(order, case['name'], LEVEL_N0, expected, converged, {},
-                                       _time_steps_text(coverage_text_of(case), expected, present, converged)))
+            counts = time_step_counts(case)
+            table.append(_coverage_row(order, case['name'], LEVEL_N0, counts[0], usable_steps(counts), {},
+                                       _time_steps_text(coverage_text_of(case), counts)))
         else:
             table.append(_coverage_row(order, case['name'], LEVEL_N0, expected_ref, 0, {},
                                        'not evaluated: ' + (case.get('message') or 'no result')))
@@ -4710,12 +4767,10 @@ def _coverage(payload, results):
                                    'not evaluated: ' + (entry.get('reason') or 'no reason given')))
 
 
-def _time_steps_text(text, expected, present, converged):
-    """`text` and, when time steps lack a converged result, how many are missing and how many did not converge."""
-    if converged >= expected:
-        return text
-    return '{}; {} of {} time steps without a converged result ({} missing, {} not converged)'.format(
-        text, expected - converged, expected, expected - present, present - converged)
+def _time_steps_text(text, counts):
+    """`text` and, when time steps lack a usable result, why (time_steps_gap_text)."""
+    gaps = time_steps_gap_text(counts)
+    return '{}; {}'.format(text, gaps) if gaps else text
 
 
 def _coverage_row(order, name, level, requested, calculated, coverage, text):
@@ -5579,7 +5634,23 @@ def events_note(notes):
 
 
 def overall_text(payload):
-    """H02: what the statistics say, without a security release."""
+    """The technical verdict per case (state matrix) and what the n-1 statistics say, without a security release."""
+    return verdict_summary(payload) + _n1_overall_text(payload)
+
+
+def verdict_summary(payload):
+    """'Technical verdict per planning case (rules 1.0): A NOT ADMISSIBLE; B, C CONDITIONALLY ADMISSIBLE. ' or ''."""
+    rows = payload.get('ScriptedStateMatrix') or []
+    if not rows:
+        return ''
+    parts = ['{} {}'.format(', '.join(row['case_name'] for row in rows if row['technical_verdict'] == verdict), verdict)
+             for verdict in VERDICTS if any(row['technical_verdict'] == verdict for row in rows)]
+    return 'Technical verdict per planning case (rules {}, each case on its own, no operational release): {}. '.format(
+        VERDICT_RULES_VERSION, '; '.join(parts))
+
+
+def _n1_overall_text(payload):
+    """What the n-1 statistics say, without a security release."""
     rows = [row for row in payload['ScriptedCaseStatistics'] if row['level'] == N1_PRIME and row['assessment'] != ASSESSMENT_NOT_EVALUATED]
     failed = [row['case_name'] for row in payload['ScriptedCaseStatistics']
               if row['assessment'] == ASSESSMENT_NOT_EVALUATED and row['level'] != LEVEL_N0]
@@ -5724,16 +5795,14 @@ def _counts_text(counted):
 
 def _n0_state(figures, period, counts=None):
     """(status, text) of an n-0 state from _figures_of and the time steps of its result (time_step_counts): within
-    limits only when every expected time step has a converged result."""
+    limits only when every expected time step has a converged result with values."""
     if figures is None:
         return STATE_NOT_EVALUATED, 'no QDS result'
-    expected, present, converged = counts or (0, 0, 0)
-    gaps = expected - converged if counts else 0
+    gaps = time_steps_gap_text(counts) if counts else ''
     status = STATE_VIOLATION if figures['line'] or figures['transformer'] or figures['node'] else \
         STATE_INCOMPLETE if gaps else STATE_WITHIN
     if gaps:
-        period = '{}; {} of {} time steps without a converged result ({} missing, {} not converged)'.format(
-            period, gaps, expected, expected - present, present - converged)
+        period = '{}; {}'.format(period, gaps)
     extreme = []
     if figures['max_loading'] is not None:
         extreme.append('highest loading ' + loading_text(figures['max_loading']))
@@ -5816,6 +5885,7 @@ def _state_matrix(payload, results, request):
         else:
             contingency_change = "not comparable: (n-1)' " + prime_text
         judgement = (judged(results, case) or {}).get('assessment') if reference is not None and case_figures else None
+        technical, reasons, scope = technical_verdict(results, case)
         verdict = 'n-0\': {}; (n-1)\': {}'.format(
             judgement or (scenario_status if case_figures else 'not assessed'),
             _prime_verdict(prime_stats) if prime_stats is not None else prime_status)
@@ -5827,7 +5897,170 @@ def _state_matrix(payload, results, request):
             'outage_change_text': _n0_changes(case) if case_figures and reference is not None else
             'not comparable: the reference or the case has no QDS result',
             'contingency_change_text': contingency_change,
-            'verdict_text': verdict})
+            'verdict_text': verdict,
+            'reference_vertical_text': vertical_comparison(reference, case.get('n1'), False),
+            'scenario_vertical_text': vertical_comparison(case, case.get('n1'), True),
+            'technical_verdict': technical, 'verdict_reasons': '; '.join(reasons), 'assessed_states': scope})
+
+
+# The technical verdict of a planning case (VERDICT_RULES_VERSION 1.0), in this order, without compensation: a
+# finding of one element is never offset by the improvement of another, and no verdict is an operational release.
+# 1. NOT ADMISSIBLE: a NEW or WORSENED finding in n-0' or (n-1)' (EXCEEDED without a REF value counts as NEW); it is
+#    certain also when other results are missing.
+# 2. NOT CONCLUSIVE: incomplete or not comparable results (n-0' coverage or non-converged steps in the windows,
+#    n-1 incomplete per n1_incomplete, a requested calculation without result, no REF to compare with) or a planned
+#    outage without an effect in the results.
+# 3. CONDITIONALLY ADMISSIBLE: violations that remain PRE-EXISTING or IMPROVED, nodes the case de-energises (the
+#    supply interruption has to be intended), or a planned outage whose effect cannot be checked.
+# 4. TECHNICALLY ADMISSIBLE: none of the above in the assessed states (OK and RESOLVED).
+VERDICT_NOT_ADMISSIBLE, VERDICT_NOT_CONCLUSIVE, VERDICT_CONDITIONAL, VERDICT_ADMISSIBLE = (
+    'NOT ADMISSIBLE', 'NOT CONCLUSIVE', 'CONDITIONALLY ADMISSIBLE', 'TECHNICALLY ADMISSIBLE')
+VERDICTS = (VERDICT_NOT_ADMISSIBLE, VERDICT_NOT_CONCLUSIVE, VERDICT_CONDITIONAL, VERDICT_ADMISSIBLE)
+
+
+def _counted_statuses(statuses, wanted):
+    return ' · '.join('{} {}'.format(statuses.count(status), status) for status in wanted if statuses.count(status))
+
+
+def technical_verdict(results, case):
+    """(verdict, reasons, scope) of one planning case by the rules above; reasons name every negative, open and
+    conditional point (not only the deciding one), scope the states that were assessed."""
+    negative, open_points, conditions, scope = [], [], [], []
+    reference = find_reference(results)
+    if case.get('status') == CASE_N0_SKIPPED:
+        pass
+    elif case.get('status') != CONVERGED:
+        open_points.append("n-0': no QDS result ({})".format(case.get('message') or 'not calculated'))
+    elif reference is None:
+        open_points.append("n-0': no reference to compare with (REF switched off)")
+    else:
+        scope.append("n-0'")
+        judgement = judged(results, case)
+        if judgement is None:
+            open_points.append("n-0': no result row inside the outage windows")
+        else:
+            statuses = judgement['loading_statuses'] + judgement['voltage_statuses']
+            caused = _counted_statuses(statuses, (STATUS_NEW, STATUS_WORSENED, STATUS_EXCEEDED))
+            if caused:
+                negative.append("n-0': {} element(s)".format(caused))
+            assessment = case.get('assessment') or {}
+            if (judgement['coverage'] is not None and judgement['coverage'] < COVERAGE_COMPLETE) or any(
+                    assessment.get(key) for key in ('nonconverged_rows', 'convergence_unknown_rows', 'unvalued_rows')):
+                open_points.append("n-0': results incomplete in the outage windows (covered {}; {} step(s) not "
+                                   "converged, {} without a convergence flag, {} without any branch value)".format(
+                                       percent_text(judgement['coverage']) if judgement['coverage'] is not None
+                                       else 'unknown', assessment.get('nonconverged_rows', 0),
+                                       assessment.get('convergence_unknown_rows', 0), assessment.get('unvalued_rows', 0)))
+            remaining = _counted_statuses(statuses, (STATUS_PREEXISTING, STATUS_IMPROVED))
+            if remaining:
+                conditions.append("n-0': {} element(s) with a remaining violation".format(remaining))
+            if judgement['deenergized']:
+                conditions.append("n-0': {} node(s) de-energised by the case (the supply interruption has to be "
+                                  "intended)".format(judgement['deenergized']))
+    entry = case.get('n1')
+    if entry:
+        if entry.get('status') != 'EVALUATED' or not entry.get('statistics'):
+            open_points.append('n-1: ' + (entry.get('reason') or 'requested but not evaluated'))
+        elif entry['statistics'].get('level') == N1_PRIME:
+            scope.append("(n-1)'")
+            stats = entry['statistics']
+            events = stats.get('events') or {}
+            caused = ' · '.join('{} {}'.format(events[status], status) for status in ('NEW', 'WORSENED') if events.get(status))
+            if caused:
+                negative.append("(n-1)': {} finding(s)".format(caused))
+            gap = n1_incomplete(stats)
+            if gap:
+                open_points.append("(n-1)': " + gap)
+            remaining = ' · '.join('{} {}'.format(events[status], status) for status in ('PRE_EXISTING', 'IMPROVED')
+                                   if events.get(status))
+            if remaining:
+                conditions.append("(n-1)': {} finding(s) with a remaining violation".format(remaining))
+        else:
+            scope.append('n-1')
+    for name, status, _reason in case.get('outage_checks') or ():
+        if status == OUTAGE_NO_EFFECT:
+            open_points.append("planned outage '{}' shows no effect in the results".format(name))
+        elif status == OUTAGE_UNCHECKED:
+            conditions.append("the effect of planned outage '{}' cannot be checked".format(name))
+    verdict = (VERDICT_NOT_ADMISSIBLE if negative else VERDICT_NOT_CONCLUSIVE if open_points or not scope else
+               VERDICT_CONDITIONAL if conditions else VERDICT_ADMISSIBLE)
+    reasons = negative + open_points + conditions or ['no NEW, WORSENED or remaining violation in the assessed states']
+    if not scope:
+        reasons.append('no state of the planning case could be assessed')
+    return verdict, reasons, ', '.join(scope) or 'none'
+
+
+def vertical_criteria():
+    """(categories, note): the element categories whose n-0 and n-1 limits are the same, so that a vertical
+    comparison (n-0 -> n-1, n-0' -> (n-1)') is a comparison of the same criterion, and why the others are not.
+
+    Voltage: n-0 and n-1 use the same band; comparable while the n-1 limit tolerance for voltage is 0. Loading:
+    comparable only with a global n-1 assessment limit equal to both n-0 limits and an n-1 limit tolerance of 0;
+    'use PowerFactory limits' relates n-1 to a rating whose post-fault definition is not verified."""
+    categories, notes = [], []
+    if current_setting('limit_tolerance_voltage'):
+        notes.append('voltage not comparable: the n-1 voltage limit tolerance is not 0')
+    else:
+        categories.append('voltage')
+    loading = (current_setting('line_limit'), current_setting('transformer_limit'))
+    if current_setting('n1_limit_mode') != N1_LIMITS_GLOBAL:
+        notes.append('loading not comparable: n-1 uses the PowerFactory rating, n-0 the limits {} % / {} %; set a '
+                     'global n-1 assessment limit equal to them to compare'.format(*map(format_limit, loading)))
+    elif any(abs(current_setting('n1_limit_global') - limit) > NUMERIC_TOLERANCE for limit in loading) \
+            or current_setting('limit_tolerance_loading'):
+        notes.append('loading not comparable: the global n-1 limit {} % or its tolerance differs from the n-0 '
+                     'limits {} % / {} %'.format(format_limit(current_setting('n1_limit_global')), *map(format_limit, loading)))
+    else:
+        categories[:0] = ['line', 'transformer']
+    return categories, '; '.join(notes)
+
+
+def vertical_comparison(n0_result, entry, prime):
+    """The vertical comparison of one planning case as text: n-0 -> n-1 (prime False: the QDS of REF against the n-1
+    reference) or n-0' -> (n-1)' (the QDS of the case against (n-1)'). Compared are only the study times that are a
+    QDS time step with a usable result, only elements both record and only criteria with the same limits
+    (vertical_criteria); 'not comparable: ...' otherwise. Counted are distinct elements: critical only with a
+    contingency, and critical already without one."""
+    label = "(n-1)'" if prime else 'n-1'
+    if n0_result is None or n0_result.get('status') != CONVERGED:
+        return 'not comparable: no QDS result'
+    if not entry:
+        return 'not comparable: {} not requested'.format(label)
+    if entry.get('status') != 'EVALUATED' or not entry.get('statistics'):
+        return 'not comparable: {} not evaluated'.format(label)
+    stats = entry['statistics']
+    if prime and stats.get('level') != N1_PRIME:
+        return "not comparable: (n-1)' not requested"
+    categories, note = vertical_criteria()
+    if not categories:
+        return 'not comparable: ' + note
+    hours = n0_result.get('hours') or []
+    if not n0_result.get('absolute') or not hours:
+        return 'not comparable: the QDS has no absolute time axis'
+    rows = {int(round(hour * 3600.0)): row for row, hour in enumerate(hours)}
+    unusable = unusable_rows(n0_result) | unvalued_rows(n0_result)
+    steps = n0_result['critical_steps'] if 'critical_steps' in n0_result else critical_steps(n0_result)
+    meta = stats.get('meta') or {}
+    n1_categories = meta.get('categories') or {}
+    elements = ({key for (category, key) in n0_result.get('item_by_key') or {} if category in categories}
+                & {key for key, category in n1_categories.items() if category in categories})
+    times = stats.get('time_criticality') or []
+    compared, only_n1, both = 0, set(), set()
+    for row in times:
+        n0_row = rows.get(int(round(row['time'])))
+        if n0_row is None or n0_row in unusable:
+            continue
+        compared += 1
+        n1_set = (row['critical_set'] if prime else row.get('reference_set', row['critical_set'])) & elements
+        n0_set = steps.get(n0_row, set()) & elements
+        only_n1 |= n1_set - n0_set
+        both |= n1_set & n0_set
+    if not compared:
+        return 'not comparable: no {} study time is a QDS time step with a usable result'.format(label)
+    text = '{} of {} study times, {} elements ({}): {} critical only with a contingency, {} critical already ' \
+           'without one'.format(compared, len(times), len(elements), ', '.join(
+               'nodes' if category == 'voltage' else category + 's' for category in categories), len(only_n1), len(both))
+    return text + ('; ' + note if note else '')
 
 
 def _prime_verdict(stats):
@@ -8055,7 +8288,7 @@ def run_versions():
     """Every version a log, a report or a release names."""
     return {'publisher': PUBLISHER_VERSION, 'script': SCRIPT_IDENTITY, 'template': MASTER_TEMPLATE_NAME,
             'template_version': MASTER_TEMPLATE_VERSION, 'data_contract': DATA_CONTRACT_VERSION,
-            'classification': CLASSIFICATION_VERSION, 'settings': SETTINGS_VERSION,
+            'classification': CLASSIFICATION_VERSION, 'verdict_rules': VERDICT_RULES_VERSION, 'settings': SETTINGS_VERSION,
             'log_schema': LOG_SCHEMA_VERSION, 'case_config_schema': CASE_CONFIG_SCHEMA_VERSION}
 
 
@@ -12768,14 +13001,19 @@ def evaluate_qds(run, description, plan, logger):
                     unit, labels[0], labels[-1],
                     '{:g} h'.format(plot_times[-1] - plot_times[0])), 6)
         logger.detail(result_object_text(snapshot, counters, labels, plot_times), verbosity=LOG_DETAILED)
-        excluded = counters.get('nonconverged_rows') or ()
-        if excluded:
-            logger.write("EXTRACTION", "The load flow did not converge at {} of {} time step(s) of {} (first: {}); "
-                         "they are left out of the assessment{}.".format(
-                             len(excluded), len(labels), case_id, labels[excluded[0]],
-                             "" if counters.get('nonconverged_flag') else
-                             " (no load flow value at all there; PowerFactory recorded no {} flag)".format(
-                                 NONCONVERGED_VARIABLE)), 6, "WARNING")
+        if not counters.get('nonconverged_flag'):
+            logger.write("EXTRACTION", "The result object of {} does not record the convergence flag {}: the "
+                         "convergence of its {} time step(s) is unknown, none is assessed.".format(
+                             case_id, NONCONVERGED_VARIABLE, len(labels)), 6, "WARNING")
+        for key, text in (('nonconverged_rows', 'PowerFactory flags the load flow as not converged ({})'.format(
+                NONCONVERGED_VARIABLE)), ('convergence_unknown_rows', 'the convergence flag has no value'),
+                ('unvalued_rows', 'the load flow converged but no line or transformer has a loading value')):
+            rows_found = counters.get(key) or ()
+            if rows_found and (key != 'convergence_unknown_rows' or counters.get('nonconverged_flag')):
+                logger.write("EXTRACTION", "{} at {} of {} time step(s) of {} (first: {}); {}.".format(
+                    text[0].upper() + text[1:], len(rows_found), len(labels), case_id, labels[rows_found[0]],
+                    'they are counted as incomplete' if key == 'unvalued_rows' else 'they are left out of the assessment'),
+                    6, "WARNING")
         _log_extraction_detail(logger, series, counters)
         _log_operation_changes(logger, series, labels, counters)
     except Exception as exc:

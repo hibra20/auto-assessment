@@ -71,6 +71,9 @@ class PlannedOutage(PFObject):
 
 
 class ElmRes(PFObject):
+    # As every QDS result: the ComStatsim records its own convergence flag b:noconv (0 = converged).
+    records_noconv = True
+
     def __init__(self, name="Configured QDS Result"):
         super().__init__(name, "ElmRes")
         self.deleted = False
@@ -104,27 +107,34 @@ class ElmRes(PFObject):
     def GetNumberOfRows(self):
         return 2
 
+    def _recorded(self):
+        """(variables, objects, units, columns) with the convergence flag of the ComStatsim when it is recorded."""
+        if not self.records_noconv or "b:noconv" in self.variables:
+            return self.variables, self.objects, self.units, self.columns
+        return (self.variables + ("b:noconv",), self.objects + (PFObject("Quasi-Dynamic Simulation", "ComStatsim"),),
+                self.units + ("",), self.columns + ([0.0] * self.GetNumberOfRows(),))
+
     def GetNumberOfColumns(self):
-        return len(self.columns)
+        return len(self._recorded()[3])
 
     def GetVariable(self, column):
-        return self.variables[column]
+        return self._recorded()[0][column]
 
     def GetObject(self, column):
-        return self.objects[column]
+        return self._recorded()[1][column]
 
     def GetUnit(self, column):
-        return self.units[column]
+        return self._recorded()[2][column]
 
     def GetColumnValues(self, vector, column):
         """As PowerFactory: fills the IntVec `vector` (attribute V) with the whole column and returns 0."""
         if gl.class_name(vector) != "IntVec":
             raise TypeError("PowerFactory requires an IntVec argument")
-        vector.V = list(self.columns[column])
+        vector.V = list(self._recorded()[3][column])
         return 0
 
     def FindColumn(self, variable):
-        return self.variables.index(variable)
+        return self._recorded()[0].index(variable)
 
 
 class ImplicitTimeElmRes(ElmRes):
@@ -141,7 +151,7 @@ class ImplicitTimeElmRes(ElmRes):
     def GetValue(self, row, column):
         if column == -1:
             return self.scale[row]
-        return self.columns[column][row]
+        return self._recorded()[3][column][row]
 
     def GetUnit(self, column):
         if column == -1:
@@ -850,7 +860,7 @@ class EpochTimeElmRes(ElmRes):
     def GetValue(self, row, column):
         if column == -1:
             return self.scale[row]
-        return self.columns[column][row]
+        return self._recorded()[3][column][row]
 
     def GetUnit(self, column):
         return "s" if column == -1 else super().GetUnit(column)
@@ -1647,14 +1657,32 @@ def test_a_loading_never_valued_is_left_out_and_counted():
     assert counters["unvalued_branches"] == 1
 
 
-def test_a_time_step_without_any_loading_value_is_left_out_as_not_converged():
-    # Steps without a converged load flow are filtered out; the run goes on.
+def test_a_converged_step_without_any_loading_value_is_no_non_convergence_but_counted():
+    # Convergence comes from the b:noconv flag only: a converged step without any branch value is a data problem.
     counters = {}
     series = gl.collect_series(StagedElmRes(line_a=(90.0, NAN, 110.0, 80.0), line_b=(NAN, NAN, 60.0, 70.0)),
                                counters=counters)[0]
-    assert counters["nonconverged_rows"] == [1] and counters["nonconverged_flag"] is False
+    assert counters["nonconverged_rows"] == [] and counters["nonconverged_flag"] is True
+    assert counters["unvalued_rows"] == [1] and counters["convergence_unknown_rows"] == []
     bus = next(item for item in series if item["category"] == "voltage")
-    assert gl.array_value(bus["values"], 1) is None, "no element has a value at a step that did not converge"
+    assert gl.array_value(bus["values"], 1) is not None, "the voltage read at that step stays a value"
+
+
+def test_without_the_convergence_flag_no_step_counts_as_converged():
+    class Unflagged(StagedElmRes):
+        records_noconv = False
+    counters = {}
+    with pytest.raises(RuntimeError, match="no usable result"):
+        gl.collect_series(Unflagged(), counters=counters)
+    assert counters["nonconverged_flag"] is False and counters["convergence_unknown_rows"] == [0, 1, 2, 3]
+
+
+def test_a_step_without_a_flag_value_has_an_unknown_convergence():
+    counters = {}
+    series = gl.collect_series(FlaggedElmRes(flags=(0, NAN, 0, 0)), counters=counters)[0]
+    assert counters["convergence_unknown_rows"] == [1] and counters["nonconverged_rows"] == []
+    line_a = next(item for item in series if item["element_name"] == "Line A")
+    assert gl.array_value(line_a["values"], 1) is None, "a value of a step with unknown convergence is not used"
 
 
 class FlaggedElmRes(StagedElmRes):
@@ -1710,7 +1738,7 @@ def test_steps_without_convergence_are_named_in_the_log_and_on_the_quality_page(
     gl.execute_outage_assessment(app)
 
     text = "\n".join(app.messages)
-    assert "The load flow did not converge at 1 of 4 time step(s) of REF" in text
+    assert "PowerFactory flags the load flow as not converged (b:noconv) at 1 of 4 time step(s) of REF" in text
     quality = app.report.tables["ModelQuality"]["values"]
     names = [value for (_row, field), value in quality.items() if field == "check_name"]
     assert "Load flow not converged" in names
@@ -2060,8 +2088,9 @@ def test_an_unusable_result_object_is_named_in_the_run_error():
     assert "REF was calculated, but its kept result object 'OA_" in str(error)
     assert "records none of the variables Outage Assessment assesses" in str(error)
     assert app.qds.execute_calls == 1
-    assert any(line.startswith("Recorded in the kept result object: 2 column(s): ") and "m:phiu x1" in line
-               for line in error.details)
+    # The angle and the convergence flag of the ComStatsim, which every QDS result records.
+    assert any(line.startswith("Recorded in the kept result object: 3 column(s): ") and "m:phiu x1" in line
+               and "b:noconv x1" in line for line in error.details)
     assert any(line.startswith("Its variable selection: ") for line in error.details)
     # PowerFactory's own result object records the loading, the copy made after the run does not.
     assert any(line.startswith("Recorded there: ") and "c:loading" in line for line in error.details)

@@ -3,7 +3,7 @@
   <BeforePrintEvent>PageMethod.Skip = !(ScriptedPageHeader.included_chapters.Contains(",method,"));</BeforePrintEvent>
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
-  <Components isList="true" count="19">
+  <Components isList="true" count="20">
     <G07_F_BandPageHeader_Method Ref="1" type="PageHeaderBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,0.4,27,1</ClientRectangle>
@@ -652,7 +652,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G07_2_MethodLevels_Text</Name>
           <Page isRef="0" />
           <Parent isRef="10" />
-          <Text>States. REF is the quasi-dynamic simulation (QDS) of the network without the planned outages (only fixed background outages). A planning case is the same QDS with its planned outages active in their windows (n-0'). n-1 and (n-1)' are the contingency analyses of REF and of the case at the study times in the outage windows. Every state is assessed on its own against the limits; n-0 and n-1 use other time points and are read side by side, never as a change.</Text>
+          <Text>States. REF is the quasi-dynamic simulation (QDS) of the network without the planned outages (only fixed background outages). A planning case is the same QDS with its planned outages active in their windows (n-0'). n-1 and (n-1)' are the contingency analyses of REF and of the case at the study times in the outage windows. Every state is assessed on its own against the limits (absolute). Horizontal comparisons (n-0 -&gt; n-0', n-1 -&gt; (n-1)') are coincident: the same time step, element and criterion; a difference of two maxima at other times is printed apart and never called a change. Vertical comparisons (n-0 -&gt; n-1, n-0' -&gt; (n-1)') count only study times that are QDS time steps with a usable result, only elements both record and only criteria with the same limits; loading needs a global n-1 limit equal to the n-0 limits, otherwise it reads 'not comparable'.</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -757,7 +757,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G07_5_MethodLevels_Text</Name>
           <Page isRef="0" />
           <Parent isRef="16" />
-          <Text>Rankings. A ranking puts what the planned outages cause (NEW, WORSENED) before what is there already, then the largest intensity or violation first. Every ranking is published complete; this report shows its first rows (setting 'Rows of the Top-N lists') and says how many there are. The detailed profile prints every list in full; the complete time series stay in the PowerFactory result objects named below.</Text>
+          <Text>Technical verdict (rules 1.0), per case and without offsetting one element against another: NOT ADMISSIBLE with a NEW or WORSENED finding in n-0' or (n-1)'; NOT CONCLUSIVE with incomplete or not comparable results or a planned outage without effect; CONDITIONALLY ADMISSIBLE with violations that remain PRE-EXISTING or IMPROVED, nodes the case de-energises or an effect that cannot be checked; TECHNICALLY ADMISSIBLE otherwise (OK, RESOLVED). Tolerances are the settings of the run (Methodology and Evidence). No verdict is an operational release.</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -792,7 +792,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G07_6_MethodLevels_Text</Name>
           <Page isRef="0" />
           <Parent isRef="18" />
-          <Text>Colours and limits. Red: caused by the planned outages or a margin turning negative; amber: violations already in REF and quality restrictions; grey: not evaluated or not requested. A technical pre-assessment, no operational release. A value or time step without a result is no value, never zero: it adds no duration or intensity, it ends an episode, and a state without a violation but with missing results reads INCOMPLETE (counted under Calculation Quality). The effect of a planned outage is checked indirectly from the loading of its components.</Text>
+          <Text>Rankings. A ranking puts what the planned outages cause (NEW, WORSENED) before what is there already, then the largest intensity or violation first. Every ranking is published complete; this report shows its first rows (setting 'Rows of the Top-N lists') and says how many there are. The detailed profile prints every list in full; the complete time series stay in the PowerFactory result objects named below.</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -810,11 +810,46 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Sort isList="true" count="0" />
       <CanShrink>True</CanShrink>
     </G07_6_MethodLevels_Band>
-    <G07_7_Quality_SubheadingBand Ref="20" type="HeaderBand" isKey="true">
+    <G07_7_MethodLevels_Band Ref="20" type="DataBand" isKey="true">
       <Brush>Transparent</Brush>
-      <ClientRectangle>0,13.95,27,0.9</ClientRectangle>
+      <BusinessObjectGuid isNull="true" />
+      <ClientRectangle>0,13.75,27,0.8</ClientRectangle>
       <Components isList="true" count="1">
-        <G07_7_Quality_SubheadingText Ref="21" type="Text" isKey="true">
+        <G07_7_MethodLevels_Text Ref="21" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
+          <Brush>[247:248:250]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0.2,0.1,26.3,0.6</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,9</Font>
+          <Margins>0.3,0.3,0.1,0.1</Margins>
+          <Name>G07_7_MethodLevels_Text</Name>
+          <Page isRef="0" />
+          <Parent isRef="20" />
+          <Text>Colours and limits. Red: caused by the planned outages or a margin turning negative; amber: violations already in REF and quality restrictions; grey: not evaluated or not requested. A technical pre-assessment, no operational release. A value or time step without a result is no value, never zero: it adds no duration or intensity, it ends an episode, and a state without a violation but with missing results reads INCOMPLETE (counted under Calculation Quality). The effect of a planned outage is checked indirectly from the loading of its components.</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </G07_7_MethodLevels_Text>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedReportMeta</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="1">
+        <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
+      </Filters>
+      <Name>G07_7_MethodLevels_Band</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+      <CanShrink>True</CanShrink>
+    </G07_7_MethodLevels_Band>
+    <G07_8_Quality_SubheadingBand Ref="22" type="HeaderBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <ClientRectangle>0,15.85,27,0.9</ClientRectangle>
+      <Components isList="true" count="1">
+        <G07_8_Quality_SubheadingText Ref="23" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
@@ -822,27 +857,27 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,11,Bold</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_7_Quality_SubheadingText</Name>
+          <Name>G07_8_Quality_SubheadingText</Name>
           <Page isRef="0" />
-          <Parent isRef="20" />
+          <Parent isRef="22" />
           <Text>Result objects in PowerFactory</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_7_Quality_SubheadingText>
+        </G07_8_Quality_SubheadingText>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>G07_7_Quality_SubheadingBand</Name>
+      <Name>G07_8_Quality_SubheadingBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
       <PrintOnAllPages>False</PrintOnAllPages>
-    </G07_7_Quality_SubheadingBand>
-    <G07_8_Provenance_HeaderBand Ref="22" type="HeaderBand" isKey="true">
+    </G07_8_Quality_SubheadingBand>
+    <G07_9_Provenance_HeaderBand Ref="24" type="HeaderBand" isKey="true">
       <Brush>Transparent</Brush>
-      <ClientRectangle>0,15.05,27,0.62</ClientRectangle>
+      <ClientRectangle>0,16.95,27,0.62</ClientRectangle>
       <Components isList="true" count="6">
-        <G07_8_Provenance_H0 Ref="23" type="Text" isKey="true">
+        <G07_9_Provenance_H0 Ref="25" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -852,15 +887,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_8_Provenance_H0</Name>
+          <Name>G07_9_Provenance_H0</Name>
           <Page isRef="0" />
-          <Parent isRef="22" />
+          <Parent isRef="24" />
           <Text>Level</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_8_Provenance_H0>
-        <G07_8_Provenance_H1 Ref="24" type="Text" isKey="true">
+        </G07_9_Provenance_H0>
+        <G07_9_Provenance_H1 Ref="26" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -870,15 +905,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_8_Provenance_H1</Name>
+          <Name>G07_9_Provenance_H1</Name>
           <Page isRef="0" />
-          <Parent isRef="22" />
+          <Parent isRef="24" />
           <Text>Case</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_8_Provenance_H1>
-        <G07_8_Provenance_H2 Ref="25" type="Text" isKey="true">
+        </G07_9_Provenance_H1>
+        <G07_9_Provenance_H2 Ref="27" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -888,15 +923,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_8_Provenance_H2</Name>
+          <Name>G07_9_Provenance_H2</Name>
           <Page isRef="0" />
-          <Parent isRef="22" />
+          <Parent isRef="24" />
           <Text>Result object</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_8_Provenance_H2>
-        <G07_8_Provenance_H3 Ref="26" type="Text" isKey="true">
+        </G07_9_Provenance_H2>
+        <G07_9_Provenance_H3 Ref="28" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -906,15 +941,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_8_Provenance_H3</Name>
+          <Name>G07_9_Provenance_H3</Name>
           <Page isRef="0" />
-          <Parent isRef="22" />
+          <Parent isRef="24" />
           <Text>PowerFactory path</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_8_Provenance_H3>
-        <G07_8_Provenance_H4 Ref="27" type="Text" isKey="true">
+        </G07_9_Provenance_H3>
+        <G07_9_Provenance_H4 Ref="29" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -924,15 +959,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_8_Provenance_H4</Name>
+          <Name>G07_9_Provenance_H4</Name>
           <Page isRef="0" />
-          <Parent isRef="22" />
+          <Parent isRef="24" />
           <Text>Content</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_8_Provenance_H4>
-        <G07_8_Provenance_H5 Ref="28" type="Text" isKey="true">
+        </G07_9_Provenance_H4>
+        <G07_9_Provenance_H5 Ref="30" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -942,28 +977,28 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_8_Provenance_H5</Name>
+          <Name>G07_9_Provenance_H5</Name>
           <Page isRef="0" />
-          <Parent isRef="22" />
+          <Parent isRef="24" />
           <Text>Status</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_8_Provenance_H5>
+        </G07_9_Provenance_H5>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>G07_8_Provenance_HeaderBand</Name>
+      <Name>G07_9_Provenance_HeaderBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
-    </G07_8_Provenance_HeaderBand>
-    <G07_9_Provenance_DataBand Ref="29" type="DataBand" isKey="true">
+    </G07_9_Provenance_HeaderBand>
+    <G07_10_Provenance_DataBand Ref="31" type="DataBand" isKey="true">
       <Brush>Transparent</Brush>
       <BusinessObjectGuid isNull="true" />
       <CanBreak>True</CanBreak>
-      <ClientRectangle>0,15.87,27,0.5</ClientRectangle>
+      <ClientRectangle>0,17.77,27,0.5</ClientRectangle>
       <Components isList="true" count="6">
-        <G07_9_Provenance_C0 Ref="30" type="Text" isKey="true">
+        <G07_10_Provenance_C0 Ref="32" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -973,15 +1008,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_9_Provenance_C0</Name>
+          <Name>G07_10_Provenance_C0</Name>
           <Page isRef="0" />
-          <Parent isRef="29" />
+          <Parent isRef="31" />
           <Text>{ScriptedResultProvenance.level}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_9_Provenance_C0>
-        <G07_9_Provenance_C1 Ref="31" type="Text" isKey="true">
+        </G07_10_Provenance_C0>
+        <G07_10_Provenance_C1 Ref="33" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -991,15 +1026,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_9_Provenance_C1</Name>
+          <Name>G07_10_Provenance_C1</Name>
           <Page isRef="0" />
-          <Parent isRef="29" />
+          <Parent isRef="31" />
           <Text>{ScriptedResultProvenance.case_name}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_9_Provenance_C1>
-        <G07_9_Provenance_C2 Ref="32" type="Text" isKey="true">
+        </G07_10_Provenance_C1>
+        <G07_10_Provenance_C2 Ref="34" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1009,15 +1044,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_9_Provenance_C2</Name>
+          <Name>G07_10_Provenance_C2</Name>
           <Page isRef="0" />
-          <Parent isRef="29" />
+          <Parent isRef="31" />
           <Text>{ScriptedResultProvenance.object_name}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_9_Provenance_C2>
-        <G07_9_Provenance_C3 Ref="33" type="Text" isKey="true">
+        </G07_10_Provenance_C2>
+        <G07_10_Provenance_C3 Ref="35" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1027,15 +1062,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,7.5</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_9_Provenance_C3</Name>
+          <Name>G07_10_Provenance_C3</Name>
           <Page isRef="0" />
-          <Parent isRef="29" />
+          <Parent isRef="31" />
           <Text>{ScriptedResultProvenance.object_path}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_9_Provenance_C3>
-        <G07_9_Provenance_C4 Ref="34" type="Text" isKey="true">
+        </G07_10_Provenance_C3>
+        <G07_10_Provenance_C4 Ref="36" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1045,15 +1080,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_9_Provenance_C4</Name>
+          <Name>G07_10_Provenance_C4</Name>
           <Page isRef="0" />
-          <Parent isRef="29" />
+          <Parent isRef="31" />
           <Text>{ScriptedResultProvenance.content_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_9_Provenance_C4>
-        <G07_9_Provenance_C5 Ref="35" type="Text" isKey="true">
+        </G07_10_Provenance_C4>
+        <G07_10_Provenance_C5 Ref="37" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1063,14 +1098,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8.5</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_9_Provenance_C5</Name>
+          <Name>G07_10_Provenance_C5</Name>
           <Page isRef="0" />
-          <Parent isRef="29" />
+          <Parent isRef="31" />
           <Text>{ScriptedResultProvenance.status}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_9_Provenance_C5>
+        </G07_10_Provenance_C5>
       </Components>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedResultProvenance</DataSourceName>
@@ -1078,17 +1113,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Filters isList="true" count="1">
         <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
       </Filters>
-      <Name>G07_9_Provenance_DataBand</Name>
+      <Name>G07_10_Provenance_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
-    </G07_9_Provenance_DataBand>
-    <G07_10_MethodLevels_Band Ref="36" type="DataBand" isKey="true">
+    </G07_10_Provenance_DataBand>
+    <G07_11_MethodLevels_Band Ref="38" type="DataBand" isKey="true">
       <Brush>Transparent</Brush>
       <BusinessObjectGuid isNull="true" />
-      <ClientRectangle>0,16.57,27,0.8</ClientRectangle>
+      <ClientRectangle>0,18.47,27,0.8</ClientRectangle>
       <Components isList="true" count="1">
-        <G07_10_MethodLevels_Text Ref="37" type="Text" isKey="true">
+        <G07_11_MethodLevels_Text Ref="39" type="Text" isKey="true">
           <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
           <Brush>[247:248:250]</Brush>
           <CanGrow>True</CanGrow>
@@ -1097,14 +1132,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,9</Font>
           <Margins>0.3,0.3,0.1,0.1</Margins>
-          <Name>G07_10_MethodLevels_Text</Name>
+          <Name>G07_11_MethodLevels_Text</Name>
           <Page isRef="0" />
-          <Parent isRef="36" />
+          <Parent isRef="38" />
           <Text>Run log and versions. The log files of this run (text log, events, configuration, performance, restore protocol, result inventory, report manifest) are in the folder {ScriptedPageHeader.log_run_id} below OutageAssessment/logs on the computer that ran it; they are not part of this report. Publisher {ScriptedPageHeader.publisher_version}, template {ScriptedPageHeader.template_version}, contract {ScriptedPageHeader.data_contract_version}, report profile {ScriptedPageHeader.report_profile}.</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_10_MethodLevels_Text>
+        </G07_11_MethodLevels_Text>
       </Components>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedReportMeta</DataSourceName>
@@ -1112,17 +1147,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Filters isList="true" count="1">
         <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
       </Filters>
-      <Name>G07_10_MethodLevels_Band</Name>
+      <Name>G07_11_MethodLevels_Band</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
       <CanShrink>True</CanShrink>
-    </G07_10_MethodLevels_Band>
-    <G07_11_Quality_SubheadingBand Ref="38" type="HeaderBand" isKey="true">
+    </G07_11_MethodLevels_Band>
+    <G07_12_Quality_SubheadingBand Ref="40" type="HeaderBand" isKey="true">
       <Brush>Transparent</Brush>
-      <ClientRectangle>0,18.67,27,0.9</ClientRectangle>
+      <ClientRectangle>0,20.57,27,0.9</ClientRectangle>
       <Components isList="true" count="1">
-        <G07_11_Quality_SubheadingText Ref="39" type="Text" isKey="true">
+        <G07_12_Quality_SubheadingText Ref="41" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
@@ -1130,28 +1165,28 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,11,Bold</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_11_Quality_SubheadingText</Name>
+          <Name>G07_12_Quality_SubheadingText</Name>
           <Page isRef="0" />
-          <Parent isRef="38" />
+          <Parent isRef="40" />
           <Text>Settings that are not the Outage Assessment default</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_11_Quality_SubheadingText>
+        </G07_12_Quality_SubheadingText>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>G07_11_Quality_SubheadingBand</Name>
+      <Name>G07_12_Quality_SubheadingBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
       <PrintOnAllPages>False</PrintOnAllPages>
-    </G07_11_Quality_SubheadingBand>
-    <G07_12_MethodLevels_Band Ref="40" type="DataBand" isKey="true">
+    </G07_12_Quality_SubheadingBand>
+    <G07_13_MethodLevels_Band Ref="42" type="DataBand" isKey="true">
       <Brush>Transparent</Brush>
       <BusinessObjectGuid isNull="true" />
-      <ClientRectangle>0,19.77,27,0.8</ClientRectangle>
+      <ClientRectangle>0,21.67,27,0.8</ClientRectangle>
       <Components isList="true" count="1">
-        <G07_12_MethodLevels_Text Ref="41" type="Text" isKey="true">
+        <G07_13_MethodLevels_Text Ref="43" type="Text" isKey="true">
           <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
           <Brush>[247:248:250]</Brush>
           <CanGrow>True</CanGrow>
@@ -1160,14 +1195,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8.5,Italic</Font>
           <Margins>0.3,0.3,0.1,0.1</Margins>
-          <Name>G07_12_MethodLevels_Text</Name>
+          <Name>G07_13_MethodLevels_Text</Name>
           <Page isRef="0" />
-          <Parent isRef="40" />
+          <Parent isRef="42" />
           <Text>{ScriptedListCounts.text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_12_MethodLevels_Text>
+        </G07_13_MethodLevels_Text>
       </Components>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedListCounts</DataSourceName>
@@ -1176,17 +1211,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <value>ScriptedListCounts.list_id_x0020__x003D__x003D__x0020__x0022_settings_x0022_</value>
         <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
       </Filters>
-      <Name>G07_12_MethodLevels_Band</Name>
+      <Name>G07_13_MethodLevels_Band</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
       <CanShrink>True</CanShrink>
-    </G07_12_MethodLevels_Band>
-    <G07_13_Quality_HeaderBand Ref="42" type="HeaderBand" isKey="true">
+    </G07_13_MethodLevels_Band>
+    <G07_14_Quality_HeaderBand Ref="44" type="HeaderBand" isKey="true">
       <Brush>Transparent</Brush>
-      <ClientRectangle>0,21.77,27,0.5</ClientRectangle>
+      <ClientRectangle>0,23.67,27,0.5</ClientRectangle>
       <Components isList="true" count="6">
-        <G07_13_Ha Ref="43" type="Text" isKey="true">
+        <G07_14_Ha Ref="45" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1196,15 +1231,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_13_Ha</Name>
+          <Name>G07_14_Ha</Name>
           <Page isRef="0" />
-          <Parent isRef="42" />
+          <Parent isRef="44" />
           <Text>Section</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_13_Ha>
-        <G07_13_Hb Ref="44" type="Text" isKey="true">
+        </G07_14_Ha>
+        <G07_14_Hb Ref="46" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1214,15 +1249,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_13_Hb</Name>
+          <Name>G07_14_Hb</Name>
           <Page isRef="0" />
-          <Parent isRef="42" />
+          <Parent isRef="44" />
           <Text>Setting</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_13_Hb>
-        <G07_13_Hc Ref="45" type="Text" isKey="true">
+        </G07_14_Hb>
+        <G07_14_Hc Ref="47" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1232,15 +1267,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_13_Hc</Name>
+          <Name>G07_14_Hc</Name>
           <Page isRef="0" />
-          <Parent isRef="42" />
+          <Parent isRef="44" />
           <Text>Value</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_13_Hc>
-        <G07_13_Hd Ref="46" type="Text" isKey="true">
+        </G07_14_Hc>
+        <G07_14_Hd Ref="48" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1250,15 +1285,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_13_Hd</Name>
+          <Name>G07_14_Hd</Name>
           <Page isRef="0" />
-          <Parent isRef="42" />
+          <Parent isRef="44" />
           <Text>Unit</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_13_Hd>
-        <G07_13_He Ref="47" type="Text" isKey="true">
+        </G07_14_Hd>
+        <G07_14_He Ref="49" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1268,15 +1303,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_13_He</Name>
+          <Name>G07_14_He</Name>
           <Page isRef="0" />
-          <Parent isRef="42" />
+          <Parent isRef="44" />
           <Text>Origin</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_13_He>
-        <G07_13_Hf Ref="48" type="Text" isKey="true">
+        </G07_14_He>
+        <G07_14_Hf Ref="50" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1286,28 +1321,28 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_13_Hf</Name>
+          <Name>G07_14_Hf</Name>
           <Page isRef="0" />
-          <Parent isRef="42" />
+          <Parent isRef="44" />
           <Text>Status</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_13_Hf>
+        </G07_14_Hf>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>G07_13_Quality_HeaderBand</Name>
+      <Name>G07_14_Quality_HeaderBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
-    </G07_13_Quality_HeaderBand>
-    <G07_14_Quality_DataBand Ref="49" type="DataBand" isKey="true">
+    </G07_14_Quality_HeaderBand>
+    <G07_15_Quality_DataBand Ref="51" type="DataBand" isKey="true">
       <Brush>Transparent</Brush>
       <BusinessObjectGuid isNull="true" />
       <CanBreak>True</CanBreak>
-      <ClientRectangle>0,22.39,27,0.5</ClientRectangle>
+      <ClientRectangle>0,24.29,27,0.5</ClientRectangle>
       <Components isList="true" count="6">
-        <G07_14_Ca Ref="50" type="Text" isKey="true">
+        <G07_15_Ca Ref="52" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1317,15 +1352,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_14_Ca</Name>
+          <Name>G07_15_Ca</Name>
           <Page isRef="0" />
-          <Parent isRef="49" />
+          <Parent isRef="51" />
           <Text>{ScriptedAssessmentSettings.section}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_14_Ca>
-        <G07_14_Cb Ref="51" type="Text" isKey="true">
+        </G07_15_Ca>
+        <G07_15_Cb Ref="53" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1335,15 +1370,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_14_Cb</Name>
+          <Name>G07_15_Cb</Name>
           <Page isRef="0" />
-          <Parent isRef="49" />
+          <Parent isRef="51" />
           <Text>{ScriptedAssessmentSettings.label}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_14_Cb>
-        <G07_14_Cc Ref="52" type="Text" isKey="true">
+        </G07_15_Cb>
+        <G07_15_Cc Ref="54" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1353,15 +1388,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_14_Cc</Name>
+          <Name>G07_15_Cc</Name>
           <Page isRef="0" />
-          <Parent isRef="49" />
+          <Parent isRef="51" />
           <Text>{ScriptedAssessmentSettings.value_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_14_Cc>
-        <G07_14_Cd Ref="53" type="Text" isKey="true">
+        </G07_15_Cc>
+        <G07_15_Cd Ref="55" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1371,15 +1406,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_14_Cd</Name>
+          <Name>G07_15_Cd</Name>
           <Page isRef="0" />
-          <Parent isRef="49" />
+          <Parent isRef="51" />
           <Text>{ScriptedAssessmentSettings.unit}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_14_Cd>
-        <G07_14_Ce Ref="54" type="Text" isKey="true">
+        </G07_15_Cd>
+        <G07_15_Ce Ref="56" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1389,15 +1424,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_14_Ce</Name>
+          <Name>G07_15_Ce</Name>
           <Page isRef="0" />
-          <Parent isRef="49" />
+          <Parent isRef="51" />
           <Text>{ScriptedAssessmentSettings.origin}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_14_Ce>
-        <G07_14_Cf Ref="55" type="Text" isKey="true">
+        </G07_15_Ce>
+        <G07_15_Cf Ref="57" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1407,14 +1442,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_14_Cf</Name>
+          <Name>G07_15_Cf</Name>
           <Page isRef="0" />
-          <Parent isRef="49" />
+          <Parent isRef="51" />
           <Text>{ScriptedAssessmentSettings.status}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_14_Cf>
+        </G07_15_Cf>
       </Components>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedAssessmentSettings</DataSourceName>
@@ -1423,16 +1458,16 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <value>ScriptedAssessmentSettings.origin_x0020__x0021__x003D__x0020__x0022_default_x0022_</value>
         <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
       </Filters>
-      <Name>G07_14_Quality_DataBand</Name>
+      <Name>G07_15_Quality_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
-    </G07_14_Quality_DataBand>
-    <G07_15_Quality_SubheadingBand Ref="56" type="HeaderBand" isKey="true">
+    </G07_15_Quality_DataBand>
+    <G07_16_Quality_SubheadingBand Ref="58" type="HeaderBand" isKey="true">
       <Brush>Transparent</Brush>
-      <ClientRectangle>0,23.41,27,0.9</ClientRectangle>
+      <ClientRectangle>0,25.31,27,0.9</ClientRectangle>
       <Components isList="true" count="1">
-        <G07_15_Quality_SubheadingText Ref="57" type="Text" isKey="true">
+        <G07_16_Quality_SubheadingText Ref="59" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
@@ -1440,27 +1475,27 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,11,Bold</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_15_Quality_SubheadingText</Name>
+          <Name>G07_16_Quality_SubheadingText</Name>
           <Page isRef="0" />
-          <Parent isRef="56" />
+          <Parent isRef="58" />
           <Text>Performance of the run</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_15_Quality_SubheadingText>
+        </G07_16_Quality_SubheadingText>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>G07_15_Quality_SubheadingBand</Name>
+      <Name>G07_16_Quality_SubheadingBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
       <PrintOnAllPages>False</PrintOnAllPages>
-    </G07_15_Quality_SubheadingBand>
-    <G07_16_Quality_HeaderBand Ref="58" type="HeaderBand" isKey="true">
+    </G07_16_Quality_SubheadingBand>
+    <G07_17_Quality_HeaderBand Ref="60" type="HeaderBand" isKey="true">
       <Brush>Transparent</Brush>
-      <ClientRectangle>0,24.61,27,0.5</ClientRectangle>
+      <ClientRectangle>0,26.51,27,0.5</ClientRectangle>
       <Components isList="true" count="4">
-        <G07_16_Ha Ref="59" type="Text" isKey="true">
+        <G07_17_Ha Ref="61" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1470,15 +1505,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_16_Ha</Name>
+          <Name>G07_17_Ha</Name>
           <Page isRef="0" />
-          <Parent isRef="58" />
+          <Parent isRef="60" />
           <Text>Section</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_16_Ha>
-        <G07_16_Hb Ref="60" type="Text" isKey="true">
+        </G07_17_Ha>
+        <G07_17_Hb Ref="62" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1488,15 +1523,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_16_Hb</Name>
+          <Name>G07_17_Hb</Name>
           <Page isRef="0" />
-          <Parent isRef="58" />
+          <Parent isRef="60" />
           <Text>Item</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_16_Hb>
-        <G07_16_Hc Ref="61" type="Text" isKey="true">
+        </G07_17_Hb>
+        <G07_17_Hc Ref="63" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1506,15 +1541,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_16_Hc</Name>
+          <Name>G07_17_Hc</Name>
           <Page isRef="0" />
-          <Parent isRef="58" />
+          <Parent isRef="60" />
           <Text>Value</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_16_Hc>
-        <G07_16_Hd Ref="62" type="Text" isKey="true">
+        </G07_17_Hc>
+        <G07_17_Hd Ref="64" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1524,28 +1559,28 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_16_Hd</Name>
+          <Name>G07_17_Hd</Name>
           <Page isRef="0" />
-          <Parent isRef="58" />
+          <Parent isRef="60" />
           <Text>Measured / source</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_16_Hd>
+        </G07_17_Hd>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>G07_16_Quality_HeaderBand</Name>
+      <Name>G07_17_Quality_HeaderBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
-    </G07_16_Quality_HeaderBand>
-    <G07_17_Quality_DataBand Ref="63" type="DataBand" isKey="true">
+    </G07_17_Quality_HeaderBand>
+    <G07_18_Quality_DataBand Ref="65" type="DataBand" isKey="true">
       <Brush>Transparent</Brush>
       <BusinessObjectGuid isNull="true" />
       <CanBreak>True</CanBreak>
-      <ClientRectangle>0,25.23,27,0.5</ClientRectangle>
+      <ClientRectangle>0,27.13,27,0.5</ClientRectangle>
       <Components isList="true" count="4">
-        <G07_17_Ca Ref="64" type="Text" isKey="true">
+        <G07_18_Ca Ref="66" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1555,15 +1590,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_17_Ca</Name>
+          <Name>G07_18_Ca</Name>
           <Page isRef="0" />
-          <Parent isRef="63" />
+          <Parent isRef="65" />
           <Text>{ScriptedPerformance.section}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_17_Ca>
-        <G07_17_Cb Ref="65" type="Text" isKey="true">
+        </G07_18_Ca>
+        <G07_18_Cb Ref="67" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1573,15 +1608,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_17_Cb</Name>
+          <Name>G07_18_Cb</Name>
           <Page isRef="0" />
-          <Parent isRef="63" />
+          <Parent isRef="65" />
           <Text>{ScriptedPerformance.item}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_17_Cb>
-        <G07_17_Cc Ref="66" type="Text" isKey="true">
+        </G07_18_Cb>
+        <G07_18_Cc Ref="68" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1591,15 +1626,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_17_Cc</Name>
+          <Name>G07_18_Cc</Name>
           <Page isRef="0" />
-          <Parent isRef="63" />
+          <Parent isRef="65" />
           <Text>{ScriptedPerformance.value_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_17_Cc>
-        <G07_17_Cd Ref="67" type="Text" isKey="true">
+        </G07_18_Cc>
+        <G07_18_Cd Ref="69" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -1609,14 +1644,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G07_17_Cd</Name>
+          <Name>G07_18_Cd</Name>
           <Page isRef="0" />
-          <Parent isRef="63" />
+          <Parent isRef="65" />
           <Text>{ScriptedPerformance.note}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G07_17_Cd>
+        </G07_18_Cd>
       </Components>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedPerformance</DataSourceName>
@@ -1624,16 +1659,16 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Filters isList="true" count="1">
         <value>ScriptedPageHeader.included_chapters.Contains_x0028__x0022__x002C_method_x002C__x0022__x0029_</value>
       </Filters>
-      <Name>G07_17_Quality_DataBand</Name>
+      <Name>G07_18_Quality_DataBand</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
-    </G07_17_Quality_DataBand>
-    <G07_F_BandPageFooter_Method Ref="68" type="PageFooterBand" isKey="true">
+    </G07_18_Quality_DataBand>
+    <G07_F_BandPageFooter_Method Ref="70" type="PageFooterBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
       <Components isList="true" count="3">
-        <G07_F_FooterRule_Method Ref="69" type="Text" isKey="true">
+        <G07_F_FooterRule_Method Ref="71" type="Text" isKey="true">
           <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0,26.7,0.15</ClientRectangle>
@@ -1643,12 +1678,12 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G07_F_FooterRule_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="68" />
+          <Parent isRef="70" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G07_F_FooterRule_Method>
-        <G07_F_FooterLeft_Method Ref="70" type="Text" isKey="true">
+        <G07_F_FooterLeft_Method Ref="72" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.15,20.6,0.75</ClientRectangle>
@@ -1658,13 +1693,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G07_F_FooterLeft_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="68" />
+          <Parent isRef="70" />
           <Text>PRE-ASSESSMENT | NOT FOR OPERATIONAL USE  ·  {ScriptedPageHeader.template_version} · contract {ScriptedPageHeader.data_contract_version} · publisher {ScriptedPageHeader.publisher_version}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G07_F_FooterLeft_Method>
-        <G07_F_FooterRight_Method Ref="71" type="Text" isKey="true">
+        <G07_F_FooterRight_Method Ref="73" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>20.7,0.15,6,0.75</ClientRectangle>
@@ -1675,7 +1710,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G07_F_FooterRight_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="68" />
+          <Parent isRef="70" />
           <Text>Page {PageNumber} of {TotalPageCount}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>

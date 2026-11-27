@@ -14,7 +14,7 @@ Schutzkoordination oder sichere elektrische Trennung.
 
 Aktuelle Versionen (alle im Abschnitt *Versions* von `main.py` gesetzt): Skript `8.8.0` (`PUBLISHER_VERSION`),
 Berichtsvorlage MASTER_GRIDLENS `9.1.0` (`MASTER_TEMPLATE_VERSION`), Datenvertrag `7.6` mit 36 Tabellen
-(`DATA_CONTRACT_VERSION`), Einstellungen `1.2`, Klassifikationsregeln `1.0`, Protokollschema `1.0`, gespeicherte
+(`DATA_CONTRACT_VERSION`), Einstellungen `1.2`, Klassifikationsregeln `1.0`, Urteilsregeln `1.0` (`VERDICT_RULES_VERSION`), Protokollschema `1.0`, gespeicherte
 Fallkonfiguration `2`. Die 7.3-Vorlagen sind entfallen.
 
 Weitere Dokumente:
@@ -913,4 +913,5 @@ noch:
 | `time_step_counts()` | erwartet wird das Raster von der ersten bis zur letzten Zeile eines Ergebnisses | Zeitschritte, die vor der ersten oder nach der letzten Zeile fehlen, fallen nicht auf |
 | `violation_intensity()` | ein Element mit Schritten ohne Wert summiert seine bekannten Schritte | die Intensität eines solchen Elements ist eine Untergrenze |
 | `_margins()` | die Änderung ist die Differenz der Minima | Reserveänderungen sind keine zeitgleichen Vergleiche |
-| `_vertical_text()` | n-0 und n-1 stehen nur nebeneinander | kein vergleichbarer vertikaler Vergleich |
+| `vertical_comparison()` | Auslastung wird vertikal nur mit globaler n-1-Grenze verglichen | mit „use PowerFactory limits“ wird vertikal nur die Spannung verglichen |
+| (n-1)-Konvergenz | ein Fehlerfall ohne Ergebniszeile ist FAILED; kein Konvergenz-Flag der Contingency Analysis wird gelesen | Nicht-Konvergenz und fehlende Zeile sind bei n-1 nicht unterscheidbar |

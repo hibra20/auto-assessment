@@ -244,3 +244,39 @@ der Bericht gibt Befunde aus, keine Freigabe.
 **Wirksamkeit einer Außerbetriebnahme**: aus der Auslastung ihrer Komponenten
 im Fenster (APPLIED, EFFECT SEEN, NO EFFECT, NOT CHECKABLE) und dem Nachlauf
 danach. Der Nachweis ist indirekt; ein Schaltzustand wird nicht gelesen.
+
+## 10. Konvergenz, Vergleiche und technisches Gesamturteil
+
+**Konvergenz** wird allein aus dem PowerFactory-Flag `b:noconv` der QDS gelesen, nie aus den Werten. Ein Schritt
+mit Flag ungleich 0 ist nicht konvergiert; ein Schritt, dessen Flag keinen Wert hat, und jeder Schritt eines
+Ergebnisses ohne Flag hat eine unbekannte Konvergenz. Beide werden nicht bewertet und machen das Ergebnis
+unvollständig. Ein als konvergiert gemeldeter Schritt, an dem keine Leitung und kein Transformator einen Wert hat,
+ist keine Nicht-Konvergenz: Seine Werte bleiben „kein Wert“, der Schritt zählt als „konvergiert ohne Zweigwert“
+und das Ergebnis ist dort unvollständig. Protokoll, Qualitätsprüfungen und Abdeckungstabelle nennen die drei Arten
+getrennt. (n-1): Ein Fehlerfall ohne Ergebniszeile ist FAILED; ein Konvergenz-Flag der Contingency Analysis wird
+noch nicht gelesen.
+
+**Vier Zustände, vier Richtungen.** Jeder Zustand (n-0, n-0', n-1, (n-1)') wird für sich gegen die Grenzen
+bewertet. Horizontal: n-0 -> n-0' und n-1 -> (n-1)' vergleichen denselben Zeitschritt, dasselbe Betriebsmittel,
+dasselbe Kriterium (bei n-1 auch Fehlerfall und Phase); die zeitgleiche Änderung ist die Änderung, die Differenz
+zweier Maxima zu anderen Zeiten steht getrennt. Vertikal: n-0 -> n-1 und n-0' -> (n-1)' (`vertical_comparison`)
+zählen nur Studienzeitpunkte, die ein QDS-Zeitschritt mit verwendbarem Ergebnis sind, nur Betriebsmittel, die
+beide Seiten aufzeichnen, und nur Kriterien mit gleichen Grenzen (`vertical_criteria`): Spannung, solange die
+n-1-Spannungstoleranz 0 ist; Auslastung nur mit einer globalen n-1-Grenze gleich beiden n-0-Grenzen und Toleranz 0.
+Mit „use PowerFactory limits“ bezieht sich n-1 auf ein Rating, dessen Post-Fault-Definition nicht verifiziert ist;
+die Auslastung heißt dann „not comparable“. Gezählt werden einzelne Betriebsmittel, die nur mit Ausfall kritisch
+sind, und solche, die schon ohne Ausfall kritisch sind.
+
+**Technisches Gesamturteil je Fall** (`technical_verdict`, `VERDICT_RULES_VERSION` 1.0), in dieser Reihenfolge
+und ohne Verrechnung eines Betriebsmittels mit einem anderen:
+
+| Urteil | Wann |
+|---|---|
+| NOT ADMISSIBLE | ein NEW- oder WORSENED-Befund in n-0' oder (n-1)' (EXCEEDED ohne REF-Wert zählt als NEW); auch bei Lücken sicher |
+| NOT CONCLUSIVE | unvollständige oder nicht vergleichbare Ergebnisse: n-0'-Abdeckung unter 100 % oder unbrauchbare Schritte in den Fenstern, n-1 unvollständig (Studienzeitpunkte, gescheiterte oder fehlende Läufe, Zellen FAILED, NOT EVALUATED, NOT COMPARABLE), eine angeforderte Rechnung ohne Ergebnis, keine REF; oder eine Außerbetriebnahme ohne Wirkung in den Ergebnissen |
+| CONDITIONALLY ADMISSIBLE | Verletzungen, die PRE-EXISTING oder IMPROVED bleiben, Knoten, die der Fall spannungslos macht (die Versorgungsunterbrechung muss gewollt sein), eine Außerbetriebnahme, deren Wirkung nicht prüfbar ist |
+| TECHNICALLY ADMISSIBLE | nichts davon in den bewerteten Zuständen (OK, RESOLVED) |
+
+Die Begründung nennt jeden negativen, offenen und bedingten Punkt, nicht nur den entscheidenden; der Umfang nennt
+die bewerteten Zustände. Die Toleranzen sind die Einstellungen des Laufs. Kein Urteil ist eine betriebliche
+Freigabe.
