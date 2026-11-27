@@ -1,103 +1,99 @@
-# MASTER_GRIDLENS – zentrale modulare Berichtsvorlage
+# MASTER_GRIDLENS – die Berichtsvorlage
 
-MASTER_GRIDLENS (`designer-pages/MASTER_GRIDLENS/`) fasst Haupt-, Detail- und
-Tabellenbericht der Vorlagenversion 7.3 zu einem Bericht zusammen. Welche
-Kapitel gedruckt werden, bestimmt das Berichtsprofil; Bewertung und
-veröffentlichte Daten sind in jedem Profil gleich. Die drei 7.3-Vorlagen
-bleiben unverändert nutzbar, bis MASTER_GRIDLENS in PowerFactory geprüft ist.
+MASTER_GRIDLENS (`designer-pages/MASTER_GRIDLENS/`) ist die eine Berichtsvorlage von Outage Assessment; sie hat
+Haupt-, Detail- und Tabellenbericht der Vorlagenversion 7.3 abgelöst, die entfallen sind. Das Berichtsprofil
+entscheidet, ob die technischen Register gedruckt werden, die Kapitelauswahl, welche Kapitel des
+Entscheidungsberichts gedruckt werden. Berechnung und Bewertung sind bei jeder Wahl gleich.
 
-Welche Seite woher stammt, listet [BERICHTSSEITEN.md](BERICHTSSEITEN.md); die
-Felder jeder Seite stehen im [Seiteninventar](DESIGNER_INVENTAR.md).
+Woher jede Seite kommt: [BERICHTSSEITEN.md](BERICHTSSEITEN.md); die Felder
+jeder Seite: [Seiteninventar](DESIGNER_INVENTAR.md). Englische Fassung:
+[../REPORT_CONCEPT.md](../REPORT_CONCEPT.md).
 
 ## 1. Aufbau und Pflege
 
-| Teil | Ort |
+| Teil | Wo |
 |---|---|
-| Seiten (`.pg`) und Dictionary (`.dct`) | `designer-pages/MASTER_GRIDLENS/` |
-| Kapitel, Profile, Datenvertrag 7.4 | `REPORT_CHAPTERS`, `REPORT_PROFILE_CHOICES`, `TABLES` in `main.py`/`main_qt.py` |
-| Erzeugung der Seiten | `ui/build_master_gridlens.py` (Seitenplan, neue Kapitel, Rahmen) |
-| Prüfung gegen den Datenvertrag | `tests/test_master_gridlens.py`, `tests/test_master_tables.py`, `tests/test_mrt.py` |
-| Lokales Rendern (Stimulsoft 2025.3.5, Kompiliermodus) | `python3 ui/build_master_gridlens.py --render DIR --profile standard` |
+| Pages (`.pg`) und Dictionary (`.dct`) | `designer-pages/MASTER_GRIDLENS/` |
+| Kapitel, Profile, Kapitelauswahl, Tabellen je Kapitel | `REPORT_CHAPTERS`, `MANDATORY_CHAPTERS`, `REPORT_PROFILE_CHOICES`, `CHAPTER_TABLES` in `main.py`/`main_qt.py` |
+| Datenvertrag 7.6 | `TABLES`, `TABLE_INFO`, `DESIGNER_SOURCES` in `main.py` |
+| Seiten bauen | `ui/build_master_gridlens.py` (Seitenplan, Bausteine, Bandbibliothek, Kapitelfilter) |
+| Bausteine und Bandbibliothek | `designer/components/` (Rahmen, Titel, Tabellen, Diagramme), `designer/bands/` (aus den 7.3-Berichten übernommene Bänder) |
+| Prüfungen gegen den Datenvertrag | `tests/test_master_gridlens.py`, `tests/test_master_tables.py`, `tests/test_report_contract.py` |
+| Lokales Rendern (Stimulsoft 2025.3.5, Kompiliermodus) | `python3 ui/build_master_gridlens.py --render DIR [--profile detailed] [--payload large] [--chapters matrix,thermal]` |
 
-Neue Kapitel und der Rahmen jeder Seite (Kopf- und Fußzeile) entstehen aus den
-Bausteinen in `designer/components/` (Seitenrahmen, Kopf- und Fußzeile,
-Kapiteltitel, Zwischenüberschrift, Tabellenkopf, Tabellenzeile, Textblock,
-Diagramm, Hinweis „keine Daten“); es sind die Bänder, die PowerFactory in den
-7.3-Berichten bereits zeichnet. Übernommene und zusammengeführte Kapitel lesen
-ihre Bänder noch aus den 7.3-Seiten. Eine Layoutänderung wird im Baustein oder
-im Generator gemacht; `--check` meldet abweichende Dateien. Eine im Designer
-geänderte und gespeicherte Seite überschreibt der Generator nicht: Er nennt sie
-und bricht ab; `--adopt <Seite>` übernimmt sie als führende Quelle nach
-`designer/pages/` (Architektur, Abschnitt 16).
+Der Rahmen jeder Seite und jedes neue Kapitel entstehen aus den Bausteinen in `designer/components/`; die aus den
+entfallenen 7.3-Berichten übernommenen Bänder liegen in der Bandbibliothek `designer/bands/<Bericht>/<frühere
+Seite>.xml`, je früherer Seite eine Datei mit nur den Bändern, die MASTER_GRIDLENS verwendet. Eine Layoutänderung
+geschieht im Baustein, in der Bandbibliothek oder im Generator; `--check` nennt abweichende Dateien. Eine im
+Designer geänderte und gespeicherte Seite wird nicht überschrieben: Der Generator nennt sie und hält an;
+`--adopt <Seite>` übernimmt sie als führende Quelle nach `designer/pages/`.
 
-Einrichtung im Designer: zuerst `MASTER_GRIDLENS.dct`, dann alle `.pg` in
+Einrichten im Designer: zuerst `MASTER_GRIDLENS.dct`, dann jede `.pg` in
 Dateireihenfolge (*Open Page*), Berichtskultur en-US, Berichtseigenschaft
 **NumberOfPass = DoublePass** (Seitenzahlen im Inhaltsverzeichnis).
 
-## 2. Kapitel und Profile
+## 2. Kapitel, Profile und Kapitelauswahl
 
-| Nr. | Kapitel | Pflicht / ab Profil | Seitentyp |
+| Nr. | Kapitel | Gedruckt | Seitendatei |
 |---|---|---|---|
-| 1 | Cover | Pflicht | Übersicht |
-| 2 | Contents | Pflicht | Übersicht |
-| 3 | Executive Summary | Pflicht | Übersicht |
-| 4 | Network State Matrix | Pflicht | Übersicht |
-| 5 | Scope and Coverage | Pflicht | Nachweis |
-| 6 | Planned Outages | standard | Analyse |
-| 7 | Network States | standard | Analyse |
-| 8 | Reference Assessment | standard | Analyse |
-| 9 | Scenario Assessment | standard | Analyse |
-| 10 | Relative Impact | standard | Analyse |
-| 11 | Scenario Comparison | compact | Analyse |
-| 12 | Line Loading | standard | Analyse |
-| 13 | Transformer Loading | standard | Analyse |
-| 14 | Voltage Assessment | standard | Analyse |
-| 15 | Contingency Assessment | standard | Analyse |
-| 16 | Overload Intensity | standard | Analyse |
-| 17 | Voltage Violation Intensity | standard | Analyse |
-| 18 | Network Margins | standard | Analyse |
-| 19 | Violation Episodes | standard | Analyse |
-| 20 | Time Criticality | standard | Analyse |
-| 21 | Outage Effectiveness | standard | Analyse |
-| 22 | Calculation Quality | Pflicht | Nachweis |
-| 23 | Performance | standard | Nachweis |
-| 24 | Methodology | Pflicht | Nachweis |
-| 25 | Calculation Evidence | Pflicht | Nachweis |
-| 26 | Technical Appendix | full | Nachweis |
+| 1 | Cover and Scope | immer | `00_Cover.pg` |
+| 2 | Executive Summary | immer | `01_Summary.pg` |
+| 3 | Network State Matrix | wenn gewählt | `02_Matrix.pg` |
+| 4 | Planned Outages | wenn gewählt | `03_Cases.pg` |
+| 5 | Scenario Comparison | wenn gewählt | `03_Cases.pg` |
+| 6 | Thermal Assessment | wenn gewählt | `04_Assessment.pg` |
+| 7 | Voltage Assessment | wenn gewählt | `04_Assessment.pg` |
+| 8 | Contingency Assessment | wenn gewählt | `05_Contingency.pg` |
+| 9 | Time Criticality | wenn gewählt | `05_Contingency.pg` |
+| 10 | Outage Effectiveness | wenn gewählt | `06_Quality.pg` |
+| 11 | Calculation Quality | wenn gewählt | `06_Quality.pg` |
+| 12 | Methodology and Evidence | wenn gewählt | `07_Method.pg` |
+| 13 | Technical Registers | Profil detailed | `20_Registerelements.pg` |
 
-- **compact**: Pflichtkapitel und Scenario Comparison.
-- **standard** (Vorgabe): compact und alle Analysekapitel.
-- **full**: standard und der technische Anhang mit den vollständigen
-  n-1-Registern (jeder Ausfall, jede n-1-Episode, jeder Einzelbefund).
-- **custom**: Pflichtkapitel und die eingeschalteten Kapitelgruppen. Gewählt
-  werden acht Gruppen, nicht jedes Kapitel einzeln; eine Auswahl je Kapitel
-  braucht eine eigene Bedienung im Fallmanager und ist noch offen.
+- **Profil compact** (Standard): die gewählten Kapitel des Entscheidungsberichts, Ranglisten statt vollständiger
+  Listen.
+- **Profil detailed**: zusätzlich die technischen Register mit jeder Zeile jeder Liste.
+- **Kapitelauswahl** (*Settings → Report and run → Chapters of the decision report*, Checkboxen im Qt- und im
+  tkinter-Fallmanager, Schaltflächen *Every chapter* und *Summary only*): Jedes Kapitel außer Deckblatt und
+  Zusammenfassung lässt sich abwählen. Die Zusammenfassung druckt immer das Urteil, jede Klasse negativer Befunde
+  und jede Qualitätseinschränkung; steht eine Klasse in einem abgewählten Kapitel, sagt sie „(not printed)“. Ein
+  abgewähltes Kapitel verbirgt also nie einen Befund.
 
-Profil und Gruppen stehen im Fallmanager unter *Settings → Report and run*. Ein
-anderes Profil braucht keine neue Rechnung: den erhaltenen Lauf neu auswerten
-(*Evaluate kept run*) und veröffentlichen. Die Wahl steht im Nachweis
-(Einstellungen, Qualitätsregister).
+Ein abgewähltes Kapitel kostet im Bericht nichts: Seine Seiten werden übersprungen, seine Bänder gefiltert, es hat
+keinen Eintrag und keine Nummer im Inhaltsverzeichnis, und die Tabellen, die nur es liest, werden ohne Zeilen
+geschrieben (`CHAPTER_TABLES`). Im Profil compact gilt das auch für die Registertabellen (einzelne n-1-Befunde,
+kritische Betriebsmittel je Fall, Zeitmatrix …), die mit Abstand größten Tabellen. Ein anderes Profil oder eine
+andere Kapitelauswahl braucht keine neue Rechnung: den erhaltenen Lauf neu auswerten (*Evaluate kept run*) und
+veröffentlichen. Einstellungen, Qualitätsregister, `report_manifest.json` (gedruckte Kapitel, je Tabelle gebaute und
+geschriebene Zeilen) und das Laufprotokoll nennen die Wahl.
 
-Technik: Jede Seite eines nicht verpflichtenden Kapitels hat ein Seitenereignis
-`Page<Name>.Skip = !ScriptedPageHeader.included_chapters.Contains(",<id>,")`.
-Die erste Seite jedes Kapitels meldet im Titelband `AddAnchor("<id>")`; das
-Inhaltsverzeichnis liest `ScriptedChapters` (nur `included == "1"`), verlinkt
-auf das Lesezeichen des Kapiteltitels und nennt die Seite mit
-`GetAnchorPageNumber(chapter_id)`.
+Funktionsweise: Jedes Datenband eines abwählbaren Kapitels hat den Filter
+`ScriptedPageHeader.included_chapters.Contains(",<id>,")` (ein Kopfband druckt nur mit den Zeilen seines
+Datenbands); eine Seitendatei, deren Kapitel sich alle abwählen lassen, hat das Seitenereignis
+`Page<Name>.Skip = !(<dieselbe Prüfung für jedes ihrer Kapitel>)`. Das erste Band jedes Kapitels ruft
+`AddAnchor("<id>")` auf; das Inhaltsverzeichnis liest `ScriptedChapters` (nur `included == "1"`), verlinkt auf das
+Lesezeichen des Kapiteltitels und nennt die Seite mit `GetAnchorPageNumber(chapter_id)`.
 
-### Umfang auf einem großen Modell
+### Umfang
 
-Synthetisches Testnetz (5000 Knoten, 3400 Leitungen, 320 Ausfälle,
-84 Studienzeitpunkte, 6 Fälle), lokal gerendert:
+Synthetische Testnetze, lokal mit der Stimulsoft-Engine 2025.3.5 gerendert (`--render`); das PDF in PowerFactory
+ist noch nicht gemessen:
 
-| Profil | Blätter |
-|---|---|
-| compact | 31 |
-| standard | 70 |
-| full | 1244 (wie Haupt- + Detail- + Tabellenbericht 7.3 zusammen) |
+| Testnetz (`--payload`) | Fälle | Profil | Kapitel | Blätter | Geschriebene Zeilen | Lokaler Lauf |
+|---|---|---|---|---|---|---|
+| single | 1 | compact | alle | 11 | 329 | 6,6 s |
+| single | 1 | detailed | alle | 229 | 9.626 | 7,8 s |
+| standard | 6 | compact | alle | 14 | 408 | 9,1 s |
+| standard | 6 | compact | Matrix, Thermik, Qualität | 7 | 113 | 9,1 s |
+| standard | 6 | compact | nur Deckblatt und Zusammenfassung | 4 | 44 | 9,0 s |
+| standard | 6 | detailed | alle | 1189 | 52.616 | 17,2 s |
+| large | 20 | compact | alle | 23 | 616 | 18,8 s |
+| large | 20 | compact | Matrix, Szenarien, Thermik, Spannung | 12 | 155 | 18,6 s |
+| large | 20 | detailed | alle | 4023 | 180.513 | 43,4 s |
 
-Fast der gesamte Umfang von *full* sind die vollständigen n-1-Register; sie
-werden nie gekürzt und stehen deshalb im Anhang.
+*Geschriebene Zeilen* sind die Zeilen, die ein Lauf in das IntReport schreibt (in PowerFactory ein `SetValue` je gefüllter Zelle); *lokaler Lauf* ist die ganze lokale Kette (fiktive Daten, .NET-Start, Kompilieren, Rendern, PDF) auf einem Entwicklungsrechner, nicht die Zeit in PowerFactory.
+
+Fast alle Blätter des Profils detailed sind die vollständigen Register; sie werden nie gekürzt.
 
 ## 3. Seitentypen
 
@@ -121,7 +117,7 @@ werden nie gekürzt und stehen deshalb im Anhang.
 | Zahlen und Einheiten | Auslastung in %, Spannung in p.u. mit drei Stellen, Intensität in PP·h und p.u.·h, Dauer in h; Einheit in der Spaltenüberschrift oder am Wert |
 | Fehlende Daten | „-“ für keinen Wert, „not comparable: …“ mit Grund, eigene Hinweiszeile für eine leere Tabelle; nie eine leere Zeile ohne Text |
 | Diagramme | gruppierte Säulen für Vergleiche REF/Fall, feste Farben, eine Datenquelle je Diagramm ohne Relation, Legende immer sichtbar |
-| Seitenumbrüche | jedes Kapitel beginnt auf einer eigenen Seite; ein Fall der Matrix bricht nicht |
+| Seitenumbrüche | ein Kapiteltitel beginnt ein neues Blatt, wenn Titel und erste Zeilen nicht mehr passen; ein Fall der Matrix bricht nicht |
 | Warnhinweise | Methodentext und Untertitel nennen die Grenzen der Aussage; kein Text suggeriert eine betriebliche Freigabe |
 
 Regeln aus PowerFactory-Läufen gelten weiter: keine GroupHeaderBands, keine
@@ -130,36 +126,34 @@ im Dictionary, kein Bauteil mit dem Namen einer Datenquelle.
 
 Die Kopfzeile liest `ScriptedPageHeader`, eine einzeilige Tabelle, die kein Band
 durchläuft. Liest sie `ScriptedReportMeta`, sind ihre Felder nach dem ersten
-Band auf dieser Tabelle leer; in den 7.3-Berichten betrifft das die meisten
+Band auf dieser Tabelle leer; in den entfallenen 7.3-Berichten betraf das die meisten
 Blätter (lokal nachgewiesen).
 
-## 5. Kapitel im Einzelnen
+## 5. Kapitel und ihre Datenquellen
 
-| Kapitel | Inhalt | Datenquellen | Leer / viele Fälle / große Mengen |
-|---|---|---|---|
-| Executive Summary | Gesamtaussage, Kennzahlen, Urteil je Fall (n-0', (n-1)', Text) | ScriptedReportMeta, ScriptedKpis, ScriptedCaseStatistics, ScriptedStateMatrix | ein Urteil je Fall, Zeilen wachsen mit den Fällen |
-| Network State Matrix | je Fall vier Felder (n-0, n-0', n-1, (n-1)') mit absoluter Bewertung, dazwischen die relativen Änderungen; darunter die vier Zustände als Tabelle | ScriptedStateMatrix, ScriptedStateComparison | ein Block je Fall, bricht nicht; ohne Fall nur der Hinweis |
-| Scope and Coverage | Umfang, Abdeckung, Studienzeitpunkte | ScriptedScope, ScriptedCoverage | vollständig |
-| Planned Outages | Fenster und Register der Außerbetriebnahmen | ScriptedOutageWindows | vollständig |
-| Network States | Fälle, Netzzustände, Falldefinition | ScriptedCases, ScriptedOutageWindows | vollständig |
-| Reference / Scenario / Relative | Befunde im Referenznetz, je Fall, Klassifikation | ScriptedReferenceFindings, ScriptedPieLines, ScriptedPieTransformers, ScriptedCaseSummary, ScriptedClassificationMatrix | Spaltenblöcke für viele Fälle |
-| Line / Transformer / Voltage | jedes Element über seinem Grenzwert, nach Höchstwert | ScriptedAppendixLine/-Transformer/-Voltage | vollständig, keine Schwelle |
-| Contingency Assessment | kritische Ausfälle und Befunde nach Rang | ScriptedContingencyRanking, ScriptedContingencyEvents | vollständige Register im Anhang |
-| Overload Intensity | Summen je Fall (Diagramm, Tabelle) und jedes Element über dem Grenzwert | ScriptedIntensityTotals, ScriptedIntensity | vollständig |
-| Voltage Violation Intensity | wie oben, unter und über dem Band getrennt | ScriptedIntensityTotals, ScriptedIntensity | vollständig |
-| Network Margins | gelistete Reserven mit Anzahl von bewerteten Elementen, kleinste Reserve, neu negative | ScriptedMarginTotals, ScriptedMargins | Auswahlregel und Anzahl stehen in jeder Fallzeile |
-| Violation Episodes | n-0-Episoden mit Beginn, Ende, Dauer, Extremwert | ScriptedEpisodes | n-1-Episoden im Anhang |
-| Time Criticality | kritische Zeitpunkte | ScriptedTimeCriticality, ScriptedTimeMatrix | vollständig |
-| Outage Effectiveness | Wirkung jeder Außerbetriebnahme im Fenster, Nachwirkung danach; Nachweis ausdrücklich indirekt | ScriptedOutageEffects | ohne Prüfung ein Hinweis |
-| Calculation Quality | Modell- und Laufprüfungen, Qualitätsregister | ScriptedModelQuality, ScriptedQualityRegister, ScriptedCoverage | vollständig |
-| Performance | Zeitmessung bis zum Tabellenaufbau | ScriptedPerformance | siehe Abschnitt 6 |
-| Methodology | Bewertungsregeln, Kennzahlen, Grenzen der Aussage | ScriptedReportMeta (Text) | – |
-| Calculation Evidence | Einstellungen, Ergebnisobjekte, Läufe, Protokollordner und Versionen | ScriptedAssessmentSettings, ScriptedResultProvenance, ScriptedCalculationRuns, ScriptedPageHeader | vollständig |
-| Technical Appendix | Matrizen und vollständige n-1-Register | ScriptedCritical*, ScriptedDetail*, ScriptedContingencyRegister, ScriptedContingencyEpisodes, ScriptedContingencyEventRegister, ScriptedTopLinesByCase | nur im Profil full |
+Die Tabellen, die jedes Kapitel liest (`CHAPTER_TABLES`; ein Test prüft die Zuordnung gegen die Pages).
+`ScriptedReportMeta`, `ScriptedPageHeader` und `ScriptedChapters` liest jede Seite. Feld für Feld:
+[BERICHTSTABELLEN.md](BERICHTSTABELLEN.md).
 
-Python bildet jede Kennzahl und jeden Text; die Seiten wählen nur Felder aus,
-filtern nach veröffentlichten Kennungen und färben nach veröffentlichten
-Statuswörtern. Eine zweite Bewertung im Designer gibt es nicht.
+| Kapitel | Datenquellen |
+|---|---|
+| Cover and Scope | ScriptedScopeTotals |
+| Executive Summary | ScriptedFindingClasses, ScriptedKpis |
+| Network State Matrix | ScriptedStateMatrix |
+| Planned Outages | ScriptedOutageWindows |
+| Scenario Comparison | ScriptedCaseSummary |
+| Thermal Assessment | ScriptedCriterionTotals, ScriptedElementRanking, ScriptedListCounts |
+| Voltage Assessment | ScriptedCriterionTotals, ScriptedElementRanking, ScriptedListCounts |
+| Contingency Assessment | ScriptedCaseStatistics, ScriptedContingencyElements, ScriptedContingencyRanking, ScriptedListCounts |
+| Time Criticality | ScriptedEpisodeRanking, ScriptedListCounts, ScriptedTimeCriticality |
+| Outage Effectiveness | ScriptedOutageEffects |
+| Calculation Quality | ScriptedCoverage, ScriptedListCounts, ScriptedModelQuality |
+| Methodology and Evidence | ScriptedAssessmentSettings, ScriptedListCounts, ScriptedPerformance, ScriptedResultProvenance |
+| Technical Registers | ScriptedAssessmentSettings, ScriptedCalculationRuns, ScriptedCases, ScriptedContingencyElements, ScriptedContingencyEpisodes, ScriptedContingencyEvents, ScriptedContingencyRegister, ScriptedCriticalLines, ScriptedCriticalNodes, ScriptedCriticalTransformers, ScriptedElementRanking, ScriptedEpisodeRanking, ScriptedIntensity, ScriptedMargins, ScriptedModelQuality, ScriptedQualityRegister, ScriptedScope, ScriptedTimeMatrix |
+
+Python bildet jede Zahl und jeden Text; die Seiten wählen nur Felder aus, filtern nach
+veröffentlichten Schlüsseln und färben nach veröffentlichten Statuswörtern. Eine zweite Bewertung im
+Designer gibt es nicht.
 
 ## 6. Performance-Seite
 
@@ -204,16 +198,14 @@ Rückfallweg, falls `Skip` in PowerFactory nicht wirkt: der Generator stellt je
 Profil eine eigene Seitenfolge zusammen (dieselben Seiten, ohne die Kapitel des
 Profils); Seiten, Datenvertrag und Python-Code bleiben eine Quelle.
 
-## 8. Migration
+## 8. Umstieg von den 7.3-Berichten
 
-1. Kompatibilitätstest in PowerFactory (Abschnitt 7), Ergebnis festhalten.
-2. MASTER_GRIDLENS unter einem eigenen IntReport einrichten und mit einem
-   erhaltenen Lauf neu auswerten; je Profil ein PDF erzeugen.
-3. Inhalt gegen die 7.3-Berichte desselben Laufs vergleichen (jede 7.3-Seite
-   ist in [BERICHTSSEITEN.md](BERICHTSSEITEN.md) einem Kapitel zugeordnet).
-4. Erst danach die 7.3-Ordner aus der Auslieferung nehmen. Bis dahin lesen die
-   7.3-Vorlagen nur die Tabellen von Vertrag 7.3; sie passen damit zu 7.3- und
-   7.4-Skripten.
+1. Kompatibilitätstest in PowerFactory (Abschnitt 7); Ergebnis festhalten.
+2. MASTER_GRIDLENS unter einem IntReport einrichten, Dictionary und Pages 9.1.0 importieren, das Skript auf
+   Publisher 8.8.0 aktualisieren und einen erhaltenen Lauf neu auswerten; je Profil ein PDF und eines mit
+   Kapitelauswahl erzeugen.
+3. Die IntReport-Objekte der 7.3-Berichte entfernen: Publisher 8.8.0 (Datenvertrag 7.6) veröffentlicht die
+   19 Tabellen, die nur sie gelesen haben, nicht mehr.
 
-Native Rendering-Tests sind bis Schritt 2 **offen**; alle Angaben zu Blattzahl
-und Darstellung stammen aus dem lokalen Rendern.
+Native Rendertests sind bis Schritt 2 **offen**; jede Blattzahl und jedes Layout
+oben stammen aus dem lokalen Rendern.

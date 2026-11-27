@@ -3,6 +3,28 @@
 Versions of the publisher script (`PUBLISHER_VERSION` in `outage-assessment/main.py`). Template and data contract
 versions are named where they change.
 
+## 8.8.0
+
+- Chapter selection: under *Settings → Report and run → Chapters of the decision report* (check boxes in the Qt and
+  the tkinter case manager, *Every chapter*, *Summary only*) every chapter of MASTER_GRIDLENS except Cover and
+  Executive Summary can be left out. A chapter left out is not printed (band filters and page events on
+  `ScriptedPageHeader.included_chapters`), has no entry in the contents, and the tables only it reads are written
+  without rows. The summary still names every class of negative finding; one whose chapter is left out says
+  "(not printed)". Setting `report_chapters`, settings version 1.2.
+- The same rule for the profile: compact writes no row of the tables only the Technical Registers read (single n-1
+  findings, critical elements per case, time matrix, scope, intensity and margin registers, calculation runs). The
+  calculation and the assessment are unchanged; another profile or chapter selection needs a re-evaluation of the
+  kept run. `report_manifest.json` lists the printed chapters and, per table, the rows built and written.
+- The 7.3 templates MASTER_OUTAGE_ASSESSMENT, _DETAIL and _TABLES are retired and deleted. Data contract 7.6 no
+  longer publishes the 19 tables only they read (`ScriptedAppendix*`, `ScriptedCaseComparison`,
+  `ScriptedCaseCounts`, `ScriptedCaseMetrics`, `ScriptedCaseStatusCounts`, `ScriptedClassificationMatrix`,
+  `ScriptedDetail*`, `ScriptedEpisodes`, `ScriptedPie*`, `ScriptedReferenceFindings`, `ScriptedTimeShare`,
+  `ScriptedTopLinesByCase`, `ScriptedLineLoadingBars`) and no fields no page prints; their builders are removed.
+  36 tables remain.
+- MASTER_GRIDLENS 9.1.0: chapter filters, page events per page file, dictionary of contract 7.6. The bands taken
+  over from the 7.3 reports now lie in the band library `designer/bands/`; the pages are built from it unchanged.
+- Release package without `designer-pages/legacy/`; the manifest no longer names a legacy template version.
+
 ## 8.7.0
 
 - MASTER_GRIDLENS 9.0.0 uses data contract 7.5. The Tk and Qt scripts publish the same 55 report tables.

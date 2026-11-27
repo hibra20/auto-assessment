@@ -130,7 +130,7 @@ def compatibility(found):
          "note": "contract 7.4 lacks ScriptedScopeTotals and the other tables introduced in contract 7.5"},
         {"script": "publisher 8.7.x (contract 7.5)", "template": "MASTER_GRIDLENS {}".format(
             found["MASTER_TEMPLATE_VERSION"]), "works": False,
-         "note": "the {} dictionary no longer declares the 7.3 tables 8.7 still publishes; use publisher {}".format(
+         "note": "not supported and not tested: the {} pages filter on the chapter selection of publisher {}".format(
              found["MASTER_TEMPLATE_VERSION"], found["PUBLISHER_VERSION"])},
     ]
 

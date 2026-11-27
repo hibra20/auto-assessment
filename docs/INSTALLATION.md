@@ -20,20 +20,21 @@ release has been validated in PowerFactory.
    the contents).
 5. Save the report.
 
-MASTER_GRIDLENS 9.0.0 requires publisher 8.7.0 and data contract 7.5. If SQL reports a missing table such
+MASTER_GRIDLENS 9.1.0 requires publisher 8.8.0 and data contract 7.6. If SQL reports a missing table such
 as `ScriptedScopeTotals`, check the publisher and contract versions in the run's `report_manifest.json`.
 Update `main.py` or `main_qt.py` in the same `IntReport`, load the matching dictionary and pages, and run
 the script again to republish the tables. The script passes `ScopeTotals` to `CreateTable`, and PowerFactory
 exposes it to SQL as `ScriptedScopeTotals`.
 
-The three 7.3 templates (`MASTER_OUTAGE_ASSESSMENT`, `_DETAIL`, `_TABLES`; in a release package under
-`designer-pages/legacy/`) still work with this script and are set up the same way, each in its own `IntReport`.
+The 7.3 templates `MASTER_OUTAGE_ASSESSMENT`, `_DETAIL` and `_TABLES` are retired. Publisher 8.8.0 no longer
+publishes the tables only they read; remove their `IntReport` objects or keep them with publisher 8.7.0.
 
 ## 3. Run
 
 1. Activate the study case with a configured `ComStatsim`.
 2. Execute the `ComPython`. In the case manager choose the planning cases and, under *Settings → Report and run*,
-   the report profile.
+   the report profile and the chapters of the decision report. Cover and Executive Summary always print; a chapter
+   that is left out is not printed and its tables are written without rows, so publication and PDF are faster.
 3. When the output window says "Report published successfully", generate the report from the `IntReport`.
 4. The log files of the run are in `~/OutageAssessment/logs/<run ID>/`; the evidence chapter of the report names
    the run ID.

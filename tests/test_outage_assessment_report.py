@@ -28,6 +28,9 @@ def _assess_every_element(monkeypatch, tmp_path):
     # The IntVec a run creates for column reads; direct calls of collect_series use it too.
     buffer = PFObject("OutageAssessment_column_buffer", "IntVec")
     monkeypatch.setattr(gl, "COLUMN_BUFFER", buffer)
+    # These tests read every published table; which tables a profile and a chapter selection write with rows is
+    # tested in test_master_tables.py.
+    monkeypatch.setattr(gl, "printed_tables", lambda chapters=None: set(dict(gl.TABLES)))
 
 
 class PFObject:

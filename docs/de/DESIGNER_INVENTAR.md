@@ -32,7 +32,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 | Bericht | Datenquellen | Spalten | SHA-256 (erste 12) | gleich wie |
 |---|---|---|---|---|
-| Gridlens | 38 | 425 | e1c2cfbf0b8d | – |
+| Gridlens | 38 | 431 | c41bc4a19647 | – |
 | Compat | 6 | 28 | ede41819271e | – |
 
 ## Gridlens · 00_Cover.pg
@@ -99,7 +99,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Lesezeichen**: Network State Matrix
 - **Verweise**: keine
 - **Abhängig von**: ScriptedPageHeader, ScriptedReportMeta, ScriptedStateMatrix
-- **Verwendete Felder**: ScriptedPageHeader: data_contract_version, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedStateMatrix: case_name, case_order, contingency_change_text, nminus_status, nminus_text, outage_change_text, prime_status, prime_text, ref_status, ref_text, scenario_status, scenario_text, verdict_text
+- **Verwendete Felder**: ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedStateMatrix: case_name, case_order, contingency_change_text, nminus_status, nminus_text, outage_change_text, prime_status, prime_text, ref_status, ref_text, scenario_status, scenario_text, verdict_text
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
 - **Bedingte Formatierung**: 16 Bedingung(en), Farben 0:97:48, 145:13:48, 226:240:230, 235:235:235, 255:232:237, 90:90:90
 - **Schriften**: Segoe UI,7.5 (8), Segoe UI,9 (4), Segoe UI,8.5,Bold (3), Segoe UI,8 (1), Segoe UI,15,Bold (1), Segoe UI,8.5 (1)
@@ -109,10 +109,10 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 | Band | Art | Datenquelle | Filter | Sortierung | CanBreak | PrintOnAllPages |
 |---|---|---|---|---|---|---|
-| G02_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
-| G02_2_Quality_DataBand (1 Texte) | DataBand | ScriptedStateMatrix | ScriptedStateMatrix.case_order == 1 | – | True | – |
-| G02_3_Quality_DataBand (7 Texte) | DataBand | ScriptedStateMatrix | – | – | False | – |
-| G02_4_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedStateMatrix,") | – | Standard | – |
+| G02_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",matrix,") | – | Standard | – |
+| G02_2_Quality_DataBand (1 Texte) | DataBand | ScriptedStateMatrix | ScriptedStateMatrix.case_order == 1; ScriptedPageHeader.included_chapters.Contains(",matrix,") | – | True | – |
+| G02_3_Quality_DataBand (7 Texte) | DataBand | ScriptedStateMatrix | ScriptedPageHeader.included_chapters.Contains(",matrix,") | – | False | – |
+| G02_4_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedStateMatrix,"); ScriptedPageHeader.included_chapters.Contains(",matrix,") | – | Standard | – |
 
 ## Gridlens · 03_Cases.pg
 
@@ -123,7 +123,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Lesezeichen**: Planned Outages, Scenario Comparison
 - **Verweise**: keine
 - **Abhängig von**: ScriptedCaseSummary, ScriptedOutageWindows, ScriptedPageHeader, ScriptedReportMeta
-- **Verwendete Felder**: ScriptedCaseSummary: assessment, assessment_reason, case_id, case_name, coincident_delta_element, coincident_delta_text, coincident_delta_time, coverage_text, lines_text, max_loading_element, max_loading_location, max_loading_text, max_loading_time, maxima_difference_text, nodes_text, transformers_text, violation, violation_hours_text, voltage_range_text; ScriptedOutageWindows: case_name, duration_hours, duration_text, end_text, equipment_name, gantt_label, outage_name, start_hours, start_text; ScriptedPageHeader: data_contract_version, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables
+- **Verwendete Felder**: ScriptedCaseSummary: assessment, assessment_reason, case_id, case_name, coincident_delta_element, coincident_delta_text, coincident_delta_time, coverage_text, lines_text, max_loading_element, max_loading_location, max_loading_text, max_loading_time, maxima_difference_text, nodes_text, transformers_text, violation, violation_hours_text, voltage_range_text; ScriptedOutageWindows: case_name, duration_hours, duration_text, end_text, equipment_name, gantt_label, outage_name, start_hours, start_text; ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables
 - **Ausdrücke**: {PageNumber} {ScriptedCaseSummary.assessment_reason == "" ? "" : "\n" + ScriptedCaseSummary.assessment_reason} {TotalPageCount}
 - **Bedingte Formatierung**: 2 Bedingung(en), Farben 122:86:0, 145:13:48, 255:232:237, 255:243:205
 - **Schriften**: Segoe UI,8.5 (13), Segoe UI,8.5,Bold (12), Segoe UI,8 (9), Segoe UI,9 (6), Segoe UI,8,Bold (6), Segoe UI,15,Bold (2), Segoe UI,9,Bold (2), Tahoma,8 (2), Segoe UI,7.5 (2), Segoe UI,10,Bold (1), Tahoma,12,Bold (1), Arial,8 (1)
@@ -139,15 +139,15 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 | Band | Art | Datenquelle | Filter | Sortierung | CanBreak | PrintOnAllPages |
 |---|---|---|---|---|---|---|
-| G03_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
-| G03_2_OutageGantt_Band (1 Texte) | DataBand | ScriptedReportMeta | !ScriptedReportMeta.empty_tables.Contains(",ScriptedOutageWindows,") | – | Standard | – |
+| G03_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",outages,") | – | Standard | – |
+| G03_2_OutageGantt_Band (1 Texte) | DataBand | ScriptedReportMeta | !ScriptedReportMeta.empty_tables.Contains(",ScriptedOutageWindows,"); ScriptedPageHeader.included_chapters.Contains(",outages,") | – | Standard | – |
 | G03_3_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G03_4_Quality_DataBand (6 Texte) | DataBand | ScriptedOutageWindows | – | – | True | – |
-| G03_5_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedOutageWindows,") | – | Standard | – |
-| G03_6_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
+| G03_4_Quality_DataBand (6 Texte) | DataBand | ScriptedOutageWindows | ScriptedPageHeader.included_chapters.Contains(",outages,") | – | True | – |
+| G03_5_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedOutageWindows,"); ScriptedPageHeader.included_chapters.Contains(",outages,") | – | Standard | – |
+| G03_6_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",scenario,") | – | Standard | – |
 | G03_7_CaseSummary_HeaderBand (11 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G03_8_CaseSummary_DataBand (11 Texte) | DataBand | ScriptedCaseSummary | – | – | True | – |
-| G03_9_CaseSummaryNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCaseSummary,") | – | Standard | – |
+| G03_8_CaseSummary_DataBand (11 Texte) | DataBand | ScriptedCaseSummary | ScriptedPageHeader.included_chapters.Contains(",scenario,") | – | True | – |
+| G03_9_CaseSummaryNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCaseSummary,"); ScriptedPageHeader.included_chapters.Contains(",scenario,") | – | Standard | – |
 
 ## Gridlens · 04_Assessment.pg
 
@@ -158,7 +158,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Lesezeichen**: Thermal Assessment, Voltage Assessment
 - **Verweise**: keine
 - **Abhängig von**: ScriptedCriterionTotals, ScriptedElementRanking, ScriptedListCounts, ScriptedPageHeader, ScriptedReportMeta, ScriptedThermalTotals
-- **Verwendete Felder**: ScriptedCriterionTotals: case_name, criterion_group, elements_text, intensity_text, margin_text, newly_negative, violation; ScriptedElementRanking: cases_text, criterion_group, element_name, hours_text, intensity_text, location_text, peak_text, rank, ref_text, shown, status, worst_case; ScriptedListCounts: list_id, text; ScriptedPageHeader: data_contract_version, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedThermalTotals: case_name, intensity_case, intensity_ref
+- **Verwendete Felder**: ScriptedCriterionTotals: case_name, criterion_group, elements_text, intensity_text, margin_text, newly_negative, violation; ScriptedElementRanking: cases_text, criterion_group, element_name, hours_text, intensity_text, location_text, peak_text, rank, ref_text, shown, status, worst_case; ScriptedListCounts: list_id, text; ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedThermalTotals: case_name, intensity_case, intensity_ref
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
 - **Bedingte Formatierung**: 18 Bedingung(en), Farben 122:86:0, 145:13:48, 255:232:237, 255:243:205
 - **Schriften**: Segoe UI,8 (31), Segoe UI,8,Bold (26), Segoe UI,9 (6), Segoe UI,15,Bold (2), Segoe UI,9,Bold (2), Tahoma,8 (2), Segoe UI,8.5 (2), Segoe UI,11,Bold (2), Segoe UI,8.5,Italic (2), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,10,Bold (1), Tahoma,12,Bold (1), Arial,8 (1), Arial,10 (1)
@@ -174,23 +174,23 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 | Band | Art | Datenquelle | Filter | Sortierung | CanBreak | PrintOnAllPages |
 |---|---|---|---|---|---|---|
-| G04_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
-| G04_2_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | !ScriptedReportMeta.empty_tables.Contains(",ScriptedCriterionTotals,") | – | Standard | – |
-| G04_3_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCriterionTotals,") | – | Standard | – |
+| G04_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_2_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | !ScriptedReportMeta.empty_tables.Contains(",ScriptedCriterionTotals,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_3_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCriterionTotals,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
 | G04_4_Quality_HeaderBand (5 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G04_5_Quality_DataBand (5 Texte) | DataBand | ScriptedCriterionTotals | ScriptedCriterionTotals.criterion_group == "thermal" | – | True | – |
+| G04_5_Quality_DataBand (5 Texte) | DataBand | ScriptedCriterionTotals | ScriptedCriterionTotals.criterion_group == "thermal"; ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | True | – |
 | G04_6_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G04_7_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "thermal" | – | Standard | – |
+| G04_7_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "thermal"; ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
 | G04_8_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G04_9_Quality_DataBand (8 Texte) | DataBand | ScriptedElementRanking | ScriptedElementRanking.criterion_group == "thermal"; ScriptedElementRanking.shown == 1 | – | True | – |
-| G04_10_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
+| G04_9_Quality_DataBand (8 Texte) | DataBand | ScriptedElementRanking | ScriptedElementRanking.criterion_group == "thermal"; ScriptedElementRanking.shown == 1; ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | True | – |
+| G04_10_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
 | G04_11_Quality_HeaderBand (5 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G04_12_Quality_DataBand (5 Texte) | DataBand | ScriptedCriterionTotals | ScriptedCriterionTotals.criterion_group == "voltage" | – | True | – |
-| G04_13_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCriterionTotals,") | – | Standard | – |
+| G04_12_Quality_DataBand (5 Texte) | DataBand | ScriptedCriterionTotals | ScriptedCriterionTotals.criterion_group == "voltage"; ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | True | – |
+| G04_13_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCriterionTotals,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
 | G04_14_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G04_15_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "voltage" | – | Standard | – |
+| G04_15_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "voltage"; ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
 | G04_16_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G04_17_Quality_DataBand (8 Texte) | DataBand | ScriptedElementRanking | ScriptedElementRanking.criterion_group == "voltage"; ScriptedElementRanking.shown == 1 | – | True | – |
+| G04_17_Quality_DataBand (8 Texte) | DataBand | ScriptedElementRanking | ScriptedElementRanking.criterion_group == "voltage"; ScriptedElementRanking.shown == 1; ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | True | – |
 
 ## Gridlens · 05_Contingency.pg
 
@@ -201,7 +201,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Lesezeichen**: Contingency Assessment, Time Criticality
 - **Verweise**: keine
 - **Abhängig von**: ScriptedCaseStatistics, ScriptedContingencyElements, ScriptedContingencyRanking, ScriptedEpisodeRanking, ScriptedListCounts, ScriptedPageHeader, ScriptedReportMeta, ScriptedTimeCriticality
-- **Verwendete Felder**: ScriptedCaseStatistics: assessment, case_name, completeness_text, critical_lines, critical_nodes, critical_transformers, level, new_elements, violation, worsened_elements; ScriptedContingencyElements: cases_text, criterion, element_name, element_type, findings_text, rank, reference_text, shown, status, violation, worst_text; ScriptedContingencyRanking: contingency_name, finding_count, rank; ScriptedEpisodeRanking: case_name, change_text, criterion, duration_text, element_name, element_type, peak_text, period_text, rank, shown, status, violation; ScriptedListCounts: list_id, text; ScriptedPageHeader: data_contract_version, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedTimeCriticality: time_label, value_a, value_ref
+- **Verwendete Felder**: ScriptedCaseStatistics: assessment, case_name, completeness_text, critical_lines, critical_nodes, critical_transformers, level, new_elements, violation, worsened_elements; ScriptedContingencyElements: cases_text, criterion, element_name, element_type, findings_text, rank, reference_text, shown, status, violation, worst_text; ScriptedContingencyRanking: contingency_name, finding_count, rank; ScriptedEpisodeRanking: case_name, change_text, criterion, duration_text, element_name, element_type, peak_text, period_text, rank, shown, status, violation; ScriptedListCounts: list_id, text; ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedTimeCriticality: time_label, value_a, value_ref
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
 - **Bedingte Formatierung**: 6 Bedingung(en), Farben 122:86:0, 145:13:48, 255:232:237, 255:243:205
 - **Schriften**: Segoe UI,8 (32), Segoe UI,8,Bold (27), Segoe UI,9 (6), Segoe UI,11,Bold (3), Segoe UI,8.5,Italic (3), Segoe UI,15,Bold (2), Segoe UI,9,Bold (2), Tahoma,8 (2), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,8.5 (1), Segoe UI,10,Bold (1), Tahoma,12,Bold (1), Arial,8 (1)
@@ -217,24 +217,24 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 | Band | Art | Datenquelle | Filter | Sortierung | CanBreak | PrintOnAllPages |
 |---|---|---|---|---|---|---|
-| G05_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
+| G05_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | Standard | – |
 | G05_2_Quality_HeaderBand (9 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G05_3_Quality_DataBand (9 Texte) | DataBand | ScriptedCaseStatistics | ScriptedCaseStatistics.level != "n-0" | – | True | – |
-| G05_4_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCaseStatistics,") | – | Standard | – |
+| G05_3_Quality_DataBand (9 Texte) | DataBand | ScriptedCaseStatistics | ScriptedCaseStatistics.level != "n-0"; ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | True | – |
+| G05_4_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCaseStatistics,"); ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | Standard | – |
 | G05_5_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G05_6_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "contingencies" | – | Standard | – |
+| G05_6_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "contingencies"; ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | Standard | – |
 | G05_7_Quality_HeaderBand (3 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G05_8_Quality_DataBand (3 Texte) | DataBand | ScriptedContingencyRanking | – | – | True | – |
+| G05_8_Quality_DataBand (3 Texte) | DataBand | ScriptedContingencyRanking | ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | True | – |
 | G05_9_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G05_10_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "n1_elements" | – | Standard | – |
+| G05_10_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "n1_elements"; ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | Standard | – |
 | G05_11_Quality_HeaderBand (7 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G05_12_Quality_DataBand (7 Texte) | DataBand | ScriptedContingencyElements | ScriptedContingencyElements.shown == 1 | – | True | – |
-| G05_13_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
-| G05_14_TimeCourse_Band (1 Texte) | DataBand | ScriptedReportMeta | !ScriptedReportMeta.empty_tables.Contains(",ScriptedTimeCriticality,") | – | Standard | – |
+| G05_12_Quality_DataBand (7 Texte) | DataBand | ScriptedContingencyElements | ScriptedContingencyElements.shown == 1; ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | True | – |
+| G05_13_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",time,") | – | Standard | – |
+| G05_14_TimeCourse_Band (1 Texte) | DataBand | ScriptedReportMeta | !ScriptedReportMeta.empty_tables.Contains(",ScriptedTimeCriticality,"); ScriptedPageHeader.included_chapters.Contains(",time,") | – | Standard | – |
 | G05_15_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G05_16_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "episodes" | – | Standard | – |
+| G05_16_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "episodes"; ScriptedPageHeader.included_chapters.Contains(",time,") | – | Standard | – |
 | G05_17_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G05_18_Quality_DataBand (8 Texte) | DataBand | ScriptedEpisodeRanking | ScriptedEpisodeRanking.shown == 1 | – | True | – |
+| G05_18_Quality_DataBand (8 Texte) | DataBand | ScriptedEpisodeRanking | ScriptedEpisodeRanking.shown == 1; ScriptedPageHeader.included_chapters.Contains(",time,") | – | True | – |
 
 ## Gridlens · 06_Quality.pg
 
@@ -245,7 +245,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Lesezeichen**: Outage Effectiveness, Calculation Quality
 - **Verweise**: keine
 - **Abhängig von**: ScriptedCoverage, ScriptedListCounts, ScriptedModelQuality, ScriptedOutageEffects, ScriptedPageHeader, ScriptedReportMeta
-- **Verwendete Felder**: ScriptedCoverage: case_name, contingencies_applicable, contingencies_defined, coverage_text, failed_cells, level, not_applicable_cells, not_comparable_cells, not_evaluated_cells, times_calculated, times_requested, violation; ScriptedListCounts: list_id, text; ScriptedModelQuality: affected_element, check_name, message, status; ScriptedOutageEffects: after_text, case_name, evidence, outage_name, status, violation, window_text; ScriptedPageHeader: data_contract_version, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables
+- **Verwendete Felder**: ScriptedCoverage: case_name, contingencies_applicable, contingencies_defined, coverage_text, failed_cells, level, not_applicable_cells, not_comparable_cells, not_evaluated_cells, times_calculated, times_requested, violation; ScriptedListCounts: list_id, text; ScriptedModelQuality: affected_element, check_name, message, status; ScriptedOutageEffects: after_text, case_name, evidence, outage_name, status, violation, window_text; ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
 - **Bedingte Formatierung**: 26 Bedingung(en), Farben 122:86:0, 145:13:48, 255:232:237, 255:243:205
 - **Schriften**: Segoe UI,8.5 (13), Segoe UI,8.5,Bold (12), Segoe UI,8 (11), Segoe UI,8,Bold (10), Segoe UI,9 (6), Segoe UI,15,Bold (2), Segoe UI,7.5 (2), Segoe UI,11,Bold (1), Segoe UI,8.5,Italic (1)
@@ -255,18 +255,18 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 | Band | Art | Datenquelle | Filter | Sortierung | CanBreak | PrintOnAllPages |
 |---|---|---|---|---|---|---|
-| G06_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
+| G06_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",effectiveness,") | – | Standard | – |
 | G06_2_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G06_3_Quality_DataBand (6 Texte) | DataBand | ScriptedOutageEffects | – | – | True | – |
-| G06_4_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedOutageEffects,") | – | Standard | – |
-| G06_5_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
+| G06_3_Quality_DataBand (6 Texte) | DataBand | ScriptedOutageEffects | ScriptedPageHeader.included_chapters.Contains(",effectiveness,") | – | True | – |
+| G06_4_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedOutageEffects,"); ScriptedPageHeader.included_chapters.Contains(",effectiveness,") | – | Standard | – |
+| G06_5_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",quality,") | – | Standard | – |
 | G06_6_Coverage_HeaderBand (11 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G06_7_Coverage_DataBand (11 Texte) | DataBand | ScriptedCoverage | – | – | True | – |
-| G06_8_CoverageNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCoverage,") | – | Standard | – |
+| G06_7_Coverage_DataBand (11 Texte) | DataBand | ScriptedCoverage | ScriptedPageHeader.included_chapters.Contains(",quality,") | – | True | – |
+| G06_8_CoverageNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCoverage,"); ScriptedPageHeader.included_chapters.Contains(",quality,") | – | Standard | – |
 | G06_9_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G06_10_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "checks" | – | Standard | – |
+| G06_10_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "checks"; ScriptedPageHeader.included_chapters.Contains(",quality,") | – | Standard | – |
 | G06_11_Quality_HeaderBand (4 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G06_12_Quality_DataBand (4 Texte) | DataBand | ScriptedModelQuality | ScriptedModelQuality.status != "PASS" | – | True | – |
+| G06_12_Quality_DataBand (4 Texte) | DataBand | ScriptedModelQuality | ScriptedModelQuality.status != "PASS"; ScriptedPageHeader.included_chapters.Contains(",quality,") | – | True | – |
 
 ## Gridlens · 07_Method.pg
 
@@ -277,7 +277,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Lesezeichen**: Methodology and Evidence
 - **Verweise**: keine
 - **Abhängig von**: ScriptedAssessmentSettings, ScriptedListCounts, ScriptedPageHeader, ScriptedPerformance, ScriptedReportMeta, ScriptedResultProvenance
-- **Verwendete Felder**: ScriptedAssessmentSettings: label, origin, section, status, unit, value_text; ScriptedListCounts: list_id, text; ScriptedPageHeader: data_contract_version, log_run_id, model_name, publisher_version, report_profile, run_id, study_name, template_version; ScriptedPerformance: item, note, section, value_text; ScriptedResultProvenance: case_name, content_text, level, object_name, object_path, status
+- **Verwendete Felder**: ScriptedAssessmentSettings: label, origin, section, status, unit, value_text; ScriptedListCounts: list_id, text; ScriptedPageHeader: data_contract_version, included_chapters, log_run_id, model_name, publisher_version, report_profile, run_id, study_name, template_version; ScriptedPerformance: item, note, section, value_text; ScriptedResultProvenance: case_name, content_text, level, object_name, object_path, status
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
 - **Bedingte Formatierung**: 0 Bedingung(en), Farben keine
 - **Schriften**: Segoe UI,8 (11), Segoe UI,9 (10), Segoe UI,8,Bold (10), Segoe UI,8.5,Bold (7), Segoe UI,8.5 (5), Segoe UI,11,Bold (3), Segoe UI,7.5 (3), Segoe UI,15,Bold (1), Segoe UI,8.5,Italic (1)
@@ -287,23 +287,23 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 | Band | Art | Datenquelle | Filter | Sortierung | CanBreak | PrintOnAllPages |
 |---|---|---|---|---|---|---|
-| G07_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
-| G07_2_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
-| G07_3_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
-| G07_4_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
-| G07_5_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
-| G07_6_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
+| G07_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
+| G07_2_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
+| G07_3_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
+| G07_4_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
+| G07_5_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
+| G07_6_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
 | G07_7_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
 | G07_8_Provenance_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G07_9_Provenance_DataBand (6 Texte) | DataBand | ScriptedResultProvenance | – | – | True | – |
-| G07_10_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
+| G07_9_Provenance_DataBand (6 Texte) | DataBand | ScriptedResultProvenance | ScriptedPageHeader.included_chapters.Contains(",method,") | – | True | – |
+| G07_10_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
 | G07_11_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G07_12_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "settings" | – | Standard | – |
+| G07_12_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "settings"; ScriptedPageHeader.included_chapters.Contains(",method,") | – | Standard | – |
 | G07_13_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G07_14_Quality_DataBand (6 Texte) | DataBand | ScriptedAssessmentSettings | ScriptedAssessmentSettings.origin != "default" | – | True | – |
+| G07_14_Quality_DataBand (6 Texte) | DataBand | ScriptedAssessmentSettings | ScriptedAssessmentSettings.origin != "default"; ScriptedPageHeader.included_chapters.Contains(",method,") | – | True | – |
 | G07_15_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
 | G07_16_Quality_HeaderBand (4 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G07_17_Quality_DataBand (4 Texte) | DataBand | ScriptedPerformance | – | – | True | – |
+| G07_17_Quality_DataBand (4 Texte) | DataBand | ScriptedPerformance | ScriptedPageHeader.included_chapters.Contains(",method,") | – | True | – |
 
 ## Gridlens · 20_Registerelements.pg
 

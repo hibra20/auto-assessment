@@ -20,21 +20,23 @@ Release in PowerFactory geprüft ist.
    Inhaltsverzeichnis).
 5. Den Bericht speichern.
 
-MASTER_GRIDLENS 9.0.0 benötigt Publisher 8.7.0 und Datenvertrag 7.5. Meldet SQL eine fehlende Tabelle wie
+MASTER_GRIDLENS 9.1.0 benötigt Publisher 8.8.0 und Datenvertrag 7.6. Meldet SQL eine fehlende Tabelle wie
 `ScriptedScopeTotals`, stehen die Versionen von Publisher und Datenvertrag in `report_manifest.json` des Laufs.
 `main.py` oder `main_qt.py` im selben `IntReport` aktualisieren, das passende Dictionary und die Seiten laden
 und das Skript erneut ausführen, um die Tabellen zu veröffentlichen. Das Skript übergibt `ScopeTotals` an
 `CreateTable`. In SQL stellt PowerFactory die Tabelle als `ScriptedScopeTotals` bereit.
 
-Die drei 7.3-Vorlagen (`MASTER_OUTAGE_ASSESSMENT`, `_DETAIL`, `_TABLES`; im Release-Paket unter
-`designer-pages/legacy/`) funktionieren mit diesem Skript weiter und werden genauso eingerichtet, jede in einem
-eigenen `IntReport`.
+Die 7.3-Vorlagen `MASTER_OUTAGE_ASSESSMENT`, `_DETAIL` und `_TABLES` sind entfallen. Publisher 8.8.0
+veröffentlicht die Tabellen, die nur sie gelesen haben, nicht mehr; ihre `IntReport`-Objekte entfernen oder mit
+Publisher 8.7.0 weiterbetreiben.
 
 ## 3. Lauf
 
 1. Den Studienfall mit konfigurierter `ComStatsim` aktivieren.
 2. Das `ComPython` ausführen. Im Fallmanager die Planungsfälle und unter *Settings → Report and run* das
-   Berichtsprofil wählen.
+   Berichtsprofil und die Kapitel des Entscheidungsberichts wählen. Deckblatt und Zusammenfassung werden immer
+   gedruckt; ein abgewähltes Kapitel wird nicht gedruckt und seine Tabellen werden ohne Zeilen geschrieben, damit
+   Veröffentlichung und PDF schneller sind.
 3. Meldet das Ausgabefenster „Report published successfully“, den Bericht über das `IntReport` erzeugen.
 4. Die Protokolldateien des Laufs liegen unter `~/OutageAssessment/logs/<Run-ID>/`; das Nachweiskapitel des
    Berichts nennt die Run-ID.

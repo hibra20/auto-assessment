@@ -111,7 +111,7 @@ state of the settings) and seven sections:
 | Network scope | *Report filter: assessed equipment* (grids whose lines, transformers and terminals are assessed; none selected = every grid; no effect on the calculation); *n-1 filter: contingencies by grid* (*Every grid* or *Own selection*, with the number of contingencies Outage Assessment defines there: one per line, branch, transformer, reactor, compensation, FACTS element, generator and load). n-1 has no other filter. A selection takes effect at once. |
 | Limits | warning thresholds and n-0 limits (lines and transformers separately), the n-1 limit handling, the voltage band in p.u. for every voltage level, the de-energised threshold; post-fault voltage limits read only |
 | Classification | n-0 change tolerances and the n-1 / (n-1)' classification parameters |
-| Report and run | appendix thresholds, Top-N rows, points per time plot, REF on/off, the case limit, n-1 study times per case |
+| Report and run | Top-N rows, points per time plot, report profile (compact or detailed), *Chapters of the decision report* (one check box per chapter, *Every chapter*, *Summary only*; Cover and Executive Summary always print, a chapter left out is not printed and its tables are written without rows), REF on/off, the case limit, n-1 study times per case |
 | Contingency analysis | contingency set, categories, monitored scope, AC/DC, islanding, unsupplied load, load shedding, post-fault phases, remedial actions – read only |
 | QDS time base | start, end, time step of the active ComStatsim, read only |
 | Fixed background & rules | the fixed background outages and the rules between planned outages |

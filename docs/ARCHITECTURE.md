@@ -12,17 +12,17 @@ The result is a technical **pre-assessment**. It is no release of an outage
 and no proof of n-1 security, security of supply, protection coordination or
 safe electrical isolation.
 
-Current versions (all set in the section *Versions* of `main.py`): script `8.6.0` (`PUBLISHER_VERSION`), central
-template MASTER_GRIDLENS `8.0.0` (`MASTER_TEMPLATE_VERSION`), the three 7.3 templates `7.3.0`
-(`TEMPLATE_VERSION`), data contract `7.4` with 51 tables (`DATA_CONTRACT_VERSION`), settings `1.0`,
-classification rules `1.0`, run log schema `1.0`, saved case configuration `2`.
+Current versions (all set in the section *Versions* of `main.py`): script `8.8.0` (`PUBLISHER_VERSION`), report
+template MASTER_GRIDLENS `9.1.0` (`MASTER_TEMPLATE_VERSION`), data contract `7.6` with 36 tables
+(`DATA_CONTRACT_VERSION`), settings `1.2`, classification rules `1.0`, run log schema `1.0`, saved case
+configuration `2`. The 7.3 templates are retired.
 
 Related documents:
 
 - [CASE_MANAGER.md](CASE_MANAGER.md) – operating the case manager window
 - [CALCULATION_AND_EVALUATION.md](CALCULATION_AND_EVALUATION.md) – formulas and rules of the assessment in detail
 - [POWERFACTORY.md](POWERFACTORY.md) – every PowerFactory object and attribute Outage Assessment reads or writes
-- [REPORT_TABLES.md](REPORT_TABLES.md) – the 51 report tables and their fields
+- [REPORT_TABLES.md](REPORT_TABLES.md) – the 36 report tables and their fields
 - German version: [de/ARCHITEKTUR.md](de/ARCHITEKTUR.md)
 
 ---
@@ -33,8 +33,8 @@ Related documents:
 |---|---|
 | `outage-assessment/main.py` | the complete tool with the case manager in tkinter (standard library) |
 | `outage-assessment/main_qt.py` | the same tool with the case manager in PyQt6 or PyQt5; everything else is identical |
-| `designer-pages/MASTER_OUTAGE_ASSESSMENT/` | main report: one `.dct` dictionary and one `.pg` file per page |
-| `designer-pages/MASTER_OUTAGE_ASSESSMENT_DETAIL/` | detail report, same structure |
+| `designer-pages/MASTER_GRIDLENS/` | the report: one `.dct` dictionary and one `.pg` file per page |
+| `designer-pages/OA_COMPATIBILITY_TEST/` | the compatibility test of the report engine, same structure |
 
 The script needs only Python's standard library, the PowerFactory module and,
 for the case manager, tkinter (or PyQt for `main_qt.py`). It imports no other
@@ -625,6 +625,8 @@ PowerFactory calculates and are shown read only.
 | Classification | Reduced margin warning from, loading | 80 % |
 | Report | Rows of the Top-N lists | 10 (at most 50) |
 | Report | Points per time plot, at most | 200 (at most 2000) |
+| Report | Report profile (MASTER_GRIDLENS) | compact (alternative: detailed, with the technical registers) |
+| Report | Chapters of the decision report | every chapter; Cover and Executive Summary always print |
 | Run | Reference case (REF) | on |
 | Run | QDS period | first to last planned outage of the cases (alternative: as set in ComStatsim) |
 | Run | Planning cases, at most | 5 (at most 20) |
@@ -831,17 +833,19 @@ character by character and runs a complete run with both per report profile; bot
 `REPORT_CHAPTERS` of `main.py` (id, title, profile) and in the page plan (pages, origin); a test keeps both equal.
 A page changed and saved in the designer is not overwritten: the generator names it and stops
 (`designer/build-state.json` holds the checksum of every file it wrote last). `--adopt <page>` makes the changed
-page the leading source in `designer/pages/`, `--force` overwrites it. Chapters taken over or merged still read
-their bands from the 7.3 pages, which stay as a source until they are replaced.
+page the leading source in `designer/pages/`, `--force` overwrites it. Bands taken over from the retired 7.3
+reports lie in the band library `designer/bands/`. A chapter also belongs in `CHAPTER_TABLES` (the tables it
+reads); a test checks the map against the pages, and the publisher writes the rows of a table only when a printed
+chapter reads it.
 
 **Compatibility**
 
 | Script | Template | Result |
 |---|---|---|
-| 8.6.0 (contract 7.4) | MASTER_GRIDLENS 8.0.0 | works |
-| 8.6.0 (contract 7.4) | MASTER_OUTAGE_ASSESSMENT, _DETAIL, _TABLES 7.3.0 | works: the 7.3 dictionaries read only the tables of contract 7.3 |
-| 8.3.x (contract 7.3) | 7.3 templates | works |
-| 8.3.x (contract 7.3) | MASTER_GRIDLENS 8.0.0 | does not work: ten tables are missing |
+| 8.8.0 (contract 7.6) | MASTER_GRIDLENS 9.1.0 | works |
+| 8.8.0 (contract 7.6) | MASTER_OUTAGE_ASSESSMENT, _DETAIL, _TABLES 7.3.0 | does not work: the 19 tables only they read are no longer published |
+| 8.7.x (contract 7.5) | MASTER_GRIDLENS 9.1.0 | not supported, not tested: use 8.8.0 with 9.1.0 |
+| 8.3.x to 8.6.x (contract 7.3, 7.4) | MASTER_GRIDLENS 9.1.0 | does not work: tables of contract 7.5 are missing |
 
 **Release.** `python3 ui/build_release.py [--run-tests]` checks both builds and the versions and writes
 `dist/GridLensAssessment-<version>/` with scripts, templates, installation guide, changelog,

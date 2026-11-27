@@ -49,7 +49,7 @@ PUBLISHER_VERSION = '8.8.0'
 MASTER_TEMPLATE_NAME = 'MASTER_GRIDLENS'
 MASTER_TEMPLATE_VERSION = '9.1.0'
 DATA_CONTRACT_VERSION = '7.6'
-SETTINGS_VERSION = '1.1'
+SETTINGS_VERSION = '1.2'
 CLASSIFICATION_VERSION = '1.0'
 LOG_SCHEMA_VERSION = '1.0'
 CASE_CONFIG_SCHEMA_VERSION = 2
@@ -11012,6 +11012,8 @@ class CaseManagerDialog:
         if setting['kind'] == 'choice':
             widget = ttk.Combobox(frame, textvariable=variable, values=[text for _, text in setting['choices']],
                                   state='readonly', width=18)
+        elif setting['kind'] == 'chapters':
+            widget = self._chapter_checks(frame, variable, help_text)
         else:
             widget = ttk.Entry(frame, textvariable=variable, width=12 if setting['editable'] else 18)
         widget.grid(row=row, column=1, sticky='w', padx=(0, 10), pady=1)
@@ -11034,6 +11036,36 @@ class CaseManagerDialog:
             variable.trace_add('write', lambda *_args, name=key: self.on_setting_edit(name))
         else:
             widget.state(['disabled'])
+
+    def _chapter_checks(self, parent, variable, help_text):
+        """One check box per chapter of the decision report that can be left out; `variable` holds the chosen ids
+        as 'matrix,thermal' (what parse_setting reads)."""
+        ttk, tk = self.ttk, self.tk
+        box = ttk.Frame(parent)
+        self.chapter_vars = {chapter: tk.BooleanVar(value=False) for chapter in SELECTABLE_CHAPTERS}
+
+        def changed():
+            variable.set(','.join(chapter for chapter, chosen in self.chapter_vars.items() if chosen.get()))
+        for index, chapter in enumerate(SELECTABLE_CHAPTERS):
+            check = ttk.Checkbutton(box, text=CHAPTER_TITLE[chapter], variable=self.chapter_vars[chapter], command=changed)
+            check.grid(row=index // 2, column=index % 2, sticky='w', padx=(0, 16))
+            self.tip(check, help_text)
+        rows = (len(SELECTABLE_CHAPTERS) + 1) // 2
+        ttk.Label(box, text='Cover and Executive Summary always print.', style='Muted.TLabel').grid(
+            row=rows, column=0, columnspan=2, sticky='w', pady=(4, 0))
+        buttons = ttk.Frame(box)
+        buttons.grid(row=rows + 1, column=0, columnspan=2, sticky='w', pady=(4, 0))
+        for column, (text, chosen) in enumerate((('Every chapter', SELECTABLE_CHAPTERS), ('Summary only', ()))):
+            ttk.Button(buttons, text=text, command=lambda chosen=chosen: variable.set(','.join(chosen))).grid(
+                row=0, column=column, padx=(0, 6))
+        variable.trace_add('write', lambda *_args: self._sync_chapter_checks(variable.get()))
+        return box
+
+    def _sync_chapter_checks(self, text):
+        chosen = set(text.split(','))
+        for chapter, flag in self.chapter_vars.items():
+            if flag.get() != (chapter in chosen):
+                flag.set(chapter in chosen)
 
     def _build_scope_section(self, frame):
         """Searchable grid lists; filtering never changes a saved selection."""
@@ -11216,6 +11248,8 @@ class CaseManagerDialog:
         value = self.editor.settings_overrides().get(key, setting['default'])
         if setting['kind'] == 'choice':
             return dict(setting['choices']).get(value, str(value))
+        if setting['kind'] == 'chapters':
+            return ','.join(value)
         return format_limit(value)
 
     def fill_setting(self, key):
@@ -11236,7 +11270,7 @@ class CaseManagerDialog:
         problem = None
         if setting['editable']:
             _, problem = parse_setting(key, self.setting_value(key))
-            if setting['kind'] != 'choice':
+            if setting['kind'] not in ('choice', 'chapters'):
                 widget.configure(style='Invalid.TEntry' if problem else 'TEntry')
         message.configure(text=problem or '')
         if not setting['editable']:
@@ -11277,7 +11311,7 @@ class CaseManagerDialog:
         for key, problem in problems:
             if key in self.setting_messages:
                 self.setting_messages[key].configure(text=problem)
-                if SETTINGS_BY_KEY[key]['kind'] != 'choice':
+                if SETTINGS_BY_KEY[key]['kind'] not in ('choice', 'chapters'):
                     self.setting_inputs[key].configure(style='Invalid.TEntry')
         if problems:
             self.refresh_settings_state()

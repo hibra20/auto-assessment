@@ -53,7 +53,7 @@ PUBLISHER_VERSION = '8.8.0'
 MASTER_TEMPLATE_NAME = 'MASTER_GRIDLENS'
 MASTER_TEMPLATE_VERSION = '9.1.0'
 DATA_CONTRACT_VERSION = '7.6'
-SETTINGS_VERSION = '1.1'
+SETTINGS_VERSION = '1.2'
 CLASSIFICATION_VERSION = '1.0'
 LOG_SCHEMA_VERSION = '1.0'
 CASE_CONFIG_SCHEMA_VERSION = 2
@@ -464,6 +464,31 @@ TABLE_INFO = {
 DESIGNER_SOURCES = {
     "ScriptedContingencyEventRegister": ("ScriptedContingencyEvents", '"case_order", "row_order"', None),
     "ScriptedThermalTotals": ("ScriptedCriterionTotals", '"case_order"', "\"criterion_group\" = 'thermal'"),
+}
+# The tables every page of MASTER_GRIDLENS reads (page header, footer, contents) and the tables each chapter reads
+# (its bands, texts and filters; a designer source counts as its table). A table that no printed chapter reads is
+# published without rows: the template still finds it, and no cell is written that no page prints. The pages are
+# the source of this map; tests/test_master_gridlens.py checks it against them.
+FRAME_TABLES = ("ScriptedReportMeta", "ScriptedPageHeader", "ScriptedChapters")
+CHAPTER_TABLES = {
+    "cover": ("ScriptedScopeTotals",),
+    "summary": ("ScriptedFindingClasses", "ScriptedKpis"),
+    "matrix": ("ScriptedStateMatrix",),
+    "outages": ("ScriptedOutageWindows",),
+    "scenario": ("ScriptedCaseSummary",),
+    "thermal": ("ScriptedCriterionTotals", "ScriptedElementRanking", "ScriptedListCounts"),
+    "voltage": ("ScriptedCriterionTotals", "ScriptedElementRanking", "ScriptedListCounts"),
+    "contingency": ("ScriptedCaseStatistics", "ScriptedContingencyElements", "ScriptedContingencyRanking",
+                    "ScriptedListCounts"),
+    "time": ("ScriptedEpisodeRanking", "ScriptedListCounts", "ScriptedTimeCriticality"),
+    "effectiveness": ("ScriptedOutageEffects",),
+    "quality": ("ScriptedCoverage", "ScriptedListCounts", "ScriptedModelQuality"),
+    "method": ("ScriptedAssessmentSettings", "ScriptedListCounts", "ScriptedPerformance", "ScriptedResultProvenance"),
+    "registers": ("ScriptedAssessmentSettings", "ScriptedCalculationRuns", "ScriptedCases", "ScriptedContingencyElements",
+                  "ScriptedContingencyEpisodes", "ScriptedContingencyEvents", "ScriptedContingencyRegister",
+                  "ScriptedCriticalLines", "ScriptedCriticalNodes", "ScriptedCriticalTransformers",
+                  "ScriptedElementRanking", "ScriptedEpisodeRanking", "ScriptedIntensity", "ScriptedMargins",
+                  "ScriptedModelQuality", "ScriptedQualityRegister", "ScriptedScope", "ScriptedTimeMatrix"),
 }
 
 
@@ -1490,10 +1515,36 @@ ON_OFF_CHOICES = ((True, 'on'), (False, 'off'))
 # planned outage of the calculated cases to one QDS step after the last, so REF and every case cover
 # the same time; restored afterwards. As set: the period of the ComStatsim is used unchanged.
 QDS_SPAN_OUTAGES, QDS_SPAN_CONFIGURED = 'outages', 'configured'
-# Report profiles of MASTER_GRIDLENS. Both print the twelve chapters of the decision report; detailed adds the
-# complete technical registers. The assessment and the published tables are the same in both, so another profile
-# needs no new calculation (re-evaluate the kept run).
+# Report profiles of MASTER_GRIDLENS. Both print the chapters of the decision report chosen in 'report_chapters';
+# detailed adds the complete technical registers. The assessment is the same in both; a table that no printed chapter
+# reads is published without rows, so another profile or chapter selection needs no new calculation, only a
+# re-evaluation of the kept run.
 PROFILE_COMPACT, PROFILE_DETAILED = 'compact', 'detailed'
+# The chapters of MASTER_GRIDLENS in report order: (id, title, profile). The decision report ('every') prints in every
+# profile, the technical registers only in the detailed profile. Every band of a chapter carries a filter and every
+# page file a page event that leave it out unless its id is in ScriptedPageHeader.included_chapters.
+REPORT_CHAPTERS = (
+    ('cover', 'Cover and Scope', 'every'),
+    ('summary', 'Executive Summary', 'every'),
+    ('matrix', 'Network State Matrix', 'every'),
+    ('outages', 'Planned Outages', 'every'),
+    ('scenario', 'Scenario Comparison', 'every'),
+    ('thermal', 'Thermal Assessment', 'every'),
+    ('voltage', 'Voltage Assessment', 'every'),
+    ('contingency', 'Contingency Assessment', 'every'),
+    ('time', 'Time Criticality', 'every'),
+    ('effectiveness', 'Outage Effectiveness', 'every'),
+    ('quality', 'Calculation Quality', 'every'),
+    ('method', 'Methodology and Evidence', 'every'),
+    ('registers', 'Technical Registers', PROFILE_DETAILED),
+)
+# Cover and summary always print: the summary holds the verdict, every class of negative finding and every quality
+# restriction, so leaving out a chapter never hides a finding. Every other chapter of the decision report can be
+# left out (setting 'report_chapters'); its pages are not printed and its tables are not written.
+MANDATORY_CHAPTERS = ('cover', 'summary')
+SELECTABLE_CHAPTERS = tuple(chapter for chapter, _title, level in REPORT_CHAPTERS
+                            if level == 'every' and chapter not in MANDATORY_CHAPTERS)
+CHAPTER_TITLE = {chapter: title for chapter, title, _level in REPORT_CHAPTERS}
 REPORT_PROFILE_CHOICES = ((PROFILE_COMPACT, 'compact: the decision report, rankings instead of complete registers'),
                           (PROFILE_DETAILED, 'detailed: the decision report plus the complete technical registers'))
 # Profiles of publisher 8.5 and 8.6 in a saved case configuration: standard and custom printed less than the full
@@ -1572,7 +1623,10 @@ SETTINGS = (
              note='longer series are drawn on an even grid that is the same for every case'),
     _setting('report_profile', 'Report', 'Report profile (MASTER_GRIDLENS)', '', PROFILE_COMPACT, 'choice',
              applies="n-0, n-1, (n-1)'", choices=REPORT_PROFILE_CHOICES,
-             note='pages of MASTER_GRIDLENS only; the assessment and the published tables are the same in both'),
+             note='pages of MASTER_GRIDLENS only; detailed adds the complete technical registers'),
+    _setting('report_chapters', 'Report', 'Chapters of the decision report', '', SELECTABLE_CHAPTERS, 'chapters',
+             applies="n-0, n-1, (n-1)'",
+             note='cover and summary always print; a chapter left out is not printed and its tables are not written'),
     _setting('run_reference', 'Run', 'Reference case (REF)', '', RUN_REFERENCE_CASE, 'choice', choices=ON_OFF_CHOICES,
              note='off: no comparison with a reference, every violation counts as found in the case'),
     _setting('qds_period', 'Run', 'QDS period', '', QDS_SPAN_OUTAGES, 'choice', applies="n-0, n-1, (n-1)'",
@@ -1620,6 +1674,8 @@ def parse_setting(key, text):
         return parse_grids(key, text)
     if setting['kind'] == 'elements':
         return parse_elements(key, text)
+    if setting['kind'] == 'chapters':
+        return parse_chapters(key, text)
     if setting['kind'] == 'choice':
         text = RENAMED_CHOICES.get(key, {}).get(text, text) if isinstance(text, str) else text
         return (text, None) if any(text == value and type(text) is type(value) for value, _ in setting['choices']) else (
@@ -1649,6 +1705,25 @@ def parse_elements(key, value):
     if len(set(names)) != len(names):
         return None, '{}: an element is selected twice'.format(SETTINGS_BY_KEY[key]['label'])
     return tuple(sorted(names, key=str.casefold)), None
+
+
+def parse_chapters(key, value):
+    """A chapter selection: chapter ids of SELECTABLE_CHAPTERS as a list or comma-separated text, in report order;
+    an empty selection leaves only cover and summary."""
+    if isinstance(value, str):
+        value = [part for part in (item.strip() for item in value.split(',')) if part]
+    if not isinstance(value, (list, tuple)) or not all(isinstance(chapter, str) for chapter in value):
+        return None, '{}: a list of chapters is needed'.format(SETTINGS_BY_KEY[key]['label'])
+    unknown = [chapter for chapter in value if chapter not in SELECTABLE_CHAPTERS]
+    if unknown:
+        return None, '{}: no chapter {} (choose from {})'.format(
+            SETTINGS_BY_KEY[key]['label'], ', '.join(unknown), ', '.join(SELECTABLE_CHAPTERS))
+    return tuple(chapter for chapter in SELECTABLE_CHAPTERS if chapter in value), None
+
+
+def chapters_text(chapters):
+    """'Network State Matrix, Thermal Assessment' or 'cover and summary only'."""
+    return ', '.join(CHAPTER_TITLE[chapter] for chapter in chapters) or 'cover and summary only'
 
 
 def parse_grids(key, value):
@@ -1733,6 +1808,8 @@ def setting_text(key, value):
         return ', '.join(value) if value else 'every grid'
     if setting['kind'] == 'elements':
         return ', '.join(element_label(key) for key in value) if value else 'every element'
+    if setting['kind'] == 'chapters':
+        return 'every chapter' if tuple(value) == SELECTABLE_CHAPTERS else chapters_text(value)
     if value is None:
         return NOT_VERIFIED
     if setting['kind'] == 'choice':
@@ -5476,24 +5553,6 @@ def coverage_statement(results, request):
 # Contract 7.4: the tables of the central modular template MASTER_GRIDLENS
 # ---------------------------------------------------------------------------
 
-# The chapters of MASTER_GRIDLENS in report order: (id, title, profile). Every profile prints the twelve chapters of
-# the decision report ('every'); the technical registers print only in the detailed profile. A register page carries
-# a page event that leaves it out unless its id is in ScriptedPageHeader.included_chapters.
-REPORT_CHAPTERS = (
-    ('cover', 'Cover and Scope', 'every'),
-    ('summary', 'Executive Summary', 'every'),
-    ('matrix', 'Network State Matrix', 'every'),
-    ('outages', 'Planned Outages', 'every'),
-    ('scenario', 'Scenario Comparison', 'every'),
-    ('thermal', 'Thermal Assessment', 'every'),
-    ('voltage', 'Voltage Assessment', 'every'),
-    ('contingency', 'Contingency Assessment', 'every'),
-    ('time', 'Time Criticality', 'every'),
-    ('effectiveness', 'Outage Effectiveness', 'every'),
-    ('quality', 'Calculation Quality', 'every'),
-    ('method', 'Methodology and Evidence', 'every'),
-    ('registers', 'Technical Registers', PROFILE_DETAILED),
-)
 # A node whose voltage comes closer to its band than this is listed in the margins register (p.u.).
 VOLTAGE_MARGIN_WARNING = 0.02
 # Missing values and time steps are not yet assessed as gaps (row_steps, _magnitude): the state matrix prints this
@@ -5504,10 +5563,19 @@ STATE_VIOLATION, STATE_WITHIN, STATE_NOT_EVALUATED, STATE_NOT_REQUESTED = (
     'VIOLATION', 'WITHIN LIMITS', 'NOT EVALUATED', 'NOT REQUESTED')
 
 
-def included_chapters(profile=None):
-    """The ids of the chapters `profile` prints, in report order."""
+def included_chapters(profile=None, chapters=None):
+    """The ids of the chapters the report prints, in report order: the chapters of the decision report chosen in
+    `chapters` (default: setting 'report_chapters') with cover and summary, and the registers of `profile`."""
     profile = profile or current_setting('report_profile')
-    return [chapter for chapter, _title, level in REPORT_CHAPTERS if level in ('every', profile)]
+    chosen = set(current_setting('report_chapters') if chapters is None else chapters) | set(MANDATORY_CHAPTERS)
+    return [chapter for chapter, _title, level in REPORT_CHAPTERS
+            if (level == 'every' and chapter in chosen) or level == profile]
+
+
+def printed_tables(chapters=None):
+    """The report tables a printed chapter reads (CHAPTER_TABLES) and those of the page frame."""
+    chapters = included_chapters() if chapters is None else chapters
+    return set(FRAME_TABLES).union(*(CHAPTER_TABLES[chapter] for chapter in chapters))
 
 
 def violation_intensity(item, stats, steps):
@@ -5867,7 +5935,9 @@ def _chapters(payload, study_case, project_name, request):
             'chapter_order': order, 'chapter_id': chapter, 'title': title,
             # The number of the chapter among the printed ones; a chapter left out has none.
             'number_text': str(chosen.index(chapter) + 1) if chapter in chosen else '-',
-            'profile_text': 'every profile' if level == 'every' else 'only in the {} profile'.format(level),
+            'profile_text': 'always' if chapter in MANDATORY_CHAPTERS else
+            ('selected' if chapter in chosen else 'not selected') if level == 'every'
+            else 'only in the {} profile'.format(level),
             'included': '1' if chapter in chosen else '0'})
     journal = RUN_JOURNAL
     payload['ScriptedPageHeader'].append({
@@ -6170,6 +6240,12 @@ def _scope_totals(payload):
             'incomplete': max(figures[2] for figures in group['cases'].values())})
 
 
+# The chapters a finding class names in its 'read_in' column; '(not printed)' follows when none of them prints.
+READ_IN_CHAPTERS = {'Thermal and Voltage Assessment': ('thermal', 'voltage'), 'Network State Matrix': ('matrix',),
+                    'Contingency Assessment': ('contingency',), 'Outage Effectiveness': ('effectiveness',),
+                    'Calculation Quality': ('quality',), 'Technical Registers (detailed profile)': ('registers',)}
+
+
 def _finding_classes(payload, results, margins):
     """Every class of negative finding and quality restriction the run can produce, each with its count, also when
     it is zero: the summary shows that the class was checked and where the report details it."""
@@ -6177,7 +6253,11 @@ def _finding_classes(payload, results, margins):
     reference = find_reference(results)
     rows = []
 
+    printed = included_chapters()
+
     def add(area, finding, count, unit, cases, read_in, colour):
+        if not set(READ_IN_CHAPTERS[read_in]) & set(printed):
+            read_in += ' (not printed)'
         rows.append({'class_order': len(rows) + 1, 'area': area, 'finding_class': finding,
                      'count_text': '{} {}'.format(count, unit), 'cases_text': cases, 'read_in': read_in,
                      'violation': colour if count else 0})
@@ -6445,8 +6525,11 @@ def _check(returned, context):
         raise RuntimeError('{} returned error code {:g}'.format(context, code))
 
 
-def publish_report(report, payload, log=None):
+def publish_report(report, payload, log=None, written=None):
+    """Write every report table to the IntReport: the tables in `written` (default: those a printed chapter reads,
+    printed_tables) with their rows, every other table as an empty table, so the template finds each of them."""
     started = time.monotonic()
+    written = printed_tables() if written is None else set(written)
     last_message = started
 
     def emit(message):
@@ -6471,6 +6554,11 @@ def publish_report(report, payload, log=None):
 
     emit('Validating report tables before publication.')
     validate_payload(payload)
+    left_out = [name for name, _fields in TABLES if payload[name] and name not in written]
+    if left_out:
+        emit('Chapters printed: {}. Written without rows, because no printed chapter reads them: {} ({} rows).'.format(
+            ', '.join(included_chapters()), ', '.join(left_out), sum(len(payload[name]) for name in left_out)))
+    payload = {name: payload[name] if name in written else [] for name, _fields in TABLES}
     emit('Report table validation completed in {:.1f}s.'.format(
         time.monotonic() - started))
     if report is None or class_name(report) != 'IntReport':
@@ -7885,14 +7973,20 @@ def run_configuration(app, study_case, qds, request, study_time_state, report):
 
 
 def report_manifest(payload, report, published):
-    """report_manifest.json: the tables of the run with their rows, fields and cells and the contract versions."""
+    """report_manifest.json: the tables of the run with their rows, fields and cells, which of them a printed chapter
+    reads (only those are written with rows), the printed chapters and the contract versions."""
+    printed = printed_tables()
     tables = [{'table': name, 'rows': len(payload.get(name) or []), 'fields': len(fields),
-               'cells': len(payload.get(name) or []) * len(fields)} for name, fields in TABLES]
+               'cells': len(payload.get(name) or []) * len(fields), 'printed': name in printed,
+               'written_rows': len(payload.get(name) or []) if published and name in printed else 0}
+              for name, fields in TABLES]
     return {'schema': LOG_SCHEMA + '.report', 'schema_version': LOG_SCHEMA_VERSION,
             'run_id': RUN_JOURNAL.run_id if RUN_JOURNAL is not None else '',
             'versions': run_versions(), 'report': object_name(report) if report is not None else '',
-            'published': bool(published), 'validated': True,
+            'published': bool(published), 'validated': True, 'report_profile': current_setting('report_profile'),
+            'chapters': included_chapters(),
             'rows': sum(table['rows'] for table in tables), 'cells': sum(table['cells'] for table in tables),
+            'written_rows': sum(table['written_rows'] for table in tables),
             'tables': tables, 'pdf_rendering': PDF_RENDERING_TEXT}
 
 
@@ -8956,6 +9050,11 @@ SETTING_HELP = {
                       "Voltages above it are assessed as a limit violation. Outage Assessment proposal, to be confirmed.",
     'energized_min_pu': "Below this voltage a node counts as de-energised at that time step: it is no measured value "
                         "and the node is reported as DE-ENERGISED, not as a voltage violation.",
+    'report_chapters': "The chapters of the decision report that MASTER_GRIDLENS prints. Cover and summary always "
+                       "print: the summary names the verdict, every class of negative finding and every quality "
+                       "restriction. A chapter left out is not printed and the tables only it reads are written "
+                       "without rows, so the publication and the PDF are faster. The calculation and the assessment "
+                       "are the same; choose other chapters and re-evaluate the kept run to print them.",
     'top_n': "Number of rows of the Top-N lists (most loaded lines, strongly loaded lines by case).",
     'max_plot_points': "Time plots draw every time step up to this number; longer series are drawn on an even grid "
                        "that is the same for REF and every case. The assessment always uses every time step.",
@@ -11349,6 +11448,8 @@ class CaseManagerDialog:
             widget = widgets.QComboBox()
             widget.addItems([text for _, text in setting['choices']])
             widget.currentIndexChanged.connect(lambda *_args, name=key: self.safe(lambda: self.on_setting_edit(name))())
+        elif setting['kind'] == 'chapters':
+            widget = self._chapter_checks(key, help_text)
         else:
             widget = widgets.QLineEdit()
             widget.setFixedWidth(130 if setting['editable'] else 170)
@@ -11359,7 +11460,7 @@ class CaseManagerDialog:
         grid.addWidget(self.label(setting['unit'], 'muted'), row, 2)
         source = self.pill('', 'neutral')
         self.tip(source, SETTING_HELP['source'])
-        grid.addWidget(source, row, 3, self.qt.enum('AlignmentFlag.AlignLeft'))
+        grid.addWidget(source, row, 3, self.qt.enum('AlignmentFlag.AlignLeft') | self.qt.enum('AlignmentFlag.AlignVCenter'))
         evaluation = setting['category'] == CATEGORY_EVALUATION
         category = self.label('A · evaluation' if evaluation else 'B · calculation', 'muted')
         self.tip(category, SETTING_HELP['limits'] if evaluation else SETTING_HELP['calculation_parameters'])
@@ -11368,6 +11469,35 @@ class CaseManagerDialog:
         grid.addWidget(message, row, 5)
         self.setting_inputs[key], self.setting_sources[key], self.setting_messages[key] = widget, source, message
         self.fill_setting(key)
+
+    def _chapter_checks(self, key, help_text):
+        """One check box per chapter of the decision report that can be left out, and two quick choices."""
+        widgets = self.qt.QtWidgets
+        widget = widgets.QWidget()
+        layout = widgets.QGridLayout(widget)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setHorizontalSpacing(16)
+        layout.setVerticalSpacing(2)
+        self.chapter_checks = {}
+        for index, chapter in enumerate(SELECTABLE_CHAPTERS):
+            check = widgets.QCheckBox(CHAPTER_TITLE[chapter])
+            self.tip(check, help_text)
+            check.toggled.connect(lambda *_args, name=key: self.safe(lambda: self.on_setting_edit(name))())
+            layout.addWidget(check, index // 2, index % 2)
+            self.chapter_checks[chapter] = check
+        rows = (len(SELECTABLE_CHAPTERS) + 1) // 2
+        layout.addWidget(self.label('Cover and Executive Summary always print.', 'muted', wrap=True), rows, 0, 1, 2)
+        layout.addLayout(self.row(*(self.button(text, lambda chosen=chosen: self.choose_chapters(chosen), tip=help_text)
+                                    for text, chosen in (('Every chapter', SELECTABLE_CHAPTERS),
+                                                         ('Summary only', ())))), rows + 1, 0, 1, 2)
+        return widget
+
+    def choose_chapters(self, chosen):
+        for chapter, check in self.chapter_checks.items():
+            check.blockSignals(True)
+            check.setChecked(chapter in chosen)
+            check.blockSignals(False)
+        self.on_setting_edit('report_chapters')
 
     def _build_scope_section(self):
         """Searchable grid lists with check boxes; filtering never changes a saved selection."""
@@ -11620,14 +11750,21 @@ class CaseManagerDialog:
         value = self.editor.settings_overrides().get(key, setting['default'])
         if setting['kind'] == 'choice':
             return dict(setting['choices']).get(value, str(value))
+        if setting['kind'] == 'chapters':
+            return ','.join(value)
         return format_limit(value)
 
     def setting_input_text(self, key):
         widget = self.setting_inputs[key]
+        if SETTINGS_BY_KEY[key]['kind'] == 'chapters':
+            return ','.join(chapter for chapter, check in self.chapter_checks.items() if check.isChecked())
         return widget.currentText() if SETTINGS_BY_KEY[key]['kind'] == 'choice' else widget.text()
 
     def fill_setting(self, key):
         widget, text = self.setting_inputs[key], self.setting_entry_text(key)
+        if SETTINGS_BY_KEY[key]['kind'] == 'chapters':
+            self.choose_chapters(text.split(','))
+            return
         widget.blockSignals(True)
         if SETTINGS_BY_KEY[key]['kind'] == 'choice':
             index = widget.findText(text)
@@ -11649,7 +11786,7 @@ class CaseManagerDialog:
 
     def show_setting_problem(self, key, problem):
         self.setting_messages[key].setText(problem or '')
-        if SETTINGS_BY_KEY[key]['kind'] != 'choice':
+        if SETTINGS_BY_KEY[key]['kind'] not in ('choice', 'chapters'):
             self.set_property(self.setting_inputs[key], 'invalid', bool(problem))
 
     def on_setting_edit(self, key):
@@ -15020,7 +15157,8 @@ def execute_outage_assessment(app):
         "REPORT", "Preparing publication of {} report tables.".format(len(TABLES)), 7, verbosity=LOG_DETAILED)
     with RUN_STATS.measure("publish report tables"):
         counts = publish_report(report, payload, log=lambda message: logger.write(
-            "REPORT", message, 7, verbosity=LOG_STANDARD if message.startswith('Publication finished') else LOG_DETAILED))
+            "REPORT", message, 7, verbosity=LOG_STANDARD if message.startswith(('Publication finished', 'Chapters printed'))
+            else LOG_DETAILED))
     logger.write(
         "COMPLETE",
         "Report published successfully: {} table(s), {} planning case(s), "

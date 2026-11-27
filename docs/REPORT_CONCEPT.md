@@ -1,10 +1,9 @@
-# MASTER_GRIDLENS – central modular report template
+# MASTER_GRIDLENS – the report template
 
-MASTER_GRIDLENS (`designer-pages/MASTER_GRIDLENS/`) joins the main, detail and
-tabular reports of template version 7.3 into one report. The report profile
-chooses which chapters print; the assessment and the published data are the
-same in every profile. The three 7.3 templates stay usable unchanged until
-MASTER_GRIDLENS has been checked in PowerFactory.
+MASTER_GRIDLENS (`designer-pages/MASTER_GRIDLENS/`) is the one report template of Outage Assessment; it replaced
+the main, detail and tabular reports of template version 7.3, which are retired. The report profile decides
+whether the technical registers print, the chapter selection which chapters of the decision report print. The
+calculation and the assessment are the same for every choice.
 
 Where every page comes from: [REPORT_PAGES.md](REPORT_PAGES.md); the fields of
 every page: [page inventory](DESIGNER_INVENTORY.md). German version:
@@ -15,89 +14,84 @@ every page: [page inventory](DESIGNER_INVENTORY.md). German version:
 | Part | Where |
 |---|---|
 | Pages (`.pg`) and dictionary (`.dct`) | `designer-pages/MASTER_GRIDLENS/` |
-| Chapters, profiles, data contract 7.4 | `REPORT_CHAPTERS`, `REPORT_PROFILE_CHOICES`, `TABLES` in `main.py`/`main_qt.py` |
-| Building the pages | `ui/build_master_gridlens.py` (page plan, new chapters, frame) |
-| Checks against the data contract | `tests/test_master_gridlens.py`, `tests/test_master_tables.py`, `tests/test_mrt.py` |
-| Local rendering (Stimulsoft 2025.3.5, compile mode) | `python3 ui/build_master_gridlens.py --render DIR --profile standard` |
+| Chapters, profiles, chapter selection, tables per chapter | `REPORT_CHAPTERS`, `MANDATORY_CHAPTERS`, `REPORT_PROFILE_CHOICES`, `CHAPTER_TABLES` in `main.py`/`main_qt.py` |
+| Data contract 7.6 | `TABLES`, `TABLE_INFO`, `DESIGNER_SOURCES` in `main.py` |
+| Building the pages | `ui/build_master_gridlens.py` (page plan, components, band library, chapter filters) |
+| Components and band library | `designer/components/` (frame, titles, tables, charts), `designer/bands/` (bands taken over from the 7.3 reports) |
+| Checks against the data contract | `tests/test_master_gridlens.py`, `tests/test_master_tables.py`, `tests/test_report_contract.py` |
+| Local rendering (Stimulsoft 2025.3.5, compile mode) | `python3 ui/build_master_gridlens.py --render DIR [--profile detailed] [--payload large] [--chapters matrix,thermal]` |
 
-New chapters and the frame of every page (page header and footer) are built
-from the components in `designer/components/` (page frame, header, footer,
-chapter title, subheading, table header, table row, text block, chart, "no
-data" note); they are the bands PowerFactory already draws in the 7.3 reports.
-Chapters taken over or merged still read their bands from the 7.3 pages. A
-layout change is made in the component or the generator; `--check` names files
-that differ. A page changed and saved in the designer is not overwritten: the
-generator names it and stops; `--adopt <page>` takes it over as the leading
-source into `designer/pages/` (architecture, section 16).
+The frame of every page and every new chapter are built from the components in `designer/components/`; the bands
+taken over from the retired 7.3 reports lie in the band library `designer/bands/<report>/<former page>.xml`, one
+file per former page with only the bands MASTER_GRIDLENS uses. A layout change is made in a component, the band
+library or the generator; `--check` names files that differ. A page changed and saved in the designer is not
+overwritten: the generator names it and stops; `--adopt <page>` takes it over as the leading source into
+`designer/pages/`.
 
 Setting up in the designer: `MASTER_GRIDLENS.dct` first, then every `.pg` in
 file order (*Open Page*), report culture en-US, report property
 **NumberOfPass = DoublePass** (page numbers in the contents).
 
-## 2. Chapters and profiles
+## 2. Chapters, profiles and chapter selection
 
-| No. | Chapter | Mandatory / from profile | Page type |
+| No. | Chapter | Printed | Page file |
 |---|---|---|---|
-| 1 | Cover | mandatory | overview |
-| 2 | Contents | mandatory | overview |
-| 3 | Executive Summary | mandatory | overview |
-| 4 | Network State Matrix | mandatory | overview |
-| 5 | Scope and Coverage | mandatory | evidence |
-| 6 | Planned Outages | standard | analysis |
-| 7 | Network States | standard | analysis |
-| 8 | Reference Assessment | standard | analysis |
-| 9 | Scenario Assessment | standard | analysis |
-| 10 | Relative Impact | standard | analysis |
-| 11 | Scenario Comparison | compact | analysis |
-| 12 | Line Loading | standard | analysis |
-| 13 | Transformer Loading | standard | analysis |
-| 14 | Voltage Assessment | standard | analysis |
-| 15 | Contingency Assessment | standard | analysis |
-| 16 | Overload Intensity | standard | analysis |
-| 17 | Voltage Violation Intensity | standard | analysis |
-| 18 | Network Margins | standard | analysis |
-| 19 | Violation Episodes | standard | analysis |
-| 20 | Time Criticality | standard | analysis |
-| 21 | Outage Effectiveness | standard | analysis |
-| 22 | Calculation Quality | mandatory | evidence |
-| 23 | Performance | standard | evidence |
-| 24 | Methodology | mandatory | evidence |
-| 25 | Calculation Evidence | mandatory | evidence |
-| 26 | Technical Appendix | full | evidence |
+| 1 | Cover and Scope | always | `00_Cover.pg` |
+| 2 | Executive Summary | always | `01_Summary.pg` |
+| 3 | Network State Matrix | if selected | `02_Matrix.pg` |
+| 4 | Planned Outages | if selected | `03_Cases.pg` |
+| 5 | Scenario Comparison | if selected | `03_Cases.pg` |
+| 6 | Thermal Assessment | if selected | `04_Assessment.pg` |
+| 7 | Voltage Assessment | if selected | `04_Assessment.pg` |
+| 8 | Contingency Assessment | if selected | `05_Contingency.pg` |
+| 9 | Time Criticality | if selected | `05_Contingency.pg` |
+| 10 | Outage Effectiveness | if selected | `06_Quality.pg` |
+| 11 | Calculation Quality | if selected | `06_Quality.pg` |
+| 12 | Methodology and Evidence | if selected | `07_Method.pg` |
+| 13 | Technical Registers | detailed profile | `20_Registerelements.pg` |
 
-- **compact**: the mandatory chapters and Scenario Comparison.
-- **standard** (default): compact and every analysis chapter.
-- **full**: standard and the technical appendix with the complete n-1
-  registers (every contingency, every n-1 episode, every single finding).
-- **custom**: the mandatory chapters and the chapter groups switched on. Eight
-  groups are chosen, not every chapter on its own; a choice per chapter needs
-  its own control in the case manager and is still open.
+- **Profile compact** (default): the chosen chapters of the decision report, rankings instead of complete lists.
+- **Profile detailed**: in addition the Technical Registers with every row of every list.
+- **Chapter selection** (*Settings → Report and run → Chapters of the decision report*, check boxes in the Qt and
+  the tkinter case manager, buttons *Every chapter* and *Summary only*): every chapter except Cover and Executive
+  Summary can be left out. The summary always prints the verdict, every class of negative finding and every
+  quality restriction; a class whose chapter is left out says "(not printed)", so leaving out a chapter never hides
+  a finding.
 
-Profile and groups are set in the case manager under *Settings → Report and
-run*. Another profile needs no new calculation: re-evaluate the kept run
-(*Evaluate kept run*) and publish. The evidence names the choice (settings,
-quality register).
+A chapter that is left out costs nothing in the report: its pages are skipped, its bands filtered, it has no entry
+and no number in the contents, and the tables only it reads are written without rows (`CHAPTER_TABLES`). In the
+compact profile this applies to the register tables as well (single n-1 findings, critical elements per case, the
+time matrix …), which are by far the largest tables. Another profile or chapter selection needs no new
+calculation: re-evaluate the kept run (*Evaluate kept run*) and publish. The settings, the quality register,
+`report_manifest.json` (printed chapters, rows built and written per table) and the run log name the choice.
 
-How it works: every page of a chapter that is not mandatory has the page event
-`Page<Name>.Skip = !ScriptedPageHeader.included_chapters.Contains(",<id>,")`.
-The first page of each chapter calls `AddAnchor("<id>")` in its title band; the
-contents reads `ScriptedChapters` (only `included == "1"`), links to the
-bookmark of the chapter title and names the page with
-`GetAnchorPageNumber(chapter_id)`.
+How it works: every data band of a chapter that can be left out has the filter
+`ScriptedPageHeader.included_chapters.Contains(",<id>,")` (a header band prints only with the rows of its data
+band); a page file whose chapters can all be left out has the page event
+`Page<Name>.Skip = !(<the same test for each of its chapters>)`. The first band of each chapter calls
+`AddAnchor("<id>")`; the contents reads `ScriptedChapters` (only `included == "1"`), links to the bookmark of the
+chapter title and names the page with `GetAnchorPageNumber(chapter_id)`.
 
-### Size on a large model
+### Size
 
-Synthetic test grid (5000 nodes, 3400 lines, 320 contingencies, 84 study
-times, 6 cases), rendered locally:
+Synthetic test grids, rendered locally with the Stimulsoft engine 2025.3.5 (`--render`); the PDF in PowerFactory is
+not measured yet:
 
-| Profile | Sheets |
-|---|---|
-| compact | 31 |
-| standard | 70 |
-| full | 1244 (as main + detail + tabular report 7.3 together) |
+| Test grid (`--payload`) | Cases | Profile | Chapters | Sheets | Rows written | Local run |
+|---|---|---|---|---|---|---|
+| single | 1 | compact | every chapter | 11 | 329 | 6.6 s |
+| single | 1 | detailed | every chapter | 229 | 9,626 | 7.8 s |
+| standard | 6 | compact | every chapter | 14 | 408 | 9.1 s |
+| standard | 6 | compact | matrix, thermal, quality | 7 | 113 | 9.1 s |
+| standard | 6 | compact | cover and summary only | 4 | 44 | 9.0 s |
+| standard | 6 | detailed | every chapter | 1189 | 52,616 | 17.2 s |
+| large | 20 | compact | every chapter | 23 | 616 | 18.8 s |
+| large | 20 | compact | matrix, scenario, thermal, voltage | 12 | 155 | 18.6 s |
+| large | 20 | detailed | every chapter | 4023 | 180,513 | 43.4 s |
 
-Almost all of *full* are the complete n-1 registers; they are never cut and
-therefore stand in the appendix.
+*Rows written* are the rows a run writes into the IntReport (one `SetValue` per filled cell in PowerFactory); *local run* is the whole local pipeline (fictitious payload, .NET start, compile, render, PDF) on a development machine, not the time in PowerFactory.
+
+Almost all sheets of the detailed profile are the complete registers; they are never cut.
 
 ## 3. Page types
 
@@ -121,7 +115,7 @@ therefore stand in the appendix.
 | Numbers and units | loading in %, voltage in p.u. with three decimals, intensity in PP·h and p.u.·h, duration in h; unit in the column heading or with the value |
 | Missing data | "-" for no value, "not comparable: …" with the reason, a note line of its own for an empty table; never an empty row without text |
 | Charts | grouped columns for REF/case comparisons, fixed colours, one data source per chart without relations, legend always shown |
-| Page breaks | every chapter starts on a page of its own; a case of the matrix does not break |
+| Page breaks | a chapter title starts a new sheet when the title and the first rows do not fit; a case of the matrix does not break |
 | Warnings | method text and subtitles state the limits of the statement; no text suggests an operational release |
 
 Rules learned from PowerFactory runs still hold: no GroupHeaderBands, no digits
@@ -130,31 +124,29 @@ dictionary, no component named like a data source.
 
 The page header reads `ScriptedPageHeader`, a one-row table no band runs
 through. A header on `ScriptedReportMeta` is empty after the first band on that
-table; in the 7.3 reports this affects most sheets (shown locally).
+table; in the retired 7.3 reports this affected most sheets (shown locally).
 
-## 5. Chapters in detail
+## 5. Chapters and their data sources
 
-| Chapter | Content | Data sources | Empty / many cases / large sets |
-|---|---|---|---|
-| Executive Summary | overall statement, figures, verdict per case (n-0', (n-1)', text) | ScriptedReportMeta, ScriptedKpis, ScriptedCaseStatistics, ScriptedStateMatrix | one verdict per case |
-| Network State Matrix | per case four boxes (n-0, n-0', n-1, (n-1)') with the absolute assessment, the relative changes between them; the four states as a table below | ScriptedStateMatrix, ScriptedStateComparison | one block per case, unbroken; without a case only the note |
-| Scope and Coverage | scope, coverage, study times | ScriptedScope, ScriptedCoverage | complete |
-| Planned Outages | windows and register of the planned outages | ScriptedOutageWindows | complete |
-| Network States | cases, network states, case definition | ScriptedCases, ScriptedOutageWindows | complete |
-| Reference / Scenario / Relative | findings in the reference, per case, classification | ScriptedReferenceFindings, ScriptedPieLines, ScriptedPieTransformers, ScriptedCaseSummary, ScriptedClassificationMatrix | column blocks for many cases |
-| Line / Transformer / Voltage | every element over its limit, by its highest value | ScriptedAppendixLine/-Transformer/-Voltage | complete, no threshold |
-| Contingency Assessment | critical contingencies and findings by rank | ScriptedContingencyRanking, ScriptedContingencyEvents | complete registers in the appendix |
-| Overload Intensity | totals per case (chart, table) and every element over its limit | ScriptedIntensityTotals, ScriptedIntensity | complete |
-| Voltage Violation Intensity | as above, below and above the band apart | ScriptedIntensityTotals, ScriptedIntensity | complete |
-| Network Margins | listed margins with the number of assessed elements, lowest margin, newly negative | ScriptedMarginTotals, ScriptedMargins | selection rule and number in every case row |
-| Violation Episodes | n-0 episodes with start, end, duration, extreme | ScriptedEpisodes | n-1 episodes in the appendix |
-| Time Criticality | critical time steps | ScriptedTimeCriticality, ScriptedTimeMatrix | complete |
-| Outage Effectiveness | effect of every planned outage in its window, what remains after it; evidence stated as indirect | ScriptedOutageEffects | a note without checks |
-| Calculation Quality | model and run checks, quality register | ScriptedModelQuality, ScriptedQualityRegister, ScriptedCoverage | complete |
-| Performance | time measurement until the tables are built | ScriptedPerformance | see section 6 |
-| Methodology | assessment rules, figures, limits of the statement | ScriptedReportMeta (text) | – |
-| Calculation Evidence | settings, result objects, runs, log folder and versions | ScriptedAssessmentSettings, ScriptedResultProvenance, ScriptedCalculationRuns, ScriptedPageHeader | complete |
-| Technical Appendix | matrices and complete n-1 registers | ScriptedCritical*, ScriptedDetail*, ScriptedContingencyRegister, ScriptedContingencyEpisodes, ScriptedContingencyEventRegister, ScriptedTopLinesByCase | full profile only |
+The tables each chapter reads (`CHAPTER_TABLES`; a test checks it against the pages). `ScriptedReportMeta`,
+`ScriptedPageHeader` and `ScriptedChapters` are read on every page. Field by field:
+[REPORT_TABLES.md](REPORT_TABLES.md).
+
+| Chapter | Data sources |
+|---|---|
+| Cover and Scope | ScriptedScopeTotals |
+| Executive Summary | ScriptedFindingClasses, ScriptedKpis |
+| Network State Matrix | ScriptedStateMatrix |
+| Planned Outages | ScriptedOutageWindows |
+| Scenario Comparison | ScriptedCaseSummary |
+| Thermal Assessment | ScriptedCriterionTotals, ScriptedElementRanking, ScriptedListCounts |
+| Voltage Assessment | ScriptedCriterionTotals, ScriptedElementRanking, ScriptedListCounts |
+| Contingency Assessment | ScriptedCaseStatistics, ScriptedContingencyElements, ScriptedContingencyRanking, ScriptedListCounts |
+| Time Criticality | ScriptedEpisodeRanking, ScriptedListCounts, ScriptedTimeCriticality |
+| Outage Effectiveness | ScriptedOutageEffects |
+| Calculation Quality | ScriptedCoverage, ScriptedListCounts, ScriptedModelQuality |
+| Methodology and Evidence | ScriptedAssessmentSettings, ScriptedListCounts, ScriptedPerformance, ScriptedResultProvenance |
+| Technical Registers | ScriptedAssessmentSettings, ScriptedCalculationRuns, ScriptedCases, ScriptedContingencyElements, ScriptedContingencyEpisodes, ScriptedContingencyEvents, ScriptedContingencyRegister, ScriptedCriticalLines, ScriptedCriticalNodes, ScriptedCriticalTransformers, ScriptedElementRanking, ScriptedEpisodeRanking, ScriptedIntensity, ScriptedMargins, ScriptedModelQuality, ScriptedQualityRegister, ScriptedScope, ScriptedTimeMatrix |
 
 Python forms every figure and text; the pages only select fields, filter by
 published keys and colour by published status words. There is no second
@@ -201,15 +193,13 @@ Fallback if `Skip` does not work in PowerFactory: the generator assembles a page
 sequence per profile (the same pages, without the chapters the profile leaves
 out); pages, data contract and Python code stay one source.
 
-## 8. Migration
+## 8. Migration from the 7.3 reports
 
 1. Compatibility test in PowerFactory (section 7); record the result.
-2. Set up MASTER_GRIDLENS below an IntReport of its own and re-evaluate a kept
-   run; generate one PDF per profile.
-3. Compare the content with the 7.3 reports of the same run (every 7.3 page is
-   assigned to a chapter in [REPORT_PAGES.md](REPORT_PAGES.md)).
-4. Only then take the 7.3 folders out of the delivery. Until then the 7.3
-   templates read only the tables of contract 7.3; they fit 7.3 and 7.4 scripts.
+2. Set up MASTER_GRIDLENS below an IntReport, import the 9.1.0 dictionary and pages, update the script to
+   publisher 8.8.0 and re-evaluate a kept run; generate one PDF per profile and one with a chapter selection.
+3. Remove the IntReport objects of the 7.3 reports: publisher 8.8.0 (data contract 7.6) no longer publishes the
+   19 tables only they read.
 
 Native rendering tests are **open** until step 2; every figure on sheets and
 layout above comes from local rendering.

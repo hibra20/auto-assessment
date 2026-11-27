@@ -19,12 +19,12 @@ Schutzkoordination oder sichere elektrische Trennung.
 | [docs/de/FALLMANAGER.md](docs/de/FALLMANAGER.md) | Bedienung des Fallmanager-Fensters |
 | [docs/de/BERECHNUNG_UND_AUSWERTUNG.md](docs/de/BERECHNUNG_UND_AUSWERTUNG.md) | Formeln und Regeln der Bewertung im Detail |
 | [docs/de/POWERFACTORY.md](docs/de/POWERFACTORY.md) | jedes PowerFactory-Objekt und -Attribut, das Outage Assessment liest oder schreibt |
-| [docs/de/BERICHTSTABELLEN.md](docs/de/BERICHTSTABELLEN.md) | die 55 Berichtstabellen (Datenvertrag 7.5), ihre Felder und SQL-Datenquellen |
+| [docs/de/BERICHTSTABELLEN.md](docs/de/BERICHTSTABELLEN.md) | die 36 Berichtstabellen (Datenvertrag 7.6), ihre Felder und SQL-Datenquellen |
 | [docs/de/STOLPERSTELLEN.md](docs/de/STOLPERSTELLEN.md) | Stolperstellen aus echten Läufen (Ausbaustufen, QDS-Zeitraum, fehlende Werte, Ergebnisobjekte, Berichtsengine) und wie das Tool sie behandelt |
 | [docs/de/INSTALLATION.md](docs/de/INSTALLATION.md) | Skript und Vorlagen in PowerFactory einrichten, Kompatibilitätstest, Aktualisieren |
 | [CHANGELOG.md](CHANGELOG.md) | was sich je Publisher-Version geändert hat |
-| [docs/de/BERICHTSKONZEPT.md](docs/de/BERICHTSKONZEPT.md) | die zentrale Vorlage MASTER_GRIDLENS: Kapitel, Berichtsprofile, Gestaltungsstandard, Kompatibilitätstest, Migration |
-| [docs/de/BERICHTSSEITEN.md](docs/de/BERICHTSSEITEN.md) | jede Seite von MASTER_GRIDLENS mit Herkunft (übernommen, verändert, zusammengeführt, neu) und der Verbleib jeder 7.3-Seite |
+| [docs/de/BERICHTSKONZEPT.md](docs/de/BERICHTSKONZEPT.md) | die Vorlage MASTER_GRIDLENS: Kapitel, Kapitelauswahl, Berichtsprofile, Gestaltungsstandard, Kompatibilitätstest |
+| [docs/de/BERICHTSSEITEN.md](docs/de/BERICHTSSEITEN.md) | jede Seite von MASTER_GRIDLENS mit Kapiteln, Profil, übernommenen Bändern und Datenquellen |
 | [docs/de/DESIGNER_INVENTAR.md](docs/de/DESIGNER_INVENTAR.md) | Inventar aller Designer-Seiten: Datenquellen, Felder, Bänder, Diagramme, Formatierung |
 
 Englische Fassungen stehen unter [docs/](docs).
@@ -42,8 +42,8 @@ Englische Fassungen stehen unter [docs/](docs).
    Die Vorschau zeigt den Umfang vor dem Start.
 4. Im Stimulsoft-Designer für [MASTER_GRIDLENS](designer-pages/MASTER_GRIDLENS)
    zuerst das `.dct`-Dictionary und danach die `.pg`-Seiten in Dateinamenreihenfolge
-   importieren. Die Vorlage 9.0.0 benötigt den Publisher 8.7.0 mit Datenvertrag 7.5.
-   Die [Installationsanleitung](docs/de/INSTALLATION.md) beschreibt auch die 7.3-Vorlagen.
+   importieren. Die Vorlage 9.1.0 benötigt den Publisher 8.8.0 mit Datenvertrag 7.6.
+   Unter *Settings → Report and run* lassen sich Berichtsprofil und Kapitel wählen.
 5. Nach erfolgreicher Veröffentlichung den Bericht über `IntReport` erzeugen.
 
 Die Laufzeit benötigt die Python-Standardbibliothek, das PowerFactory-Modul
@@ -96,7 +96,8 @@ nahriva_works/
 ├── .venv/
 └── Outage AssessmentAssessment/
     ├── outage-assessment/   main.py (tkinter), main_qt.py (PyQt), __init__.py
-    ├── designer-pages/      MASTER_OUTAGE_ASSESSMENT, MASTER_OUTAGE_ASSESSMENT_DETAIL (.dct + .pg)
+    ├── designer-pages/      MASTER_GRIDLENS, OA_COMPATIBILITY_TEST (.dct + .pg)
+    ├── designer/            Bausteine und Bandbibliothek, aus denen ui/build_master_gridlens.py die Seiten baut
     ├── powerfactory_tests/  manuelle Proben und Prüfskripte für PowerFactory
     ├── tests/               automatische Tests (pytest)
     ├── ui/                  Fallmanager-Vorschau, Sync- und Render-Skripte

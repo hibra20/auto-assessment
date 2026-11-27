@@ -46,7 +46,7 @@ H, D = 3600.0, 86400.0
 
 
 # >>> copy of outage-assessment/main.py, written by ui/sync_case_manager_copy.py - do not edit >>>
-# Outage Assessment 8.8.0: 192 definitions.
+# Outage Assessment 8.8.0: 198 definitions.
 import hashlib
 import math
 import re
@@ -246,6 +246,33 @@ QDS_SPAN_OUTAGES, QDS_SPAN_CONFIGURED = 'outages', 'configured'
 PROFILE_COMPACT, PROFILE_DETAILED = 'compact', 'detailed'
 
 
+REPORT_CHAPTERS = (
+    ('cover', 'Cover and Scope', 'every'),
+    ('summary', 'Executive Summary', 'every'),
+    ('matrix', 'Network State Matrix', 'every'),
+    ('outages', 'Planned Outages', 'every'),
+    ('scenario', 'Scenario Comparison', 'every'),
+    ('thermal', 'Thermal Assessment', 'every'),
+    ('voltage', 'Voltage Assessment', 'every'),
+    ('contingency', 'Contingency Assessment', 'every'),
+    ('time', 'Time Criticality', 'every'),
+    ('effectiveness', 'Outage Effectiveness', 'every'),
+    ('quality', 'Calculation Quality', 'every'),
+    ('method', 'Methodology and Evidence', 'every'),
+    ('registers', 'Technical Registers', PROFILE_DETAILED),
+)
+
+
+MANDATORY_CHAPTERS = ('cover', 'summary')
+
+
+SELECTABLE_CHAPTERS = tuple(chapter for chapter, _title, level in REPORT_CHAPTERS
+                            if level == 'every' and chapter not in MANDATORY_CHAPTERS)
+
+
+CHAPTER_TITLE = {chapter: title for chapter, title, _level in REPORT_CHAPTERS}
+
+
 REPORT_PROFILE_CHOICES = ((PROFILE_COMPACT, 'compact: the decision report, rankings instead of complete registers'),
                           (PROFILE_DETAILED, 'detailed: the decision report plus the complete technical registers'))
 
@@ -331,7 +358,10 @@ SETTINGS = (
              note='longer series are drawn on an even grid that is the same for every case'),
     _setting('report_profile', 'Report', 'Report profile (MASTER_GRIDLENS)', '', PROFILE_COMPACT, 'choice',
              applies="n-0, n-1, (n-1)'", choices=REPORT_PROFILE_CHOICES,
-             note='pages of MASTER_GRIDLENS only; the assessment and the published tables are the same in both'),
+             note='pages of MASTER_GRIDLENS only; detailed adds the complete technical registers'),
+    _setting('report_chapters', 'Report', 'Chapters of the decision report', '', SELECTABLE_CHAPTERS, 'chapters',
+             applies="n-0, n-1, (n-1)'",
+             note='cover and summary always print; a chapter left out is not printed and its tables are not written'),
     _setting('run_reference', 'Run', 'Reference case (REF)', '', RUN_REFERENCE_CASE, 'choice', choices=ON_OFF_CHOICES,
              note='off: no comparison with a reference, every violation counts as found in the case'),
     _setting('qds_period', 'Run', 'QDS period', '', QDS_SPAN_OUTAGES, 'choice', applies="n-0, n-1, (n-1)'",
@@ -386,6 +416,8 @@ def parse_setting(key, text):
         return parse_grids(key, text)
     if setting['kind'] == 'elements':
         return parse_elements(key, text)
+    if setting['kind'] == 'chapters':
+        return parse_chapters(key, text)
     if setting['kind'] == 'choice':
         text = RENAMED_CHOICES.get(key, {}).get(text, text) if isinstance(text, str) else text
         return (text, None) if any(text == value and type(text) is type(value) for value, _ in setting['choices']) else (
@@ -415,6 +447,25 @@ def parse_elements(key, value):
     if len(set(names)) != len(names):
         return None, '{}: an element is selected twice'.format(SETTINGS_BY_KEY[key]['label'])
     return tuple(sorted(names, key=str.casefold)), None
+
+
+def parse_chapters(key, value):
+    """A chapter selection: chapter ids of SELECTABLE_CHAPTERS as a list or comma-separated text, in report order;
+    an empty selection leaves only cover and summary."""
+    if isinstance(value, str):
+        value = [part for part in (item.strip() for item in value.split(',')) if part]
+    if not isinstance(value, (list, tuple)) or not all(isinstance(chapter, str) for chapter in value):
+        return None, '{}: a list of chapters is needed'.format(SETTINGS_BY_KEY[key]['label'])
+    unknown = [chapter for chapter in value if chapter not in SELECTABLE_CHAPTERS]
+    if unknown:
+        return None, '{}: no chapter {} (choose from {})'.format(
+            SETTINGS_BY_KEY[key]['label'], ', '.join(unknown), ', '.join(SELECTABLE_CHAPTERS))
+    return tuple(chapter for chapter in SELECTABLE_CHAPTERS if chapter in value), None
+
+
+def chapters_text(chapters):
+    """'Network State Matrix, Thermal Assessment' or 'cover and summary only'."""
+    return ', '.join(CHAPTER_TITLE[chapter] for chapter in chapters) or 'cover and summary only'
 
 
 def parse_grids(key, value):
@@ -494,6 +545,8 @@ def setting_text(key, value):
         return ', '.join(value) if value else 'every grid'
     if setting['kind'] == 'elements':
         return ', '.join(element_label(key) for key in value) if value else 'every element'
+    if setting['kind'] == 'chapters':
+        return 'every chapter' if tuple(value) == SELECTABLE_CHAPTERS else chapters_text(value)
     if value is None:
         return NOT_VERIFIED
     if setting['kind'] == 'choice':
@@ -2081,6 +2134,11 @@ SETTING_HELP = {
                       "Voltages above it are assessed as a limit violation. Outage Assessment proposal, to be confirmed.",
     'energized_min_pu': "Below this voltage a node counts as de-energised at that time step: it is no measured value "
                         "and the node is reported as DE-ENERGISED, not as a voltage violation.",
+    'report_chapters': "The chapters of the decision report that MASTER_GRIDLENS prints. Cover and summary always "
+                       "print: the summary names the verdict, every class of negative finding and every quality "
+                       "restriction. A chapter left out is not printed and the tables only it reads are written "
+                       "without rows, so the publication and the PDF are faster. The calculation and the assessment "
+                       "are the same; choose other chapters and re-evaluate the kept run to print them.",
     'top_n': "Number of rows of the Top-N lists (most loaded lines, strongly loaded lines by case).",
     'max_plot_points': "Time plots draw every time step up to this number; longer series are drawn on an even grid "
                        "that is the same for REF and every case. The assessment always uses every time step.",
@@ -4041,6 +4099,8 @@ class CaseManagerDialog:
         if setting['kind'] == 'choice':
             widget = ttk.Combobox(frame, textvariable=variable, values=[text for _, text in setting['choices']],
                                   state='readonly', width=18)
+        elif setting['kind'] == 'chapters':
+            widget = self._chapter_checks(frame, variable, help_text)
         else:
             widget = ttk.Entry(frame, textvariable=variable, width=12 if setting['editable'] else 18)
         widget.grid(row=row, column=1, sticky='w', padx=(0, 10), pady=1)
@@ -4063,6 +4123,36 @@ class CaseManagerDialog:
             variable.trace_add('write', lambda *_args, name=key: self.on_setting_edit(name))
         else:
             widget.state(['disabled'])
+
+    def _chapter_checks(self, parent, variable, help_text):
+        """One check box per chapter of the decision report that can be left out; `variable` holds the chosen ids
+        as 'matrix,thermal' (what parse_setting reads)."""
+        ttk, tk = self.ttk, self.tk
+        box = ttk.Frame(parent)
+        self.chapter_vars = {chapter: tk.BooleanVar(value=False) for chapter in SELECTABLE_CHAPTERS}
+
+        def changed():
+            variable.set(','.join(chapter for chapter, chosen in self.chapter_vars.items() if chosen.get()))
+        for index, chapter in enumerate(SELECTABLE_CHAPTERS):
+            check = ttk.Checkbutton(box, text=CHAPTER_TITLE[chapter], variable=self.chapter_vars[chapter], command=changed)
+            check.grid(row=index // 2, column=index % 2, sticky='w', padx=(0, 16))
+            self.tip(check, help_text)
+        rows = (len(SELECTABLE_CHAPTERS) + 1) // 2
+        ttk.Label(box, text='Cover and Executive Summary always print.', style='Muted.TLabel').grid(
+            row=rows, column=0, columnspan=2, sticky='w', pady=(4, 0))
+        buttons = ttk.Frame(box)
+        buttons.grid(row=rows + 1, column=0, columnspan=2, sticky='w', pady=(4, 0))
+        for column, (text, chosen) in enumerate((('Every chapter', SELECTABLE_CHAPTERS), ('Summary only', ()))):
+            ttk.Button(buttons, text=text, command=lambda chosen=chosen: variable.set(','.join(chosen))).grid(
+                row=0, column=column, padx=(0, 6))
+        variable.trace_add('write', lambda *_args: self._sync_chapter_checks(variable.get()))
+        return box
+
+    def _sync_chapter_checks(self, text):
+        chosen = set(text.split(','))
+        for chapter, flag in self.chapter_vars.items():
+            if flag.get() != (chapter in chosen):
+                flag.set(chapter in chosen)
 
     def _build_scope_section(self, frame):
         """Searchable grid lists; filtering never changes a saved selection."""
@@ -4245,6 +4335,8 @@ class CaseManagerDialog:
         value = self.editor.settings_overrides().get(key, setting['default'])
         if setting['kind'] == 'choice':
             return dict(setting['choices']).get(value, str(value))
+        if setting['kind'] == 'chapters':
+            return ','.join(value)
         return format_limit(value)
 
     def fill_setting(self, key):
@@ -4265,7 +4357,7 @@ class CaseManagerDialog:
         problem = None
         if setting['editable']:
             _, problem = parse_setting(key, self.setting_value(key))
-            if setting['kind'] != 'choice':
+            if setting['kind'] not in ('choice', 'chapters'):
                 widget.configure(style='Invalid.TEntry' if problem else 'TEntry')
         message.configure(text=problem or '')
         if not setting['editable']:
@@ -4306,7 +4398,7 @@ class CaseManagerDialog:
         for key, problem in problems:
             if key in self.setting_messages:
                 self.setting_messages[key].configure(text=problem)
-                if SETTINGS_BY_KEY[key]['kind'] != 'choice':
+                if SETTINGS_BY_KEY[key]['kind'] not in ('choice', 'chapters'):
                     self.setting_inputs[key].configure(style='Invalid.TEntry')
         if problems:
             self.refresh_settings_state()

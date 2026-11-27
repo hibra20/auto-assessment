@@ -12,17 +12,17 @@ Das Ergebnis ist eine technische **Vorprüfung**. Es ist keine Freigabe einer
 Außerbetriebnahme und kein Nachweis für n-1-Sicherheit, Versorgungssicherheit,
 Schutzkoordination oder sichere elektrische Trennung.
 
-Aktuelle Versionen (alle im Abschnitt *Versions* von `main.py` gesetzt): Skript `8.6.0` (`PUBLISHER_VERSION`),
-zentrale Vorlage MASTER_GRIDLENS `8.0.0` (`MASTER_TEMPLATE_VERSION`), die drei 7.3-Vorlagen `7.3.0`
-(`TEMPLATE_VERSION`), Datenvertrag `7.4` mit 51 Tabellen (`DATA_CONTRACT_VERSION`), Einstellungen `1.0`,
-Klassifikationsregeln `1.0`, Protokollschema `1.0`, gespeicherte Fallkonfiguration `2`.
+Aktuelle Versionen (alle im Abschnitt *Versions* von `main.py` gesetzt): Skript `8.8.0` (`PUBLISHER_VERSION`),
+Berichtsvorlage MASTER_GRIDLENS `9.1.0` (`MASTER_TEMPLATE_VERSION`), Datenvertrag `7.6` mit 36 Tabellen
+(`DATA_CONTRACT_VERSION`), Einstellungen `1.2`, Klassifikationsregeln `1.0`, Protokollschema `1.0`, gespeicherte
+Fallkonfiguration `2`. Die 7.3-Vorlagen sind entfallen.
 
 Weitere Dokumente:
 
 - [FALLMANAGER.md](FALLMANAGER.md) – Bedienung des Fallmanager-Fensters
 - [BERECHNUNG_UND_AUSWERTUNG.md](BERECHNUNG_UND_AUSWERTUNG.md) – Formeln und Regeln der Bewertung im Detail
 - [POWERFACTORY.md](POWERFACTORY.md) – jedes PowerFactory-Objekt und -Attribut, das Outage Assessment liest oder schreibt
-- [BERICHTSTABELLEN.md](BERICHTSTABELLEN.md) – die 51 Berichtstabellen und ihre Felder
+- [BERICHTSTABELLEN.md](BERICHTSTABELLEN.md) – die 36 Berichtstabellen und ihre Felder
 - Englische Fassung: [../ARCHITECTURE.md](../ARCHITECTURE.md)
 
 ---
@@ -33,8 +33,8 @@ Weitere Dokumente:
 |---|---|
 | `outage-assessment/main.py` | das vollständige Werkzeug mit dem Fallmanager in tkinter (Standardbibliothek) |
 | `outage-assessment/main_qt.py` | dasselbe Werkzeug mit dem Fallmanager in PyQt6 oder PyQt5; alles andere ist identisch |
-| `designer-pages/MASTER_OUTAGE_ASSESSMENT/` | Hauptbericht: ein `.dct`-Dictionary und eine `.pg`-Datei je Seite |
-| `designer-pages/MASTER_OUTAGE_ASSESSMENT_DETAIL/` | Detailbericht, gleicher Aufbau |
+| `designer-pages/MASTER_GRIDLENS/` | der Bericht: ein `.dct`-Dictionary und eine `.pg`-Datei je Seite |
+| `designer-pages/OA_COMPATIBILITY_TEST/` | der Kompatibilitätstest der Berichtsengine, gleicher Aufbau |
 
 Das Skript braucht nur die Python-Standardbibliothek, das PowerFactory-Modul
 und für den Fallmanager tkinter (bzw. PyQt bei `main_qt.py`). Es importiert
@@ -660,6 +660,8 @@ Einstellungen interpretieren Ergebnisse; Einstellungen der Kategorie B würden
 | Classification | Reduced margin warning from, loading | 80 % |
 | Report | Rows of the Top-N lists | 10 (höchstens 50) |
 | Report | Points per time plot, at most | 200 (höchstens 2000) |
+| Report | Report profile (MASTER_GRIDLENS) | compact (Alternative: detailed, mit den technischen Registern) |
+| Report | Chapters of the decision report | jedes Kapitel; Deckblatt und Zusammenfassung werden immer gedruckt |
 | Run | Reference case (REF) | an |
 | Run | QDS period | erste bis letzte Außerbetriebnahme der Fälle (Alternative: wie im ComStatsim eingestellt) |
 | Run | Planning cases, at most | 5 (höchstens 20) |
@@ -874,17 +876,19 @@ beiden; beide veröffentlichen dieselben Tabellenwerte.
 beide gleich. Eine Seite, die im Designer geändert und gespeichert wurde, überschreibt der Generator nicht: Er nennt
 sie und bricht ab (`designer/build-state.json` hält die Prüfsumme jeder zuletzt geschriebenen Datei). Mit
 `--adopt <Seite>` wird die geänderte Seite zur führenden Quelle unter `designer/pages/`, mit `--force` wird sie
-überschrieben. Übernommene und zusammengeführte Kapitel lesen ihre Bänder noch aus den 7.3-Seiten; diese bleiben
-bis zur Ablösung als Quelle erhalten.
+überschrieben. Aus den entfallenen 7.3-Berichten übernommene Bänder liegen in der Bandbibliothek
+`designer/bands/`. Ein Kapitel gehört außerdem in `CHAPTER_TABLES` (die Tabellen, die es liest); ein Test prüft die
+Zuordnung gegen die Pages, und der Publisher schreibt die Zeilen einer Tabelle nur, wenn ein gedrucktes Kapitel sie
+liest.
 
 **Kompatibilität**
 
 | Skript | Vorlage | Ergebnis |
 |---|---|---|
-| 8.6.0 (Vertrag 7.4) | MASTER_GRIDLENS 8.0.0 | passt |
-| 8.6.0 (Vertrag 7.4) | MASTER_OUTAGE_ASSESSMENT, _DETAIL, _TABLES 7.3.0 | passt: die 7.3-Dictionaries lesen nur die Tabellen von Vertrag 7.3 |
-| 8.3.x (Vertrag 7.3) | 7.3-Vorlagen | passt |
-| 8.3.x (Vertrag 7.3) | MASTER_GRIDLENS 8.0.0 | passt nicht: zehn Tabellen fehlen |
+| 8.8.0 (Vertrag 7.6) | MASTER_GRIDLENS 9.1.0 | passt |
+| 8.8.0 (Vertrag 7.6) | MASTER_OUTAGE_ASSESSMENT, _DETAIL, _TABLES 7.3.0 | passt nicht: die 19 Tabellen, die nur sie lesen, werden nicht mehr veröffentlicht |
+| 8.7.x (Vertrag 7.5) | MASTER_GRIDLENS 9.1.0 | nicht unterstützt, nicht getestet: 8.8.0 mit 9.1.0 verwenden |
+| 8.3.x bis 8.6.x (Vertrag 7.3, 7.4) | MASTER_GRIDLENS 9.1.0 | passt nicht: Tabellen von Vertrag 7.5 fehlen |
 
 **Release.** `python3 ui/build_release.py [--run-tests]` prüft beide Builds und die Versionen und schreibt
 `dist/GridLensAssessment-<Version>/` mit Skripten, Vorlagen, Installationsanleitung, Changelog,

@@ -93,19 +93,60 @@ def test_every_chapter_has_one_anchor_in_report_order():
     assert anchors == [chapter for chapter, _title, _level in gl.REPORT_CHAPTERS]
 
 
-def test_optional_chapters_skip_their_pages_and_mandatory_ones_never_do():
-    levels = {chapter: level for chapter, _title, level in gl.REPORT_CHAPTERS}
-    chapter = "cover"
+def _contains(chapter):
+    return 'ScriptedPageHeader.included_chapters.Contains(",{},")'.format(chapter)
+
+
+def _chapter_bands():
+    """[(page path, band, chapter)] in report order; a band belongs to the last chapter title above it (None before
+    the first one)."""
+    chapter, found = None, []
     for path, root in _pages():
-        anchors = [chapter for band in root.find("Components") for chapter in _anchors(band)]
-        chapter = anchors[-1] if anchors else chapter
+        for band in root.find("Components"):
+            if band.get("type") in ("PageHeaderBand", "PageFooterBand"):
+                continue
+            anchors = _anchors(band)
+            chapter = anchors[-1] if anchors else chapter
+            found.append((path, band, chapter))
+    return found
+
+
+def test_a_page_file_is_skipped_only_when_none_of_its_chapters_prints():
+    chapters = {}
+    for path, _band, chapter in _chapter_bands():
+        if chapter is not None and chapter not in chapters.setdefault(path.name, []):
+            chapters[path.name].append(chapter)
+    for path, root in _pages():
         event = root.findtext("BeforePrintEvent", "")
-        if levels[chapter] == "every":
+        own = chapters.get(path.name, [])
+        if not own or set(own) & set(gl.MANDATORY_CHAPTERS):
             assert not event, path.name
         else:
             # The page header table is one row no band runs through: readable whenever the page starts.
-            assert event == 'Page{}.Skip = !ScriptedPageHeader.included_chapters.Contains(",{},");'.format(
-                path.stem[3:], chapter), path.name
+            assert event == "Page{}.Skip = !({});".format(path.stem[3:], " || ".join(map(_contains, own))), path.name
+
+
+def test_every_data_band_of_a_selectable_chapter_prints_only_with_its_chapter():
+    for path, band, chapter in _chapter_bands():
+        filters = [_decode(value.text) for value in band.findall("Filters/value")]
+        if chapter in gl.SELECTABLE_CHAPTERS and band.get("type") == "DataBand":
+            assert _contains(chapter) in filters, (path.name, band.tag)
+        else:
+            assert not [value for value in filters if "included_chapters" in value], (path.name, band.tag)
+
+
+def test_the_chapter_table_map_of_the_script_is_what_the_pages_read():
+    tables = {name: table for name, (table, *_rest) in gl.DESIGNER_SOURCES.items()}
+    read = {}
+    for _path, band, chapter in _chapter_bands():
+        text = _decode(ET.tostring(band, encoding="unicode"))
+        sources = set(re.findall(r"\b(Scripted[A-Za-z]+)\.[a-z_]+", text)) | {
+            element.text for element in band.iter("DataSourceName") if element.text}
+        read.setdefault(chapter or "cover", set()).update(tables.get(source, source) for source in sources)
+    frame = set(gl.FRAME_TABLES)
+    assert {chapter: found - frame for chapter, found in read.items()} == {
+        chapter: set(found) for chapter, found in gl.CHAPTER_TABLES.items()}
+    assert set().union(*gl.CHAPTER_TABLES.values()) | frame == set(dict(gl.TABLES)), "every table is read somewhere"
 
 
 def test_each_chapter_anchor_carries_its_title_as_bookmark():

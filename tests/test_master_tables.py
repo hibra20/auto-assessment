@@ -141,23 +141,100 @@ def test_performance_and_page_header_name_the_run_and_never_estimate(monkeypatch
     assert "run(s)" in rows["Quasi-dynamic simulations (QDS)"]["value_text"]
 
 
-def test_the_profile_changes_the_chapters_and_nothing_else(monkeypatch):
+def test_the_profile_changes_the_chapters_and_what_is_written_not_the_assessment(monkeypatch):
     compact = _run(monkeypatch, settings={"report_profile": "compact"})
     tables_compact = deepcopy(compact.report.tables)
     detailed = _run(monkeypatch, settings={"report_profile": "detailed"})
 
-    assert tables_compact.keys() == detailed.report.tables.keys()
+    assert tables_compact.keys() == detailed.report.tables.keys(), "every table exists for the template"
     differing = {name for name in tables_compact if tables_compact[name] != detailed.report.tables[name]}
     # The run ID, the time and the measured durations differ between any two runs; the profile adds the chapters,
-    # and the evidence names the chosen profile (settings page and the settings check of the quality register).
-    assert differing <= {"ReportMeta", "PageHeader", "Chapters", "Performance", "Cases", "CalculationRuns",
-                         "ResultProvenance", "AssessmentSettings", "ModelQuality", "FindingClasses", "ListCounts"}, sorted(differing)
+    # the evidence names the chosen profile, and the tables only the registers read are written only when they print.
+    registers = {name[len(gl.HOST_TABLE_PREFIX):] for name in gl.CHAPTER_TABLES["registers"]}
+    assert differing <= {"ReportMeta", "PageHeader", "Chapters", "Performance", "AssessmentSettings", "ModelQuality",
+                         "FindingClasses", "ResultProvenance", "ListCounts"} | registers, sorted(differing)
     settings = [row for row in _published(detailed, "ScriptedModelQuality") if row["check_name"] == "Settings"]
     assert "Report profile (MASTER_GRIDLENS) = detailed" in settings[0]["message"]
     chapters = {row["chapter_id"]: row for row in _published(compact, "ScriptedChapters")}
     assert chapters["registers"]["included"] == "0" and chapters["matrix"]["included"] == "1"
     assert chapters["registers"]["number_text"] == "-" and chapters["summary"]["number_text"] == "2"
     assert ",registers," in _published(detailed, "ScriptedPageHeader")[0]["included_chapters"]
-    for name in ("StateMatrix", "ScopeTotals", "Intensity", "CriterionTotals", "Margins", "OutageEffects", "ElementRanking"):
+    for name in ("StateMatrix", "ScopeTotals", "CriterionTotals", "OutageEffects", "ElementRanking"):
         assert tables_compact[name] == detailed.report.tables[name], name
+    # Compact writes no row of a table only the registers read; the table itself exists for the template.
+    for name in ("Cases", "CalculationRuns", "Scope", "Intensity", "Margins", "CriticalLines"):
+        assert tables_compact[name]["values"] == {} and tables_compact[name]["fields"], name
+    assert detailed.report.tables["Cases"]["values"] and detailed.report.tables["CalculationRuns"]["values"]
 
+
+def test_a_chapter_left_out_is_not_printed_and_its_tables_are_written_without_rows(monkeypatch):
+    app = _run(monkeypatch, settings={"report_chapters": ["matrix", "thermal"]})
+
+    chapters = {row["chapter_id"]: row for row in _published(app, "ScriptedChapters")}
+    assert [chapter for chapter, row in chapters.items() if row["included"] == "1"] == [
+        "cover", "summary", "matrix", "thermal"]
+    assert (chapters["thermal"]["number_text"], chapters["thermal"]["profile_text"]) == ("4", "selected")
+    assert (chapters["voltage"]["number_text"], chapters["voltage"]["profile_text"]) == ("-", "not selected")
+    assert chapters["summary"]["profile_text"] == "always"
+    assert _published(app, "ScriptedPageHeader")[0]["included_chapters"] == ",cover,summary,matrix,thermal,"
+    # Written with rows: what the printed chapters read; the others exist for the template, without rows.
+    assert _published(app, "ScriptedStateMatrix") and _published(app, "ScriptedKpis")
+    for name in ("ScriptedOutageWindows", "ScriptedCaseSummary", "ScriptedCoverage", "ScriptedPerformance"):
+        assert _published(app, name) == [], name
+        assert app.report.tables[name[len(gl.HOST_TABLE_PREFIX):]]["fields"], name
+    # The summary keeps every class of negative finding and says where a class is not printed.
+    read_in = {row["read_in"] for row in _published(app, "ScriptedFindingClasses")}
+    assert "Calculation Quality (not printed)" in read_in and "Outage Effectiveness (not printed)" in read_in
+    assert "Calculation Quality" not in read_in
+
+
+
+def test_cover_and_summary_cannot_be_left_out():
+    assert gl.included_chapters("compact", ()) == ["cover", "summary"]
+    assert gl.included_chapters("detailed", ("time",)) == ["cover", "summary", "time", "registers"]
+    assert gl.parse_setting("report_chapters", ["summary"])[1], "summary is not selectable, it always prints"
+    assert gl.parse_setting("report_chapters", "thermal, matrix") == (("matrix", "thermal"), None)
+    assert gl.parse_setting("report_chapters", "")[0] == ()
+    assert gl.setting_text("report_chapters", gl.SELECTABLE_CHAPTERS) == "every chapter"
+    assert gl.setting_text("report_chapters", ()) == "cover and summary only"
+
+
+class _Report:
+    """An IntReport that records the cells written."""
+
+    def __init__(self):
+        self.loc_name, self.cells = "Report", {}
+
+    def GetClassName(self):
+        return "IntReport"
+
+    def Reset(self):
+        self.cells.clear()
+        return 0
+
+    def CreateTable(self, _table):
+        return 0
+
+    def CreateField(self, _table, _field, _kind):
+        return 0
+
+    def SetValue(self, table, field, row, value):
+        self.cells[table, field, row] = value
+        return 0
+
+
+def test_publication_writes_no_cell_of_a_table_no_printed_chapter_reads_and_logs_it():
+    payload = gl.empty_payload()
+    payload["ScriptedCases"].append({"case_order": 0, "case_id": "REF", "case_name": "Reference", "is_reference": 1,
+                                     "simulation_status": "CONVERGED", "assessment": "BASELINE", "violation": 0})
+    payload["ScriptedReportMeta"].append({field: "x" for field in gl.REQUIRED_FIELDS["ScriptedReportMeta"]})
+    report, messages = _Report(), []
+    gl.activate_settings({"report_profile": "compact"})
+    try:
+        counts = gl.publish_report(report, payload, log=messages.append)
+    finally:
+        gl.reset_settings()
+    assert counts["ScriptedCases"] == 0 and counts["ScriptedReportMeta"] == 1
+    assert not [key for key in report.cells if key[0] == "Cases"] and [key for key in report.cells if key[0] == "ReportMeta"]
+    assert [message for message in messages if message.startswith("Chapters printed:") and "ScriptedCases" in message]
+    assert payload["ScriptedCases"], "the payload itself keeps every row (log, summary files)"

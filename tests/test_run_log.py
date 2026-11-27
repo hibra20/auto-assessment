@@ -332,9 +332,12 @@ def test_the_manifest_counts_the_published_rows_and_cells(monkeypatch):
     # PowerFactory names the tables without the host prefix ('Scripted').
     published = {name: len({row for row, _field in table["values"]}) for name, table in app.report.tables.items()}
     for table in manifest["tables"]:
-        if table["rows"]:
-            assert published[table["table"][len(gl.HOST_TABLE_PREFIX):]] == table["rows"], table["table"]
+        assert published.get(table["table"][len(gl.HOST_TABLE_PREFIX):], 0) == table["written_rows"], table["table"]
+        # Built rows of a table no printed chapter reads are counted, but not written (compact: the registers).
+        assert table["written_rows"] == (table["rows"] if table["printed"] else 0), table["table"]
         assert table["cells"] == table["rows"] * table["fields"]
+    assert manifest["chapters"] == gl.included_chapters() and manifest["report_profile"] == "compact"
+    assert manifest["written_rows"] < manifest["rows"], "compact writes no register rows"
 
 
 def test_configuration_and_result_inventory_name_what_the_run_worked_on(monkeypatch):
