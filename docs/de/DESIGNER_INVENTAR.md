@@ -92,7 +92,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 ## Gridlens · 02_Matrix.pg
 
-- **Titel / Zweck**: Network State Matrix – Each network state assessed on its own against the limits, and what the planned outage changes; n-0 of the reference network is the same for every case. Preliminary: values and time steps without a result are not yet assessed as gaps. Technical findings only, no operational release.
+- **Titel / Zweck**: Network State Matrix – Each network state assessed on its own against the limits, and what the planned outage changes; n-0 of the reference network is the same for every case. Technical findings only, no operational release. A state without a violation but with missing results (time steps, load flows, n-1 cells) reads INCOMPLETE, never WITHIN LIMITS.
 - **Seite**: 29.7 × 21 cm, Landscape · Ränder (links, oben, rechts, unten): 1.5,1.2,1.5,1.2
 - **Kopfzeile**: NETWORK STATE AND PLANNED OUTAGE ANALYSIS \| Study: {ScriptedPageHeader.study_name}  \|  Model: {ScriptedPageHeader.model_name}  \|  Run: {ScriptedPageHeader.run_id}
 - **Fußzeile**: PRE-ASSESSMENT \| NOT FOR OPERATIONAL USE  ·  {ScriptedPageHeader.template_version} · contract {ScriptedPageHeader.data_contract_version} · publisher {ScriptedPageHeader.publisher_version} \| Page {PageNumber} of {TotalPageCount}
@@ -101,7 +101,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Abhängig von**: ScriptedPageHeader, ScriptedReportMeta, ScriptedStateMatrix
 - **Verwendete Felder**: ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedStateMatrix: case_name, case_order, contingency_change_text, nminus_status, nminus_text, outage_change_text, prime_status, prime_text, ref_status, ref_text, scenario_status, scenario_text, verdict_text
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
-- **Bedingte Formatierung**: 16 Bedingung(en), Farben 0:97:48, 145:13:48, 226:240:230, 235:235:235, 255:232:237, 90:90:90
+- **Bedingte Formatierung**: 20 Bedingung(en), Farben 0:97:48, 122:86:0, 145:13:48, 226:240:230, 235:235:235, 255:232:237, 255:243:205, 90:90:90
 - **Schriften**: Segoe UI,7.5 (8), Segoe UI,9 (4), Segoe UI,8.5,Bold (3), Segoe UI,8 (1), Segoe UI,15,Bold (1), Segoe UI,8.5 (1)
 - **PowerFactory-Kompatibilität**: kein GroupHeaderBand; Feldnamen ohne Ziffern; leere Listen selbstschließend; eingebettetes Logo 27 kB
 

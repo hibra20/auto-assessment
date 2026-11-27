@@ -1740,10 +1740,6 @@ def test_a_branch_without_value_only_in_the_case_is_de_energised_and_never_impro
     assert new["status"] == gl.STATUS_EXCEEDED, "an overloaded element without REF value is never overlooked"
 
 
-def test_outage_checks_read_a_missing_value_as_no_load():
-    assert gl._magnitude(gl.MISSING) == 0.0 and gl._magnitude(None) == 0.0 and gl._magnitude(-5.0) == 5.0
-
-
 def _n1_data(values, absent=()):
     moment = 3600.0
     return {"times": {moment: dict(values)}, "absent": {moment: set(absent)}, "present": {moment: {"C1"}},

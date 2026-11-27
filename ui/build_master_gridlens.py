@@ -204,6 +204,7 @@ def violation_conditions(field):
 
 def state_conditions(field):
     return [condition(field, gl.STATE_VIOLATION, "red"), condition(field, gl.STATE_WITHIN, "green", bold=False),
+            condition(field, gl.STATE_INCOMPLETE, "amber", bold=False),
             condition(field, gl.STATE_NOT_EVALUATED, "grey", bold=False),
             condition(field, gl.STATE_NOT_REQUESTED, "grey", bold=False)]
 
@@ -895,8 +896,9 @@ METHOD_TEXT = (
     "the complete time series stay in the PowerFactory result objects named below.",
     "Colours and limits. Red: caused by the planned outages or a margin turning negative; amber: violations already "
     "in REF and quality restrictions; grey: not evaluated or not requested. A technical pre-assessment, no operational "
-    "release: values and time steps without a result are not yet assessed as gaps (they are counted under Calculation "
-    "Quality), and the effect of a planned outage is checked indirectly from the loading of its components.",
+    "release. A value or time step without a result is no value, never zero: it adds no duration or intensity, it ends "
+    "an episode, and a state without a violation but with missing results reads INCOMPLETE (counted under Calculation "
+    "Quality). The effect of a planned outage is checked indirectly from the loading of its components.",
 )
 
 

@@ -24,6 +24,18 @@ versions are named where they change.
 - MASTER_GRIDLENS 9.1.0: chapter filters, page events per page file, dictionary of contract 7.6. The bands taken
   over from the 7.3 reports now lie in the band library `designer/bands/`; the pages are built from it unchanged.
 - Release package without `designer-pages/legacy/`; the manifest no longer names a legacy template version.
+- Missing results are no measurement: a value without a result never counts as zero load (`_magnitude` returns
+  None), so the effect check no longer calls a component without values switched off (NOT CHECKABLE instead) and a
+  missing value ends the persistence stretch. Time steps missing from the regular QDS grid belong to no row
+  (`row_steps`, `axis_gap_rows`): no duration, intensity or coverage is carried over a gap, and a gap ends an
+  episode.
+- Incomplete results give no positive verdict: new state INCOMPLETE (amber) in the state matrix when a state has no
+  violation but missing time steps, non-converged load flows or n-1 cells FAILED, NOT EVALUATED or NOT COMPARABLE;
+  (n-1)' verdict "NOT CONCLUSIVE: INCOMPLETE RESULTS"; the n-0 case verdict counts non-converged steps in its windows
+  as incomplete. The coverage table counts expected, present and converged QDS time steps apart.
+- An unknown REF value proves no worsening: intensities without a REF value are counted apart, not summed as zero,
+  and never called higher than REF; a negative margin without a REF margin is not "newly negative" (amber, not red).
+- The verdict caveat of the state matrix and the method text say how missing results are treated.
 
 ## 8.7.0
 

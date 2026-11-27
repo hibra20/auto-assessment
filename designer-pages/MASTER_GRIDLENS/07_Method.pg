@@ -792,7 +792,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G07_6_MethodLevels_Text</Name>
           <Page isRef="0" />
           <Parent isRef="18" />
-          <Text>Colours and limits. Red: caused by the planned outages or a margin turning negative; amber: violations already in REF and quality restrictions; grey: not evaluated or not requested. A technical pre-assessment, no operational release: values and time steps without a result are not yet assessed as gaps (they are counted under Calculation Quality), and the effect of a planned outage is checked indirectly from the loading of its components.</Text>
+          <Text>Colours and limits. Red: caused by the planned outages or a margin turning negative; amber: violations already in REF and quality restrictions; grey: not evaluated or not requested. A technical pre-assessment, no operational release. A value or time step without a result is no value, never zero: it adds no duration or intensity, it ends an episode, and a state without a violation but with missing results reads INCOMPLETE (counted under Calculation Quality). The effect of a planned outage is checked indirectly from the loading of its components.</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>

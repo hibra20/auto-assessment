@@ -199,11 +199,27 @@ gibt keine zusätzliche PowerFactory-Rechnung.
 `I_U,oben = Σ max(0, U(t) − U_max) · Δt` in p.u. × Stunden. Unter- und
 Überspannung werden nie addiert.
 
-`Δt` ist dieselbe Schrittdauer wie bei der Überschreitungsdauer: ein Schritt
-steht für die Zeit bis zum nächsten gespeicherten Zeitschritt. Ein Schritt ohne
-Wert trägt nichts bei. Wie Lücken im Zeitraster zu behandeln sind (fehlende
-Zeitschritte statt fehlender Werte), ist noch offen; bis dahin gilt für Dauer
-und Intensität dieselbe Regel.
+`Δt` ist dieselbe Schrittdauer wie bei der Überschreitungsdauer (`row_steps`).
+Der Nennschritt einer Ergebnisachse ist ihr häufigster Abstand (wenn mindestens
+die Hälfte der Abstände ihn hat; eine QDS hat ein festes Raster). Eine Zeile
+steht für die Zeit bis zur nächsten Zeile; ein Abstand von 1,5 Nennschritten
+oder mehr bedeutet aber Zeitschritte ohne Ergebnis: Die Zeile vor einer solchen
+Lücke steht nur für einen Nennschritt, die fehlende Zeit gehört zu keiner Zeile.
+Ein Wert wird nie über eine Lücke getragen. Die letzte Zeile steht für einen
+Nennschritt. Ein Schritt ohne Wert trägt nichts bei. Eine Lücke im Zeitraster und
+ein Schritt ohne Wert beenden beide eine Episode.
+
+**Fehlende Ergebnisse.** Ein Wert ohne Ergebnis ist kein Wert, niemals null: Er
+belegt keinen ausgeschalteten Zweig (Wirksamkeitskontrolle, Nachlauf), trägt
+keine Dauer und keine Intensität bei, und ein unbekannter REF-Wert belegt keine
+Verschlechterung (eine Intensität oder Reserve dagegen heißt „not comparable“,
+eine negative Reserve ist nicht „newly negative“). Die Abdeckungstabelle zählt
+je QDS-Ergebnis die erwarteten Zeitschritte (sein Nennraster von der ersten bis
+zur letzten Zeile), die vorhandenen und die mit konvergiertem Lastfluss. Ein
+Zustand ohne Verletzung, aber mit fehlenden Zeitschritten, nicht konvergierten
+Lastflüssen oder n-1-Zellen FAILED, NOT EVALUATED oder NOT COMPARABLE heißt
+INCOMPLETE, das (n-1)'-Urteil „NOT CONCLUSIVE: INCOMPLETE RESULTS“; NEW- und
+WORSENED-Befunde bleiben auch mit Lücken sicher.
 
 **Reserven**: thermisch `Grenze − höchste Auslastung` (%-Punkte), Spannung
 `niedrigste Spannung − U_min` und `U_max − höchste Spannung` (p.u.). Gelistet

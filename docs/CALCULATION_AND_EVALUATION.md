@@ -193,11 +193,25 @@ priority figure, not a thermal model.
 `I_U,high = Σ max(0, U(t) − U_max) · Δt` in p.u. × hours. Under- and
 overvoltage are never added.
 
-`Δt` is the same step duration as for the hours over the limit: a step stands
-for the time to the next stored time step. A step without a value adds
-nothing. How gaps in the time grid are to be treated (missing time steps rather
-than missing values) is still open; until then duration and intensity follow
-the same rule.
+`Δt` is the same step duration as for the hours over the limit (`row_steps`).
+The nominal step of a result axis is its most frequent spacing (when at least
+half of the spacings have it; a QDS has a fixed grid). A row stands for the time
+to the next row, but a spacing of 1.5 nominal steps or more means time steps
+without a result: the row before such a gap stands only for one nominal step,
+and the missing time belongs to no row. A value is never carried over a gap.
+The last row stands for one nominal step. A step without a value adds nothing.
+A gap in the time grid and a step without a value both end an episode.
+
+**Missing results.** A value without a result is no value, never zero: it is
+no evidence of a switched-off branch (effect check, persistence), it adds no
+duration or intensity, and an unknown REF value proves no worsening (an
+intensity or margin against it reads "not comparable", a negative margin is
+not "newly negative"). The coverage table counts per QDS result the expected
+time steps (its nominal grid from the first to the last row), the present ones
+and those with a converged load flow. A state without a violation but with
+missing time steps, non-converged load flows or n-1 cells FAILED, NOT EVALUATED
+or NOT COMPARABLE reads INCOMPLETE, the (n-1)' verdict "NOT CONCLUSIVE:
+INCOMPLETE RESULTS"; NEW or WORSENED findings stay certain also with gaps.
 
 **Margins**: thermal `limit − highest loading` (%-points), voltage
 `lowest voltage − U_min` and `U_max − highest voltage` (p.u.). Listed are

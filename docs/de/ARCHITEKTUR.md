@@ -904,15 +904,13 @@ Tabellenpublikation zwischen den Zellen.
 
 ## 17. Bekannte Grenzen der Bewertung
 
-Diese Punkte sind bekannt und werden in einer eigenen Entwicklungsstufe behoben; `tests/test_known_assessment_gaps.py`
-hält sie als erwartete Fehlschläge fest, das Urteil der Netzzustandsmatrix nennt sich bis dahin vorläufig.
+Fehlende Werte und Zeitschritte, unvollständige n-1-Ergebnisse und unbekannte Referenzwerte werden seit Publisher 8.8
+behandelt (`tests/test_data_quality.py`, [BERECHNUNG_UND_AUSWERTUNG.md](BERECHNUNG_UND_AUSWERTUNG.md)). Offen sind
+noch:
 
 | Stelle | Verhalten heute | Wirkung |
 |---|---|---|
-| `_magnitude()` | ein fehlender Wert zählt als 0 | Wirksamkeitskontrolle und Nachlauf können eine Komponente ohne Werte als ausgeschaltet werten |
-| `row_steps()` | ein Schritt steht für die Zeit bis zum nächsten gespeicherten Zeitschritt, auch über fehlende Zeitschritte hinweg | Dauer, Intensität, Episoden und Abdeckung können zu lang sein |
-| `_n0_state()`, `_n1_state()`, `_prime_verdict()` | Abdeckung und fehlende Werte gehen nicht vollständig in den Status ein | ein Status kann zu günstig ausfallen |
-| `_intensities()` | ein unbekannter Wert geht als 0 in die Summe | die Summe kann zu klein sein |
-| `_coverage()` | für REF sind die vorhandenen Zeitpunkte zugleich die erwarteten | fehlende Zeitpunkte von REF fallen nicht auf |
-| `_margins()` | eine fehlende REF-Reserve zählt bei „neu negativ“ wie 0; die Änderung ist die Differenz der Minima | Reserveänderungen sind keine zeitgleichen Vergleiche |
+| `time_step_counts()` | erwartet wird das Raster von der ersten bis zur letzten Zeile eines Ergebnisses | Zeitschritte, die vor der ersten oder nach der letzten Zeile fehlen, fallen nicht auf |
+| `violation_intensity()` | ein Element mit Schritten ohne Wert summiert seine bekannten Schritte | die Intensität eines solchen Elements ist eine Untergrenze |
+| `_margins()` | die Änderung ist die Differenz der Minima | Reserveänderungen sind keine zeitgleichen Vergleiche |
 | `_vertical_text()` | n-0 und n-1 stehen nur nebeneinander | kein vergleichbarer vertikaler Vergleich |

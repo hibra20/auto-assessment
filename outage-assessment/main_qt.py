@@ -1303,8 +1303,15 @@ def array_value(values, row):
 
 
 def _magnitude(value):
-    """The absolute value of a result, 0 for a missing one: a branch without a value carries no load."""
-    return 0.0 if value is None or value == MISSING else abs(value)
+    """The absolute value of a result; None for a missing one. A missing value is no measurement: it never stands for
+    zero load (the branch may be out of operation, de-energised or simply not written)."""
+    return None if value is None or value == MISSING else abs(value)
+
+
+def _without_load(value):
+    """True for a value at or below OFF_LOADING, False for a larger one, None without a value."""
+    size = _magnitude(value)
+    return None if size is None else size <= OFF_LOADING
 
 
 def row_runs(rows):
@@ -1393,10 +1400,57 @@ def window_rows(hours, windows):
     return sorted(rows)
 
 
+def nominal_step(hours):
+    """The time step of a result axis in hours, or 0.0 when the axis has no regular grid: the most frequent spacing of
+    consecutive rows (of equally frequent ones the smallest) when at least half of the spacings have it. A QDS writes
+    one row per step of its fixed grid, so a spacing of 1.5 steps or more means time steps without a result."""
+    counts = {}
+    for earlier, later in zip(hours, hours[1:]):
+        if later > earlier:
+            gap = round(later - earlier, 9)
+            counts[gap] = counts.get(gap, 0) + 1
+    if not counts:
+        return 0.0
+    most = max(counts.values())
+    if 2 * most < sum(counts.values()):
+        return 0.0
+    return min(gap for gap, count in counts.items() if count == most)
+
+
+# A spacing of at least this many nominal steps leaves at least one time step of the grid without a result.
+GAP_FACTOR = 1.5
+
+
 def row_steps(hours):
-    """Duration in hours each time step stands for: up to the next step; the last repeats the one before."""
-    steps = [later - earlier for earlier, later in zip(hours, hours[1:])]
-    return steps + steps[-1:] if steps else [0.0]
+    """Duration in hours each row stands for: up to the next row, but a row before time steps missing from a regular
+    axis (axis_gap_rows) stands only for its own nominal step - a value is never carried over a gap. The last row
+    stands for one nominal step. Without a regular grid every row reaches to the next and the last repeats the step
+    before it."""
+    spacings = [later - earlier for earlier, later in zip(hours, hours[1:])]
+    step = nominal_step(hours)
+    if not step:
+        return spacings + spacings[-1:] if spacings else [0.0]
+    return [spacing if spacing < GAP_FACTOR * step else step for spacing in spacings] + [step]
+
+
+def axis_gap_rows(hours):
+    """Rows after which a regular axis misses at least one time step of its grid."""
+    step = nominal_step(hours)
+    return {row for row, (earlier, later) in enumerate(zip(hours, hours[1:]))
+            if step and later - earlier >= GAP_FACTOR * step}
+
+
+def time_step_counts(result):
+    """(expected, present, converged) time steps of a QDS result: the nominal grid from its first to its last row,
+    the rows present, and those of them with a converged load flow. Steps before the first and after the last row
+    are not known to the result and not counted."""
+    hours = list(result.get('hours') or ())
+    if not hours:
+        return 0, 0, 0
+    step = nominal_step(hours)
+    expected = int(round((hours[-1] - hours[0]) / step)) + 1 if step else len(hours)
+    present = len(hours)
+    return max(expected, present), present, present - len(nonconverged_rows(result) & set(range(present)))
 
 
 def window_coverage(hours, steps, windows):
@@ -3471,7 +3525,7 @@ def _worst_status(statuses):
     return next((status for status in STATUS_PRECEDENCE if status in present), STATUS_OK)
 
 
-def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_service=False):
+def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_service=False, gaps=()):
     """Time-aligned comparison of one element over `rows`.
 
     `case_values` or `ref_values` may be None when the element has no series
@@ -3525,7 +3579,7 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
             'maxima_difference': difference, 'caused_hours': caused, 'violation_hours': violated,
             'ref_violation_hours': ref_violated, 'deenergized_hours': dark, 'out_of_service': out_of_service,
             'caused_rows': caused_rows if status != STATUS_OUT_OF_SERVICE else [],
-            'episodes': [] if status == STATUS_OUT_OF_SERVICE else build_episodes(item, findings, steps)}
+            'episodes': [] if status == STATUS_OUT_OF_SERVICE else build_episodes(item, findings, steps, gaps)}
 
 
 def _spill_rows(case_items, ref_items, inside, row_count):
@@ -3571,6 +3625,7 @@ def compare_case(result, reference, windows, out_of_service_keys=()):
     """
     hours, labels = result['hours'], result['labels']
     steps = row_steps(hours) if hours else []
+    gaps = axis_gap_rows(hours or [])
     mappable = result.get('absolute') and all(start is not None or end is not None for start, end in windows)
     inside = window_rows(hours, windows) if mappable and windows else list(range(len(hours)))
     assessment = {'window_rows': len(inside), 'spill_rows': 0, 'spill_hours': 0.0, 'coverage': None,
@@ -3609,7 +3664,7 @@ def compare_case(result, reference, windows, out_of_service_keys=()):
         ref_item = ref_items.get((category, key))
         comparison[category].append(compare_element(
             item, case_item['values'] if case_item else None, ref_item['values'] if ref_item else None,
-            rows, steps, labels, key in out_of_service_keys))
+            rows, steps, labels, key in out_of_service_keys, gaps))
     caused_rows = set()
     for records in comparison.values():
         for record in records:
@@ -3628,11 +3683,12 @@ OUTAGE_APPLIED, OUTAGE_EFFECT, OUTAGE_NO_EFFECT, OUTAGE_UNCHECKED = 'APPLIED', '
 def outage_effects(result, reference, plan):
     """For every outage of a case: did it take effect in the results? [(outage name, status, reason)].
 
-    APPLIED: inside its window a recorded component carries no load in the
-    case while it does in REF. EFFECT SEEN: its components are not recorded,
-    but the network differs from REF inside the window. NO EFFECT: the case
-    equals REF inside the window - the outage was most likely not applied.
-    NOT CHECKABLE: no REF, no absolute time axis or no result row in the window.
+    Only time steps at which the case and REF both have a value are evidence; a missing value is no proof of a
+    switched-off branch. APPLIED: a recorded component carries no load in the case at every such step inside its
+    window while it does in REF. EFFECT SEEN: the network differs from REF inside the window at such steps, but no
+    component is shown to be off (or none is recorded). NO EFFECT: the case equals REF inside the window - the outage
+    was most likely not applied. NOT CHECKABLE: no REF, no absolute time axis, no result row in the window, or no step
+    with a value in both. Without switching states the check is indirect.
     """
     checks = []
     hours = result.get('hours') or []
@@ -3649,24 +3705,38 @@ def outage_effects(result, reference, plan):
         recorded = [(case_items[key], ref_items[key]) for key in case_items
                     if key[0] != 'voltage' and key[1] in components and key in ref_items
                     and 'values' in case_items[key] and 'values' in ref_items[key]]
-        off = [name for case_item, ref_item in recorded
-               if max((_magnitude(case_item['values'][row]) for row in rows), default=0.0) <= OFF_LOADING
-               and max((_magnitude(ref_item['values'][row]) for row in rows), default=0.0) > OFF_LOADING
-               for name in [case_item['element_name']]]
+        off, without_value, evidenced = [], 0, False
+        for case_item, ref_item in recorded:
+            both = [row for row in rows if _magnitude(case_item['values'][row]) is not None
+                    and _magnitude(ref_item['values'][row]) is not None]
+            without_value += len(rows) - len(both)
+            evidenced = evidenced or bool(both)
+            if both and all(_without_load(case_item['values'][row]) and not _without_load(ref_item['values'][row])
+                            for row in both):
+                off.append(case_item['element_name'])
+        gap_note = '; {} component step(s) in the window without a value in the case or REF are no evidence'.format(
+            without_value) if without_value else ''
         if off:
-            checks.append((record['name'], OUTAGE_APPLIED, 'without load in its window: ' + ', '.join(off)))
+            checks.append((record['name'], OUTAGE_APPLIED, 'without load in its window: ' + ', '.join(off) + gap_note))
             continue
-        changed = any(
-            any(case_item['values'][row] != ref_items[key]['values'][row] for row in rows)
-            for key, case_item in case_items.items()
-            if key in ref_items and 'values' in case_item and 'values' in ref_items[key])
-        if recorded and not changed:
-            checks.append((record['name'], OUTAGE_NO_EFFECT, 'its components carry the same load as in REF inside its window'))
+        compared = [(case_item['values'], ref_items[key]['values']) for key, case_item in case_items.items()
+                    if key in ref_items and 'values' in case_item and 'values' in ref_items[key]]
+        valued = [(case, ref, row) for case, ref in compared for row in rows
+                  if case[row] != MISSING and ref[row] != MISSING]
+        changed = any(case[row] != ref[row] for case, ref, row in valued)
+        if not valued:
+            checks.append((record['name'], OUTAGE_UNCHECKED, 'no step inside its window with a value in the case and REF'))
+        elif recorded and not evidenced and not changed:
+            checks.append((record['name'], OUTAGE_UNCHECKED, 'its components have no step inside its window with a value '
+                           'in the case and REF; the rest of the recorded network equals REF there'))
         elif changed:
-            checks.append((record['name'], OUTAGE_EFFECT, 'components not recorded; the network differs from REF inside its window'
-                           if not recorded else 'the network differs from REF inside its window'))
+            checks.append((record['name'], OUTAGE_EFFECT, ('components not recorded; ' if not recorded else '')
+                           + 'the network differs from REF inside its window' + gap_note))
+        elif recorded:
+            checks.append((record['name'], OUTAGE_NO_EFFECT, 'its components carry the same load as in REF inside its '
+                           'window' + gap_note))
         else:
-            checks.append((record['name'], OUTAGE_NO_EFFECT, 'nothing differs from REF inside its window'))
+            checks.append((record['name'], OUTAGE_NO_EFFECT, 'nothing differs from REF inside its window' + gap_note))
     return checks
 
 
@@ -3674,7 +3744,8 @@ def outage_persistence(result, reference, plan):
     """Per outage: does it stay in effect after its window? [(name, hours, total hours, until, back)].
 
     Counted are the time steps from the window end on in which a recorded
-    component of the outage carries no load in the case while it does in REF.
+    component of the outage carries no load in the case while it does in REF, both with a value: a step without a
+    value, or a time step missing from the axis, ends the stretch (nothing is known there).
     `hours` is the unbroken stretch right after the window end, `total` every
     such step after it; `until` labels the last step of the stretch and `back`
     the first step in service again ('' when it never is). Outages without a
@@ -3695,9 +3766,14 @@ def outage_persistence(result, reference, plan):
         if end is None or not pairs:
             continue
         first = bisect.bisect_left(hours, end / 3600.0)
-        off = [any(_magnitude(case[row]) <= OFF_LOADING < _magnitude(ref[row]) for case, ref in pairs)
+        off = [any(_without_load(case[row]) is True and _without_load(ref[row]) is False for case, ref in pairs)
                for row in range(first, len(hours))]
-        stretch = next((index for index, value in enumerate(off) if not value), len(off))
+        gaps = axis_gap_rows(hours)
+        stretch = 0
+        for index, value in enumerate(off):
+            if not value or (index and first + index - 1 in gaps):
+                break
+            stretch += 1
         found.append((record['name'], sum(steps[first + index] for index in range(stretch)),
                       sum(steps[first + index] for index, value in enumerate(off) if value),
                       labels[first + stretch - 1] if stretch else '', labels[first + stretch] if stretch < len(off) else ''))
@@ -4102,8 +4178,8 @@ def assess_case(results, case):
         verdict = ASSESSMENT_VOLTAGE
     elif dark:
         verdict = ASSESSMENT_DEENERGIZED
-    elif coverage is not None and coverage < COVERAGE_COMPLETE:
-        # Nothing found, but part of the outage time has no result rows:
+    elif (coverage is not None and coverage < COVERAGE_COMPLETE) or assessment.get('nonconverged_rows'):
+        # Nothing found, but part of the outage time has no result rows or no converged load flow:
         # that is no evidence of a secure state.
         verdict = ASSESSMENT_INCOMPLETE
     elif STATUS_PREEXISTING in loading_statuses + voltage_statuses or STATUS_IMPROVED in loading_statuses + voltage_statuses:
@@ -4616,14 +4692,18 @@ def _coverage(payload, results):
     """H03/D01: requested against calculated study times, contingencies and cells per case and level (three axes)."""
     reference = find_reference(results)
     table = payload['ScriptedCoverage']
-    steps = len(reference['labels']) if reference is not None else 0
+    expected_ref = time_step_counts(reference)[0] if reference is not None else 0
     if reference is not None:
-        table.append(_coverage_row(0, REFERENCE_NAME, LEVEL_N0, steps, steps, {}, 'whole simulated period'))
+        expected, present, converged = time_step_counts(reference)
+        table.append(_coverage_row(0, REFERENCE_NAME, LEVEL_N0, expected, converged, {},
+                                   _time_steps_text('whole simulated period', expected, present, converged)))
     for order, case in planning_results(results):
         if case['status'] == CONVERGED:
-            table.append(_coverage_row(order, case['name'], LEVEL_N0, steps, len(case['labels']), {}, coverage_text_of(case)))
+            expected, present, converged = time_step_counts(case)
+            table.append(_coverage_row(order, case['name'], LEVEL_N0, expected, converged, {},
+                                       _time_steps_text(coverage_text_of(case), expected, present, converged)))
         else:
-            table.append(_coverage_row(order, case['name'], LEVEL_N0, steps, 0, {},
+            table.append(_coverage_row(order, case['name'], LEVEL_N0, expected_ref, 0, {},
                                        'not evaluated: ' + (case.get('message') or 'no result')))
     for order, case, entry in _n1_cases(results):
         stats = entry['statistics']
@@ -4632,6 +4712,14 @@ def _coverage(payload, results):
     for order, case, entry in _n1_failed(results):
         table.append(_coverage_row(order, case['name'], entry.get('kind') or N1_REFERENCE, entry.get('times') or 0, 0, {},
                                    'not evaluated: ' + (entry.get('reason') or 'no reason given')))
+
+
+def _time_steps_text(text, expected, present, converged):
+    """`text` and, when time steps lack a converged result, how many are missing and how many did not converge."""
+    if converged >= expected:
+        return text
+    return '{}; {} of {} time steps without a converged result ({} missing, {} not converged)'.format(
+        text, expected - converged, expected, expected - present, present - converged)
 
 
 def _coverage_row(order, name, level, requested, calculated, coverage, text):
@@ -5277,17 +5365,19 @@ def _episode_criterion(item, status, value):
     return 'voltage low' if value < lower else 'voltage high'
 
 
-def build_episodes(item, findings, steps):
+def build_episodes(item, findings, steps, gaps=()):
     """Episodes of one element from its finding steps [(row, status, value, ref value)] in row order.
 
     An episode is a run of directly consecutive rows with the same criterion; a row without a finding, without a
-    value or outside the assessed rows ends it. Peak: the highest value (loading, voltage high) or the lowest
+    value or outside the assessed rows ends it, and so do time steps missing from the axis after a row (`gaps`,
+    axis_gap_rows): nothing is known about the network there. Peak: the highest value (loading, voltage high) or the lowest
     (voltage low) and the reference at that row; status: the most severe step status; hours: the steps' durations.
     """
     episodes, current = [], None
     for row, status, value, ref in findings:
         criterion = _episode_criterion(item, status, value)
-        if current is None or current['criterion'] != criterion or row != current['end_row'] + 1:
+        if current is None or current['criterion'] != criterion or row != current['end_row'] + 1 \
+                or current['end_row'] in gaps:
             current = {'criterion': criterion, 'start_row': row, 'end_row': row, 'peak_row': row, 'peak': value,
                        'ref': ref, 'statuses': [], 'hours': 0.0}
             episodes.append(current)
@@ -5308,6 +5398,7 @@ def reference_episodes(reference):
     Called right after REF is evaluated, while its values are still there.
     """
     steps = row_steps(reference['hours']) if reference.get('hours') else []
+    gaps = axis_gap_rows(reference.get('hours') or [])
     found = []
     for item in reference['item_by_key'].values():
         values = item.get('values')
@@ -5319,7 +5410,7 @@ def reference_episodes(reference):
             value = array_value(values, row)
             if value is not None and measure(value) > 0:
                 findings.append((row, STATUS_EXCEEDED, value, None))
-        found.extend((item, episode) for episode in build_episodes(item, findings, steps))
+        found.extend((item, episode) for episode in build_episodes(item, findings, steps, gaps))
     reference['episodes'] = found
 
 
@@ -5555,12 +5646,15 @@ def coverage_statement(results, request):
 
 # A node whose voltage comes closer to its band than this is listed in the margins register (p.u.).
 VOLTAGE_MARGIN_WARNING = 0.02
-# Missing values and time steps are not yet assessed as gaps (row_steps, _magnitude): the state matrix prints this
-# once above the verdicts, so that a state without violations is not read as proof of a safe network.
-VERDICT_CAVEAT = ('Preliminary: values and time steps without a result are not yet assessed as gaps. Technical '
-                  'findings only, no operational release.')
+# The state matrix prints this once above the verdicts, so that no verdict is read as an operational release.
+VERDICT_CAVEAT = ('Technical findings only, no operational release. A state without a violation but with missing '
+                  'results (time steps, load flows, n-1 cells) reads INCOMPLETE, never WITHIN LIMITS.')
 STATE_VIOLATION, STATE_WITHIN, STATE_NOT_EVALUATED, STATE_NOT_REQUESTED = (
     'VIOLATION', 'WITHIN LIMITS', 'NOT EVALUATED', 'NOT REQUESTED')
+# No violation found, but part of the expected results is missing (time steps, non-converged load flows, n-1 cells
+# FAILED, NOT EVALUATED or NOT COMPARABLE): not conclusive, never a positive assessment.
+STATE_INCOMPLETE = 'INCOMPLETE'
+PRIME_NOT_CONCLUSIVE = 'NOT CONCLUSIVE: INCOMPLETE RESULTS'
 
 
 def included_chapters(profile=None, chapters=None):
@@ -5632,10 +5726,18 @@ def _counts_text(counted):
         counted.get('line', 0), counted.get('transformer', 0), counted.get('node', 0))
 
 
-def _n0_state(figures, period):
+def _n0_state(figures, period, counts=None):
+    """(status, text) of an n-0 state from _figures_of and the time steps of its result (time_step_counts): within
+    limits only when every expected time step has a converged result."""
     if figures is None:
         return STATE_NOT_EVALUATED, 'no QDS result'
-    status = STATE_VIOLATION if figures['line'] or figures['transformer'] or figures['node'] else STATE_WITHIN
+    expected, present, converged = counts or (0, 0, 0)
+    gaps = expected - converged if counts else 0
+    status = STATE_VIOLATION if figures['line'] or figures['transformer'] or figures['node'] else \
+        STATE_INCOMPLETE if gaps else STATE_WITHIN
+    if gaps:
+        period = '{}; {} of {} time steps without a converged result ({} missing, {} not converged)'.format(
+            period, gaps, expected, expected - present, present - converged)
     extreme = []
     if figures['max_loading'] is not None:
         extreme.append('highest loading ' + loading_text(figures['max_loading']))
@@ -5666,11 +5768,26 @@ def _n1_state(entry, prime):
         stats = entry.get('reference_statistics')
         if not stats:
             return STATE_NOT_EVALUATED, 'no n-1 reference statistics', None
+    incomplete = n1_incomplete(stats)
+    status = STATE_VIOLATION if any(stats['critical'].values()) else STATE_INCOMPLETE if incomplete else STATE_WITHIN
+    return status, '{}; {} critical contingencies at {} of {} study times in the outage windows{}.'.format(
+        _counts_text(stats['critical']), stats.get('critical_contingencies', 0), *_study_times(stats),
+        '; not conclusive: ' + incomplete if incomplete else ''), stats
+
+
+def n1_incomplete(stats):
+    """What is missing from n-1 statistics ('' when nothing): study times not calculated, contingency runs failed or
+    missing, cells FAILED, NOT EVALUATED or NOT COMPARABLE. NOT APPLICABLE is complete (the contingency does not
+    apply at that time)."""
     coverage = stats.get('coverage') or {}
-    incomplete = coverage and (coverage.get('pairs_failed') or coverage.get('pairs_missing_time'))
-    status = STATE_VIOLATION if any(stats['critical'].values()) else STATE_NOT_EVALUATED if incomplete else STATE_WITHIN
-    return status, '{}; {} critical contingencies at {} of {} study times in the outage windows.'.format(
-        _counts_text(stats['critical']), stats.get('critical_contingencies', 0), *_study_times(stats)), stats
+    calculated, requested = _study_times(stats)
+    quality = coverage.get('cells_quality') or {}
+    parts = ['{} study time(s) without a result'.format(requested - calculated)] if requested > calculated else []
+    parts += ['{} {}'.format(coverage[key], text) for key, text in (
+        ('pairs_failed', 'contingency run(s) failed'), ('pairs_missing_time', 'contingency run(s) missing')) if coverage.get(key)]
+    parts += ['{} cell(s) {}'.format(quality[status], status.replace('_', ' ')) for status in (
+        'FAILED', 'NOT_EVALUATED', 'NOT_COMPARABLE') if quality.get(status)]
+    return ', '.join(parts)
 
 
 def _n0_changes(case):
@@ -5690,8 +5807,8 @@ def _state_matrix(payload, results, request):
     period = 'whole simulated period'
     for order, case in planning_results(results):
         case_figures = _figures_of(case)
-        ref_status, ref_text = _n0_state(ref_figures, period)
-        scenario_status, scenario_text = _n0_state(case_figures, period) if case_figures else (
+        ref_status, ref_text = _n0_state(ref_figures, period, time_step_counts(reference) if reference else None)
+        scenario_status, scenario_text = _n0_state(case_figures, period, time_step_counts(case)) if case_figures else (
             STATE_NOT_EVALUATED if case.get('status') != CASE_N0_SKIPPED else STATE_NOT_REQUESTED,
             case.get('message') or 'no QDS result')
         n1_status, n1_text, _n1_stats = _n1_state(case.get('n1'), False)
@@ -5718,9 +5835,13 @@ def _state_matrix(payload, results, request):
 
 
 def _prime_verdict(stats):
+    """The (n-1)' verdict: NEW or WORSENED findings are certain even with gaps; without them incomplete results are
+    not conclusive, before remaining or no violations."""
     events = stats['events']
     if events.get('NEW') or events.get('WORSENED'):
         return 'NEW OR WORSENED FINDINGS'
+    if n1_incomplete(stats):
+        return PRIME_NOT_CONCLUSIVE
     if stats['critical'] and any(stats['critical'].values()):
         return 'VIOLATIONS REMAIN (PRE-EXISTING OR IMPROVED)'
     return 'NO LIMIT EXCEEDED'
@@ -5729,14 +5850,16 @@ def _prime_verdict(stats):
 def _intensities(payload, results):
     """Overload intensity of every line and transformer and voltage violation intensity of every node beyond its
     limit in REF or a case (complete, no selection), per case against REF; returns the totals per case id:
-    {'over'|'low'|'high': [REF, case]}."""
+    {'over'|'low'|'high': [REF, case, elements without a REF value, elements without a case value]}. An unknown
+    intensity (no value of the element in REF or the case) is never summed as zero: it is counted apart, and a case
+    value is only called higher than REF against a known REF value."""
     reference = find_reference(results)
     rows = {category: _element_rows(results, category) for category in ('line', 'transformer', 'voltage')}
     totals_by_case = {}
     for order, case in planning_results(results):
         if case.get('status') != CONVERGED:
             continue
-        listed, totals = [], {'over': [0.0, 0.0], 'low': [0.0, 0.0], 'high': [0.0, 0.0]}
+        listed, totals = [], {part: [0.0, 0.0, 0, 0] for part in ('over', 'low', 'high')}
         for category, (elements, off) in rows.items():
             for key, item, found in elements:
                 if key in off.get(case['id'], ()):
@@ -5748,10 +5871,13 @@ def _intensities(payload, results):
                     case_value = (case_stats or {}).get('intensity', {}).get(part, 0.0) if case_stats else None
                     if not ref_value and not case_value:
                         continue
-                    totals[part][0] += ref_value or 0.0
-                    totals[part][1] += case_value or 0.0
+                    for index, value in enumerate((ref_value, case_value)):
+                        if value is None:
+                            totals[part][index + 2] += 1
+                        else:
+                            totals[part][index] += value
                     unit = 'PP' if part == 'over' else 'pu'
-                    worse = case_value is not None and case_value > (ref_value or 0.0) + 1e-9
+                    worse = case_value is not None and ref_value is not None and case_value > ref_value + 1e-9
                     listed.append((-(case_value or 0.0), item['element_name'].casefold(), {
                         'case_name': case['name'], 'element_name': item['element_name'],
                         'location_text': item.get('location') or '-', 'element_type': CATEGORY_TYPES[category],
@@ -5760,7 +5886,7 @@ def _intensities(payload, results):
                         'case_text': intensity_text(case_value, unit),
                         'delta_text': intensity_delta_text(case_value, ref_value, unit),
                         'hours_text': hours_text((case_stats or {}).get('hours_over') or 0.0),
-                        'violation': 1 if worse else 2 if case_value else 0}))
+                        'violation': 1 if worse else 2 if case_value or ref_value is None else 0}))
         for row_order, (_rank, _name, row) in enumerate(sorted(listed, key=lambda entry: entry[:2]), 1):
             payload['ScriptedIntensity'].append(dict(row, case_order=order, row_order=row_order))
         totals_by_case[case['id']] = totals
@@ -5815,7 +5941,8 @@ def _margins(payload, results):
                         lowest[criterion] = margin
                     if ref_margin is not None and (criterion not in ref_lowest or ref_margin < ref_lowest[criterion]):
                         ref_lowest[criterion] = ref_margin
-                    if margin < 0 <= (ref_margin if ref_margin is not None else 0):
+                    # Newly negative only against a known REF margin: an unknown one proves no change.
+                    if ref_margin is not None and margin < 0 <= ref_margin:
                         newly['thermal' if criterion == 'thermal' else 'voltage'] += 1
                     if not (_margin_listed(item, criterion, margin) or (
                             ref_margin is not None and _margin_listed(item, criterion, ref_margin))):
@@ -5830,7 +5957,8 @@ def _margins(payload, results):
                         'change_text': _margin_text(criterion, margin - ref_margin) if ref_margin is not None else
                         'not comparable: no reference value',
                         'time_text': moment or '-', 'status': status,
-                        'violation': 1 if margin < 0 else 2 if status == 'REDUCED' else 0}))
+                        'violation': 1 if margin < 0 and ref_margin is not None and ref_margin >= 0
+                        else 2 if margin < 0 or status == 'REDUCED' else 0}))
         for row_order, (_rank, _name, row) in enumerate(sorted(listed, key=lambda entry: entry[:2]), 1):
             payload['ScriptedMargins'].append(dict(row, case_order=order, row_order=row_order))
         summary[case['id']] = {'lowest': lowest, 'ref_lowest': ref_lowest, 'newly': newly,
@@ -6108,17 +6236,25 @@ def _criterion_totals(payload, results, intensity, margins):
                 ', {} in REF'.format(ref_count) if ref_count is not None else ', no reference',
                 '; ' + breakdown if breakdown else '')
             parts = ('over',) if group == 'thermal' else ('low', 'high')
-            ref_value = sum(totals.get(part, [0.0, 0.0])[0] for part in parts)
-            case_value = sum(totals.get(part, [0.0, 0.0])[1] for part in parts)
+            empty = [0.0, 0.0, 0, 0]
+            ref_value = sum(totals.get(part, empty)[0] for part in parts)
+            case_value = sum(totals.get(part, empty)[1] for part in parts)
+            ref_unknown = sum(totals.get(part, empty)[2] for part in parts)
+            case_unknown = sum(totals.get(part, empty)[3] for part in parts)
             unit = 'PP' if group == 'thermal' else 'pu'
             if group == 'thermal':
                 intensity_line = '{} in the case, {} in REF ({})'.format(
                     intensity_text(case_value, unit), intensity_text(ref_value, unit),
-                    intensity_delta_text(case_value, ref_value, unit))
+                    intensity_delta_text(case_value, ref_value, unit) if not ref_unknown else
+                    'not comparable: {} element(s) without a REF value'.format(ref_unknown))
             else:
                 intensity_line = '; '.join('{} the band {} in the case, {} in REF'.format(
-                    'below' if part == 'low' else 'above', intensity_text(totals.get(part, [0.0, 0.0])[1], unit),
-                    intensity_text(totals.get(part, [0.0, 0.0])[0], unit)) for part in parts)
+                    'below' if part == 'low' else 'above', intensity_text(totals.get(part, empty)[1], unit),
+                    intensity_text(totals.get(part, empty)[0], unit)) for part in parts)
+            unknown = ['{} element(s) without a {} value'.format(count, where) for count, where in (
+                (ref_unknown, 'REF'), (case_unknown, 'case')) if count]
+            if unknown:
+                intensity_line += ' (sums of the known values; {} not included)'.format(' and '.join(unknown))
             criteria = ('thermal',) if group == 'thermal' else ('voltage low', 'voltage high')
             lowest, ref_lowest = margin.get('lowest', {}), margin.get('ref_lowest', {})
             margin_line = '; '.join('{}{} (REF {})'.format(
@@ -6131,7 +6267,8 @@ def _criterion_totals(payload, results, intensity, margins):
                 'group_order': group_order, 'case_order': order, 'criterion_group': group, 'case_name': case['name'],
                 'elements_text': elements, 'intensity_ref': round(ref_value, 3), 'intensity_case': round(case_value, 3),
                 'intensity_text': intensity_line, 'margin_text': margin_line, 'newly_negative': newly,
-                'violation': 1 if caused or newly or case_value > ref_value + 1e-9 else 2 if case_count else 0})
+                'violation': 1 if caused or newly or (not ref_unknown and case_value > ref_value + 1e-9)
+                else 2 if case_count or ref_unknown or case_unknown else 0})
 
 
 def _contingency_elements(payload, results):
@@ -13028,14 +13165,18 @@ def outage_component_lines(result, reference, plan):
                 continue
             recorded = True
             values = item['values']
-            off = [row for row in range(len(values)) if _magnitude(values[row]) <= OFF_LOADING]
+            off = [row for row in range(len(values)) if _without_load(values[row])]
+            unknown = [row for row in range(len(values)) if _without_load(values[row]) is None]
             ref_values = (ref_items.get(key) or {}).get('values')
-            ref_off = sum(1 for value in ref_values if _magnitude(value) <= OFF_LOADING) if ref_values else None
+            ref_off = sum(1 for value in ref_values if _without_load(value)) if ref_values else None
             lines.append("Outage '{}', component '{}' ({}, {}): without load in {} of {} step(s) inside its window and "
-                         "in {} of {} outside it; REF: {}.".format(
+                         "in {} of {} outside it{}; REF: {}.".format(
                              record['name'], item['element_name'], class_name(item['object']), item['variable_id'],
                              sum(1 for row in off if row in inside), len(inside),
                              sum(1 for row in off if row not in inside), len(values) - len(inside),
+                             "; without a value in {} inside and {} outside (no evidence)".format(
+                                 sum(1 for row in unknown if row in inside), sum(1 for row in unknown if row not in inside))
+                             if unknown else "",
                              "without load in {} of {} step(s)".format(ref_off, len(ref_values))
                              if ref_values else "not recorded"))
         if not recorded:

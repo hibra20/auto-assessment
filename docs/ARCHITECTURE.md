@@ -861,15 +861,13 @@ published.
 
 ## 17. Known limits of the assessment
 
-These points are known and are fixed in a development step of their own; `tests/test_known_assessment_gaps.py`
-keeps them as expected failures, and the verdict of the network state matrix calls itself preliminary until then.
+Missing values and time steps, incomplete n-1 results and unknown reference values are handled since publisher 8.8
+(`tests/test_data_quality.py`, [CALCULATION_AND_EVALUATION.md](CALCULATION_AND_EVALUATION.md)). These points are
+still open:
 
 | Where | Behaviour today | Effect |
 |---|---|---|
-| `_magnitude()` | a missing value counts as 0 | effect check and persistence may take a component without values as switched off |
-| `row_steps()` | a step stands for the time to the next stored time step, also across missing time steps | duration, intensity, episodes and coverage may be too long |
-| `_n0_state()`, `_n1_state()`, `_prime_verdict()` | coverage and missing values do not fully enter the status | a status may be too favourable |
-| `_intensities()` | an unknown value enters the total as 0 | the total may be too small |
-| `_coverage()` | for REF the present time steps are also the expected ones | missing REF time steps go unnoticed |
-| `_margins()` | a missing REF margin counts as 0 for "newly negative"; the change is the difference of the minima | margin changes are no coincident comparison |
+| `time_step_counts()` | expected time steps are the grid from the first to the last row of a result | time steps missing before the first or after the last row are not noticed |
+| `violation_intensity()` | an element with steps without a value sums its known steps | the intensity of such an element is a lower bound |
+| `_margins()` | the change is the difference of the minima | margin changes are no coincident comparison |
 | `_vertical_text()` | n-0 and n-1 stand side by side only | no comparable vertical comparison |
