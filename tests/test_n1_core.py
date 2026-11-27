@@ -681,7 +681,7 @@ def test_the_contract_seven_tables_of_one_case_come_from_the_reporting_core():
 
 
 def test_block_tables_publish_every_row_in_every_block():
-    # Hadi, 17 Nov 2026: tables and calculated results are never cut.
+    # Tables and calculated results are never cut.
     payload = gl.empty_payload()
     columns = [("C{}".format(n), "Case {}".format(n)) for n in range(1, 5)]
     entries = [("E{}".format(n), "-", {}, 0) for n in range(1, 7000)]

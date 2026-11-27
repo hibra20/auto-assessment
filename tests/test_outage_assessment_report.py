@@ -293,13 +293,15 @@ class App:
 
 
 def test_table_contract_is_single_versioned_contract_seven():
-    assert gl.PUBLISHER_VERSION == "8.4.0"
+    assert gl.PUBLISHER_VERSION == "8.5.0"
     assert gl.TEMPLATE_VERSION == "7.3.0"
-    assert gl.DATA_CONTRACT_VERSION == "7.3"
+    assert gl.DATA_CONTRACT_VERSION == "7.4"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
     assert not [field for _, fields in gl.TABLES for field, _ in fields if any(char.isdigit() for char in field)]
     assert not [name for name, _ in gl.TABLES if any(char.isdigit() for char in name)], "nor table names"
-    assert len(gl.TABLES) == 41
+    # Contract 7.4 adds the ten tables of MASTER_GRIDLENS (state matrix, intensities, margins, outage effects,
+    # performance, chapters and the page header).
+    assert len(gl.TABLES) == 51
     # Contract 7.0: the statistics of the reporting core for the main (H02-H10) and the detail report (D01-D12).
     for name in ("ScriptedCaseStatistics", "ScriptedCaseStatusCounts", "ScriptedCoverage", "ScriptedScope", "ScriptedOutageWindows",
                  "ScriptedReferenceFindings", "ScriptedCriticalLines", "ScriptedCriticalTransformers", "ScriptedCriticalNodes",
@@ -365,7 +367,7 @@ def test_reference_runs_without_and_every_outage_runs_as_its_own_case(monkeypatc
     assert values[0, "run_mode"] == "REFERENCE + PLANNING CASES"
     assert any("PowerFactory is calculating REF (quasi-dynamic simulation); this can take a while." in line
                for line in app.messages)
-    # The ComStatsim settings as one block of names and values (Hadi, 20 Nov 2026).
+    # The ComStatsim settings as one block of names and values.
     found = [gl.re.match(r"^\[OA [^\]]+\]\s+(.+?) \.{3,} (.*)$", line) for line in app.messages]
     fields = {match.group(1): match.group(2) for match in found if match}
     assert fields["Kind of time period [calcPeriod]"] == "4"
@@ -1473,7 +1475,7 @@ def test_report_states_which_elements_were_assessed(monkeypatch):
 
 def test_log_text_is_shortened_with_an_ellipsis_but_report_text_never():
     assert gl.clip_text('x' * 90, 80) == 'x' * 79 + '…'
-    # Hadi, 17 Nov 2026: names and texts of the report are published complete.
+    # Names and texts of the report are published complete.
     long_name = 'Leitung ' + 'x' * 300
     assert gl.coerce_value(long_name, 'string', 'test', 'element_name') == long_name
 
@@ -1531,7 +1533,7 @@ class InternalNodeElmRes(ElmRes):
 
 
 def test_internal_station_nodes_are_not_assessed_on_their_own():
-    # Hadi, 16 Nov 2026: the *_CN nodes repeated their busbar's voltage violations.
+    # The *_CN nodes repeated their busbar's voltage violations.
     counters = {}
 
     series = gl.collect_series(InternalNodeElmRes(), counters=counters)[0]
@@ -1635,7 +1637,7 @@ def test_a_loading_never_valued_is_left_out_and_counted():
 
 
 def test_a_time_step_without_any_loading_value_is_left_out_as_not_converged():
-    # Hadi, 20 Nov 2026: steps without a converged load flow are filtered out, the run goes on.
+    # Steps without a converged load flow are filtered out; the run goes on.
     counters = {}
     series = gl.collect_series(StagedElmRes(line_a=(90.0, NAN, 110.0, 80.0), line_b=(NAN, NAN, 60.0, 70.0)),
                                counters=counters)[0]
@@ -1838,7 +1840,7 @@ def test_cancel_says_that_the_report_is_not_generated(monkeypatch):
         raise gl.OutageAssessmentCancelled("Cancelled in the case manager. Nothing was calculated and nothing was changed.")
     monkeypatch.setattr(gl, "execute_outage_assessment", cancelled)
 
-    # Hadi, 16 Nov 2026: a cancel ends the script quietly (main() returns False); the log says no report is made.
+    # A cancel ends the script quietly (main() returns False); the log says no report is made.
     assert gl.main() is False
     line = [message for message in app.messages if "CANCELLED  " in message][-1]
     assert "Report generation cancelled" in line
@@ -1873,7 +1875,7 @@ def test_every_run_ends_with_the_time_per_service_and_the_number_of_calculations
     gl.execute_outage_assessment(app)
 
     text = "\n".join(app.messages)
-    # Hadi, 17 Nov 2026: the summary reads at working level, without script or PowerFactory internals.
+    # The summary reads at working level, without script or PowerFactory internals.
     assert "RUN SUMMARY · where the run time went" in text and "Share of the run time" in text
     for work in ("Read the planned outages", "Quasi-dynamic simulation (QDS)", "Read the simulation results",
                  "Build the report tables", "Hand the tables over to the report", "Total run time"):
@@ -1886,7 +1888,7 @@ def test_every_run_ends_with_the_time_per_service_and_the_number_of_calculations
 
 
 def test_every_restore_write_is_timed_on_its_own():
-    # Hadi, 17 Nov 2026: "restore PowerFactory state" took hours; the summary must say which write took the time.
+    # Restoring the PowerFactory state once took hours; the summary must say which write took the time.
     app = App((PlannedOutage("FS1"),))
 
     gl.execute_outage_assessment(app)
@@ -1919,7 +1921,7 @@ def test_results_are_read_a_whole_column_per_call_and_the_buffer_is_deleted_afte
 
     gl.execute_outage_assessment(app)
 
-    # Hadi, 17 Nov 2026: the script may lie in a folder without write access; the study case takes the buffer.
+    # The script may lie in a folder without write access; the study case takes the buffer.
     buffers = app.study.buffers
     assert len(buffers) == 1 and buffers[0].deleted and gl.COLUMN_BUFFER is None
     assert not [item for item in app.script.created if item.kind == "IntVec"]
@@ -1971,6 +1973,34 @@ def test_a_kept_run_is_re_evaluated_without_any_calculation(monkeypatch):
     text = "\n".join(app.messages)
     assert "Re-evaluating the kept results of the run {}".format(stamps[0]) in text
     assert "Report published successfully" in text
+
+
+def test_named_study_is_in_result_objects_and_report_and_can_be_re_evaluated(monkeypatch):
+    app = App((PlannedOutage("FS1"),))
+    original = gl.obtain_case_request
+
+    def named_request(*args, **kwargs):
+        request = original(*args, **kwargs)
+        request["study_name"] = "Winter Study"
+        return request
+
+    monkeypatch.setattr(gl, "obtain_case_request", named_request)
+    gl.execute_outage_assessment(app)
+    stamp = gl.kept_stamps(app.study)[0]
+    assert [obj.loc_name for obj in app.study.copies] == [
+        "OA_{}_Winter Study_REF".format(stamp), "OA_{}_Winter Study_OUT01".format(stamp)]
+    assert app.report.tables["ReportMeta"]["values"][0, "study_name"] == "Winter Study"
+    calculations = app.qds.execute_calls
+
+    def re_evaluate(*args, **kwargs):
+        request = named_request(*args, **kwargs)
+        request["evaluate_stamp"] = stamp
+        return request
+
+    monkeypatch.setattr(gl, "obtain_case_request", re_evaluate)
+    gl.execute_outage_assessment(app)
+    assert app.qds.execute_calls == calculations
+    assert app.report.tables["ReportMeta"]["values"][0, "study_name"] == "Winter Study"
 
 
 def test_a_case_that_changed_since_the_kept_run_is_not_evaluated(monkeypatch):
@@ -2288,7 +2318,7 @@ class MonitoredResult(ElmRes):
 
 
 def test_without_assessed_variables_the_default_variables_are_added_for_the_run_and_removed_afterwards():
-    # Hadi, 17 Nov 2026: the script adds PowerFactory's default variables itself; the engineer does nothing.
+    # The script adds PowerFactory's default variables itself; the engineer does nothing.
     app = App((PlannedOutage("FS1"),))
     result = app.original_result = app.qds.results = MonitoredResult([])
     selections = []
@@ -2324,7 +2354,7 @@ def test_default_variables_that_cannot_be_added_stop_before_any_calculation():
 
 
 def test_only_the_default_variables_not_selected_yet_are_added_in_every_run():
-    # Hadi, 20 Nov 2026: the default variables are created in every run, not only without loading or voltage.
+    # The default variables are created in every run, not only without loading or voltage.
     app = App((PlannedOutage("FS1"),))
     lines = Monitor("Lines", classnm="ElmLne", vars=["c:loading", "m:P:bus1"])
     one_line = Monitor("One transformer", obj_id=PFObject("T1", "ElmTr2"), classnm="ElmTr2", vars=["c:loading"])
@@ -2358,7 +2388,7 @@ def test_missing_default_variables_that_cannot_be_added_warn_when_loading_is_rec
 
 
 def test_parallel_computation_is_switched_on_for_the_run_and_put_back():
-    # Hadi, 20 Nov 2026: 'Parallel computation' (iEnableParal) is off by default.
+    # 'Parallel computation' (iEnableParal) is off by default.
     app = App((PlannedOutage("FS1"),))
     seen = []
     execute = app.qds.Execute
@@ -2388,7 +2418,7 @@ def test_an_unreadable_variable_selection_is_left_to_the_check_after_the_first_r
 
 
 def test_a_run_too_large_for_the_free_memory_stops_before_any_calculation(monkeypatch):
-    # Hadi, 17 Nov 2026: a run failed on a fixed cell limit only after its QDS had run for 40 minutes.
+    # A fixed cell limit once stopped a run only after its QDS had run for 40 minutes.
     app = App((PlannedOutage("FS1"), PlannedOutage("FS2")))
     app.relevant = {"ElmLne": [PFObject("L{}".format(n), "ElmLne") for n in range(100)],
                     "ElmTerm": [PFObject("B", "ElmTerm", systype=0, iUsage=0),

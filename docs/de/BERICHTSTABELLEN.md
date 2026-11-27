@@ -19,7 +19,7 @@ Funktionsnamen in `code` stehen in `outage-assessment/main.py`.
 
 ```mermaid
 flowchart LR
-    A["Phase 2:<br/>ein Ergebnis je Lauf<br/>(REF und jeder Fall)"] --> B["build_cases_payload:<br/>38 Zeilenlisten"]
+    A["Phase 2:<br/>ein Ergebnis je Lauf<br/>(REF und jeder Fall)"] --> B["build_cases_payload:<br/>51 Zeilenlisten"]
     B --> C["validate_payload:<br/>Felder, Typen, Pflichtwerte"]
     C --> D{"unter einem<br/>IntReport?"}
     D -- ja --> E["publish_report:<br/>Reset, CreateTable,<br/>CreateField, SetValue"]
@@ -32,7 +32,7 @@ flowchart LR
    für einen Fall, dem Vergleich mit REF zu denselben Zeitschritten, dem
    Urteil und der n-1-Statistik.
 2. **`build_cases_payload`** macht aus den Ergebnissen und der Anfrage (Fälle,
-   Außerbetriebnahmen, Einstellungen) 38 Zeilenlisten.
+   Außerbetriebnahmen, Einstellungen) 51 Zeilenlisten.
 3. **`validate_payload`** prüft jede Zeile: nur deklarierte Felder (`TABLES`),
    der richtige Typ (Text, Ganzzahl, endliche Zahl), jedes Pflichtfeld
    (`REQUIRED_FIELDS`) gefüllt, genau eine Zeile in `ScriptedReportMeta`. Namen
@@ -41,8 +41,7 @@ flowchart LR
    dann je Tabelle `CreateTable(name)` mit dem Namen **ohne** das Präfix
    `Scripted` (PowerFactory ergänzt es), `CreateField` je Feld und `SetValue`
    je gefüllter Zelle. Jede Zeile wird veröffentlicht: keine Tabelle, kein
-   Register und keine Liste der n-1-Einzelbefunde wird gekürzt (Hadi, 17.11.2026:
-   „ich brauche alle Daten“).
+   Register und keine Liste der n-1-Einzelbefunde wird gekürzt.
 
 **Veröffentlicht wird nur, was gedruckt wird.** Felder, die das Skript für sich
 berechnet (Zusammenfassungen, Log, Prüfungen) und die kein Bericht zeigt,
@@ -378,6 +377,29 @@ Grenze in diesem Lauf (ohne die Betriebsmittel, die ein Fall selbst freischaltet
 Rechenzeitraums über der Grenze: `share_low` bis 10 %, `share_mid` über 10 bis 25 %, `share_high` über 25 bis
 50 %, `share_top` über 50 % (Obergrenzen eingeschlossen). Das zweite Histogramm des Tabellenberichts stapelt die
 vier Anzahlen je Lauf.
+
+### 3.38–3.47 Vertrag 7.4: Tabellen der Vorlage MASTER_GRIDLENS
+
+Nur MASTER_GRIDLENS druckt diese Tabellen; die 7.3-Vorlagen lesen denselben Vertrag und übergehen sie. Alle
+Werte bildet Python (`_master_tables` in `build_cases_payload`) aus Ergebnissen, die schon für die anderen
+Tabellen bestehen; es wird nichts ein zweites Mal gerechnet. Texte sind fertig formatiert; Zahlen nur dort, wo
+ein Diagramm sie braucht. „-“ heißt: kein Wert. „not comparable: …“ nennt, warum ein Vergleich fehlt.
+
+| Tabelle | Zeilen | Felder (Typ) und Bedeutung |
+|---|---|---|
+| `ScriptedPageHeader` | genau eine; kein Band durchläuft sie | `study_name`, `model_name`, `run_id` (Kopfzeile); `log_run_id` (Ordner der Protokolldateien, „-“ ohne Protokoll); `publisher_version`, `template_version` („MASTER_GRIDLENS 8.0.0“), `data_contract_version` (Fußzeile); `report_profile`; `included_chapters` („,cover,contents,…,“ – die Kapitel des Profils, von den Seitenereignissen gelesen) |
+| `ScriptedChapters` | je Kapitel eine, in Berichtsreihenfolge | `chapter_order` (int, Sortierung), `chapter_id`, `number_text` (Nummer unter den gedruckten Kapiteln, „-“ wenn nicht gedruckt), `title`, `profile_text` („mandatory“ oder kleinstes Profil), `included` („1“/„0“) |
+| `ScriptedStateMatrix` | je Planungsfall eine | je Zustand Status und Text: `ref_*` (n-0), `scenario_*` (n-0'), `nminus_*` (n-1), `prime_*` ((n-1)'); Status VIOLATION, WITHIN LIMITS, NOT EVALUATED, NOT REQUESTED. `outage_change_text` (n-0 → n-0': NEW, WORSENED, PRE-EXISTING, IMPROVED, RESOLVED je Element), `contingency_change_text` (n-1 → (n-1)': je Befund), `ref_vertical_text`, `scenario_vertical_text` (n-0 neben n-1: nie als Änderung, andere Zeitpunkte und gegebenenfalls andere Grenzwerte), `verdict_text` (technisches Urteil, keine Freigabe) |
+| `ScriptedStateComparison` | je Fall vier, `state_order` 1–4 | `state`, `status`, `lines`, `transformers`, `nodes` (Anzahl über dem Grenzwert, Text), `extreme_text` (höchste Auslastung, Spannungsbereich; n-1: kritische Ausfälle), `scope_text` (bewerteter Zeitraum oder Studienzeitpunkte) |
+| `ScriptedIntensity` | je Fall jedes Element über seinem Grenzwert in REF oder im Fall | `criterion` (loading, voltage low, voltage high), `ref_text`, `case_text` (PP·h bzw. p.u.·h, „0“ ohne Verletzung, „-“ ohne Ergebnis), `delta_text` (Fall − REF), `hours_text` (Stunden über dem Grenzwert im Fall), `violation` (1 Fall höher als REF, 2 gleich oder kleiner, aber vorhanden) |
+| `ScriptedIntensityTotals` | je Fall eine | `loading_ref`, `loading_case` (number, PP·h, für das Diagramm), `loading_text`, `low_text`, `high_text` (Summen je Fall, Unter- und Überspannung getrennt), `violation` |
+| `ScriptedMargins` | je Fall jede Reserve ab der Warnschwelle (Auslastung) oder näher als 0,02 p.u. am Band, in REF oder im Fall | `criterion` (thermal, voltage low, voltage high), `ref_text`, `case_text` (%-Punkte bzw. p.u., negativ = jenseits der Grenze), `change_text` (Differenz der Minima, nicht zum selben Zeitschritt), `time_text` (Zeit der kleinsten Reserve im Fall), `status` (NEGATIVE, REDUCED, LOW), `violation` |
+| `ScriptedMarginTotals` | je Fall eine | `listed_text` (gelistete Reserven von bewerteten Elementen, mit Auswahlregel), `minimum_text`, `newly_negative` (int), `change_text` |
+| `ScriptedOutageEffects` | je Fall und Außerbetriebnahme | `window_text`, `status` (APPLIED, EFFECT SEEN, NO EFFECT, NOT CHECKABLE), `evidence` (ausdrücklich indirekt: Auslastung der Komponenten, kein Schaltzustand), `after_text` (Nachwirkung nach dem Fenster), `violation` |
+| `ScriptedPerformance` | je Messgröße eine | `section`, `item`, `value_text`, `note` (gemessen, gezählt oder „not measured“; keine Schätzung) |
+
+Für das Ausfallregister in Registerreihenfolge liest MASTER_GRIDLENS die Tabelle `ScriptedContingencyEvents` ein
+zweites Mal unter dem Namen `ScriptedContingencyEventRegister` (sortiert nach Fall und Zeile).
 
 ---
 

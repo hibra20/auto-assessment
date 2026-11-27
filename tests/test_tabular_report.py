@@ -158,7 +158,7 @@ def test_a_relative_time_axis_uses_clock_labels():
 
 
 def test_every_episode_is_published_with_its_case_rows():
-    # Hadi, 17 Nov 2026: tables and calculated results are never cut.
+    # Tables and calculated results are never cut.
     series = [("line", "L{}".format(number), [101.0 + number, 50.0]) for number in range(6)]
     reference = _result("REF", [("line", name, [50.0, 50.0]) for _, name, _ in series])
     cases = [_result(case_id, series) for case_id in ("C1", "C2")]
@@ -238,7 +238,7 @@ def _with_outage(reference_series, case_series, switched_off=()):
 
 
 def test_element_tables_list_only_violations_ranked_with_their_share_of_the_period():
-    # Hadi, 16 Nov 2026: no warning threshold - everything over 100 %, ranked, with the share of the time.
+    # No warning threshold: everything over 100 %, ranked, with the share of the time.
     results = _with_outage(
         [("line", "Low", [50.0] * 4), ("line", "Warn", [95.0] * 4), ("line", "Over", [101.0, 50.0, 50.0, 50.0]),
          ("line", "Worst", [50.0] * 4)],

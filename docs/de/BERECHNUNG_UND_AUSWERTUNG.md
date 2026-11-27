@@ -183,3 +183,48 @@ einem **eigenen** IntReport, dessen Name „probe“ enthält (sein `Reset()` le
 diesen Bericht), schreibt Zahlen, Ganzzahlen und Texte in wachsenden Stufen und
 eine schmale Langformat-Tabelle und gibt Zellen je Sekunde und Schätzungen für
 die Fälle oben aus. Die Entscheidung folgt aus seinen Zahlen.
+
+## 9. Kennzahlen der Vorlage MASTER_GRIDLENS (Vertrag 7.4)
+
+Alle Kennzahlen entstehen aus den Werten, die die Auswertung ohnehin liest; es
+gibt keine zusätzliche PowerFactory-Rechnung.
+
+**Überlastungsintensität** einer Leitung oder eines Transformators:
+`I_L = Σ max(0, L(t) − L_grenz) · Δt` in Prozentpunkten × Stunden (PP·h).
+105 % eine Stunde lang gegen 100 % ergibt 5 PP·h, 120 % über 20 Stunden
+400 PP·h. Eine Prioritätskennzahl, kein thermisches Modell.
+
+**Spannungsverletzungsintensität** eines Knotens, getrennt:
+`I_U,unten = Σ max(0, U_min − U(t)) · Δt` und
+`I_U,oben = Σ max(0, U(t) − U_max) · Δt` in p.u. × Stunden. Unter- und
+Überspannung werden nie addiert.
+
+`Δt` ist dieselbe Schrittdauer wie bei der Überschreitungsdauer: ein Schritt
+steht für die Zeit bis zum nächsten gespeicherten Zeitschritt. Ein Schritt ohne
+Wert trägt nichts bei. Wie Lücken im Zeitraster zu behandeln sind (fehlende
+Zeitschritte statt fehlender Werte), ist noch offen; bis dahin gilt für Dauer
+und Intensität dieselbe Regel.
+
+**Reserven**: thermisch `Grenze − höchste Auslastung` (%-Punkte), Spannung
+`niedrigste Spannung − U_min` und `U_max − höchste Spannung` (p.u.). Gelistet
+werden Reserven ab der Warnschwelle der Auslastung oder näher als 0,02 p.u. am
+Band, in REF oder im Fall; jede Fallzeile nennt, wie viele von wie vielen
+bewerteten Elementen gelistet sind. Die Änderung ist die Differenz der beiden
+Minima und liegt nicht zwingend im selben Zeitschritt. *Neu negativ*: im Fall
+unter null, in REF nicht.
+
+**Netzzustandsmatrix**: n-0 (Referenznetz mit festen
+Hintergrund-Außerbetriebnahmen), n-0' (mit den Außerbetriebnahmen des Falls),
+n-1 und (n-1)' (Contingency Analysis beider). Jeder Zustand wird für sich gegen
+die Grenzwerte bewertet. Waagerecht steht, was die Außerbetriebnahme ändert
+(n-0 → n-0' je Element, n-1 → (n-1)' je Befund). Senkrecht stehen n-0 und n-1
+nur nebeneinander: n-1 betrachtet die Studienzeitpunkte in den Fenstern, n-0 den
+ganzen Zeitraum, und mit PowerFactory-Bemessung gelten andere thermische
+Grenzen. Eine Verbesserung ist kein sicherer Zustand; neue und verbesserte
+Verletzungen eines Falls bleiben beide sichtbar. Wann eine Außerbetriebnahme
+trotz bestehender n-1-Verletzungen zulässig ist, legt das Werkzeug nicht fest;
+der Bericht gibt Befunde aus, keine Freigabe.
+
+**Wirksamkeit einer Außerbetriebnahme**: aus der Auslastung ihrer Komponenten
+im Fenster (APPLIED, EFFECT SEEN, NO EFFECT, NOT CHECKABLE) und dem Nachlauf
+danach. Der Nachweis ist indirekt; ein Schaltzustand wird nicht gelesen.

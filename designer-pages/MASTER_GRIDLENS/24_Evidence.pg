@@ -2,7 +2,7 @@
 <StiSerializer version="1.02" type="Net" application="StiPage">
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
-  <Components isList="true" count="17">
+  <Components isList="true" count="18">
     <G24_F_BandPageHeader_Method Ref="1" type="PageHeaderBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,0.4,27,1</ClientRectangle>
@@ -2012,11 +2012,43 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
     </G24_B_EvidenceNone_Band>
-    <G24_F_BandPageFooter_Method Ref="90" type="PageFooterBand" isKey="true">
+    <G24_3_MethodLevels_Band Ref="90" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <ClientRectangle>0,26.28,27,1.7</ClientRectangle>
+      <Components isList="true" count="1">
+        <G24_3_MethodLevels_Text Ref="91" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
+          <Brush>[247:248:250]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0.2,0.1,26.3,1.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,9</Font>
+          <Margins>0.3,0.3,0.1,0.1</Margins>
+          <Name>G24_3_MethodLevels_Text</Name>
+          <Page isRef="0" />
+          <Parent isRef="90" />
+          <Text>Run log and versions. The log files of this run (text log, events, configuration, performance, restore protocol, result inventory, report manifest) are in the folder {ScriptedPageHeader.log_run_id} below OutageAssessment/logs on the computer that ran it; they are not part of this report. Publisher {ScriptedPageHeader.publisher_version}, template {ScriptedPageHeader.template_version}, contract {ScriptedPageHeader.data_contract_version}, report profile {ScriptedPageHeader.report_profile}.</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </G24_3_MethodLevels_Text>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedReportMeta</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Name>G24_3_MethodLevels_Band</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </G24_3_MethodLevels_Band>
+    <G24_F_BandPageFooter_Method Ref="92" type="PageFooterBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
       <Components isList="true" count="3">
-        <G24_F_FooterRule_Method Ref="91" type="Text" isKey="true">
+        <G24_F_FooterRule_Method Ref="93" type="Text" isKey="true">
           <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0,26.7,0.15</ClientRectangle>
@@ -2026,12 +2058,12 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G24_F_FooterRule_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="90" />
+          <Parent isRef="92" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G24_F_FooterRule_Method>
-        <G24_F_FooterLeft_Method Ref="92" type="Text" isKey="true">
+        <G24_F_FooterLeft_Method Ref="94" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.15,20.6,0.75</ClientRectangle>
@@ -2041,13 +2073,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G24_F_FooterLeft_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="90" />
+          <Parent isRef="92" />
           <Text>PRE-ASSESSMENT | NOT FOR OPERATIONAL USE  ·  {ScriptedPageHeader.template_version} · contract {ScriptedPageHeader.data_contract_version} · publisher {ScriptedPageHeader.publisher_version}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G24_F_FooterLeft_Method>
-        <G24_F_FooterRight_Method Ref="93" type="Text" isKey="true">
+        <G24_F_FooterRight_Method Ref="95" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>20.7,0.15,6,0.75</ClientRectangle>
@@ -2058,7 +2090,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G24_F_FooterRight_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="90" />
+          <Parent isRef="92" />
           <Text>Page {PageNumber} of {TotalPageCount}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>

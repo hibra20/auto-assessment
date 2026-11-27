@@ -177,3 +177,47 @@ below a **separate** IntReport whose name contains "probe" (its `Reset()`
 clears that report), writes numbers, integers and texts in growing stages and a
 narrow long-format table, and prints cells per second and estimates for the
 cases above. The decision follows from its numbers.
+
+## 9. Figures of the MASTER_GRIDLENS template (contract 7.4)
+
+Every figure comes from the values the evaluation reads anyway; there is no
+additional PowerFactory calculation.
+
+**Overload intensity** of a line or transformer:
+`I_L = Σ max(0, L(t) − L_limit) · Δt` in percentage points × hours (PP·h).
+105 % for one hour against 100 % gives 5 PP·h, 120 % for 20 hours 400 PP·h. A
+priority figure, not a thermal model.
+
+**Voltage violation intensity** of a node, kept apart:
+`I_U,low = Σ max(0, U_min − U(t)) · Δt` and
+`I_U,high = Σ max(0, U(t) − U_max) · Δt` in p.u. × hours. Under- and
+overvoltage are never added.
+
+`Δt` is the same step duration as for the hours over the limit: a step stands
+for the time to the next stored time step. A step without a value adds
+nothing. How gaps in the time grid are to be treated (missing time steps rather
+than missing values) is still open; until then duration and intensity follow
+the same rule.
+
+**Margins**: thermal `limit − highest loading` (%-points), voltage
+`lowest voltage − U_min` and `U_max − highest voltage` (p.u.). Listed are
+margins from the warning threshold of loading on, or closer than 0.02 p.u. to
+the band, in REF or the case; every case row says how many of how many assessed
+elements are listed. The change is the difference of the two minima and need
+not lie at the same time step. *Newly negative*: below zero in the case, not in
+REF.
+
+**Network state matrix**: n-0 (reference network with the fixed background
+outages), n-0' (with the planned outages of the case), n-1 and (n-1)'
+(contingency analysis of both). Each state is assessed on its own against the
+limits. Across: what the planned outage changes (n-0 → n-0' per element, n-1 →
+(n-1)' per finding). Down: n-0 and n-1 only side by side, because n-1 looks at
+the study times in the windows and n-0 at the whole period, and with
+PowerFactory ratings other thermal limits apply. An improvement is not a safe
+state; new and improved violations of a case both stay visible. When an outage
+is admissible despite existing n-1 violations is not decided by the tool; the
+report gives findings, no release.
+
+**Effectiveness of a planned outage**: from the loading of its components in
+its window (APPLIED, EFFECT SEEN, NO EFFECT, NOT CHECKABLE) and what remains
+after it. The evidence is indirect; no switching state is read.

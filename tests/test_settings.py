@@ -157,6 +157,21 @@ def test_settings_are_stored_with_the_cases_and_do_not_touch_them(tmp_path, edit
     assert gl.resolve_request(loaded, editor.records, PERIOD)["settings"] == {"line_limit": 110.0}
 
 
+def test_study_name_is_saved_and_used_for_new_result_names(tmp_path, editor):
+    editor.set_study_name("  Winter network study  ")
+    assert editor.request()["study_name"] == "Winter network study"
+    path = str(tmp_path / "cases.json")
+    gl.save_case_config(path, editor.config)
+    saved = gl.load_case_config(path)
+    assert saved["study_name"] == "Winter network study"
+    assert gl.resolve_request(saved, editor.records, PERIOD)["study_name"] == "Winter network study"
+    names = gl.ResultStore(stamp="261126-120000", study_name=saved["study_name"])
+    assert names.name_for("C1").startswith("OA_261126-120000_Winter network_")
+    assert names.name_for("C1").endswith("_C1")
+    assert len(names.name_for("C1") + "_N1P") <= 39
+    assert gl.ResultStore(stamp="261126-120000").name_for("C1") == "OA_261126-120000_C1"
+
+
 def test_invalid_saved_settings_are_refused_with_the_reason(tmp_path):
     config = gl.empty_case_config()
     config["settings"] = {"line_limit": -1}

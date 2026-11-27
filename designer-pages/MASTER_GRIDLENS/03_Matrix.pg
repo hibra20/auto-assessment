@@ -636,18 +636,18 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
     <G03_1_Quality_DataBand Ref="10" type="DataBand" isKey="true">
       <Brush>Transparent</Brush>
       <BusinessObjectGuid isNull="true" />
-      <CanBreak>True</CanBreak>
+      <CanBreak>False</CanBreak>
       <ClientRectangle>0,4.85,27,7.6</ClientRectangle>
       <Components isList="true" count="10">
         <G03_MatrixCase Ref="11" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
-          <CanGrow>True</CanGrow>
+          <CanGrow>False</CanGrow>
           <ClientRectangle>0,0,26.7,0.7</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,9,Bold</Font>
-          <GrowToHeight>True</GrowToHeight>
+          <GrowToHeight>False</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G03_MatrixCase</Name>
           <Page isRef="0" />
@@ -662,7 +662,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <G03_MatrixRef Ref="12" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
-          <CanGrow>True</CanGrow>
+          <CanGrow>False</CanGrow>
           <ClientRectangle>0,0.9,10.6,2</ClientRectangle>
           <Conditions isList="true" count="4">
             <value>ScriptedStateMatrix.ref_status,EqualTo,VIOLATION,,String,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
@@ -672,7 +672,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           </Conditions>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8.5</Font>
-          <GrowToHeight>True</GrowToHeight>
+          <GrowToHeight>False</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G03_MatrixRef</Name>
           <Page isRef="0" />
@@ -688,17 +688,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <G03_MatrixOutage Ref="13" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
-          <CanGrow>True</CanGrow>
+          <CanGrow>False</CanGrow>
           <ClientRectangle>10.6,0.9,5.5,2</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,7.5</Font>
-          <GrowToHeight>True</GrowToHeight>
+          <GrowToHeight>False</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G03_MatrixOutage</Name>
           <Page isRef="0" />
           <Parent isRef="10" />
-          <Text>planned outage →
+          <Text>PLANNED OUTAGE -&gt;
 {ScriptedStateMatrix.outage_change_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -709,7 +709,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <G03_MatrixScenario Ref="14" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
-          <CanGrow>True</CanGrow>
+          <CanGrow>False</CanGrow>
           <ClientRectangle>16.1,0.9,10.6,2</ClientRectangle>
           <Conditions isList="true" count="4">
             <value>ScriptedStateMatrix.scenario_status,EqualTo,VIOLATION,,String,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
@@ -719,7 +719,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           </Conditions>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8.5</Font>
-          <GrowToHeight>True</GrowToHeight>
+          <GrowToHeight>False</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G03_MatrixScenario</Name>
           <Page isRef="0" />
@@ -735,17 +735,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <G03_MatrixRefDown Ref="15" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
-          <CanGrow>True</CanGrow>
+          <CanGrow>False</CanGrow>
           <ClientRectangle>0,2.9,10.6,1.4</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,7.5</Font>
-          <GrowToHeight>True</GrowToHeight>
+          <GrowToHeight>False</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G03_MatrixRefDown</Name>
           <Page isRef="0" />
           <Parent isRef="10" />
-          <Text>↓ contingencies: {ScriptedStateMatrix.ref_vertical_text}</Text>
+          <Text>CONTINGENCIES (n-0 above, n-1 below): {ScriptedStateMatrix.ref_vertical_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -755,17 +755,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <G03_MatrixScenarioDown Ref="16" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
-          <CanGrow>True</CanGrow>
+          <CanGrow>False</CanGrow>
           <ClientRectangle>16.1,2.9,10.6,1.4</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,7.5</Font>
-          <GrowToHeight>True</GrowToHeight>
+          <GrowToHeight>False</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G03_MatrixScenarioDown</Name>
           <Page isRef="0" />
           <Parent isRef="10" />
-          <Text>↓ contingencies: {ScriptedStateMatrix.scenario_vertical_text}</Text>
+          <Text>CONTINGENCIES (n-0' above, (n-1)' below): {ScriptedStateMatrix.scenario_vertical_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -775,7 +775,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <G03_MatrixNminus Ref="17" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
-          <CanGrow>True</CanGrow>
+          <CanGrow>False</CanGrow>
           <ClientRectangle>0,4.3,10.6,2</ClientRectangle>
           <Conditions isList="true" count="4">
             <value>ScriptedStateMatrix.nminus_status,EqualTo,VIOLATION,,String,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
@@ -785,7 +785,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           </Conditions>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8.5</Font>
-          <GrowToHeight>True</GrowToHeight>
+          <GrowToHeight>False</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G03_MatrixNminus</Name>
           <Page isRef="0" />
@@ -801,17 +801,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <G03_MatrixContingency Ref="18" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
-          <CanGrow>True</CanGrow>
+          <CanGrow>False</CanGrow>
           <ClientRectangle>10.6,4.3,5.5,2</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,7.5</Font>
-          <GrowToHeight>True</GrowToHeight>
+          <GrowToHeight>False</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G03_MatrixContingency</Name>
           <Page isRef="0" />
           <Parent isRef="10" />
-          <Text>planned outage →
+          <Text>PLANNED OUTAGE -&gt;
 {ScriptedStateMatrix.contingency_change_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -822,7 +822,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <G03_MatrixPrime Ref="19" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
-          <CanGrow>True</CanGrow>
+          <CanGrow>False</CanGrow>
           <ClientRectangle>16.1,4.3,10.6,2</ClientRectangle>
           <Conditions isList="true" count="4">
             <value>ScriptedStateMatrix.prime_status,EqualTo,VIOLATION,,String,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
@@ -832,7 +832,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           </Conditions>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8.5</Font>
-          <GrowToHeight>True</GrowToHeight>
+          <GrowToHeight>False</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G03_MatrixPrime</Name>
           <Page isRef="0" />
@@ -848,12 +848,12 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <G03_MatrixVerdict Ref="20" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
-          <CanGrow>True</CanGrow>
+          <CanGrow>False</CanGrow>
           <ClientRectangle>0,6.5,26.7,0.9</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,7.5</Font>
-          <GrowToHeight>True</GrowToHeight>
+          <GrowToHeight>False</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G03_MatrixVerdict</Name>
           <Page isRef="0" />

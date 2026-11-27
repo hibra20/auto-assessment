@@ -46,7 +46,7 @@ H, D = 3600.0, 86400.0
 
 
 # >>> copy of outage-assessment/main.py, written by ui/sync_case_manager_copy.py - do not edit >>>
-# Outage Assessment 8.4.0: 189 definitions.
+# Outage Assessment 8.5.0: 191 definitions.
 import hashlib
 import math
 import re
@@ -87,7 +87,7 @@ MAX_N1_TIMES = 2000
 N1_STEP_MINUTES = 60
 
 
-PUBLISHER_VERSION = '8.4.0'
+PUBLISHER_VERSION = '8.5.0'
 
 
 RUN_REFERENCE_CASE = True
@@ -240,6 +240,22 @@ ON_OFF_CHOICES = ((True, 'on'), (False, 'off'))
 QDS_SPAN_OUTAGES, QDS_SPAN_CONFIGURED = 'outages', 'configured'
 
 
+REPORT_PROFILE_CHOICES = (('compact', 'compact: summary, state matrix, scope, comparison, quality, method, evidence'),
+                          ('standard', 'standard: compact plus every analysis chapter'),
+                          ('full', 'full: standard plus the technical appendix'),
+                          ('custom', 'custom: the mandatory chapters plus the chapter groups switched on'))
+
+
+CHAPTER_GROUPS = (('chapters_cases', 'Custom profile: outages, network states, reference, scenarios, comparison', True),
+                  ('chapters_elements', 'Custom profile: line, transformer and voltage chapters', True),
+                  ('chapters_contingency', 'Custom profile: contingency assessment', True),
+                  ('chapters_intensity', 'Custom profile: intensities and network margins', True),
+                  ('chapters_episodes', 'Custom profile: violation episodes and time criticality', True),
+                  ('chapters_effectiveness', 'Custom profile: outage effectiveness', True),
+                  ('chapters_performance', 'Custom profile: performance', True),
+                  ('chapters_appendix', 'Custom profile: technical appendix', False))
+
+
 QDS_SPAN_CHOICES = ((QDS_SPAN_OUTAGES, 'first to last planned outage of the cases'),
                     (QDS_SPAN_CONFIGURED, 'as set in ComStatsim'))
 
@@ -316,6 +332,12 @@ SETTINGS = (
     _setting('top_n', 'Report', 'Rows of the Top-N lists', 'rows', TOP_N, 'count'),
     _setting('max_plot_points', 'Report', 'Points per time plot, at most', 'points', MAX_PLOT_POINTS, 'count',
              note='longer series are drawn on an even grid that is the same for every case'),
+    _setting('report_profile', 'Report', 'Report profile (MASTER_GRIDLENS)', '', 'standard', 'choice',
+             applies="n-0, n-1, (n-1)'", choices=REPORT_PROFILE_CHOICES,
+             note='chapters of MASTER_GRIDLENS only; the assessment is the same in every profile and the mandatory '
+                  'chapters always print'),
+) + tuple(_setting(key, 'Report', label, '', default, 'choice', applies="n-0, n-1, (n-1)'", choices=ON_OFF_CHOICES,
+                   note='only with the report profile custom') for key, label, default in CHAPTER_GROUPS) + (
     _setting('run_reference', 'Run', 'Reference case (REF)', '', RUN_REFERENCE_CASE, 'choice', choices=ON_OFF_CHOICES,
              note='off: no comparison with a reference, every violation counts as found in the case'),
     _setting('qds_period', 'Run', 'QDS period', '', QDS_SPAN_OUTAGES, 'choice', applies="n-0, n-1, (n-1)'",
@@ -686,7 +708,7 @@ class RunLogger:
     a line shows when its verbosity is within the chosen level. Warnings, errors,
     section and case headings are always shown.
 
-    The layout keeps a long run readable (Hadi, 20 Nov 2026: blocks apart, nothing lost in dense lines):
+    The layout keeps a long run readable: blocks stand apart and nothing gets lost in dense lines.
 
         [OA 8.3.1] ==============================================  section: one step of the run
         [OA 8.3.1]  STEP 4/7 · Calculation
@@ -1540,7 +1562,8 @@ def assign_definitions(records):
 
 def empty_case_config(project_key=''):
     return {'schema': CASE_CONFIG_SCHEMA, 'schema_version': CASE_CONFIG_SCHEMA_VERSION, 'revision': 0,
-            'project': project_key, 'saved_at': '', 'saved_by': '', 'assessments': ['n-0'], 'background': [],
+            'project': project_key, 'saved_at': '', 'saved_by': '', 'study_name': '',
+            'assessments': ['n-0'], 'background': [],
             'cases': [], 'rules': [], 'settings': {}, 'log_level': normalized_log_level(LOG_LEVEL)}
 
 
@@ -1648,6 +1671,10 @@ def validate_case_config(config, max_cases=-1):
     revision = config.get('revision', 0)
     if type(revision) is not int or revision < 0:
         problems.append('revision must be a non-negative integer')
+    study_name = config.get('study_name', '')
+    if not isinstance(study_name, str) or (len(study_name.strip()) > 60 or any(
+            character in '/\\' or ord(character) < 32 for character in study_name)):
+        problems.append('study name must be text of at most 60 characters without slashes or control characters')
     # 'mode' is a field of earlier versions (time optimisation); it is ignored and no longer saved.
     if config.get('mode', 'conservative') not in ('conservative', 'optimized'):
         problems.append('unknown calculation mode {!r}'.format(config.get('mode')))
@@ -1831,6 +1858,7 @@ def resolve_request(config, records, period=(None, None), source='gui', source_t
         'source': source,
         'source_text': source_text or source,
         'revision': config.get('revision'),
+        'study_name': config.get('study_name', ''),
         'background': background,
         'cases': plans,
         'skipped': [],
@@ -1970,7 +1998,7 @@ HELP_TEXTS = {
                    "applies, Escape cancels.",
     'enabled': "Run flag: include this case in the calculation\n"
                "Ticked: the case is calculated and reported, in its own QDS run with the result object "
-               "OA_<stamp>_<case>. A case with exactly the same outages and windows as another is calculated "
+               "OA_<stamp>_[<study>_]<case>. A case with exactly the same outages and windows as another is calculated "
                "once and reported as REUSED.\n"
                "Unticked: status 'excluded'. The case stays in the configuration but is neither calculated nor "
                "reported. Other cases stay unchanged.",
@@ -2017,7 +2045,7 @@ HELP_TEXTS = {
     'log': "How much the output window shows during the run; saved with the cases of this project. Warnings and "
            "errors always show.\n" + "\n".join('{}: {}.'.format(LOG_LEVEL_LABELS[level], LOG_LEVEL_HELP[level])
                                                 for level in LOG_LEVELS),
-    'results': "Calculate now: every case is calculated into a new kept result object OA_<stamp>_<case>, then "
+    'results': "Calculate now: every case is calculated into a new kept result object OA_<stamp>_[<study>_]<case>, then "
                "evaluated.\nRe-evaluate a kept run: nothing is calculated and PowerFactory is not changed; the result "
                "objects of that run are read again and assessed with the current settings (limits, tolerances, grids). "
                "A case whose outages or windows changed since that run is reported as NOT EVALUATED.",
@@ -2276,6 +2304,7 @@ class CaseEditor:
         for name in ('cases', 'background', 'rules'):
             self.config.setdefault(name, [])
         self.config.setdefault('assessments', ['n-0'])
+        self.config.setdefault('study_name', '')
         # No time optimisation: every run covers the complete ComStatsim period,
         # so the field of earlier versions is dropped.
         self.config.pop('mode', None)
@@ -2709,6 +2738,9 @@ class CaseEditor:
             [N1_PRIME] if n1_prime else [])
         return None
 
+    def set_study_name(self, name):
+        self.config['study_name'] = name.strip()
+
     def request(self):
         request = resolve_request(self.config, self.records, self.period, 'gui')
         request['evaluate_stamp'] = self.evaluate_stamp
@@ -2792,6 +2824,7 @@ class CaseEditor:
         fixed = ', '.join(record['name'] for record in background) or 'none'
         lines = ['Results: ' + (RESULTS_CALCULATE if not self.evaluate_stamp else
                                 'Re-evaluate the kept run of {} (no calculation)'.format(stamp_text(self.evaluate_stamp))),
+                 'Study name: ' + (self.config.get('study_name') or '(unnamed)'),
                  'Assessment: ' + assessments_text(self.config.get('assessments')),
                  'Log: ' + LOG_LEVEL_LABELS[self.log_level()],
                  'QDS period: ' + self.qds_text,
@@ -3769,6 +3802,16 @@ class CaseManagerDialog:
         options = self._card(strip, row=0, column=0, sticky='nsew', padx=(0, 4))
         options.columnconfigure(0, weight=1)
         ttk.Label(options, text='Calculation', style='Title.TLabel').grid(row=0, column=0, sticky='w', pady=(0, 4))
+        study = ttk.Frame(options, style='Card.TFrame')
+        study.grid(row=1, column=0, sticky='ew', pady=(0, 8))
+        study.columnconfigure(1, weight=1)
+        ttk.Label(study, text='Study name:').grid(row=0, column=0, sticky='w', padx=(0, 8))
+        self.study_name_var = tk.StringVar(value=self.editor.config.get('study_name', ''))
+        self.study_name_entry = ttk.Entry(study, textvariable=self.study_name_var, width=30)
+        self.study_name_entry.grid(row=0, column=1, sticky='ew')
+        self.study_name_var.trace_add('write', lambda *_args: self.on_study_name())
+        self.tip(self.study_name_entry, 'Names this study in the report and the kept result objects, beside the date. '
+                 'Long names are shortened in object names to fit PowerFactory; the full name stays in the report.')
         # n-0 is the quasi-dynamic simulation; unticked, the run is n-1 only (no QDS, own n-1 time sweep).
         self.n0_var = tk.BooleanVar(value='n-0' in self.editor.config['assessments'])
         self.n1_var = tk.BooleanVar(value=N1_REFERENCE in self.editor.config['assessments'])
@@ -3779,23 +3822,23 @@ class CaseManagerDialog:
                            highlightcolor=self.ACCENT, anchor='w', justify='left', padx=0, pady=4)
         n0 = tk.Checkbutton(options, text='n-0 - quasi-dynamic simulation (reference and one run per case)',
                             variable=self.n0_var, command=self.apply_assessments, **check_style)
-        n0.grid(row=1, column=0, sticky='w')
+        n0.grid(row=2, column=0, sticky='w')
         self.tip(n0, HELP_TEXTS['n0'])
         n1 = tk.Checkbutton(options, text='n-1 - reference contingency analysis', variable=self.n1_var,
                             command=self.apply_assessments, **check_style)
-        n1.grid(row=2, column=0, sticky='w')
+        n1.grid(row=3, column=0, sticky='w')
         self.tip(n1, HELP_TEXTS['n1'])
         prime = tk.Checkbutton(options, text="(n-1)' - contingency analysis with planned-outage scenarios",
                                variable=self.n1_prime_var, command=self.apply_assessments, **check_style)
-        prime.grid(row=3, column=0, sticky='w')
+        prime.grid(row=4, column=0, sticky='w')
         options.bind('<Configure>', lambda event: [widget.configure(wraplength=max(180, event.width - 58))
                                                    for widget in (n0, n1, prime)], add='+')
         self.tip(prime, HELP_TEXTS['n1_prime'])
         note = self._wrapped_label(options, "n-1 and (n-1)': results in the log and reports",
-                                   row=4, column=0, padx=(22, 0))
+                                   row=5, column=0, padx=(22, 0))
         self.tip(note, N1_NOTE)
         results = ttk.Frame(options, style='Card.TFrame')
-        results.grid(row=6, column=0, sticky='ew', pady=(6, 0))
+        results.grid(row=7, column=0, sticky='ew', pady=(6, 0))
         results.columnconfigure(1, weight=1)
         ttk.Label(results, text='Results:').grid(row=0, column=0, sticky='w', padx=(0, 6))
         choices = self.editor.result_choices()
@@ -3813,7 +3856,7 @@ class CaseManagerDialog:
         self.log_box.bind('<<ComboboxSelected>>', lambda _event: self.apply_log_level())
         self.tip(self.log_box, HELP_TEXTS['log'])
         footer = ttk.Frame(options, style='Card.TFrame')
-        footer.grid(row=5, column=0, sticky='ew', pady=(6, 0))
+        footer.grid(row=6, column=0, sticky='ew', pady=(6, 0))
         footer.columnconfigure(0, weight=1)
         qds = self._wrapped_label(footer, 'QDS: ' + self.editor.qds_text, style='Section.TLabel', row=0, column=0)
         self.tip(qds, HELP_TEXTS['qds'])
@@ -4727,6 +4770,10 @@ class CaseManagerDialog:
         window.bind('<Escape>', lambda _event: window.destroy())
 
     # --- calculation -----------------------------------------------------------
+    def on_study_name(self):
+        self.editor.set_study_name(self.study_name_var.get())
+        self.refresh_overview()
+
     def apply_results_choice(self):
         self.editor.set_evaluate_stamp(dict(self.editor.result_choices()).get(self.results_var.get()))
         self.refresh_overview()
@@ -4790,6 +4837,7 @@ class CaseManagerDialog:
                 saved.get('revision')), parent=self.root):
             return
         self.editor.load(saved)
+        self.study_name_var.set(self.editor.config.get('study_name', ''))
         self.n0_var.set('n-0' in self.editor.config['assessments'])
         self.n1_var.set(N1_REFERENCE in self.editor.config['assessments'])
         self.n1_prime_var.set(N1_PRIME in self.editor.config['assessments'])

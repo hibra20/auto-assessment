@@ -94,7 +94,7 @@ def test_log_lines_carry_clock_time_and_run_time():
 
 
 def test_long_messages_wrap_under_themselves_and_warnings_are_marked():
-    # Hadi, 20 Nov 2026: blocks apart and readable, nothing lost in dense lines.
+    # Blocks stand apart and stay readable; nothing gets lost in dense lines.
     printed = []
 
     class Window:
@@ -205,7 +205,7 @@ def test_durations_and_counts_read_like_a_clock():
 
 
 def test_every_log_line_and_the_failure_report_name_the_version():
-    # Hadi, 23 Nov 2026: a copied part of the log must say which script wrote it.
+    # A copied part of the log must say which script wrote it.
     app = App()
     logger = gl.RunLogger(app, "diagnostic")
     logger.section("STEP 1/7 · Startup")

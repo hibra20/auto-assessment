@@ -1,5 +1,5 @@
-"""The run log files of every run (PDF-035 to PDF-040, PDF-045): run ID, text log, JSON Lines events, performance,
-configuration, result inventory, restore protocol, report manifest, outcome and diagnosis.
+"""The run log files of every run: run ID, text log, JSON Lines events, performance, configuration, result inventory,
+restore protocol, report manifest, outcome and diagnosis.
 
 The runs use the PowerFactory stand-ins of test_outage_assessment_report.py; nothing here runs in PowerFactory.
 conftest.py points OUTAGE_ASSESSMENT_LOG_DIR at a temporary folder for every test.

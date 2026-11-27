@@ -1069,7 +1069,7 @@
     </ScriptedStateMatrix>
     <ScriptedStateComparison Ref="46" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedStateComparison</Alias>
-      <Columns isList="true" count="11">
+      <Columns isList="true" count="10">
         <value>case_order,System.Int32</value>
         <value>state_order,System.Int32</value>
         <value>case_name,System.String</value>
@@ -1080,7 +1080,6 @@
         <value>nodes,System.String</value>
         <value>extreme_text,System.String</value>
         <value>scope_text,System.String</value>
-        <value>violation,System.Int32</value>
       </Columns>
       <CommandTimeout>30</CommandTimeout>
       <Dictionary isRef="0" />

@@ -58,7 +58,7 @@ MAX_N1_TIMES = 2000
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.4.0'
+PUBLISHER_VERSION = '8.5.0'
 
 
 def script_identity():
@@ -132,7 +132,7 @@ PUBLICATION_LOG_INTERVAL_SECONDS = 5.0
 SNAPSHOT_PREFIX = 'OA_'
 
 FIELD_TYPES = {'string': 0, 'integer': 1, 'number': 2}
-# Report tables and texts are published complete (Hadi, 17 Nov 2026: "ich brauche alle Daten"). Only the log
+# Report tables and texts are published complete; the engineer needs every finding. Only the log
 # shortens: a diagnostic block, and a value in an object description.
 MAX_DIAGNOSTIC_LENGTH = 4000
 LOG_VALUE_LENGTH = 80
@@ -343,7 +343,7 @@ TABLES = (
     ("ScriptedStateComparison", (
         ("case_order", "integer"), ("state_order", "integer"), ("case_name", "string"), ("state", "string"),
         ("status", "string"), ("lines", "string"), ("transformers", "string"), ("nodes", "string"),
-        ("extreme_text", "string"), ("scope_text", "string"), ("violation", "integer"))),
+        ("extreme_text", "string"), ("scope_text", "string"))),
     ("ScriptedIntensity", (
         ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("element_name", "string"),
         ("location_text", "string"), ("element_type", "string"), ("criterion", "string"), ("ref_text", "string"),
@@ -422,7 +422,7 @@ REQUIRED_FIELDS = {
     "ScriptedStateMatrix": ("case_order", "case_name", "ref_status", "ref_text", "scenario_status", "scenario_text",
                             "nminus_status", "nminus_text", "prime_status", "prime_text", "outage_change_text",
                             "contingency_change_text", "ref_vertical_text", "scenario_vertical_text", "verdict_text"),
-    "ScriptedStateComparison": ("case_order", "state_order", "case_name", "state", "status", "violation"),
+    "ScriptedStateComparison": ("case_order", "state_order", "case_name", "state", "status"),
     "ScriptedIntensity": ("case_order", "row_order", "case_name", "element_name", "criterion", "ref_text", "case_text",
                           "delta_text", "violation"),
     "ScriptedIntensityTotals": ("case_order", "case_name", "loading_text", "low_text", "high_text", "violation"),
@@ -6154,8 +6154,7 @@ def _state_matrix(payload, results, request):
                 'nodes': str(counted.get('node', 0)) if counted else '-',
                 'extreme_text': extreme,
                 'scope_text': period if state_order <= 2 else '{} of {} study times in the outage windows'.format(
-                    *_study_times(stats)) if stats else '-',
-                'violation': 1 if status == STATE_VIOLATION else 2 if status == STATE_NOT_EVALUATED else 0})
+                    *_study_times(stats)) if stats else '-'})
 
 
 def _prime_verdict(stats):
@@ -6307,7 +6306,8 @@ def _outage_effects_table(payload, results, request):
             stretch, back = after.get(name, (0.0, ''))
             payload['ScriptedOutageEffects'].append({
                 'case_order': order, 'row_order': row_order, 'case_name': case['name'], 'outage_name': name,
-                'window_text': period_text(*window) if None not in window else 'window not readable',
+                'window_text': period_text(*(_format_pf_time(moment) for moment in window))
+                if None not in window else 'window not readable',
                 'status': status,
                 'evidence': 'indirect (loading of the outage components in the results, no switching state): ' + reason,
                 'after_text': '{} h in effect after the window{}'.format(
@@ -6375,7 +6375,8 @@ def _chapters(payload, study_case, project_name, request):
             'included': '1' if chapter in chosen else '0'})
     journal = RUN_JOURNAL
     payload['ScriptedPageHeader'].append({
-        'study_name': object_name(study_case), 'model_name': project_name, 'run_id': request.get('run_id') or '-',
+        'study_name': request.get('study_name') or object_name(study_case),
+        'model_name': project_name, 'run_id': request.get('run_id') or '-',
         'log_run_id': journal.run_id if journal is not None else '-', 'publisher_version': PUBLISHER_VERSION,
         'template_version': '{} {}'.format(MASTER_TEMPLATE_NAME, MASTER_TEMPLATE_VERSION),
         'data_contract_version': DATA_CONTRACT_VERSION, 'report_profile': profile,
@@ -6409,7 +6410,7 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
     cases = outage_cases(results)
     payload['ScriptedReportMeta'].append({
         'run_id': request.get('run_id') or '-',
-        'study_name': object_name(study_case),
+        'study_name': request.get('study_name') or object_name(study_case),
         'study_description': object_description(study_case),
         'model_name': project_name,
         'model_version': 'PowerFactory 2026',
@@ -6827,7 +6828,7 @@ class RunLogger:
     a line shows when its verbosity is within the chosen level. Warnings, errors,
     section and case headings are always shown.
 
-    The layout keeps a long run readable (Hadi, 20 Nov 2026: blocks apart, nothing lost in dense lines):
+    The layout keeps a long run readable: blocks stand apart and nothing gets lost in dense lines.
 
         [OA 8.3.1] ==============================================  section: one step of the run
         [OA 8.3.1]  STEP 4/7 · Calculation
@@ -7878,6 +7879,7 @@ def run_configuration(app, study_case, qds, request, study_time_state, report):
         'run_id': RUN_JOURNAL.run_id if RUN_JOURNAL is not None else '',
         'versions': run_versions(),
         'project': project, 'study_case': object_name(study_case),
+        'study_name': request.get('study_name') or object_name(study_case),
         'report': object_name(report) if report is not None else 'none (standalone run)',
         'quasi_dynamic_simulation': object_name(qds) if qds is not None else 'none',
         'qds_settings': qds_settings,
@@ -8414,7 +8416,8 @@ def assign_definitions(records):
 
 def empty_case_config(project_key=''):
     return {'schema': CASE_CONFIG_SCHEMA, 'schema_version': CASE_CONFIG_SCHEMA_VERSION, 'revision': 0,
-            'project': project_key, 'saved_at': '', 'saved_by': '', 'assessments': ['n-0'], 'background': [],
+            'project': project_key, 'saved_at': '', 'saved_by': '', 'study_name': '',
+            'assessments': ['n-0'], 'background': [],
             'cases': [], 'rules': [], 'settings': {}, 'log_level': normalized_log_level(LOG_LEVEL)}
 
 
@@ -8522,6 +8525,10 @@ def validate_case_config(config, max_cases=-1):
     revision = config.get('revision', 0)
     if type(revision) is not int or revision < 0:
         problems.append('revision must be a non-negative integer')
+    study_name = config.get('study_name', '')
+    if not isinstance(study_name, str) or (len(study_name.strip()) > 60 or any(
+            character in '/\\' or ord(character) < 32 for character in study_name)):
+        problems.append('study name must be text of at most 60 characters without slashes or control characters')
     # 'mode' is a field of earlier versions (time optimisation); it is ignored and no longer saved.
     if config.get('mode', 'conservative') not in ('conservative', 'optimized'):
         problems.append('unknown calculation mode {!r}'.format(config.get('mode')))
@@ -8705,6 +8712,7 @@ def resolve_request(config, records, period=(None, None), source='gui', source_t
         'source': source,
         'source_text': source_text or source,
         'revision': config.get('revision'),
+        'study_name': config.get('study_name', ''),
         'background': background,
         'cases': plans,
         'skipped': [],
@@ -8884,7 +8892,7 @@ HELP_TEXTS = {
                    "applies, Escape cancels.",
     'enabled': "Run flag: include this case in the calculation\n"
                "Ticked: the case is calculated and reported, in its own QDS run with the result object "
-               "OA_<stamp>_<case>. A case with exactly the same outages and windows as another is calculated "
+               "OA_<stamp>_[<study>_]<case>. A case with exactly the same outages and windows as another is calculated "
                "once and reported as REUSED.\n"
                "Unticked: status 'excluded'. The case stays in the configuration but is neither calculated nor "
                "reported. Other cases stay unchanged.",
@@ -8931,7 +8939,7 @@ HELP_TEXTS = {
     'log': "How much the output window shows during the run; saved with the cases of this project. Warnings and "
            "errors always show.\n" + "\n".join('{}: {}.'.format(LOG_LEVEL_LABELS[level], LOG_LEVEL_HELP[level])
                                                 for level in LOG_LEVELS),
-    'results': "Calculate now: every case is calculated into a new kept result object OA_<stamp>_<case>, then "
+    'results': "Calculate now: every case is calculated into a new kept result object OA_<stamp>_[<study>_]<case>, then "
                "evaluated.\nRe-evaluate a kept run: nothing is calculated and PowerFactory is not changed; the result "
                "objects of that run are read again and assessed with the current settings (limits, tolerances, grids). "
                "A case whose outages or windows changed since that run is reported as NOT EVALUATED.",
@@ -9189,6 +9197,7 @@ class CaseEditor:
         for name in ('cases', 'background', 'rules'):
             self.config.setdefault(name, [])
         self.config.setdefault('assessments', ['n-0'])
+        self.config.setdefault('study_name', '')
         # No time optimisation: every run covers the complete ComStatsim period,
         # so the field of earlier versions is dropped.
         self.config.pop('mode', None)
@@ -9622,6 +9631,9 @@ class CaseEditor:
             [N1_PRIME] if n1_prime else [])
         return None
 
+    def set_study_name(self, name):
+        self.config['study_name'] = name.strip()
+
     def request(self):
         request = resolve_request(self.config, self.records, self.period, 'gui')
         request['evaluate_stamp'] = self.evaluate_stamp
@@ -9705,6 +9717,7 @@ class CaseEditor:
         fixed = ', '.join(record['name'] for record in background) or 'none'
         lines = ['Results: ' + (RESULTS_CALCULATE if not self.evaluate_stamp else
                                 'Re-evaluate the kept run of {} (no calculation)'.format(stamp_text(self.evaluate_stamp))),
+                 'Study name: ' + (self.config.get('study_name') or '(unnamed)'),
                  'Assessment: ' + assessments_text(self.config.get('assessments')),
                  'Log: ' + LOG_LEVEL_LABELS[self.log_level()],
                  'QDS period: ' + self.qds_text,
@@ -10682,6 +10695,16 @@ class CaseManagerDialog:
         options = self._card(strip, row=0, column=0, sticky='nsew', padx=(0, 4))
         options.columnconfigure(0, weight=1)
         ttk.Label(options, text='Calculation', style='Title.TLabel').grid(row=0, column=0, sticky='w', pady=(0, 4))
+        study = ttk.Frame(options, style='Card.TFrame')
+        study.grid(row=1, column=0, sticky='ew', pady=(0, 8))
+        study.columnconfigure(1, weight=1)
+        ttk.Label(study, text='Study name:').grid(row=0, column=0, sticky='w', padx=(0, 8))
+        self.study_name_var = tk.StringVar(value=self.editor.config.get('study_name', ''))
+        self.study_name_entry = ttk.Entry(study, textvariable=self.study_name_var, width=30)
+        self.study_name_entry.grid(row=0, column=1, sticky='ew')
+        self.study_name_var.trace_add('write', lambda *_args: self.on_study_name())
+        self.tip(self.study_name_entry, 'Names this study in the report and the kept result objects, beside the date. '
+                 'Long names are shortened in object names to fit PowerFactory; the full name stays in the report.')
         # n-0 is the quasi-dynamic simulation; unticked, the run is n-1 only (no QDS, own n-1 time sweep).
         self.n0_var = tk.BooleanVar(value='n-0' in self.editor.config['assessments'])
         self.n1_var = tk.BooleanVar(value=N1_REFERENCE in self.editor.config['assessments'])
@@ -10692,23 +10715,23 @@ class CaseManagerDialog:
                            highlightcolor=self.ACCENT, anchor='w', justify='left', padx=0, pady=4)
         n0 = tk.Checkbutton(options, text='n-0 - quasi-dynamic simulation (reference and one run per case)',
                             variable=self.n0_var, command=self.apply_assessments, **check_style)
-        n0.grid(row=1, column=0, sticky='w')
+        n0.grid(row=2, column=0, sticky='w')
         self.tip(n0, HELP_TEXTS['n0'])
         n1 = tk.Checkbutton(options, text='n-1 - reference contingency analysis', variable=self.n1_var,
                             command=self.apply_assessments, **check_style)
-        n1.grid(row=2, column=0, sticky='w')
+        n1.grid(row=3, column=0, sticky='w')
         self.tip(n1, HELP_TEXTS['n1'])
         prime = tk.Checkbutton(options, text="(n-1)' - contingency analysis with planned-outage scenarios",
                                variable=self.n1_prime_var, command=self.apply_assessments, **check_style)
-        prime.grid(row=3, column=0, sticky='w')
+        prime.grid(row=4, column=0, sticky='w')
         options.bind('<Configure>', lambda event: [widget.configure(wraplength=max(180, event.width - 58))
                                                    for widget in (n0, n1, prime)], add='+')
         self.tip(prime, HELP_TEXTS['n1_prime'])
         note = self._wrapped_label(options, "n-1 and (n-1)': results in the log and reports",
-                                   row=4, column=0, padx=(22, 0))
+                                   row=5, column=0, padx=(22, 0))
         self.tip(note, N1_NOTE)
         results = ttk.Frame(options, style='Card.TFrame')
-        results.grid(row=6, column=0, sticky='ew', pady=(6, 0))
+        results.grid(row=7, column=0, sticky='ew', pady=(6, 0))
         results.columnconfigure(1, weight=1)
         ttk.Label(results, text='Results:').grid(row=0, column=0, sticky='w', padx=(0, 6))
         choices = self.editor.result_choices()
@@ -10726,7 +10749,7 @@ class CaseManagerDialog:
         self.log_box.bind('<<ComboboxSelected>>', lambda _event: self.apply_log_level())
         self.tip(self.log_box, HELP_TEXTS['log'])
         footer = ttk.Frame(options, style='Card.TFrame')
-        footer.grid(row=5, column=0, sticky='ew', pady=(6, 0))
+        footer.grid(row=6, column=0, sticky='ew', pady=(6, 0))
         footer.columnconfigure(0, weight=1)
         qds = self._wrapped_label(footer, 'QDS: ' + self.editor.qds_text, style='Section.TLabel', row=0, column=0)
         self.tip(qds, HELP_TEXTS['qds'])
@@ -11640,6 +11663,10 @@ class CaseManagerDialog:
         window.bind('<Escape>', lambda _event: window.destroy())
 
     # --- calculation -----------------------------------------------------------
+    def on_study_name(self):
+        self.editor.set_study_name(self.study_name_var.get())
+        self.refresh_overview()
+
     def apply_results_choice(self):
         self.editor.set_evaluate_stamp(dict(self.editor.result_choices()).get(self.results_var.get()))
         self.refresh_overview()
@@ -11703,6 +11730,7 @@ class CaseManagerDialog:
                 saved.get('revision')), parent=self.root):
             return
         self.editor.load(saved)
+        self.study_name_var.set(self.editor.config.get('study_name', ''))
         self.n0_var.set('n-0' in self.editor.config['assessments'])
         self.n1_var.set(N1_REFERENCE in self.editor.config['assessments'])
         self.n1_prime_var.set(N1_PRIME in self.editor.config['assessments'])
@@ -11922,11 +11950,11 @@ def _restore_planned_outage_option(qds, original, logger):
 class ResultStore:
     """The ElmRes of every run. They stay in the study case after the run, one per case.
 
-    Names read OA_<yymmdd-HHMMSS>_<case id> (at most 39 characters), so the runs of one Outage Assessment
+    Names read OA_<yymmdd-HHMMSS>_<study name>_<case id> (at most 39 characters), so the runs of one Outage Assessment
     execution sort together and every case can be opened in PowerFactory.
     """
 
-    def __init__(self, stamp=None, study_case=None):
+    def __init__(self, stamp=None, study_case=None, study_name=''):
         if stamp is None:
             moment = datetime.now().timestamp()
             used = set(kept_stamps(study_case)) if study_case is not None else set()
@@ -11935,11 +11963,17 @@ class ResultStore:
                 moment += 1
                 stamp = datetime.fromtimestamp(moment).strftime('%y%m%d-%H%M%S')
         self.stamp = stamp
+        self.study_name = study_name.strip()
         self.objects = []
         self.by_case = {}
 
     def name_for(self, case_id):
-        return "{}{}_{}".format(SNAPSHOT_PREFIX, self.stamp, case_id)
+        prefix = "{}{}_".format(SNAPSHOT_PREFIX, self.stamp)
+        if not self.study_name:
+            return prefix + case_id
+        # Leave room for the longest n-1 suffix; PowerFactory names are limited to about 40 characters.
+        available = max(1, 39 - len(prefix) - len(case_id) - len('_N1P') - 1)
+        return '{}{}_{}'.format(prefix, self.study_name[:available].rstrip() or self.study_name[0], case_id)
 
     def append(self, obj, case_id=None):
         self.objects.append(obj)
@@ -12035,7 +12069,7 @@ def monitor_text(elmres, limit=6):
 
 # The default variables of the quasi-dynamic simulation, as PowerFactory's "Add default variables" sets them:
 # one class-wide variable set (IntMon) per class. Outage Assessment adds those the result object does not select yet
-# in every run (Hadi, 20 Nov 2026: "create always"), and removes them again afterwards.
+# in every run, also when loading or voltage is already selected, and removes them again afterwards.
 DEFAULT_VARIABLES = (('ElmLne', 'c:loading'), ('ElmTr2', 'c:loading'), ('ElmTr3', 'c:loading'), ('ElmTerm', 'm:u'))
 DEFAULT_MONITOR_PREFIX = SNAPSHOT_PREFIX + 'default_'
 
@@ -12281,7 +12315,7 @@ def _calculate_qds(app, study_case, qds, case_id, name, original_result, logger,
     PowerFactory writes a QDS into its own result object of the study case
     (it creates one with its default variable selection when the bound object
     has none) and overwrites it with the next run. Outage Assessment therefore keeps
-    every run as a copy made right after it, named OA_<stamp>_<case>.
+    every run as a copy made right after it, named OA_<stamp>_[<study>_]<case>.
     Nothing is read here.
     """
     if announce:
@@ -12344,7 +12378,7 @@ def _calculate_qds(app, study_case, qds, case_id, name, original_result, logger,
     result_objects.append(snapshot, case_id)
     logger.detail("PowerFactory wrote {} into '{}'; kept as '{}' ({}).".format(
         case_id, object_name(produced), object_name(snapshot), monitor_text(snapshot)), verbosity=LOG_DETAILED)
-    mark_result_object(snapshot, case_id, fingerprint)
+    mark_result_object(snapshot, case_id, fingerprint, result_objects.study_name)
     if not RUN_CONTEXT.get('recording_checked'):
         RUN_CONTEXT['recording_checked'] = True
         check_recording(snapshot, produced, qds, case_id, logger)
@@ -12390,10 +12424,11 @@ def _bind_empty_result(study_case, qds, case_id, logger):
     return safe_attr(qds, 'results'), returned
 
 
-def mark_result_object(obj, case_id, fingerprint=''):
+def mark_result_object(obj, case_id, fingerprint='', study_name=''):
     """Write case and fingerprint into the description of a kept result object, for a later re-evaluation."""
     try:
-        obj.desc = ["Outage Assessment {}; case {}; fingerprint {}".format(PUBLISHER_VERSION, case_id, fingerprint or '-')]
+        obj.desc = ["Outage Assessment {}; case {}; fingerprint {} ; study {}".format(
+            PUBLISHER_VERSION, case_id, fingerprint or '-', study_name or '-')]
     except Exception:
         pass
 
@@ -13044,7 +13079,7 @@ def contingency_equipment(command):
 
 
 # Equipment Outage Assessment defines one contingency each for, in the n-1 grids: branches, transformers,
-# reactors, compensation, FACTS, generators and loads (Hadi, 16 Nov 2026: everything in the grid). Not: busbars
+# reactors, compensation, FACTS, generators and loads: everything in the grid. Not: busbars
 # and terminals, whose outage would take everything connected with it.
 N1_CONTINGENCY_CLASSES = ('ElmLne', 'ElmBranch', 'ElmZpu', 'ElmTr2', 'ElmTr3', 'ElmTr4', 'ElmSind', 'ElmScap',
                           'ElmShnt', 'ElmSvs', 'ElmVsc', 'ElmVscmono', 'ElmSym', 'ElmAsm', 'ElmGenstat', 'ElmPvsys',
@@ -13456,7 +13491,8 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
     if not times:
         return {'status': 'NOT EVALUATED', 'reason': 'no {} lies inside the outage windows'.format(
             n1_steps_label()[:-1]), 'times': 0}
-    mark = 'Outage Assessment {}; case {} {{}}; fingerprint {}'.format(PUBLISHER_VERSION, plan['id'], plan['fingerprint'])
+    mark = 'Outage Assessment {}; case {} {{}}; fingerprint {} ; study {}'.format(
+        PUBLISHER_VERSION, plan['id'], plan['fingerprint'], request.get('study_name') or '-')
     background = {record['key'] for record in request['background']}
     key = tuple(times)
     reference = references.get(key)
@@ -13728,7 +13764,7 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
     except OutageAssessmentError:
         latest = None
     unsaved = latest is None or any(latest.get(name) != config.get(name)
-                                    for name in ("cases", "background", "rules", "settings")) or (
+                                    for name in ("cases", "background", "rules", "settings", "study_name")) or (
         normalized_log_level(latest.get("log_level")) != normalized_log_level(config.get("log_level")))
     config = dict(config)
     stamp = config.pop("evaluate_stamp", None)
@@ -13968,7 +14004,7 @@ def _equipment_map(commands):
 def calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state, result_objects, grid='qds'):
     """Phase 1 of n-1 and, if requested, (n-1)' for every ready planning case: {case id: entry}.
 
-    Every sweep is kept as a copy (OA_<stamp>_<case>_N1 and _N1P) and
+    Every sweep is kept as a copy (OA_<stamp>_[<study>_]<case>_N1 and _N1P) and
     read in phase 2. A case that cannot be calculated gets status NOT
     EVALUATED with the reason and the others continue; a state that cannot be
     restored stops the run. Cases with the same outages and windows share one
@@ -14113,17 +14149,21 @@ def kept_stamps(study_case):
 def kept_runs(study_case, stamp, request, ready, logger, grid=None, n0=True):
     """Phase 1 without a calculation: the runs and n-1 entries from the result objects of an earlier run.
 
-    Every object is found by its name OA_<stamp>_<case>; a case whose
+    Every object is found by its name OA_<stamp>_[<study>_]<case>; a case whose
     outages or windows changed since (another fingerprint) or whose object is
     missing is not evaluated, with the reason. A changed REF stops the run.
     """
     objects = {object_name(obj): obj for obj in _contents(study_case, '*.ElmRes')}
     prefix = "{}{}_".format(SNAPSHOT_PREFIX, stamp)
+    # Older runs have no study name. New runs insert it between the stamp and case id.
+    def kept(case_id):
+        return objects.get(prefix + case_id) or next(
+            (obj for name, obj in objects.items() if name.startswith(prefix) and name.endswith('_' + case_id)), None)
     logger.write("CALCULATION", "Re-evaluating the kept results of the run {}: no calculation, PowerFactory is not "
                  "changed.".format(stamp), 4, verbosity=LOG_COMPACT)
     runs = []
     if setting_value('run_reference') and n0:
-        obj = objects.get(prefix + REFERENCE_CASE_ID)
+        obj = kept(REFERENCE_CASE_ID)
         if obj is None:
             raise OutageAssessmentError("The run {} kept no reference result object '{}'.".format(stamp, prefix + REFERENCE_CASE_ID))
         if result_fingerprint(obj) is None:
@@ -14142,7 +14182,7 @@ def kept_runs(study_case, stamp, request, ready, logger, grid=None, n0=True):
     filtered = excluded_contingencies([pair for command in commands for pair in contingency_equipment(command)])
     for plan in ready:
         info = _case_info(plan)
-        obj = objects.get(prefix + plan['id'])
+        obj = kept(plan['id'])
         if n0 and obj is None and plan['fingerprint'] in found_by_fingerprint:
             runs.append({'id': plan['id'], 'plan': plan, 'reuse_of': found_by_fingerprint[plan['fingerprint']]})
             n1[plan['id']] = n1.get(found_by_fingerprint[plan['fingerprint']], {'status': 'NOT EVALUATED',
@@ -14163,7 +14203,7 @@ def kept_runs(study_case, stamp, request, ready, logger, grid=None, n0=True):
             runs.append(dict(info, snapshot=obj, elapsed=0.0, result_object=object_name(obj),
                              run_note='evaluated from the kept result object of the run {}'.format(stamp)))
         if N1_REFERENCE in (request.get('assessments') or ()):
-            reference, scenario = objects.get(prefix + plan['id'] + '_N1'), objects.get(prefix + plan['id'] + '_N1P')
+            reference, scenario = kept(plan['id'] + '_N1'), kept(plan['id'] + '_N1P')
             if reference is None or (prime and scenario is None):
                 n1[plan['id']] = {'status': 'NOT EVALUATED', 'times': 0,
                                   'reason': "the run {} kept no {} result for this case".format(
@@ -14313,7 +14353,6 @@ def execute_outage_assessment(app):
         _log_qds_settings(qds, original_result, study_time_state, logger)
     period = qds_period(qds) if qds is not None else (None, None)
     results = []
-    result_objects = ResultStore(study_case=study_case)
     state_errors = []
     logger.step(3, "Planned outages and planning cases")
     with RUN_STATS.measure("read planned outages"):
@@ -14329,6 +14368,7 @@ def execute_outage_assessment(app):
     with RUN_STATS.wait():
         request = obtain_case_request(app, records, candidates, period, logger, qds_time_info(qds, period), grids,
                                       contingencies, kept, elements)
+    result_objects = ResultStore(study_case=study_case, study_name=request.get('study_name') or '')
     # n-0 is the quasi-dynamic simulation (ComStatsim), n-1 the contingency analysis with its own time sweep
     # (ComSimoutage). Without n-0 no QDS runs: the n-1 study times then come from the outage windows.
     n0 = 'n-0' in (request.get("assessments") or ['n-0'])

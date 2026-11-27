@@ -174,9 +174,11 @@ flowchart TD
 
 - PowerFactory schreibt jede QDS in **sein eigenes** Ergebnisobjekt im Study
   Case und überschreibt es beim nächsten Lauf. Das Tool kopiert es direkt nach
-  jedem Lauf (`AddCopy`) als `OA_<stamp>_<Fall>`; die Kopien bleiben.
+  jedem Lauf (`AddCopy`) als `OA_<stamp>_[<Studie>_]<Fall>`; die Kopien bleiben.
 - PowerFactory-Namen sind auf etwa 40 Zeichen begrenzt. Das Präfix `OA_` hält
-  Namen wie `OA_261029-214330_<Fall>_N1P` kurz genug.
+  Namen wie `OA_261029-214330_<Studie>_<Fall>_N1P` kurz genug. Lange
+  Studiennamen werden im Objektnamen gekürzt; vollständig bleiben sie im
+  Bericht und in der Objektbeschreibung.
 - Ist `ComStatsim.results` leer, lässt der REF-Lauf PowerFactory sein eigenes
   Ergebnisobjekt binden; bindet es keins, legt das Tool ein leeres `ElmRes`
   *Quasi-Dynamic Simulation AC* an, bindet es, rechnet REF noch einmal und lässt

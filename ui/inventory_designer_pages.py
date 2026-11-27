@@ -95,7 +95,7 @@ WORDS = {
     },
 }
 SHORT = {"MASTER_OUTAGE_ASSESSMENT": "Main", "MASTER_OUTAGE_ASSESSMENT_DETAIL": "Detail",
-         "MASTER_OUTAGE_ASSESSMENT_TABLES": "Tables"}
+         "MASTER_OUTAGE_ASSESSMENT_TABLES": "Tables", "MASTER_GRIDLENS": "Gridlens", "OA_COMPATIBILITY_TEST": "Compat"}
 
 
 def decode(text):
@@ -288,8 +288,9 @@ def render(language, dictionaries, pages):
     used = {report: {source for page in pages if page["report"] == report for source in page["sources"]}
             for report in reports}
     every = sorted(set().union(*(set(record["sources"]) for record in dictionaries.values())))
-    lines += table(w["shared_head"], [(source,) + tuple(w["yes"] if source in used.get(report, ()) else "–"
-                                                        for report in reports) for source in every])
+    head = (w["shared_head"][0],) + tuple(SHORT.get(report, report) for report in reports)
+    lines += table(head, [(source,) + tuple(w["yes"] if source in used.get(report, ()) else "–"
+                                            for report in reports) for source in every])
     printed = defaultdict(set)
     for page in pages:
         for source, fields in page["fields"].items():

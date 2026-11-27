@@ -19,9 +19,11 @@ Schutzkoordination oder sichere elektrische Trennung.
 | [docs/de/FALLMANAGER.md](docs/de/FALLMANAGER.md) | Bedienung des Fallmanager-Fensters |
 | [docs/de/BERECHNUNG_UND_AUSWERTUNG.md](docs/de/BERECHNUNG_UND_AUSWERTUNG.md) | Formeln und Regeln der Bewertung im Detail |
 | [docs/de/POWERFACTORY.md](docs/de/POWERFACTORY.md) | jedes PowerFactory-Objekt und -Attribut, das Outage Assessment liest oder schreibt |
-| [docs/de/BERICHTSTABELLEN.md](docs/de/BERICHTSTABELLEN.md) | die 38 Berichtstabellen, ihre Felder und Kapitel |
+| [docs/de/BERICHTSTABELLEN.md](docs/de/BERICHTSTABELLEN.md) | die 51 Berichtstabellen (Datenvertrag 7.4), ihre Felder und Kapitel |
 | [docs/de/STOLPERSTELLEN.md](docs/de/STOLPERSTELLEN.md) | Stolperstellen aus echten Läufen (Ausbaustufen, QDS-Zeitraum, fehlende Werte, Ergebnisobjekte, Berichtsengine) und wie das Tool sie behandelt |
-| [docs/de/ENTWICKLUNGSSTAND.md](docs/de/ENTWICKLUNGSSTAND.md) | Stand der 45 Entwicklungsaufträge (PDF-001 bis PDF-045): Ist-Zustand, nächster Schritt, was nur nativ prüfbar ist |
+| [docs/de/BERICHTSKONZEPT.md](docs/de/BERICHTSKONZEPT.md) | die zentrale Vorlage MASTER_GRIDLENS: Kapitel, Berichtsprofile, Gestaltungsstandard, Kompatibilitätstest, Migration |
+| [docs/de/BERICHTSSEITEN.md](docs/de/BERICHTSSEITEN.md) | jede Seite von MASTER_GRIDLENS mit Herkunft (übernommen, verändert, zusammengeführt, neu) und der Verbleib jeder 7.3-Seite |
+| [docs/de/DESIGNER_INVENTAR.md](docs/de/DESIGNER_INVENTAR.md) | Inventar aller Designer-Seiten: Datenquellen, Felder, Bänder, Diagramme, Formatierung |
 
 Englische Fassungen stehen unter [docs/](docs).
 
@@ -32,8 +34,10 @@ Englische Fassungen stehen unter [docs/](docs).
 2. [outage-assessment/main.py](outage-assessment/main.py) als
    `ComPython` ausführen. Für die Veröffentlichung der Tabellen muss das Skript
    unter dem zugehörigen `IntReport` liegen.
-3. Im Fallmanager Freischaltungen, Referenz, Berechnungsarten und Netzfilter
-   prüfen. Die Vorschau zeigt den Umfang vor dem Start.
+3. Im Fallmanager oberhalb von n-0 einen Studiennamen eintragen und
+   Freischaltungen, Referenz, Berechnungsarten und Netzfilter prüfen. Der Name
+   erscheint im Bericht und nach dem Zeitstempel in den Ergebnisobjekten.
+   Die Vorschau zeigt den Umfang vor dem Start.
 4. Im Stimulsoft-Designer für jeden Bericht zuerst das `.dct`-Dictionary und
    danach die `.pg`-Seiten in Dateinamenreihenfolge importieren:
    [MASTER_OUTAGE_ASSESSMENT](designer-pages/MASTER_OUTAGE_ASSESSMENT) und

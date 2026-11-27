@@ -616,7 +616,7 @@ def gl_obj(name, kind):
 
 
 def test_extraction_keeps_no_plot_points_and_the_exact_statistics():
-    # Hadi, 17 Nov 2026: the per-series plot points were no longer read by any report but held most of the memory.
+    # The per-series plot points were no longer read by any report but held most of the memory.
     result = _LongElmRes()
 
     series, labels, plot_times, *_ = gl.collect_series(result)

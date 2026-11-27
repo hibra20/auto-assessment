@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results database graph</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--text:#17212b;--muted:#5d6b78;--line:#cfd7de;--edge:#8795a1;--hit:#0b6bcb;--hitbg:#e6f1fc;--off:#8a6100;--offbg:#fdf3d9}
+@media (prefers-color-scheme:dark){:root{--bg:#10151b;--card:#19212a;--text:#e5ecf2;--muted:#93a2b0;--line:#2e3a46;--edge:#5f7081;--hit:#5aa9ff;--hitbg:#17304a;--off:#f0bd52;--offbg:#33290f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13px/1.4 system-ui,sans-serif}
+header{padding:12px 16px 8px;border-bottom:1px solid var(--line)}
+h1{margin:0 0 2px;font-size:17px}
+.flow{color:var(--muted);margin:0 0 8px}
+.bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button:focus-visible,.card:focus-visible{outline:2px solid var(--hit);outline-offset:2px}
+button[aria-pressed=true]{border-color:var(--hit);background:var(--hitbg)}
+.sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+#status{margin:8px 0 0;color:var(--muted);min-height:18px}
+main{overflow:auto hidden}
+#explain{padding:20px max(16px,calc(100% - 1116px)) 48px 16px;border-top:1px solid var(--line);font-size:14px;line-height:1.5}
+#explain h2{font-size:18px;margin:0 0 6px}
+#explain h3{font-size:14px;margin:26px 0 8px}
+#explain .scroll{overflow-x:auto}
+#explain table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line)}
+#explain th,#explain td{text-align:left;vertical-align:top;padding:7px 10px;border-top:1px solid var(--line)}
+#explain th{font-size:12px;color:var(--muted);font-weight:600}
+#explain dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:8px 0}
+#explain dt{font-weight:600}
+#explain dd{margin:0}
+#explain td button{font:600 12.5px ui-monospace,Menlo,monospace;text-align:left;white-space:nowrap}
+#explain .views{color:var(--muted);font-size:12px}
+@media (max-width:640px){#explain dl{grid-template-columns:1fr}}
+#sizer{position:relative;overflow:hidden}
+#canvas{position:absolute;left:0;top:0;display:flex;align-items:flex-start;gap:64px;padding:20px 32px 40px;width:max-content;transform-origin:0 0}
+.lane{width:230px;display:flex;flex-direction:column;gap:14px}
+.lane h2{margin:0;font-size:12px;color:var(--muted);font-weight:600;min-height:34px}
+.card{position:relative;z-index:1;background:var(--card);border:1px solid var(--line);border-radius:8px;cursor:pointer;transition:opacity .15s}
+.card.file{border-style:dashed}
+.card h3{margin:0;padding:6px 9px 0;font:600 12.5px ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.card p{margin:0;padding:1px 9px 5px;color:var(--muted);font-size:11.5px;border-bottom:1px solid var(--line)}
+.card ul{list-style:none;margin:0;padding:4px 9px 6px;font:11.5px ui-monospace,Menlo,monospace}
+.card li{display:flex;justify-content:space-between;gap:8px}
+.card li span:last-child{color:var(--muted)}
+.card li.pk span:first-child{font-weight:700}
+.card li.fk span:first-child{text-decoration:underline}
+body.compact .card ul{display:none}
+body.compact .card p{border:0}
+.dim .card{opacity:.22}
+.dim .card.hit,.dim .card.fallback{opacity:1}
+.card.hit{border:2px solid var(--hit);background:var(--hitbg)}
+.card.fallback{border:2px dashed var(--off);background:var(--offbg)}
+svg{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+path{fill:none;stroke:var(--edge);stroke-width:1;opacity:.38}
+path.logical{stroke-dasharray:5 4}
+.dim path{opacity:.07}
+.dim path.on{opacity:1;stroke:var(--hit);stroke-width:1.8;z-index:2}
+text{font:11px ui-monospace,Menlo,monospace;fill:var(--text);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+#labels{z-index:2}
+</style>
+</head>
+<body class="compact">
+<header>
+  <h1>Results database: what each dashboard view reads</h1>
+  <p class="flow">PowerFactory script <b>writes</b> &rarr; SQLite file + <code>.values</code> folder (layout 23) &rarr; FastAPI <b>reads</b> &rarr; dashboard. Choose a view, or click a table to see its links. <a href="#explain" style="color:var(--hit)">Erklärung aller Tabellen auf Deutsch &darr;</a></p>
+  <div class="bar" id="views"></div>
+  <div class="bar" style="margin-top:6px">
+    <button id="columns" aria-pressed="false">Show columns</button>
+    <span class="sep"></span>
+    <button id="out" aria-label="Zoom out">&minus;</button><button id="in" aria-label="Zoom in">+</button><button id="fit">Fit width</button>
+    <span class="sep"></span>
+    <span style="color:var(--muted)">Arrow: child &rarr; parent &middot; solid: foreign key &middot; dashed line: same identifier, no foreign key &middot; blue: read &middot; amber: fallback only</span>
+  </div>
+  <p id="status" role="status"></p>
+</header>
+<main><div id="sizer"><div id="canvas"></div></div></main>
+<section id="explain" lang="de">
+  <h2>Was jede Tabelle bedeutet</h2>
+  <p>Ein Klick auf einen Tabellennamen zeigt die Tabelle oben im Graphen mit ihren Beziehungen.</p>
+  <h3>Begriffe</h3>
+  <dl id="terms"></dl>
+</section>
+<script>
+const D = {"lanes":[["Element master data and areas",["gl_elements","map_element_links","gl_branch_ends","pf_area_times","pf_area_flows"]],["QDS time series",["analysis_elements","analysis_metrics","pf_element_limits","analysis_series","analysis_values","pf_run_values","parquet"]],["Analysis, scenarios, runs",["gl_assessments","pf_scenarios","pf_scenario_runs","analysis_runs","pf_run_times","pf_run_notes","pf_scenario_cells","pf_scenario_provenance"]],["Native results (QDS and n-1)",["gl_results","gl_cases","gl_evaluations","gl_columns","gl_contingencies","gl_times"]],["n-1 cells and summaries",["gl_n1_pairs","gl_n1_columns","gl_n1_hourly","gl_values","gl_pairs","gl_time_columns","gl_unresolved_rows"]],["Redispatch deliveries",["rd_imports","rd_hours","rd_reference_hours"]],["Operation (script state)",["pf_jobs","pf_progress","pf_catalog","pf_lodf","pf_lodf_undefined","schema_migrations"]]],"tables":{"gl_elements":{"title":"gl_elements","role":"monitored element of an analysis: name, grid, kV","file":false,"columns":[["assessment_id","TEXT","pk"],["element_id","TEXT","pk"],["name","TEXT",""],["class_name","TEXT",""],["path","TEXT",""],["grid","TEXT",""],["nominal_kv","REAL",""],["mrid","TEXT",""]],"de":["ein Betriebsmittel einer Analyse","Stammdaten: Name, Klasse, Pfad in PowerFactory, Netzgebiet, Nennspannung. Das Feld f\u00fcr die CGMES-mRID bleibt leer, solange keine gesicherte Quelle sie liefert."]},"map_element_links":{"title":"map_element_links","role":"network map object to element","file":false,"columns":[["map_id","TEXT","pk"],["figma_id","TEXT","pk"],["element_id","TEXT",""]],"de":["eine Zuordnung zwischen Kartenobjekt und Betriebsmittel","Verbindet ein Objekt der Figma-Netzkarte mit einem Betriebsmittel, damit die Karte Werte anzeigen kann."]},"gl_branch_ends":{"title":"gl_branch_ends","role":"grids at both ends of a branch","file":false,"columns":[["assessment_id","TEXT","pk"],["element_id","TEXT","pk"],["from_grid","TEXT",""],["to_grid","TEXT",""]],"de":["ein Zweig (Leitung oder Transformator)","Die Netzgebiete an seinen beiden Enden. Grundlage f\u00fcr die Fl\u00fcsse zwischen Gebieten. Sammelschienen werden nicht gespeichert."]},"pf_area_times":{"title":"pf_area_times","role":"load and generation per area and time","file":false,"columns":[["run_id","TEXT","pk"],["area","TEXT","pk"],["t","INTEGER","pk"],["load","REAL",""],["generation","REAL",""],["external","REAL",""],["missing","INTEGER",""]],"de":["ein Netzgebiet zu einem Zeitpunkt in einem Lauf","Summe der Wirkleistung von Lasten, Erzeugern und externen Netzen, dazu die Zahl der Reihen ohne g\u00fcltigen Wert."]},"pf_area_flows":{"title":"pf_area_flows","role":"flow between two areas per time","file":false,"columns":[["run_id","TEXT","pk"],["from_area","TEXT","pk"],["to_area","TEXT","pk"],["t","INTEGER","pk"],["p","REAL",""]],"de":["ein Gebietspaar zu einem Zeitpunkt in einem Lauf","Summierter Wirkleistungsfluss zwischen zwei Netzgebieten, positiv vom ersten zum zweiten."]},"analysis_elements":{"title":"analysis_elements","role":"element of one run","file":false,"columns":[["run_id","TEXT","pk"],["id","TEXT","pk"],["name","TEXT",""],["className","TEXT",""],["type","TEXT",""],["path","TEXT",""]],"de":["ein Betriebsmittel in einem Lauf","Name, Klasse, Art und Pfad. Die ID wird aus Projekt- und Objektpfad gebildet; Umbenennen in PowerFactory ergibt eine neue ID."]},"analysis_metrics":{"title":"analysis_metrics","role":"measured quantity of one run","file":false,"columns":[["run_id","TEXT","pk"],["id","TEXT","pk"],["name","TEXT",""],["unit","TEXT",""],["lower","REAL",""],["upper","REAL",""]],"de":["eine Messgr\u00f6\u00dfe in einem Lauf","Zum Beispiel Auslastung, Spannung oder Wirkleistung, mit Einheit und allgemeinen Grenzen."]},"pf_element_limits":{"title":"pf_element_limits","role":"limits per element and metric","file":false,"columns":[["run_id","TEXT","pk"],["element_id","TEXT","pk"],["metric_id","TEXT","pk"],["lower","REAL",""],["upper","REAL",""]],"de":["eine Grenze f\u00fcr ein Betriebsmittel und eine Messgr\u00f6\u00dfe","Untere und obere Grenze je Betriebsmittel, vor allem das Spannungsband der Sammelschienen."]},"analysis_series":{"title":"analysis_series","role":"run x metric x element","file":false,"columns":[["id","INTEGER","pk"],["run_id","TEXT","fk"],["metric_id","TEXT","fk"],["element_id","TEXT","fk"]],"de":["eine Zeitreihe","Die Kombination aus Lauf, Messgr\u00f6\u00dfe und Betriebsmittel mit einer kurzen Nummer. Die Werte verweisen nur auf diese Nummer, das spart viel Platz."]},"analysis_values":{"title":"analysis_values","role":"values in SQLite (older imports)","file":false,"columns":[["series_id","INTEGER","pk"],["t","INTEGER","pk"],["value","REAL",""]],"de":["ein Wert einer Zeitreihe zu einem Zeitpunkt","Zeitreihenwerte in SQLite, bei \u00e4lteren Importen. Neue Importe nutzen Parquet-Dateien. Leerer Wert bedeutet \u201ekein g\u00fcltiger Wert\u201c, nie 0."]},"pf_run_values":{"title":"pf_run_values","role":"points to the Parquet file of a run","file":false,"columns":[["run_id","TEXT","pk"],["format","TEXT",""],["path","TEXT",""],["rows","INTEGER",""],["bytes","INTEGER",""],["sha256","TEXT",""]],"de":["die Wertedatei eines Laufs","Verweist auf die Parquet-Datei des Laufs mit Zeilenzahl, Gr\u00f6\u00dfe und Pr\u00fcfsumme."]},"parquet":{"title":"\u003cdb>.values/\u003crun>.parquet","role":"values of one run (current imports)","columns":[["series_id","INTEGER","ref"],["t","INTEGER",""],["value","REAL",""]],"file":true,"de":["ein Wert einer Zeitreihe zu einem Zeitpunkt (Datei, keine Tabelle)","Die eigentlichen QDS-Werte aktueller Importe, eine unver\u00e4nderliche Datei je Lauf im Ordner \u201e.values\u201c neben der Datenbank."]},"gl_assessments":{"title":"gl_assessments","role":"one import of a PowerFactory run","file":false,"columns":[["id","TEXT","pk"],["native_run_id","TEXT",""],["project","TEXT",""],["study_case","TEXT",""],["engine_version","TEXT",""],["created_at","TEXT",""],["settings","TEXT",""],["configuration","TEXT",""],["mode","TEXT",""],["status","TEXT",""],["source_system","TEXT",""],["calculation_types","TEXT",""],["project_path","TEXT",""],["study_case_path","TEXT",""],["created_by","TEXT",""],["period_start","INTEGER",""],["period_end","INTEGER",""],["result_schema_version","INTEGER",""]],"de":["eine Analyse","Der Kopf jedes Imports: Projekt, Berechnungsfall, Version, Einstellungen, Status, Zeitraum und Rechenarten. Das Dashboard zeigt eine Analyse auf einmal."]},"pf_scenarios":{"title":"pf_scenarios","role":"one planned-outage scenario","file":false,"columns":[["id","TEXT","pk"],["name","TEXT",""],["project","TEXT",""],["study_case","TEXT",""],["outages","TEXT",""],["created_at","TEXT",""],["analysis_id","TEXT",""]],"de":["ein Szenario","Name, Projekt, Berechnungsfall, Liste der Freischaltungen und die zugeh\u00f6rige Analyse."]},"pf_scenario_runs":{"title":"pf_scenario_runs","role":"REF and OUTAGE run of a scenario","file":false,"columns":[["scenario_id","TEXT","pk"],["run_id","TEXT","pk"],["kind","TEXT",""]],"de":["die Verbindung zwischen einem Szenario und einem Lauf","Legt fest, welcher Lauf REF und welcher OUTAGE ist. Der REF-Lauf wird einmal gespeichert und von allen Szenarien genutzt."]},"analysis_runs":{"title":"analysis_runs","role":"one stored run","file":false,"columns":[["id","TEXT","pk"],["name","TEXT",""],["project","TEXT",""],["study_case","TEXT",""],["source","TEXT",""],["status","TEXT",""]],"de":["ein Lauf","Name, Projekt, Berechnungsfall, Quelle und Status. An ihm h\u00e4ngen Betriebsmittel, Messgr\u00f6\u00dfen und Zeitreihen."]},"pf_run_times":{"title":"pf_run_times","role":"extremes and violations per time","file":false,"columns":[["run_id","TEXT","pk"],["t","INTEGER","pk"],["loading_max","REAL",""],["loading_over","INTEGER",""],["voltage_min","REAL",""],["voltage_max","REAL",""],["voltage_outside","INTEGER",""]],"de":["ein Zeitpunkt eines Laufs","Beim Import berechnet: h\u00f6chste Auslastung, Zahl der \u00dcberlastungen, niedrigste und h\u00f6chste Spannung, Zahl der Spannungsverletzungen."]},"pf_run_notes":{"title":"pf_run_notes","role":"why a run is not completed","file":false,"columns":[["run_id","TEXT","pk"],["status","TEXT",""],["note","TEXT",""]],"de":["ein nicht vollst\u00e4ndig gerechneter Lauf","Begr\u00fcndung, warum der Lauf nicht abgeschlossen ist, etwa nicht konvergiert oder Zeitpunkte ohne Werte."]},"pf_scenario_cells":{"title":"pf_scenario_cells","role":"prepared summary per scenario","file":false,"columns":[["scenario_id","TEXT","pk"],["limits","TEXT",""],["lodf_stamp","TEXT",""],["payload","TEXT",""]],"de":["ein Szenario","Vorbereitete Bewertung: verdichtete Werte je Betriebsmittel als ein JSON-Dokument, damit die \u00dcbersicht nicht alle Rohwerte lesen muss."]},"pf_scenario_provenance":{"title":"pf_scenario_provenance","role":"catalog the scenario was calculated with","file":false,"columns":[["scenario_id","TEXT","pk"],["payload","TEXT",""]],"de":["ein Szenario","Herkunft: der Stand, mit dem gerechnet wurde (Pfade, Zeitraum, Freischaltungen mit Zeitfenstern, Einstellungen), als JSON."]},"gl_results":{"title":"gl_results","role":"one kept PowerFactory result","file":false,"columns":[["id","TEXT","pk"],["assessment_id","TEXT","fk"],["case_id","TEXT",""],["kind","TEXT",""],["native_name","TEXT",""],["native_path","TEXT",""],["status","TEXT",""],["reason","TEXT",""],["metadata","TEXT",""],["analysis_run_id","TEXT",""]],"de":["ein aufbewahrtes PowerFactory-Ergebnis","Ein Ergebnisobjekt eines Falls: QDS, n-1 oder (n-1)', mit Status, Begr\u00fcndung und Zusatzangaben."]},"gl_cases":{"title":"gl_cases","role":"planning case and its status","file":false,"columns":[["assessment_id","TEXT","pk"],["case_id","TEXT","pk"],["name","TEXT",""],["status","TEXT",""],["reason","TEXT",""],["definition","TEXT",""]],"de":["ein Planungsfall einer Analyse","Name, Definition, Status und bei Problemen die Begr\u00fcndung."]},"gl_evaluations":{"title":"gl_evaluations","role":"original source verdicts","file":false,"columns":[["assessment_id","TEXT","pk"],["case_id","TEXT","pk"],["payload","TEXT",""]],"de":["die Originalbewertung eines Falls","Urteile und Statistiken, wie sie die Quelle selbst ermittelt hat, getrennt von der Bewertung des Dashboards."]},"gl_columns":{"title":"gl_columns","role":"recorded column: element and variable","file":false,"columns":[["result_id","TEXT","pk"],["column_id","INTEGER","pk"],["element_id","TEXT",""],["name","TEXT",""],["path","TEXT",""],["class_name","TEXT",""],["variable","TEXT",""],["metric","TEXT",""],["unit","TEXT",""]],"de":["eine Spalte eines Ergebnisses","Welches Betriebsmittel und welche Variable aufgezeichnet wurde, mit Messgr\u00f6\u00dfe und Einheit."]},"gl_contingencies":{"title":"gl_contingencies","role":"n-1 contingency","file":false,"columns":[["result_id","TEXT","pk"],["id","TEXT","pk"],["name","TEXT",""],["path","TEXT",""],["equipment","TEXT",""]],"de":["ein Ausfall einer n-1-Rechnung","Name, Pfad und die dabei abgeschalteten Betriebsmittel."]},"gl_times":{"title":"gl_times","role":"study times of a result","file":false,"columns":[["result_id","TEXT","pk"],["t","INTEGER","pk"]],"de":["ein Studienzeitpunkt eines Ergebnisses","Die Zeitpunkte, f\u00fcr die das Ergebnis gerechnet wurde (Sekunden, UTC)."]},"gl_n1_pairs":{"title":"gl_n1_pairs","role":"contingency x overloaded branch: worst","file":false,"columns":[["result_id","TEXT","pk"],["contingency_id","TEXT","pk"],["column_id","INTEGER","pk"],["post","REAL",""],["t","INTEGER",""],["over_n","INTEGER",""],["upper","REAL",""]],"de":["ein Paar aus Ausfall und \u00fcberlastetem Zweig","H\u00f6chste Auslastung nach dem Ausfall, ihr Zeitpunkt und die Zahl der Zeitpunkte \u00fcber der Grenze. Grundlage der n-1-Ansicht."]},"gl_n1_columns":{"title":"gl_n1_columns","role":"extremes per column","file":false,"columns":[["result_id","TEXT","pk"],["column_id","INTEGER","pk"],["metric","TEXT",""],["low","REAL",""],["low_t","INTEGER",""],["low_contingency","TEXT",""],["high","REAL",""],["high_t","INTEGER",""],["high_contingency","TEXT",""],["lower","REAL",""],["upper","REAL",""],["severity","REAL",""],["violation_times","INTEGER",""],["violations","INTEGER",""]],"de":["eine \u00fcberwachte Spalte \u00fcber die ganze n-1-Rechnung","Niedrigster und h\u00f6chster Wert mit Zeitpunkt und ausl\u00f6sendem Ausfall, Grenzen, Schwere und Anzahl der Verletzungen."]},"gl_n1_hourly":{"title":"gl_n1_hourly","role":"worst value and trigger per hour","file":false,"columns":[["result_id","TEXT","pk"],["column_id","INTEGER","pk"],["t","INTEGER","pk"],["low","REAL",""],["low_contingency","TEXT",""],["high","REAL",""],["high_contingency","TEXT",""],["violations","INTEGER",""]],"de":["eine Spalte zu einem Zeitpunkt","Niedrigster und h\u00f6chster Wert \u00fcber alle Ausf\u00e4lle mit dem Ausl\u00f6ser. Wird gespeichert und archiviert; eine Dashboard-Abfrage, die sie liest, wurde nicht gefunden."]},"gl_values":{"title":"gl_values","role":"raw cells: time x contingency x column","file":false,"columns":[["result_id","TEXT","pk"],["t","INTEGER","pk"],["contingency_id","TEXT","pk"],["column_id","INTEGER","pk"],["value","REAL",""],["code","INTEGER",""],["state","TEXT",""]],"de":["eine n-1-Zelle: Zeitpunkt, Ausfall und Spalte","Rohwert mit PowerFactory-Code und Zustand, etwa \u201eWert\u201c oder \u201enicht aufgezeichnet\u201c. Die gr\u00f6\u00dfte Tabelle der n-1-Daten."]},"gl_pairs":{"title":"gl_pairs","role":"contingency row exists at a time","file":false,"columns":[["result_id","TEXT","pk"],["t","INTEGER","pk"],["contingency_id","TEXT","pk"]],"de":["ein Ausfall zu einem Zeitpunkt","H\u00e4lt fest, dass die Zeile im Ergebnis vorhanden war. So l\u00e4sst sich \u201eZeile fehlt\u201c von \u201eWert fehlt\u201c unterscheiden."]},"gl_time_columns":{"title":"gl_time_columns","role":"column exists at a time","file":false,"columns":[["result_id","TEXT","pk"],["t","INTEGER","pk"],["column_id","INTEGER","pk"]],"de":["eine Spalte zu einem Zeitpunkt","H\u00e4lt fest, dass die Spalte zu diesem Zeitpunkt vorhanden war."]},"gl_unresolved_rows":{"title":"gl_unresolved_rows","role":"rows with unreadable identity","file":false,"columns":[["result_id","TEXT","pk"],["t","INTEGER","pk"],["row_index","INTEGER","pk"],["diagnostic","TEXT",""],["cells","TEXT",""]],"de":["eine Ergebniszeile ohne lesbare Kennung","Zeilen, deren Ausfall nicht zugeordnet werden konnte, mit Diagnose. Sie gelten nie als in Ordnung."]},"rd_imports":{"title":"rd_imports","role":"one imported delivery revision","file":false,"columns":[["id","TEXT","pk"],["analysis_id","TEXT","fk"],["source","TEXT",""],["quantity_kind","TEXT",""],["created_at","TEXT",""],["contract_version","INTEGER",""],["rows","INTEGER",""]],"de":["eine importierte Redispatch-Lieferung","Quelle, Mengenart (angefordert, geplant, geliefert), Zeitpunkt des Imports und Zeilenzahl. Die neueste Lieferung wird angezeigt."]},"rd_hours":{"title":"rd_hours","role":"energy, price, cost per scenario hour","file":false,"columns":[["import_id","TEXT","pk"],["scenario_id","TEXT","pk"],["element_id","TEXT","pk"],["start_t","INTEGER","pk"],["end_t","INTEGER",""],["energy_mwh","TEXT",""],["price_eur_per_mwh","TEXT",""],["cost_eur","TEXT",""]],"de":["ein Kraftwerk in einer Stunde eines Szenarios","Gelieferte Energie in MWh, Preis in EUR je MWh und daraus die Kosten, mit Vorzeichen."]},"rd_reference_hours":{"title":"rd_reference_hours","role":"the same for the REF run","file":false,"columns":[["import_id","TEXT","pk"],["run_id","TEXT","pk"],["element_id","TEXT","pk"],["start_t","INTEGER","pk"],["end_t","INTEGER",""],["energy_mwh","TEXT",""],["price_eur_per_mwh","TEXT",""],["cost_eur","TEXT",""]],"de":["ein Kraftwerk in einer Stunde eines REF-Laufs","Dasselbe f\u00fcr die Referenz, damit sich Mehrkosten gegen\u00fcber REF berechnen lassen."]},"pf_jobs":{"title":"pf_jobs","role":"calculation requests and outcome","file":false,"columns":[["id","TEXT","pk"],["kind","TEXT",""],["payload","TEXT",""],["status","TEXT",""],["created_at","TEXT",""],["started_at","TEXT",""],["finished_at","TEXT",""],["message","TEXT",""]],"de":["ein Berechnungsauftrag","Art, Inhalt, Status, Zeiten und Meldung. Jedes Szenario geh\u00f6rt zu einem Auftrag."]},"pf_progress":{"title":"pf_progress","role":"what the script is doing now","file":false,"columns":[["id","INTEGER","pk"],["state","TEXT",""],["step","TEXT",""],["detail","TEXT",""],["current","INTEGER",""],["total","INTEGER",""],["started_at","TEXT",""],["updated_at","TEXT",""]],"de":["der aktuelle Fortschritt (nur eine Zeile)","Was das Skript gerade tut; das Dashboard zeigt daraus den Fortschrittsbalken."]},"pf_catalog":{"title":"pf_catalog","role":"last import's catalog (fallback)","file":false,"columns":[["id","INTEGER","pk"],["payload","TEXT",""],["updated_at","TEXT",""]],"de":["der Katalog des letzten Imports (nur eine Zeile)","Projekt, Zeitraum und geplante Freischaltungen. Dient nur als Ersatz, wenn ein Szenario keine eigene Herkunft hat."]},"pf_lodf":{"title":"pf_lodf","role":"LODF per outage (not filled today)","file":false,"columns":[["outage_key","TEXT","pk"],["element_id","TEXT","pk"],["lodf","REAL",""],["p_pre","REAL",""],["p_post","REAL",""],["computed_at","TEXT",""]],"de":["ein Betriebsmittel zu einer Freischaltung","LODF: Anteil des Leistungsflusses, der bei einem Ausfall auf ein anderes Betriebsmittel \u00fcbergeht. Der heutige Ablauf f\u00fcllt diese Tabelle nicht."]},"pf_lodf_undefined":{"title":"pf_lodf_undefined","role":"outages without a defined LODF","file":false,"columns":[["outage_key","TEXT","pk"],["reason","TEXT",""],["computed_at","TEXT",""]],"de":["eine Freischaltung ohne berechenbaren LODF","Begr\u00fcndung, warum kein Wert bestimmt werden kann."]},"schema_migrations":{"title":"schema_migrations","role":"results schema version","file":false,"columns":[["version","INTEGER","pk"]],"de":["eine Schemaversion","Technische Versionsnummer des Ergebnisschemas."]}},"edges":[["analysis_elements","analysis_runs","run_id","fk"],["analysis_metrics","analysis_runs","run_id","fk"],["analysis_series","analysis_elements","run_id, element_id","fk"],["analysis_series","analysis_metrics","run_id, metric_id","fk"],["analysis_values","analysis_series","series_id","fk"],["gl_branch_ends","gl_assessments","assessment_id","fk"],["gl_cases","gl_assessments","assessment_id","fk"],["gl_columns","gl_results","result_id","fk"],["gl_contingencies","gl_results","result_id","fk"],["gl_elements","gl_assessments","assessment_id","fk"],["gl_evaluations","gl_assessments","assessment_id","fk"],["gl_pairs","gl_contingencies","result_id, contingency_id","fk"],["gl_results","gl_assessments","assessment_id","fk"],["gl_time_columns","gl_columns","result_id, column_id","fk"],["gl_times","gl_results","result_id","fk"],["gl_unresolved_rows","gl_results","result_id","fk"],["gl_values","gl_columns","result_id, column_id","fk"],["pf_area_flows","analysis_runs","run_id","fk"],["pf_area_times","analysis_runs","run_id","fk"],["pf_element_limits","analysis_elements","run_id, element_id","fk"],["pf_run_notes","analysis_runs","run_id","fk"],["pf_run_times","analysis_runs","run_id","fk"],["pf_run_values","analysis_runs","run_id","fk"],["pf_scenario_cells","pf_scenarios","scenario_id","fk"],["pf_scenario_provenance","pf_scenarios","scenario_id","fk"],["pf_scenario_runs","analysis_runs","run_id","fk"],["pf_scenario_runs","pf_scenarios","scenario_id","fk"],["pf_scenarios","pf_jobs","id","fk"],["rd_hours","pf_scenarios","scenario_id","fk"],["rd_hours","rd_imports","import_id","fk"],["rd_imports","gl_assessments","analysis_id","fk"],["rd_reference_hours","analysis_runs","run_id","fk"],["rd_reference_hours","rd_imports","import_id","fk"],["pf_scenarios","gl_assessments","analysis_id","logical"],["gl_results","analysis_runs","analysis_run_id (QDS)","logical"],["gl_elements","analysis_elements","same element id","logical"],["map_element_links","gl_elements","element_id","logical"],["gl_branch_ends","gl_elements","element_id","logical"],["gl_columns","gl_elements","element_id","logical"],["gl_evaluations","gl_cases","case_id","logical"],["gl_results","gl_cases","case_id","logical"],["gl_values","gl_contingencies","contingency_id","logical"],["gl_n1_pairs","gl_contingencies","contingency_id","logical"],["gl_n1_pairs","gl_columns","column_id","logical"],["gl_n1_columns","gl_columns","column_id","logical"],["gl_n1_hourly","gl_columns","column_id","logical"],["gl_times","gl_results","result_id","logical"],["pf_lodf","analysis_elements","element_id","logical"],["rd_hours","gl_elements","element_id","logical"],["rd_reference_hours","gl_elements","element_id","logical"],["pf_run_values","parquet","path","logical"],["parquet","analysis_series","series_id","logical"]],"views":[{"label":"Overview and scenario matrices","read":["gl_assessments","pf_scenarios","pf_scenario_runs","pf_scenario_provenance","pf_scenario_cells","analysis_runs","analysis_elements","pf_run_notes","pf_run_times","gl_results","gl_elements","pf_element_limits","pf_lodf","pf_lodf_undefined","pf_jobs","pf_progress","analysis_series","gl_values"],"fallback":["analysis_values","pf_run_values","parquet","pf_catalog","analysis_metrics"]},{"label":"Loading profile","read":["pf_scenarios","pf_scenario_runs","pf_scenario_provenance","analysis_elements","gl_elements","analysis_series","pf_run_values","parquet"],"fallback":["analysis_values"]},{"label":"Asset details","read":["gl_elements","pf_scenarios","pf_scenario_runs","pf_scenario_cells","pf_lodf","gl_results","gl_columns","gl_n1_columns","gl_contingencies","analysis_series","pf_run_values","parquet"],"fallback":["analysis_values"]},{"label":"Network state at a time","read":["pf_scenarios","pf_scenario_runs","pf_scenario_provenance","pf_run_times","analysis_series","analysis_elements","gl_elements","pf_element_limits","gl_assessments","gl_cases","gl_results","pf_run_values","parquet"],"fallback":["analysis_values"]},{"label":"n-1","read":["gl_assessments","gl_results","gl_cases","gl_times","gl_columns","gl_contingencies","gl_elements","gl_n1_pairs","analysis_series","pf_run_notes","pf_run_values","parquet"],"fallback":["gl_n1_columns","gl_values","analysis_values"]},{"label":"Redispatch","read":["rd_imports","rd_hours","rd_reference_hours","pf_scenarios","pf_scenario_runs","gl_elements"],"fallback":[]},{"label":"Data quality","read":["pf_scenarios","pf_scenario_runs","pf_run_times","analysis_series","gl_results","gl_values"],"fallback":[]},{"label":"Scenario comparison dialog","read":["gl_assessments","gl_elements","pf_scenarios","pf_scenario_runs","pf_scenario_provenance","pf_scenario_cells","pf_run_times","pf_run_notes","analysis_runs","pf_lodf"],"fallback":["analysis_series","analysis_values","pf_run_values","parquet"]},{"label":"Network map page","read":["pf_scenarios","pf_scenario_runs","pf_scenario_provenance","pf_run_times","analysis_series","analysis_metrics","pf_element_limits","gl_elements","map_element_links","rd_imports","rd_hours","pf_run_values","parquet"],"fallback":["analysis_values"]},{"label":"Custom charts","read":["analysis_runs","analysis_elements","analysis_metrics","analysis_series","gl_elements","gl_results","pf_scenarios","pf_scenario_runs","pf_run_values","parquet"],"fallback":["analysis_values"]}],"unused":["gl_branch_ends","gl_evaluations","gl_n1_hourly","gl_pairs","gl_time_columns","gl_unresolved_rows","pf_area_flows","pf_area_times"],"german":{"lanes":["Stammdaten der Betriebsmittel und Netzgebiete","QDS-Zeitreihen","Analyse, Szenarien, L\u00e4ufe","Originalergebnisse aus PowerFactory (QDS und n-1)","n-1: Zellen und Zusammenfassungen","Redispatch-Lieferungen","Betrieb (Zustand des PowerFactory-Skripts)"],"terms":[["Analyse","Ein Import eines PowerFactory-Berechnungslaufs mit allen Szenarien und Ergebnissen."],["Szenario","Ein benannter Fall mit bestimmten geplanten Freischaltungen."],["Lauf","Eine gespeicherte Berechnung. REF = ohne die geplanten Freischaltungen, OUTAGE = mit ihnen."],["Betriebsmittel","Leitung, Transformator, Sammelschiene, Last, Erzeuger oder externes Netz."],["QDS","Quasi-dynamische Simulation: Lastflussrechnung f\u00fcr jeden Zeitpunkt eines Zeitraums."],["n-1 und (n-1)'","Ausfallrechnung f\u00fcr je ein zus\u00e4tzliches Betriebsmittel: n-1 ohne die geplante Freischaltung, (n-1)' w\u00e4hrend der Freischaltung."]]}};
+const $ = id => document.getElementById(id);
+const canvas = $('canvas'), main = document.querySelector('main'), NS = 'http://www.w3.org/2000/svg';
+const el = (tag, props = {}, parent) => { const node = Object.assign(document.createElement(tag), props); parent?.append(node); return node; };
+const svgEl = (tag, attrs, parent) => { const node = document.createElementNS(NS, tag); for (const k in attrs) node.setAttribute(k, attrs[k]); parent?.append(node); return node; };
+let selection = null, zoom = 1;
+const cards = {};
+
+for (const [title, names] of D.lanes) {
+  const lane = el('section', { className: 'lane' }, canvas);
+  el('h2', { textContent: title }, lane);
+  for (const name of names) {
+    const table = D.tables[name];
+    const card = el('article', { className: 'card' + (table.file ? ' file' : ''), tabIndex: 0 }, lane);
+    el('h3', { textContent: table.title }, card);
+    el('p', { textContent: table.role }, card);
+    const list = el('ul', {}, card);
+    for (const [column, type, key] of table.columns) {
+      const item = el('li', { className: key }, list);
+      el('span', { textContent: column }, item);
+      el('span', { textContent: type.toLowerCase() }, item);
+    }
+    card.onclick = () => select({ table: name });
+    card.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); select({ table: name }); } };
+    card.title = `Eine Zeile ist ${table.de[0]}. ${table.de[1]}`;
+    cards[name] = card;
+  }
+}
+const svg = svgEl('svg', {}, canvas), labels = svgEl('svg', { id: 'labels' }, canvas);
+const defs = svgEl('defs', {}, svg);
+const marker = svgEl('marker', { id: 'arrow', viewBox: '0 0 8 8', refX: 7, refY: 4, markerWidth: 7, markerHeight: 7, orient: 'auto-start-reverse' }, defs);
+svgEl('polygon', { points: '0,0 8,4 0,8', fill: 'context-stroke' }, marker);
+
+function draw() {
+  svg.querySelectorAll(':scope > path').forEach(p => p.remove());
+  labels.replaceChildren();
+  const box = n => { const c = cards[n]; return { l: c.offsetLeft, r: c.offsetLeft + c.offsetWidth, y: c.offsetTop + Math.min(22, c.offsetHeight / 2), h: c.offsetHeight, t: c.offsetTop }; };
+  canvas.style.position = 'absolute';
+  const ports = {};
+  D.edges.forEach(([from, to, label, kind]) => {
+    const a = box(from), b = box(to);
+    const spread = n => { ports[n] = (ports[n] || 0) + 1; return ((ports[n] % 5) - 2) * 5; };
+    const ay = a.y + spread(from), by = b.y + spread(to);
+    let x1, x2, c1, c2;
+    if (Math.abs(a.l - b.l) < 5) { x1 = a.l; x2 = b.l; const bow = 16 + Math.min(40, Math.abs(ay - by) / 12); c1 = x1 - bow; c2 = x2 - bow; }
+    else if (a.l < b.l) { x1 = a.r; x2 = b.l; c1 = x1 + (x2 - x1) / 2; c2 = c1; }
+    else { x1 = a.l; x2 = b.r; c1 = x1 - (x1 - x2) / 2; c2 = c1; }
+    const on = isOn(from, to);
+    const path = svgEl('path', { d: `M${x1},${ay} C${c1},${ay} ${c2},${by} ${x2},${by}`, class: kind + (on ? ' on' : ''), 'marker-end': 'url(#arrow)' }, svg);
+    svgEl('title', {}, path).textContent = `${from} → ${to} (${label})`;
+    if (on && selection.table) {
+      const other = from === selection.table ? { x: x2, y: by, end: from < to } : { x: x1, y: ay };
+      const rightSide = other.x >= (from === selection.table ? b.l : a.l) + 100;
+      svgEl('text', { x: other.x + (rightSide ? 8 : -8), y: other.y - 4, 'text-anchor': rightSide ? 'start' : 'end' }, labels).textContent = label;
+    }
+  });
+}
+function isOn(from, to) {
+  if (!selection) return false;
+  if (selection.table) return from === selection.table || to === selection.table;
+  const view = D.views[selection.view];
+  const all = view ? [...view.read, ...view.fallback] : D.unused;
+  return all.includes(from) && all.includes(to);
+}
+function select(next) {
+  if (next && selection && next.table === selection.table && next.view === selection.view) next = null;
+  selection = next;
+  canvas.classList.toggle('dim', !!next);
+  let hit = [], fallback = [], text = '';
+  if (next?.view !== undefined && next.view !== 'unused') {
+    const view = D.views[next.view]; hit = view.read; fallback = view.fallback;
+    text = `${view.label}: reads ${hit.length} tables` + (fallback.length ? `, ${fallback.length} more only as fallback` : '') + '.';
+  } else if (next?.view === 'unused') {
+    fallback = D.unused;
+    text = 'Written at import (or kept for the API and archives), but no dashboard view reads: ' + D.unused.join(', ') + '.';
+  } else if (next) {
+    hit = [next.table];
+    D.edges.forEach(([a, b]) => { if (a === next.table) hit.push(b); if (b === next.table) hit.push(a); });
+    const readers = D.views.filter(v => [...v.read, ...v.fallback].includes(next.table)).map(v => v.label);
+    const [row, purpose] = D.tables[next.table].de;
+    text = `${D.tables[next.table].title} (eine Zeile ist ${row}): ${purpose} — ` + (readers.length ? 'read by ' + readers.join(' · ') : 'read by no dashboard view') + '.';
+  }
+  for (const name in cards) {
+    cards[name].classList.toggle('hit', hit.includes(name));
+    cards[name].classList.toggle('fallback', fallback.includes(name));
+  }
+  $('status').textContent = text;
+  document.querySelectorAll('#views button').forEach(b => b.setAttribute('aria-pressed', String(next?.view !== undefined && String(next.view) === b.dataset.view)));
+  draw();
+}
+[...D.views.map((v, i) => [i, v.label]), ['unused', 'Not shown by any view']].forEach(([id, label]) => {
+  const button = el('button', { textContent: label }, $('views'));
+  button.dataset.view = id;
+  button.setAttribute('aria-pressed', 'false');
+  button.onclick = () => select({ view: id });
+});
+function setZoom(value) {
+  zoom = Math.min(1.6, Math.max(.4, value));
+  canvas.style.transform = `scale(${zoom})`;
+  $('sizer').style.width = canvas.offsetWidth * zoom + 'px';
+  $('sizer').style.height = canvas.offsetHeight * zoom + 'px';
+}
+const fit = () => setZoom(Math.min(1, main.clientWidth / canvas.offsetWidth));
+$('columns').onclick = e => {
+  const show = document.body.classList.toggle('compact') === false;
+  e.target.setAttribute('aria-pressed', String(show));
+  draw(); setZoom(zoom);
+};
+$('in').onclick = () => setZoom(zoom * 1.15);
+$('out').onclick = () => setZoom(zoom / 1.15);
+$('fit').onclick = fit;
+document.addEventListener('keydown', e => { if (e.key === 'Escape') select(null); });
+draw(); fit();
+
+for (const [term, meaning] of D.german.terms) { el('dt', { textContent: term }, $('terms')); el('dd', { textContent: meaning }, $('terms')); }
+D.lanes.forEach(([, names], lane) => {
+  el('h3', { textContent: D.german.lanes[lane] }, $('explain'));
+  const table = el('table', {}, el('div', { className: 'scroll' }, $('explain')));
+  const head = el('tr', {}, el('thead', {}, table));
+  for (const title of ['Tabelle', 'Eine Zeile ist …', 'Wofür sie da ist']) el('th', { textContent: title, scope: 'col' }, head);
+  const body = el('tbody', {}, table);
+  for (const name of names) {
+    const info = D.tables[name], line = el('tr', {}, body);
+    const button = el('button', { textContent: info.title }, el('td', {}, line));
+    button.onclick = () => { selection = null; select({ table: name }); scrollTo({ top: 0 }); cards[name].scrollIntoView({ block: 'nearest', inline: 'center' }); };
+    el('td', { textContent: info.de[0] }, line);
+    const cell = el('td', {}, line);
+    el('div', { textContent: info.de[1] }, cell);
+    const readers = D.views.filter(v => [...v.read, ...v.fallback].includes(name)).map(v => v.label);
+    el('div', { className: 'views', textContent: readers.length ? 'Gelesen von: ' + readers.join(' · ') : 'Von keiner dargestellten Ansicht gelesen.' }, cell);
+  }
+});
+</script>
+</body>
+</html>

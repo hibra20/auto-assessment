@@ -110,16 +110,26 @@ PAGE_PLAN = (
 # 7.3 pages MASTER_GRIDLENS does not take over, with the reason (checked: every field they print is printed by
 # the named page; ui/inventory_designer_pages.py lists the fields per page).
 DROPPED = (
-    ("main", "00_Cover.pg", "one cover for the one report (00_Cover from the tabular report)"),
-    ("detail", "00_Cover.pg", "one cover for the one report (00_Cover from the tabular report)"),
-    ("main", "01_Contents.pg", "replaced by the contents list built from ScriptedChapters (01_Contents)"),
-    ("detail", "01_Contents.pg", "replaced by the contents list built from ScriptedChapters (01_Contents)"),
-    ("tables", "01_Contents.pg", "replaced by the contents list built from ScriptedChapters (01_Contents)"),
-    ("main", "12_Evidence.pg", "every field is printed by detail 14_Provenance (24_Evidence)"),
-    ("tables", "09_Quality.pg", "every field is printed by main 03_Quality (21_Quality)"),
-    ("detail", "17_Appa.pg", "every field is printed by tables 05_Lines (11_Lines)"),
-    ("detail", "18_Appb.pg", "every field is printed by tables 06_Transformers (12_Transformers)"),
-    ("detail", "19_Appc.pg", "every field is printed by tables 07_Voltages (13_Voltages)"),
+    ("main", "00_Cover.pg", "one cover for the one report (00_Cover from the tabular report)",
+     "ein Deckblatt für den einen Bericht (00_Cover aus dem Tabellenbericht)"),
+    ("detail", "00_Cover.pg", "one cover for the one report (00_Cover from the tabular report)",
+     "ein Deckblatt für den einen Bericht (00_Cover aus dem Tabellenbericht)"),
+    ("main", "01_Contents.pg", "replaced by the contents list built from ScriptedChapters (01_Contents)",
+     "ersetzt durch das Inhaltsverzeichnis aus ScriptedChapters (01_Contents)"),
+    ("detail", "01_Contents.pg", "replaced by the contents list built from ScriptedChapters (01_Contents)",
+     "ersetzt durch das Inhaltsverzeichnis aus ScriptedChapters (01_Contents)"),
+    ("tables", "01_Contents.pg", "replaced by the contents list built from ScriptedChapters (01_Contents)",
+     "ersetzt durch das Inhaltsverzeichnis aus ScriptedChapters (01_Contents)"),
+    ("main", "12_Evidence.pg", "every field is printed by detail 14_Provenance (24_Evidence)",
+     "jedes Feld druckt Detail 14_Provenance (24_Evidence)"),
+    ("tables", "09_Quality.pg", "every field is printed by main 03_Quality (21_Quality)",
+     "jedes Feld druckt Haupt 03_Quality (21_Quality)"),
+    ("detail", "17_Appa.pg", "every field is printed by tables 05_Lines (11_Lines)",
+     "jedes Feld druckt Tabellen 05_Lines (11_Lines)"),
+    ("detail", "18_Appb.pg", "every field is printed by tables 06_Transformers (12_Transformers)",
+     "jedes Feld druckt Tabellen 06_Transformers (12_Transformers)"),
+    ("detail", "19_Appc.pg", "every field is printed by tables 07_Voltages (13_Voltages)",
+     "jedes Feld druckt Tabellen 07_Voltages (13_Voltages)"),
 )
 # Paragraphs the method chapter gets for the 7.4 figures (one text band each).
 METHOD_ADDITIONS = (
@@ -144,6 +154,13 @@ METHOD_ADDITIONS = (
     "The report profile (compact, standard, full, custom) only chooses the chapters: the assessment and every "
     "figure are the same in every profile, and the mandatory chapters always print.",
 )
+# The run log of the report's run (publisher 8.4 on): the PDF names the folder of its log files.
+EVIDENCE_ADDITION = ("Run log and versions. The log files of this run (text log, events, configuration, performance, "
+                     "restore protocol, result inventory, report manifest) are in the folder "
+                     "{ScriptedPageHeader.log_run_id} below OutageAssessment/logs on the computer that ran it; they "
+                     "are not part of this report. Publisher {ScriptedPageHeader.publisher_version}, template "
+                     "{ScriptedPageHeader.template_version}, contract {ScriptedPageHeader.data_contract_version}, "
+                     "report profile {ScriptedPageHeader.report_profile}.")
 STATUS_COLOURS = {"red": ("[145:13:48]", "[255:232:237]"), "amber": ("[122:86:0]", "[255:243:205]"),
                   "green": ("[0:97:48]", "[226:240:230]"), "grey": ("[90:90:90]", "[235:235:235]")}
 
@@ -513,6 +530,8 @@ def matrix(builder):
     band = builder.add(band_of(TEMPLATE, "Quality_DataBand"), "ScriptedStateMatrix")
     set_list(band, "Filters", [])
     rectangle(band, height=7.6)
+    # One case is one block: it moves to the next sheet as a whole.
+    set_tag(band, "CanBreak", "False")
     container = band.find("Components")
     template = next(item for item in container if item.tag.endswith("Quality_C0"))
     container.clear()
@@ -521,15 +540,15 @@ def matrix(builder):
         ("Case", 0, 0, 26.7, 0.7, "{ScriptedStateMatrix.case_name}", None),
         ("Ref", 0, 0.9, 10.6, 2.0, "n-0 · REFERENCE NETWORK: {ScriptedStateMatrix.ref_status}\n"
          "{ScriptedStateMatrix.ref_text}", "ref_status"),
-        ("Outage", 10.6, 0.9, 5.5, 2.0, "planned outage →\n{ScriptedStateMatrix.outage_change_text}", None),
+        ("Outage", 10.6, 0.9, 5.5, 2.0, "PLANNED OUTAGE ->\n{ScriptedStateMatrix.outage_change_text}", None),
         ("Scenario", 16.1, 0.9, 10.6, 2.0, "n-0' · PLANNING NETWORK: {ScriptedStateMatrix.scenario_status}\n"
          "{ScriptedStateMatrix.scenario_text}", "scenario_status"),
-        ("RefDown", 0, 2.9, 10.6, 1.4, "↓ contingencies: {ScriptedStateMatrix.ref_vertical_text}", None),
-        ("ScenarioDown", 16.1, 2.9, 10.6, 1.4, "↓ contingencies: {ScriptedStateMatrix.scenario_vertical_text}",
+        ("RefDown", 0, 2.9, 10.6, 1.4, "CONTINGENCIES (n-0 above, n-1 below): {ScriptedStateMatrix.ref_vertical_text}", None),
+        ("ScenarioDown", 16.1, 2.9, 10.6, 1.4, "CONTINGENCIES (n-0' above, (n-1)' below): {ScriptedStateMatrix.scenario_vertical_text}",
          None),
         ("Nminus", 0, 4.3, 10.6, 2.0, "n-1 · REFERENCE NETWORK WITH CONTINGENCIES: {ScriptedStateMatrix.nminus_status}\n"
          "{ScriptedStateMatrix.nminus_text}", "nminus_status"),
-        ("Contingency", 10.6, 4.3, 5.5, 2.0, "planned outage →\n{ScriptedStateMatrix.contingency_change_text}", None),
+        ("Contingency", 10.6, 4.3, 5.5, 2.0, "PLANNED OUTAGE ->\n{ScriptedStateMatrix.contingency_change_text}", None),
         ("Prime", 16.1, 4.3, 10.6, 2.0, "(n-1)' · PLANNING NETWORK WITH CONTINGENCIES: "
          "{ScriptedStateMatrix.prime_status}\n{ScriptedStateMatrix.prime_text}", "prime_status"),
         ("Verdict", 0, 6.5, 26.7, 0.9, "{ScriptedStateMatrix.verdict_text}", None),
@@ -544,6 +563,9 @@ def matrix(builder):
         set_text(cell, text)
         rectangle(cell, x=x, y=y, width=width, height=height)
         set_tag(cell, "WordWrap", "True")
+        # Fixed boxes: a table cell grows to the band height and would cover the boxes below it.
+        set_tag(cell, "GrowToHeight", "False")
+        set_tag(cell, "CanGrow", "False")
         set_tag(cell, "VertAlignment", "Center")
         set_tag(cell, "HorAlignment", "Center" if name in ("Outage", "Contingency") else "Left")
         if name in ("Case",):
@@ -681,6 +703,8 @@ def build_pages():
         if chapter == "method":
             for text in METHOD_ADDITIONS:
                 builder.paragraph(text)
+        if chapter == "evidence":
+            builder.paragraph(EVIDENCE_ADDITION)
         pages.append((stem + ".pg", builder.finish()))
     return pages
 
@@ -728,10 +752,68 @@ def dictionary_for(base, extra=False):
     return root
 
 
+ACTIONS = {"de": {"taken over": "übernommen", "changed": "verändert", "merged": "zusammengeführt", "new": "neu"},
+           "en": {"taken over": "taken over", "changed": "changed", "merged": "merged", "new": "new"}}
+DOC_WORDS = {
+    "de": {"title": "Seiten von MASTER_GRIDLENS", "path": ROOT / "docs" / "de" / "BERICHTSSEITEN.md",
+           "intro": "Erzeugt von `ui/build_master_gridlens.py` aus seinem Seitenplan; nicht von Hand bearbeiten. "
+                    "Englisch: [../REPORT_PAGES.md](../REPORT_PAGES.md). Konzept und Gestaltungsstandard: "
+                    "[BERICHTSKONZEPT.md](BERICHTSKONZEPT.md).",
+           "pages": "Seiten", "head": ("Datei", "Kapitel", "Profil", "Herkunft", "Quelle (7.3)", "Datenquellen",
+                                        "Native Prüfung"),
+           "native": "offen", "dropped": "Nicht übernommene 7.3-Seiten",
+           "dropped_head": ("Bericht", "Seite", "Grund"), "fate": "Verbleib jeder 7.3-Seite",
+           "fate_head": ("Bericht", "Seite", "in MASTER_GRIDLENS"), "left": "entfällt: ",
+           "mandatory": "Pflicht", "reports": {"main": "Haupt", "detail": "Detail", "tables": "Tabellen"}},
+    "en": {"title": "Pages of MASTER_GRIDLENS", "path": ROOT / "docs" / "REPORT_PAGES.md",
+           "intro": "Generated by `ui/build_master_gridlens.py` from its page plan; do not edit by hand. German: "
+                    "[de/BERICHTSSEITEN.md](de/BERICHTSSEITEN.md). Concept and design standard: "
+                    "[REPORT_CONCEPT.md](REPORT_CONCEPT.md).",
+           "pages": "Pages", "head": ("File", "Chapter", "Profile", "Origin", "Source (7.3)", "Data sources",
+                                       "Native check"),
+           "native": "open", "dropped": "7.3 pages not taken over", "dropped_head": ("Report", "Page", "Reason"),
+           "fate": "Where every 7.3 page went", "fate_head": ("Report", "Page", "in MASTER_GRIDLENS"),
+           "left": "left out: ", "mandatory": "mandatory", "reports": {"main": "main", "detail": "detail",
+                                                                     "tables": "tables"}},
+}
+
+
+def page_documents(pages):
+    """The page list of MASTER_GRIDLENS in German and English: origin, profile, sources, native check."""
+    out = {}
+    for language, w in DOC_WORDS.items():
+        rows = []
+        for (stem, chapter, action, sources), (_name, root) in zip(PAGE_PLAN, pages):
+            used = sorted({element.text for element in root.iter("DataSourceName") if element.text} |
+                          set(re.findall(r"\{(Scripted[A-Za-z]+)\.", ET.tostring(root, encoding="unicode"))))
+            level = CHAPTER_LEVELS[chapter]
+            rows.append((stem + ".pg", CHAPTER_TITLES[chapter], w["mandatory"] if level == "mandatory" else level,
+                         ACTIONS[language][action], ", ".join("{} {}".format(w["reports"][report], name)
+                                                              for report, name in sources) or "-",
+                         ", ".join(used), w["native"]))
+        fate = {}
+        for stem, _chapter, _action, sources in PAGE_PLAN:
+            for report, name in sources:
+                fate[(report, name)] = stem + ".pg"
+        for report, name, reason_en, reason_de in DROPPED:
+            fate[(report, name)] = w["left"] + (reason_de if language == "de" else reason_en)
+        every = sorted((report, path.name) for report, folder in SOURCES.items() for path in folder.glob("*.pg"))
+        lines = ["# " + w["title"], "", w["intro"], "", "## " + w["pages"], ""]
+        lines += ["| " + " | ".join(w["head"]) + " |", "|" + "---|" * len(w["head"])]
+        lines += ["| " + " | ".join(cell.replace("|", "\\|") for cell in row) + " |" for row in rows]
+        lines += ["", "## " + w["fate"], "", "| " + " | ".join(w["fate_head"]) + " |", "|---|---|---|"]
+        lines += ["| {} | {} | {} |".format(w["reports"][report], name, fate.get((report, name), "?"))
+                  for report, name in every]
+        out[w["path"]] = "\n".join(lines) + "\n"
+    return out
+
+
 def files():
     out = {TARGET / "MASTER_GRIDLENS.dct": serialize(dictionary_for(SOURCES["main"] / "MASTER_OUTAGE_ASSESSMENT.dct",
                                                                    extra=True))}
-    out.update((TARGET / name, serialize(root)) for name, root in build_pages())
+    pages = build_pages()
+    out.update((TARGET / name, serialize(root)) for name, root in pages)
+    out.update(page_documents(pages))
     # The 7.3 reports read contract 7.4 too: their dictionaries get the new tables; their pages stay as they are.
     for folder in SOURCES.values():
         path = next(folder.glob("*.dct"))
@@ -770,6 +852,9 @@ def main():
         stale = [str(path.relative_to(ROOT)) for path, text in wanted.items()
                  if not path.is_file() or path.read_text(encoding="utf-8") != text]
         extra = [path.name for path in TARGET.glob("*") if path not in wanted] if TARGET.is_dir() else []
+        missing_fate = [line for text in wanted.values() if isinstance(text, str) for line in text.splitlines()
+                        if line.endswith("| ? |")]
+        extra += missing_fate
         if stale or extra:
             print("out of date: " + ", ".join(stale + extra) + " (run python3 ui/build_master_gridlens.py)")
             return 1

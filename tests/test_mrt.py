@@ -18,6 +18,10 @@ assert SPEC.loader is not None
 SPEC.loader.exec_module(gl)
 
 both = pytest.mark.parametrize("report", sorted(TEMPLATES))
+# The tables of contract 7.4 that only the central template MASTER_GRIDLENS prints.
+MASTER_ONLY = {"ScriptedPageHeader", "ScriptedChapters", "ScriptedStateMatrix", "ScriptedStateComparison",
+               "ScriptedIntensity", "ScriptedIntensityTotals", "ScriptedMargins", "ScriptedMarginTotals",
+               "ScriptedOutageEffects", "ScriptedPerformance"}
 
 
 def _root(report="main"):
@@ -127,9 +131,11 @@ def test_the_report_has_one_landscape_page_per_chapter_in_the_order_of_the_templ
 def test_the_two_reports_share_one_contract_and_split_its_chapters():
     main, detail = _sources_used(_root("main")), _sources_used(_root("detail"))
     tables = set(dict(gl.TABLES))
-    # Every table is shown by at least one report; case summary, n-0 episodes and time share only by the tabular one.
+    # Every table is shown by at least one report; case summary, n-0 episodes and time share only by the tabular one,
+    # the contract 7.4 tables only by MASTER_GRIDLENS (tests/test_master_gridlens.py).
     own = {"ScriptedCaseSummary", "ScriptedEpisodes", "ScriptedTimeShare"}
-    assert tables - main - detail == own
+    assert tables - main - detail - MASTER_ONLY == own
+    assert MASTER_ONLY <= tables and not MASTER_ONLY & (main | detail | _sources_used(_root("tables")))
     assert own <= _sources_used(_root("tables"))
     assert not {name for name in main if name.startswith(("ScriptedDetail", "ScriptedClassification"))}
     assert not {"ScriptedContingencyEpisodes", "ScriptedQualityRegister", "ScriptedScope", "ScriptedContingencyRegister"} & main
@@ -389,7 +395,8 @@ def test_metric_view_names_both_deltas():
 
 @both
 def test_every_data_source_is_read_in_a_stable_order(report):
-    unordered = {"ScriptedReportMeta", "ScriptedModelQuality", "ScriptedKpis"}
+    # One-row tables need no order; the page header of MASTER_GRIDLENS is one of them.
+    unordered = {"ScriptedReportMeta", "ScriptedModelQuality", "ScriptedKpis", "ScriptedPageHeader"}
     for source in _root(report).find(".//DataSources"):
         if source.tag not in unordered:
             assert "ORDER BY" in source.findtext("SqlCommand"), source.tag
@@ -587,8 +594,8 @@ def test_every_declared_field_is_printed_by_a_template():
     # Only what a report prints is declared and written to PowerFactory; the script's own figures stay unpublished
     # (UNPUBLISHED_FIELDS). A declared field nobody shows only costs writes and confuses the designer.
     used = ""
-    for report in TEMPLATES:
-        text = re.sub(r"<Columns isList.*?</Columns>", "", _text(report), flags=re.S)
+    for name in list(TEMPLATES.values()) + ["MASTER_GRIDLENS"]:
+        text = re.sub(r"<Columns isList.*?</Columns>", "", report_text(name), flags=re.S)
         used += _decode(text)
     unused = [(name, field) for name, fields in gl.TABLES for field, _ in fields
               if not re.search(r'({}\.{}\b)|("{}")'.format(name, field, field), used)]
@@ -604,7 +611,7 @@ def test_every_field_a_template_uses_is_declared(report):
 
 
 def test_the_pages_are_the_only_source_of_the_reports():
-    # Hadi assembles each report in the designer: dictionary, then Open Page in file order. No .mrt in the delivery.
+    # Each report is assembled in the designer: dictionary, then Open Page in file order. No .mrt in the delivery.
     for report, name in TEMPLATES.items():
         folder = report_folder(name)
         assert len(list(folder.glob("*.dct"))) == 1 and len(list(folder.glob("*.pg"))) == len(CHAPTER_PAGES[report])
@@ -615,7 +622,7 @@ def test_the_pages_are_the_only_source_of_the_reports():
 # The tabular report: every fact once, no chart, n-0 only
 # ---------------------------------------------------------------------------
 def test_the_tabular_report_prints_every_field_on_one_page_only():
-    # Hadi, 16 Nov 2026: the same information twice looks unprofessional. Header, footer and cover repeat the run
+    # The same information twice looks unprofessional. Header, footer and cover repeat the run
     # (ScriptedReportMeta) by design; every other table field is printed by exactly one page.
     root = _root("tables")
     pages = {}
@@ -634,7 +641,7 @@ def test_the_tabular_report_prints_every_field_on_one_page_only():
 
 
 def test_the_tabular_report_has_only_the_two_histograms_and_no_contingency_source():
-    # Hadi, 16 Nov 2026: histograms of the overloaded elements per scenario and of their share of the time.
+    # Histograms of the overloaded elements per scenario and of their share of the time.
     root = _root("tables")
     charts = _charts(root)
     assert [chart.tag for chart in charts] == ["OverloadCountsColumns", "TimeShareColumns"]
@@ -654,7 +661,7 @@ def test_the_tabular_report_has_only_the_two_histograms_and_no_contingency_sourc
                                                                 "ScriptedCritical", "ScriptedDetail",
                                                                 "ScriptedClassification"))}
     assert n1 & _sources_used(root) == set()
-    assert "ScriptedAssessmentSettings" not in _sources_used(root), "no settings page (Hadi, 16 Nov 2026)"
+    assert "ScriptedAssessmentSettings" not in _sources_used(root), "no settings page"
 
 
 def test_the_element_tables_print_a_rank_before_the_element():
@@ -687,7 +694,7 @@ def test_episode_case_rows_are_bars_across_the_table():
 
 
 def test_every_table_of_the_tabular_report_fills_the_page_width_and_centres_its_values():
-    # Hadi, 16 Nov 2026: tables fill the page, not left-aligned; with fewer cases the case columns widen.
+    # Tables fill the page, not left-aligned; with fewer cases the case columns widen.
     root = _root("tables")
     page = _page(root)
     width = float(page.findtext("PageWidth")) - sum(float(v) for v in page.findtext("Margins").split(",")[0::2])

@@ -1,6 +1,6 @@
 """Outage Assessment contingency test run: runs the complete contingency analysis on a PROJECT COPY and checks it.
 
-Prepared for part 3, NOT to be run before Hadi releases it. Diagnostic tool,
+Prepared for part 3; NOT to be run before it is released for use. Diagnostic tool,
 not part of the Outage Assessment delivery. It calculates and writes into the project,
 so it refuses to do anything unless all of these hold:
 
