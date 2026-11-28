@@ -369,7 +369,8 @@ NODE = {"category": "voltage", "key": "N", "element_name": "N", "limits": (0.95,
     (NODE, 1.0, 1.05, gl.STATUS_OK),
 ])
 def test_every_time_step_is_classified(item, ref, value, status):
-    assert gl.step_status(item, ref, value) == status
+    result = gl.compare_element(item, gl.value_array([value]), gl.value_array([ref]), [0], [1.0], ["t0"])
+    assert result["status"] == status
 
 
 def test_violation_duration_weights_uneven_time_steps():
@@ -651,7 +652,7 @@ def test_excess_function_keeps_the_definition(item):
         assert measure(value) == pytest.approx(expected, abs=0)
 
 
-def test_compare_element_agrees_with_step_status_at_every_step():
+def test_compare_element_agrees_with_individual_time_steps():
     import random
     rng = random.Random(3)
     for item, low, high in ((LINE, 80.0, 115.0), (NODE, 0.9, 1.1)):
@@ -664,10 +665,12 @@ def test_compare_element_agrees_with_step_status_at_every_step():
         record_c = gl.compare_element(item, gl.value_array(case_values), gl.value_array(ref), range(300), steps,
                                       ["t{}".format(row) for row in range(300)])
 
-        statuses = [gl.step_status(item, r, c) for r, c in zip(ref, case_values)]
+        statuses = [gl.compare_element(item, gl.value_array([c]), gl.value_array([r]), [0], [1.0], ["t0"])["status"]
+                    for r, c in zip(ref, case_values)]
         assert record_c["status"] == gl._worst_status([status for status in statuses if status])
         caused = sum(steps[row] for row, status in enumerate(statuses) if status in gl.CAUSED_STATUSES)
-        violated = sum(steps[row] for row, value in enumerate(case_values) if value is not None and gl.excess(item, value) > 0)
+        measure = gl.excess_function(item)
+        violated = sum(steps[row] for row, value in enumerate(case_values) if value is not None and measure(value) > 0)
         assert record_c["caused_hours"] == pytest.approx(caused)
         assert record_c["violation_hours"] == pytest.approx(violated)
 

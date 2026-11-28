@@ -12,8 +12,8 @@ The result is a technical **pre-assessment**. It is no release of an outage
 and no proof of n-1 security, security of supply, protection coordination or
 safe electrical isolation.
 
-Current versions (all set in the section *Versions* of `main.py`): script `8.8.0` (`PUBLISHER_VERSION`), report
-template MASTER_GRIDLENS `9.1.0` (`MASTER_TEMPLATE_VERSION`), data contract `7.6` with 36 tables
+Current versions (all set in the section *Versions* of `main.py`): script `8.9.0` (`PUBLISHER_VERSION`), report
+template MASTER_GRIDLENS `9.2.0` (`MASTER_TEMPLATE_VERSION`), data contract `7.7` with 41 tables
 (`DATA_CONTRACT_VERSION`), settings `1.2`, classification rules `1.0`, verdict rules `1.0` (`VERDICT_RULES_VERSION`), run log schema `1.0`, saved case
 configuration `2`. The 7.3 templates are retired.
 
@@ -842,6 +842,9 @@ chapter reads it.
 
 | Script | Template | Result |
 |---|---|---|
+| 8.9.0 (contract 7.7) | MASTER_GRIDLENS 9.2.0 | works |
+| 8.9.0 (contract 7.7) | MASTER_GRIDLENS 9.1.0 | does not work: the 9.1.0 dictionary lacks the tables of contract 7.7 |
+| 8.8.0 (contract 7.6) | MASTER_GRIDLENS 9.2.0 | does not work: the tables of contract 7.7 are missing |
 | 8.8.0 (contract 7.6) | MASTER_GRIDLENS 9.1.0 | works |
 | 8.8.0 (contract 7.6) | MASTER_OUTAGE_ASSESSMENT, _DETAIL, _TABLES 7.3.0 | does not work: the 19 tables only they read are no longer published |
 | 8.7.x (contract 7.5) | MASTER_GRIDLENS 9.1.0 | not supported, not tested: use 8.8.0 with 9.1.0 |
@@ -862,14 +865,13 @@ published.
 ## 17. Known limits of the assessment
 
 Missing values and time steps, incomplete n-1 results and unknown reference values are handled since publisher 8.8
-(`tests/test_data_quality.py`, [CALCULATION_AND_EVALUATION.md](CALCULATION_AND_EVALUATION.md)). These points are
-still open:
+(`tests/test_data_quality.py`, [CALCULATION_AND_EVALUATION.md](CALCULATION_AND_EVALUATION.md)). Since 8.9 time steps
+missing at the edges of the QDS period count (`edge_steps`, except for a re-evaluated kept run and the last step of
+the period), an intensity with steps without a value is called a lower bound and margin changes are coincident
+(`tests/test_margins_and_bounds.py`). These points are still open:
 
 | Where | Behaviour today | Effect |
 |---|---|---|
-| `time_step_counts()` | expected time steps are the grid from the first to the last row of a result | time steps missing before the first or after the last row are not noticed |
-| `violation_intensity()` | an element with steps without a value sums its known steps | the intensity of such an element is a lower bound |
-| `_margins()` | the change is the difference of the minima | margin changes are no coincident comparison |
 | `vertical_comparison()` | loading is compared vertically only with a global n-1 limit | with "use PowerFactory limits" only voltage is compared vertically |
 | (n-1)' outside the windows | n-1 is calculated only at study times inside the outage windows | where n-0' shows spill-over or an outage lasting after its window, the verdict names a condition instead of an assessment |
 | (n-1) convergence | a contingency without a result row is FAILED; no convergence flag of the contingency analysis is read | non-convergence and a missing row are not told apart in n-1 |

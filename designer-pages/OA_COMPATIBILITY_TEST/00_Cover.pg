@@ -650,7 +650,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>Cover3_MethodLevels_Text</Name>
           <Page isRef="0" />
           <Parent isRef="10" />
-          <Text>{ScriptedCompatMeta.data_marker}. Published by {ScriptedCompatMeta.publisher_version} on {ScriptedCompatMeta.generated}; run {ScriptedCompatMeta.run_id}. This report expects test data contract 1.0; the script published contract {ScriptedCompatMeta.contract_version} (T10: both must read 1.0). If this sentence shows its fields filled, the report reads the tables the script published into this IntReport (T8).</Text>
+          <Text>{ScriptedCompatMeta.data_marker}. Published by {ScriptedCompatMeta.publisher_version} on {ScriptedCompatMeta.generated}; run {ScriptedCompatMeta.run_id}. This report expects test data contract 1.1; the script published contract {ScriptedCompatMeta.contract_version} (T10: both must read 1.1). If this sentence shows its fields filled, the report reads the tables the script published into this IntReport (T8).</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>

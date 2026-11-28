@@ -80,7 +80,7 @@ def test_every_field_a_page_uses_is_in_its_source():
 def test_pages_are_numbered_landscape_and_named_after_their_files():
     pages = _pages()
     assert [path.name[:2] for path, _root in pages] == [
-        "{:02d}".format(index) for index in (*range(8), *range(20, 25))]
+        "{:02d}".format(index) for index in (*range(9), *range(20, 25))]
     for path, root in pages:
         assert root.findtext("Name") == "Page{}:Unit:Stimulsoft.Report.Units.StiCentimetersUnit".format(path.stem[3:])
         assert root.findtext("Orientation") == "Landscape"

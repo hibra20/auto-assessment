@@ -33,7 +33,7 @@ def test_every_table_is_described_once():
     assert set(gl.TABLE_INFO) == set(dict(gl.TABLES)) == set(gl.REQUIRED_FIELDS)
     assert len(gl.TABLES) == len(dict(gl.TABLES)), "no table declared twice"
     for name, (since, order, purpose) in gl.TABLE_INFO.items():
-        assert since in ("7.3", "7.4", "7.5"), name
+        assert since in ("7.3", "7.4", "7.5", "7.7"), name
         assert purpose and purpose == purpose.strip(), name
         fields = {field for field, _kind in dict(gl.TABLES)[name]}
         assert set(gl.REQUIRED_FIELDS[name]) <= fields, name
@@ -43,10 +43,15 @@ def test_every_table_is_described_once():
 
 def test_designer_sources_read_a_published_table_and_publish_nothing_twice():
     tables = dict(gl.TABLES)
-    assert {name: table for name, (table, _order, _where) in gl.DESIGNER_SOURCES.items()} == {
+    distribution = {gl.distribution_source(view, block): "ScriptedDistribution"
+                    for view, *_rest in gl.DISTRIBUTION_VIEWS for block in range(1, gl.DISTRIBUTION_BLOCKS + 1)}
+    assert {name: table for name, (table, _order, _where) in gl.DESIGNER_SOURCES.items()} == dict({
         "ScriptedContingencyEventRegister": "ScriptedContingencyEvents",
         "ScriptedThermalTotals": "ScriptedCriterionTotals",
-    }
+    }, **distribution)
+    # One chart source per view and block of cases; no digit in a source name.
+    assert len(distribution) == len(gl.DISTRIBUTION_VIEWS) * gl.DISTRIBUTION_BLOCKS == 36
+    assert not [name for name in gl.DESIGNER_SOURCES if any(char.isdigit() for char in name)]
     for name, (table, order, where) in gl.DESIGNER_SOURCES.items():
         assert name not in tables and table in tables
         assert where or order != gl.TABLE_INFO[table][1], name
@@ -71,7 +76,7 @@ def test_the_tables_of_the_retired_7_3_templates_are_no_longer_published():
                "ScriptedEpisodes", "ScriptedPieLines", "ScriptedPieTransformers", "ScriptedReferenceFindings",
                "ScriptedTimeShare", "ScriptedTopLinesByCase", "ScriptedLineLoadingBars"}
     assert not retired & set(dict(gl.TABLES))
-    assert gl.DATA_CONTRACT_VERSION == "7.6"
+    assert gl.DATA_CONTRACT_VERSION == "7.7"
 
 
 def test_required_fields_are_never_empty_and_other_fields_may_be():

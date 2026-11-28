@@ -123,7 +123,7 @@ class Sweep:
         A violation therefore lasts several consecutive study times, as in a
         real network; active planned outages raise the loading of their pairs.
         """
-        grid, index = self.grid, self.grid.times.index(moment)
+        grid = self.grid
         self.reads += 1
         active = grid.active(self.scenario, moment) if self.scenario else set()
         hour = (moment - EPOCH) / 3600.0

@@ -257,7 +257,8 @@ def test_no_name_value_or_time_reaches_the_output(tool_run):
     for line in out.lines:
         if ": " in line:
             label, token = line.split(": ", 1)
-            assert label in tool_run.LABELS and token in tool_run.TOKENS, line
+            assert label in tool_run.LABELS, line
+            assert token in tool_run.TOKENS or (label == "T8 Status variable" and tool_run.VARIABLE_FORM.match(token)), line
         else:
             assert line.startswith("Nothing was done: "), line
 
@@ -350,3 +351,61 @@ def test_t6_reveals_a_planned_outage_applied_to_the_whole_sweep(tool_run):
     assert lines["T6 Missing inside the planned-outage window"] == "TRUE"
     assert lines["T6 Present outside the planned-outage window"] == "FALSE" and lines["T6 Result"] == "FAIL"
     assert lines["T2 Contingencies missing only inside the planned-outage window"] == "FALSE"
+
+
+# ---------------------------------------------------------------------------
+# T7 sweep start, T8 convergence information
+# ---------------------------------------------------------------------------
+def test_t7_finds_identical_results_when_the_sweep_has_no_state_history(tool_run):
+    app, command, *_ = _project()
+    command.times_from_period = True
+
+    lines = _values(tool_run.run(app, app.printed.append))
+
+    assert lines["T7 Comparison window inside the QDS period"] == "TRUE"
+    assert lines["T7 Both sweeps calculated the common study times"] == "TRUE"
+    assert lines["T7 Results at the common study times identical"] == "TRUE" and lines["T7 Result"] == "PASS"
+    assert (command.startTime, command.endTime) == (START + 14 * H, START + 17 * H), "restored"
+
+
+def test_t7_reveals_results_that_depend_on_the_start_of_the_sweep(tool_run, monkeypatch):
+    app, command, *_ = _project()
+    command.times_from_period = True
+    original = SubResult.GetValue
+
+    def with_history(self, row, column=None):
+        code, value = original(self, row, column)
+        # A state that builds up from the start of the sweep (a tap changer, a storage).
+        return code, value + (self.cnttime - command.startTime) / H * 0.1 if column == 0 and code == 0 else value
+    monkeypatch.setattr(SubResult, "GetValue", with_history)
+
+    lines = _values(tool_run.run(app, app.printed.append))
+
+    assert lines["T7 Results at the common study times identical"] == "FALSE" and lines["T7 Result"] == "FAIL"
+
+
+def test_t8_names_the_status_variables_and_whether_one_marks_a_contingency(tool_run, monkeypatch):
+    app, command, *_ = _project()
+    flag_owner = Obj("ComSimoutage", "CA")
+    monkeypatch.setattr(SubResult, "GetNumberOfColumns", lambda self: 3)
+    monkeypatch.setattr(SubResult, "GetVariable", lambda self, column: ["c:loading", "c:maxCntcy", "b:noconv"][column])
+    monkeypatch.setattr(SubResult, "GetObject", lambda self, column: flag_owner if column == 2 else self._line)
+    original = SubResult.GetValue
+    monkeypatch.setattr(SubResult, "GetValue", lambda self, row, column=None: (0, 1.0 if row == 1 else 0.0)
+                        if column == 2 else original(self, row, column))
+
+    out = tool_run.run(app, app.printed.append)
+
+    assert "T8 Status variable: b:noconv" in out.lines
+    lines = _values(out)
+    assert lines["T8 A status variable marks a row"] == "TRUE" and lines["T8 Result"] == "PASS"
+    assert SECRET not in "\n".join(app.printed)
+
+
+def test_only_powerfactory_variable_identifiers_are_printed_as_variables(tool_run):
+    out = tool_run.Output(lambda line: None)
+    out.variable("T8 Status variable", "b:noconv")
+    with pytest.raises(ValueError):
+        out.variable("T8 Status variable", SECRET + " project name")
+    with pytest.raises(ValueError):
+        out.variable("Test run", "b:noconv")

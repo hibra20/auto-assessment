@@ -134,7 +134,7 @@ def test_activated_settings_drive_the_n0_limits_and_reset_restores_them():
                           "top_n": 5, "run_reference": False})
 
     assert gl.loading_limit("line") == 120.0 and gl.loading_limit("transformer") == 90.0
-    assert gl.excess({"category": "line"}, 125.0) == pytest.approx(5.0)
+    assert gl.excess_function({"category": "line"})(125.0) == pytest.approx(5.0)
     assert gl.voltage_band(220.0) == gl.voltage_band(20.0) == (0.95, 1.05), "the same band for every level"
     assert gl.setting_value("top_n") == 5 and gl.setting_value("run_reference") is False
     gl.reset_settings()

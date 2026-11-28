@@ -3,6 +3,43 @@
 Versions of the publisher script (`PUBLISHER_VERSION` in `outage-assessment/main.py`). Template and data contract
 versions are named where they change.
 
+## 8.9.0
+
+- Distribution charts in Thermal and Voltage Assessment (contract 7.7, MASTER_GRIDLENS 9.2.0): a time-weighted
+  histogram and the cumulative duration curve for REF and every case on the same classes, from every QDS time step
+  with a value (`result_distribution`). Full range (loading in %, voltage in p.u.) and violation range (overload
+  beyond the limit in %-points, voltage below and above the band in p.u., so elements with different limits share
+  the classes); a class (a, b] holds the values above a up to and including b, the first and the last class hold
+  everything beyond the range. A cumulative point is the exact duration above (below) the threshold, taken from the
+  sorted values, never from the classes; the area under the overload curve is the overload intensity. Up to six
+  cases per chart, further cases in the next chart (designer sources `ScriptedDist<View><Block>`). A table under the
+  charts gives per result the element-hours with and without a value, beyond the limit and whether the classes sum
+  to the time with a value.
+- New settings page *Charts and grids* in both case managers (settings 1.3): which charts (histogram, cumulative
+  curve, both, none), which range (full, violation, both), side by side or one below the other, the class widths and
+  ranges of loading, overload and voltage, the thresholds of the cumulative loading curve. Off, the distributions are
+  not computed. Too many classes for a chart are refused.
+- n-1 exceedance (Contingency Assessment): per (n-1)' case, level and criterion the element-hours with the largest
+  violation over the contingencies of a study time beyond the limit and beyond one, two and four classes of the
+  violation range (`ScriptedNminusExceedance`), the points of the cumulative curve of the n-1 intensity. A study time
+  counts once, whatever number of contingencies violate the limit then.
+- Grid assessment, a chapter of its own (setting *Grid assessment in the report*: overview, one summary per grid, or
+  both; *Grids printed in the grid assessment*): the technical verdict of every case for the elements of each grid
+  (`technical_verdict(results, case, grid)`) and the findings per grid and case (`ScriptedGridMatrix`,
+  `ScriptedGridSummary`). Gaps of the run (missing or non-converged results, n-1 gaps, a planned outage without
+  effect) stay in every grid; a grid without an assessed element reads NOT EVALUATED; a chosen grid outside the
+  assessed equipment is named, not assessed. The verdict of the run is unchanged.
+- Time steps of the run's QDS period missing before the first or after the last result row now make a result
+  incomplete (`edge_steps`); the last step of the period is not counted, since whether PowerFactory writes a row at
+  the period end is not verified. Not applied to a re-evaluated kept run.
+- An intensity of an element with time steps without a value is called a lower bound in the intensity register
+  (`bound_text`).
+- Margin changes are coincident: the margin of the case and of REF at the time step where the case comes closest to
+  its limit (`compare_element`, `coincident_margin`); REDUCED only where the case has less margin than REF at that
+  time step. Without a pair the difference of the lowest margins is printed as such.
+- The margins register lists the smallest recorded (n-1)' and n-1 margin of every element close to its n-1
+  threshold (`_n1_margins`, column Level).
+
 ## 8.8.0
 
 - Chapter selection: under *Settings → Report and run → Chapters of the decision report* (check boxes in the Qt and
@@ -54,6 +91,13 @@ versions are named where they change.
   the hours (n-1)' did not assess as a condition.
 - Case summary headers say what is compared: "Largest coincident increase vs REF", "Difference of maxima (other
   times)".
+- Faster publication: the tables are validated once after building them; the publication validates only what it
+  writes, and the validation forms an error text only for a value that needs converting (large demo: compact
+  validation and publication 1.67 s -> 0.32 s). n-1 reference statistics read the thresholds once per element.
+- Native probes: `run_contingency_checks.py` T7 (does an n-1 result depend on the start of the sweep) and T8 (the
+  status variables of the contingency analysis); compatibility test 1.1 with T12 (chapter selection: band filter on
+  the chapter list, page skip with an OR), T2 now uses the page event form of MASTER_GRIDLENS.
+- `DEV.md`: development state, open points and planned work.
 - `ScriptedStateMatrix` gains `reference_vertical_text`, `scenario_vertical_text`, `technical_verdict`,
   `verdict_reasons` and `assessed_states` (data contract 7.6).
 

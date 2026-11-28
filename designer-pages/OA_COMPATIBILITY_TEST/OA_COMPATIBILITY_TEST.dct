@@ -32,10 +32,11 @@
     </ScriptedCompatMeta>
     <ScriptedCompatHeader Ref="3" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedCompatHeader</Alias>
-      <Columns isList="true" count="3">
+      <Columns isList="true" count="4">
         <value>run_id,System.String</value>
         <value>contract_version,System.String</value>
         <value>publisher_version,System.String</value>
+        <value>included_chapters,System.String</value>
       </Columns>
       <CommandTimeout>30</CommandTimeout>
       <Dictionary isRef="0" />

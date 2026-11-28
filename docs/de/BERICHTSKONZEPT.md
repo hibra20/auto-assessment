@@ -15,7 +15,7 @@ jeder Seite: [Seiteninventar](DESIGNER_INVENTAR.md). Englische Fassung:
 |---|---|
 | Pages (`.pg`) und Dictionary (`.dct`) | `designer-pages/MASTER_GRIDLENS/` |
 | Kapitel, Profile, Kapitelauswahl, Tabellen je Kapitel | `REPORT_CHAPTERS`, `MANDATORY_CHAPTERS`, `REPORT_PROFILE_CHOICES`, `CHAPTER_TABLES` in `main.py`/`main_qt.py` |
-| Datenvertrag 7.6 | `TABLES`, `TABLE_INFO`, `DESIGNER_SOURCES` in `main.py` |
+| Datenvertrag 7.7 | `TABLES`, `TABLE_INFO`, `DESIGNER_SOURCES` in `main.py` |
 | Seiten bauen | `ui/build_master_gridlens.py` (Seitenplan, Bausteine, Bandbibliothek, Kapitelfilter) |
 | Bausteine und Bandbibliothek | `designer/components/` (Rahmen, Titel, Tabellen, Diagramme), `designer/bands/` (aus den 7.3-Berichten übernommene Bänder) |
 | Prüfungen gegen den Datenvertrag | `tests/test_master_gridlens.py`, `tests/test_master_tables.py`, `tests/test_report_contract.py` |
@@ -48,7 +48,8 @@ Dateireihenfolge (*Open Page*), Berichtskultur en-US, Berichtseigenschaft
 | 10 | Outage Effectiveness | wenn gewählt | `06_Quality.pg` |
 | 11 | Calculation Quality | wenn gewählt | `06_Quality.pg` |
 | 12 | Methodology and Evidence | wenn gewählt | `07_Method.pg` |
-| 13 | Technical Registers | Profil detailed | `20_Registerelements.pg` |
+| 13 | Grid Assessment | mit der Einstellung *Grid assessment in the report* | `08_Grids.pg` |
+| 14 | Technical Registers | Profil detailed | `20_Registerelements.pg` |
 
 - **Profil compact** (Standard): die gewählten Kapitel des Entscheidungsberichts, Ranglisten statt vollständiger
   Listen.
@@ -66,6 +67,14 @@ kritische Betriebsmittel je Fall, Zeitmatrix …), die mit Abstand größten Tab
 andere Kapitelauswahl braucht keine neue Rechnung: den erhaltenen Lauf neu auswerten (*Evaluate kept run*) und
 veröffentlichen. Einstellungen, Qualitätsregister, `report_manifest.json` (gedruckte Kapitel, je Tabelle gebaute und
 geschriebene Zeilen) und das Laufprotokoll nennen die Wahl.
+
+- **Verteilungsdiagramme** (*Settings → Charts and grids*): Thermal und Voltage Assessment drucken je ein Histogramm
+  und seine kumulative Dauerkurve für REF und die Fälle, Vollbereich und/oder Verletzungsbereich, nebeneinander oder
+  untereinander. Jedes Diagrammband gibt es je Anordnung und Block von sechs Fällen einmal; sein Filter liest
+  `ScriptedPageHeader.report_options` (`thermal_full_pair_a`, `voltage_low_cum_alone_b` …), das der Publisher aus den
+  Einstellungen und der Zahl der Fälle füllt (`distribution_options`).
+- **Grid Assessment**: nur mit der Einstellung gedruckt; `report_options` enthält dann `grid_overview` und/oder
+  `grid_single`.
 
 Funktionsweise: Jedes Datenband eines abwählbaren Kapitels hat den Filter
 `ScriptedPageHeader.included_chapters.Contains(",<id>,")` (ein Kopfband druckt nur mit den Zeilen seines
@@ -142,13 +151,14 @@ Die Tabellen, die jedes Kapitel liest (`CHAPTER_TABLES`; ein Test prüft die Zuo
 | Network State Matrix | ScriptedStateMatrix |
 | Planned Outages | ScriptedOutageWindows |
 | Scenario Comparison | ScriptedCaseSummary |
-| Thermal Assessment | ScriptedCriterionTotals, ScriptedElementRanking, ScriptedListCounts |
-| Voltage Assessment | ScriptedCriterionTotals, ScriptedElementRanking, ScriptedListCounts |
-| Contingency Assessment | ScriptedCaseStatistics, ScriptedContingencyElements, ScriptedContingencyRanking, ScriptedListCounts |
+| Thermal Assessment | ScriptedCriterionTotals, ScriptedDistribution, ScriptedDistributionTotals, ScriptedElementRanking, ScriptedListCounts |
+| Voltage Assessment | ScriptedCriterionTotals, ScriptedDistribution, ScriptedDistributionTotals, ScriptedElementRanking, ScriptedListCounts |
+| Contingency Assessment | ScriptedCaseStatistics, ScriptedContingencyElements, ScriptedContingencyRanking, ScriptedListCounts, ScriptedNminusExceedance |
 | Time Criticality | ScriptedEpisodeRanking, ScriptedListCounts, ScriptedTimeCriticality |
 | Outage Effectiveness | ScriptedOutageEffects |
 | Calculation Quality | ScriptedCoverage, ScriptedListCounts, ScriptedModelQuality |
 | Methodology and Evidence | ScriptedAssessmentSettings, ScriptedListCounts, ScriptedPerformance, ScriptedResultProvenance |
+| Grid Assessment | ScriptedGridMatrix, ScriptedGridSummary |
 | Technical Registers | ScriptedAssessmentSettings, ScriptedCalculationRuns, ScriptedCases, ScriptedContingencyElements, ScriptedContingencyEpisodes, ScriptedContingencyEvents, ScriptedContingencyRegister, ScriptedCriticalLines, ScriptedCriticalNodes, ScriptedCriticalTransformers, ScriptedElementRanking, ScriptedEpisodeRanking, ScriptedIntensity, ScriptedMargins, ScriptedModelQuality, ScriptedQualityRegister, ScriptedScope, ScriptedTimeMatrix |
 
 Python bildet jede Zahl und jeden Text; die Seiten wählen nur Felder aus, filtern nach
@@ -178,7 +188,7 @@ die MASTER_GRIDLENS braucht:
 | Test | Konstruktion | lokal (Engine 2025.3.5) | PowerFactory |
 |---|---|---|---|
 | T1 | Pflichtseite immer gedruckt | ja | offen |
-| T2 | optionale Seite per `Skip`, ohne Leerblatt | ja (20 → 19 Blätter) | offen |
+| T2 | optionale Seite per `Skip` (ODER über die Kapitelliste, wie MASTER_GRIDLENS), ohne Leerblatt | ja (20 → 19 Blätter) | offen |
 | T3 | Inhaltsverzeichnis aus Kapiteltabelle, mit Links | ja | offen |
 | T4 | Seitenzahlen im Inhalt, „Page n of m“ | ja, auch ohne DoublePass | offen |
 | T5 | mehrseitige Tabelle, Kopf auf jedem Blatt, Statusfarben mit Wort | ja | offen |
@@ -188,6 +198,7 @@ die MASTER_GRIDLENS braucht:
 | T9 | PDF-Lesezeichen je gedrucktem Kapitel | ja | offen |
 | T10 | Vertragsversion sichtbar | ja | offen |
 | T11 | Kopfzeile auf jedem Blatt gefüllt | ja | offen |
+| T12 | Band mit Filter auf `included_chapters.Contains(",<id>,")` der einzeiligen Kopftabelle druckt nur mit seinem Kapitel | ja (beide Richtungen) | offen |
 
 Ablauf: Anleitung im Kopf des Skripts; zwei Läufe (`SHOW_OPTIONAL` True und
 False), die Checkliste auf der letzten Seite ausfüllen. Nicht verwendet wird

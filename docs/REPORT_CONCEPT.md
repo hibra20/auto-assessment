@@ -15,7 +15,7 @@ every page: [page inventory](DESIGNER_INVENTORY.md). German version:
 |---|---|
 | Pages (`.pg`) and dictionary (`.dct`) | `designer-pages/MASTER_GRIDLENS/` |
 | Chapters, profiles, chapter selection, tables per chapter | `REPORT_CHAPTERS`, `MANDATORY_CHAPTERS`, `REPORT_PROFILE_CHOICES`, `CHAPTER_TABLES` in `main.py`/`main_qt.py` |
-| Data contract 7.6 | `TABLES`, `TABLE_INFO`, `DESIGNER_SOURCES` in `main.py` |
+| Data contract 7.7 | `TABLES`, `TABLE_INFO`, `DESIGNER_SOURCES` in `main.py` |
 | Building the pages | `ui/build_master_gridlens.py` (page plan, components, band library, chapter filters) |
 | Components and band library | `designer/components/` (frame, titles, tables, charts), `designer/bands/` (bands taken over from the 7.3 reports) |
 | Checks against the data contract | `tests/test_master_gridlens.py`, `tests/test_master_tables.py`, `tests/test_report_contract.py` |
@@ -48,7 +48,8 @@ file order (*Open Page*), report culture en-US, report property
 | 10 | Outage Effectiveness | if selected | `06_Quality.pg` |
 | 11 | Calculation Quality | if selected | `06_Quality.pg` |
 | 12 | Methodology and Evidence | if selected | `07_Method.pg` |
-| 13 | Technical Registers | detailed profile | `20_Registerelements.pg` |
+| 13 | Grid Assessment | setting *Grid assessment in the report* | `08_Grids.pg` |
+| 14 | Technical Registers | detailed profile | `20_Registerelements.pg` |
 
 - **Profile compact** (default): the chosen chapters of the decision report, rankings instead of complete lists.
 - **Profile detailed**: in addition the Technical Registers with every row of every list.
@@ -64,6 +65,13 @@ compact profile this applies to the register tables as well (single n-1 findings
 time matrix …), which are by far the largest tables. Another profile or chapter selection needs no new
 calculation: re-evaluate the kept run (*Evaluate kept run*) and publish. The settings, the quality register,
 `report_manifest.json` (printed chapters, rows built and written per table) and the run log name the choice.
+
+- **Distribution charts** (*Settings → Charts and grids*): Thermal and Voltage Assessment print a histogram and its
+  cumulative curve for REF and the cases, full range and/or violation range, side by side or one below the other.
+  Every chart band exists once per arrangement and block of six cases; the band filter reads
+  `ScriptedPageHeader.report_options` (`thermal_full_pair_a`, `voltage_low_cum_alone_b` …), which the publisher fills
+  from the settings and the number of cases (`distribution_options`).
+- **Grid Assessment**: printed only with the setting; `report_options` carries `grid_overview` and/or `grid_single`.
 
 How it works: every data band of a chapter that can be left out has the filter
 `ScriptedPageHeader.included_chapters.Contains(",<id>,")` (a header band prints only with the rows of its data
@@ -139,13 +147,14 @@ The tables each chapter reads (`CHAPTER_TABLES`; a test checks it against the pa
 | Network State Matrix | ScriptedStateMatrix |
 | Planned Outages | ScriptedOutageWindows |
 | Scenario Comparison | ScriptedCaseSummary |
-| Thermal Assessment | ScriptedCriterionTotals, ScriptedElementRanking, ScriptedListCounts |
-| Voltage Assessment | ScriptedCriterionTotals, ScriptedElementRanking, ScriptedListCounts |
-| Contingency Assessment | ScriptedCaseStatistics, ScriptedContingencyElements, ScriptedContingencyRanking, ScriptedListCounts |
+| Thermal Assessment | ScriptedCriterionTotals, ScriptedDistribution, ScriptedDistributionTotals, ScriptedElementRanking, ScriptedListCounts |
+| Voltage Assessment | ScriptedCriterionTotals, ScriptedDistribution, ScriptedDistributionTotals, ScriptedElementRanking, ScriptedListCounts |
+| Contingency Assessment | ScriptedCaseStatistics, ScriptedContingencyElements, ScriptedContingencyRanking, ScriptedListCounts, ScriptedNminusExceedance |
 | Time Criticality | ScriptedEpisodeRanking, ScriptedListCounts, ScriptedTimeCriticality |
 | Outage Effectiveness | ScriptedOutageEffects |
 | Calculation Quality | ScriptedCoverage, ScriptedListCounts, ScriptedModelQuality |
 | Methodology and Evidence | ScriptedAssessmentSettings, ScriptedListCounts, ScriptedPerformance, ScriptedResultProvenance |
+| Grid Assessment | ScriptedGridMatrix, ScriptedGridSummary |
 | Technical Registers | ScriptedAssessmentSettings, ScriptedCalculationRuns, ScriptedCases, ScriptedContingencyElements, ScriptedContingencyEpisodes, ScriptedContingencyEvents, ScriptedContingencyRegister, ScriptedCriticalLines, ScriptedCriticalNodes, ScriptedCriticalTransformers, ScriptedElementRanking, ScriptedEpisodeRanking, ScriptedIntensity, ScriptedMargins, ScriptedModelQuality, ScriptedQualityRegister, ScriptedScope, ScriptedTimeMatrix |
 
 Python forms every figure and text; the pages only select fields, filter by
@@ -173,7 +182,7 @@ of its own. Every page checks one construct MASTER_GRIDLENS needs:
 | Test | Construct | local (engine 2025.3.5) | PowerFactory |
 |---|---|---|---|
 | T1 | mandatory page always printed | yes | open |
-| T2 | optional page skipped by `Skip`, no empty sheet | yes (20 → 19 sheets) | open |
+| T2 | optional page skipped by `Skip` (OR over the chapter list, as MASTER_GRIDLENS), no empty sheet | yes (20 → 19 sheets) | open |
 | T3 | contents from a chapter table, with links | yes | open |
 | T4 | page numbers in the contents, "Page n of m" | yes, also without DoublePass | open |
 | T5 | multi-sheet table, header on every sheet, status colours with words | yes | open |
@@ -183,6 +192,7 @@ of its own. Every page checks one construct MASTER_GRIDLENS needs:
 | T9 | PDF bookmarks per printed chapter | yes | open |
 | T10 | contract version visible | yes | open |
 | T11 | page header filled on every sheet | yes | open |
+| T12 | band filtered on `included_chapters.Contains(",<id>,")` of the one-row header table prints only with its chapter | yes (both directions) | open |
 
 How to run it: instructions at the top of the script; two runs
 (`SHOW_OPTIONAL` True and False), fill in the checklist on the last page. The

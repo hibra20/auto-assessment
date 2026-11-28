@@ -8,8 +8,6 @@ publisher 8.8 are tested in test_data_quality.py.
 
 from __future__ import annotations
 
-import pytest
-
 import test_cases as tc
 from _paths import report_tree
 

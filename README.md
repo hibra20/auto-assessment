@@ -23,6 +23,7 @@ Schutzkoordination oder sichere elektrische Trennung.
 | [docs/de/STOLPERSTELLEN.md](docs/de/STOLPERSTELLEN.md) | Stolperstellen aus echten Läufen (Ausbaustufen, QDS-Zeitraum, fehlende Werte, Ergebnisobjekte, Berichtsengine) und wie das Tool sie behandelt |
 | [docs/de/INSTALLATION.md](docs/de/INSTALLATION.md) | Skript und Vorlagen in PowerFactory einrichten, Kompatibilitätstest, Aktualisieren |
 | [CHANGELOG.md](CHANGELOG.md) | was sich je Publisher-Version geändert hat |
+| [DEV.md](DEV.md) | Entwicklungsstand, offene Punkte und geplante Weiterentwicklung |
 | [docs/de/BERICHTSKONZEPT.md](docs/de/BERICHTSKONZEPT.md) | die Vorlage MASTER_GRIDLENS: Kapitel, Kapitelauswahl, Berichtsprofile, Gestaltungsstandard, Kompatibilitätstest |
 | [docs/de/BERICHTSSEITEN.md](docs/de/BERICHTSSEITEN.md) | jede Seite von MASTER_GRIDLENS mit Kapiteln, Profil, übernommenen Bändern und Datenquellen |
 | [docs/de/DESIGNER_INVENTAR.md](docs/de/DESIGNER_INVENTAR.md) | Inventar aller Designer-Seiten: Datenquellen, Felder, Bänder, Diagramme, Formatierung |
@@ -42,7 +43,7 @@ Englische Fassungen stehen unter [docs/](docs).
    Die Vorschau zeigt den Umfang vor dem Start.
 4. Im Stimulsoft-Designer für [MASTER_GRIDLENS](designer-pages/MASTER_GRIDLENS)
    zuerst das `.dct`-Dictionary und danach die `.pg`-Seiten in Dateinamenreihenfolge
-   importieren. Die Vorlage 9.1.0 benötigt den Publisher 8.8.0 mit Datenvertrag 7.6.
+   importieren. Die Vorlage 9.2.0 benötigt den Publisher 8.9.0 mit Datenvertrag 7.7.
    Unter *Settings → Report and run* lassen sich Berichtsprofil und Kapitel wählen.
 5. Nach erfolgreicher Veröffentlichung den Bericht über `IntReport` erzeugen.
 

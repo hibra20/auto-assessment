@@ -1,0 +1,232 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- line chart on its own table, hosted in a one-row band -->
+<LineChart_Band Ref="10" type="DataBand" isKey="true">
+  <Brush>Transparent</Brush>
+  <BusinessObjectGuid isNull="true" />
+  <ClientRectangle>0,5.25,27,9</ClientRectangle>
+  <Components isList="true" count="2">
+    <LineChart_Title Ref="11" type="Text" isKey="true">
+      <Border>None;Transparent;0;None;False;4;Black</Border>
+      <Brush>Transparent</Brush>
+      <ClientRectangle>0,0.1,26.7,0.6</ClientRectangle>
+      <Conditions isList="true" count="0" />
+      <Expressions isList="true" count="0" />
+      <Font>Segoe UI,10,Bold</Font>
+      <Margins>0.12,0.12,0,0</Margins>
+      <Name>LineChart_Title</Name>
+      <Page isRef="0" />
+      <Parent isRef="10" />
+      <Text>Distinct critical elements per study time</Text>
+      <TextBrush>[55:55:55]</TextBrush>
+      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+      <VertAlignment>Center</VertAlignment>
+    </LineChart_Title>
+    <LineChartLines Ref="12" type="Stimulsoft.Report.Chart.StiChart" isKey="true">
+      <Area Ref="13" type="Stimulsoft.Report.Chart.StiLineArea" isKey="true">
+        <BorderColor>Transparent</BorderColor>
+        <BorderThickness>1</BorderThickness>
+        <Brush>[255:255:255]</Brush>
+        <Chart isRef="12" />
+        <GridLinesHor Ref="14" type="Stimulsoft.Report.Chart.StiGridLinesHor" isKey="true">
+          <Area isRef="13" />
+          <Color>50, 105, 105, 105</Color>
+          <MinorColor>50, 105, 105, 105</MinorColor>
+        </GridLinesHor>
+        <GridLinesHorRight Ref="15" type="Stimulsoft.Report.Chart.StiGridLinesHor" isKey="true">
+          <Area isRef="13" />
+          <Color>Silver</Color>
+          <MinorColor>Gainsboro</MinorColor>
+          <Visible>False</Visible>
+        </GridLinesHorRight>
+        <GridLinesVert Ref="16" type="Stimulsoft.Report.Chart.StiGridLinesVert" isKey="true">
+          <Area isRef="13" />
+          <Color>50, 105, 105, 105</Color>
+          <MinorColor>50, 105, 105, 105</MinorColor>
+        </GridLinesVert>
+        <InterlacingHor Ref="17" type="Stimulsoft.Report.Chart.StiInterlacingHor" isKey="true">
+          <Area isRef="13" />
+          <InterlacedBrush>[10:155:155:155]</InterlacedBrush>
+        </InterlacingHor>
+        <InterlacingVert Ref="18" type="Stimulsoft.Report.Chart.StiInterlacingVert" isKey="true">
+          <Area isRef="13" />
+          <InterlacedBrush>[10:155:155:155]</InterlacedBrush>
+        </InterlacingVert>
+        <XAxis Ref="19" type="Stimulsoft.Report.Chart.StiXBottomAxis" isKey="true">
+          <Area isRef="13" />
+          <Labels Ref="20" type="Stimulsoft.Report.Chart.StiAxisLabels" isKey="true">
+            <Angle>30</Angle>
+            <Axis isRef="19" />
+            <Color>140, 140, 140</Color>
+            <Font>Segoe UI,8</Font>
+          </Labels>
+          <LineColor>140, 140, 140</LineColor>
+          <ShowEdgeValues>True</ShowEdgeValues>
+          <StartFromZero>False</StartFromZero>
+          <Title Ref="21" type="Stimulsoft.Report.Chart.StiAxisTitle" isKey="true">
+            <Color>140, 140, 140</Color>
+            <Font>Segoe UI,9,Bold</Font>
+          </Title>
+        </XAxis>
+        <XTopAxis Ref="22" type="Stimulsoft.Report.Chart.StiXTopAxis" isKey="true">
+          <Area isRef="13" />
+          <Labels Ref="23" type="Stimulsoft.Report.Chart.StiAxisLabels" isKey="true">
+            <Axis isRef="22" />
+            <Color>140, 140, 140</Color>
+            <Font>Tahoma,8</Font>
+          </Labels>
+          <LineColor>140, 140, 140</LineColor>
+        </XTopAxis>
+        <YAxis Ref="24" type="Stimulsoft.Report.Chart.StiYLeftAxis" isKey="true">
+          <Area isRef="13" />
+          <Labels Ref="25" type="Stimulsoft.Report.Chart.StiAxisLabels" isKey="true">
+            <Axis isRef="24" />
+            <Color>140, 140, 140</Color>
+            <Font>Segoe UI,8</Font>
+            <Format>0;-0;0</Format>
+          </Labels>
+          <LineColor>140, 140, 140</LineColor>
+          <Title Ref="26" type="Stimulsoft.Report.Chart.StiAxisTitle" isKey="true">
+            <Color>140, 140, 140</Color>
+            <Direction>BottomToTop</Direction>
+            <Font>Segoe UI,9,Bold</Font>
+            <Text>Elements</Text>
+          </Title>
+        </YAxis>
+        <YRightAxis Ref="27" type="Stimulsoft.Report.Chart.StiYRightAxis" isKey="true">
+          <Area isRef="13" />
+          <Labels Ref="28" type="Stimulsoft.Report.Chart.StiAxisLabels" isKey="true">
+            <Axis isRef="27" />
+            <Color>140, 140, 140</Color>
+            <Font>Tahoma,8</Font>
+            <TextAlignment>Left</TextAlignment>
+          </Labels>
+          <LineColor>140, 140, 140</LineColor>
+          <Title Ref="29" type="Stimulsoft.Report.Chart.StiAxisTitle" isKey="true">
+            <Color>140, 140, 140</Color>
+            <Direction>TopToBottom</Direction>
+            <Font>Tahoma,12,Bold</Font>
+          </Title>
+        </YRightAxis>
+      </Area>
+      <Border>None;Transparent;0;None;False;4;Black</Border>
+      <Brush>[255:255:255]</Brush>
+      <ClientRectangle>0.2,0.8,26.3,8</ClientRectangle>
+      <Conditions isList="true" count="0" />
+      <ConstantLines isList="true" count="0" />
+      <CustomStyleName />
+      <DataSourceName>ScriptedTimeCriticality</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Legend Ref="30" type="Stimulsoft.Report.Chart.StiLegend" isKey="true">
+        <BorderColor>Transparent</BorderColor>
+        <Brush>[255:255:255]</Brush>
+        <Chart isRef="12" />
+        <Direction>LeftToRight</Direction>
+        <Font>Arial,8</Font>
+        <HorAlignment>Right</HorAlignment>
+        <LabelsColor>140, 140, 140</LabelsColor>
+        <MarkerSize>10, 10</MarkerSize>
+        <ShowShadow>False</ShowShadow>
+        <TitleColor>105, 105, 105</TitleColor>
+        <TitleFont>Arial,14,Bold</TitleFont>
+        <VertAlignment>TopOutside</VertAlignment>
+      </Legend>
+      <Name>LineChartLines</Name>
+      <Page isRef="0" />
+      <Parent isRef="10" />
+      <Series isList="true" count="2">
+        <Item13 Ref="31" type="Stimulsoft.Report.Chart.StiLineSeries" isKey="true">
+          <AllowApplyStyle>False</AllowApplyStyle>
+          <ArgumentDataColumn>ScriptedTimeCriticality.time_label</ArgumentDataColumn>
+          <Chart isRef="12" />
+          <Conditions isList="true" count="0" />
+          <Filters isList="true" count="0" />
+          <Lighting>False</Lighting>
+          <LineColor>140, 150, 160</LineColor>
+          <LineColorNegative>Firebrick</LineColorNegative>
+          <LineMarker Ref="32" type="Stimulsoft.Report.Chart.StiLineMarker" isKey="true">
+            <BorderColor>Transparent</BorderColor>
+            <Brush>White</Brush>
+          </LineMarker>
+          <LineWidth>1.8</LineWidth>
+          <Marker Ref="33" type="Stimulsoft.Report.Chart.StiMarker" isKey="true">
+            <BorderColor>140, 150, 160</BorderColor>
+            <Brush>[140:150:160]</Brush>
+            <Visible>False</Visible>
+          </Marker>
+          <SeriesLabels Ref="34" type="Stimulsoft.Report.Chart.StiOutsideEndAxisLabels" isKey="true">
+            <BorderColor>Transparent</BorderColor>
+            <Brush>[119:255:255:255]</Brush>
+            <Chart isRef="12" />
+            <Font>Segoe UI,8</Font>
+            <LabelColor>50, 58, 69</LabelColor>
+            <MarkerSize>8, 6</MarkerSize>
+            <ValueTypeSeparator>-</ValueTypeSeparator>
+            <Visible>False</Visible>
+            <Width>0</Width>
+          </SeriesLabels>
+          <ShowShadow>False</ShowShadow>
+          <Title>{ScriptedTimeCriticality.series_ref_name}</Title>
+          <TrendLines isList="true" count="0" />
+          <ValueDataColumn>ScriptedTimeCriticality.value_ref</ValueDataColumn>
+        </Item13>
+        <Item14 Ref="35" type="Stimulsoft.Report.Chart.StiLineSeries" isKey="true">
+          <AllowApplyStyle>False</AllowApplyStyle>
+          <ArgumentDataColumn>ScriptedTimeCriticality.time_label</ArgumentDataColumn>
+          <Chart isRef="12" />
+          <Conditions isList="true" count="0" />
+          <Filters isList="true" count="0" />
+          <Lighting>False</Lighting>
+          <LineColor>181, 18, 62</LineColor>
+          <LineColorNegative>Firebrick</LineColorNegative>
+          <LineMarker Ref="36" type="Stimulsoft.Report.Chart.StiLineMarker" isKey="true">
+            <BorderColor>Transparent</BorderColor>
+            <Brush>White</Brush>
+          </LineMarker>
+          <LineWidth>2.2</LineWidth>
+          <Marker Ref="37" type="Stimulsoft.Report.Chart.StiMarker" isKey="true">
+            <BorderColor>181, 18, 62</BorderColor>
+            <Brush>[181:18:62]</Brush>
+            <Visible>False</Visible>
+          </Marker>
+          <SeriesLabels Ref="38" type="Stimulsoft.Report.Chart.StiOutsideEndAxisLabels" isKey="true">
+            <BorderColor>Transparent</BorderColor>
+            <Brush>[119:255:255:255]</Brush>
+            <Chart isRef="12" />
+            <Font>Segoe UI,8</Font>
+            <LabelColor>50, 58, 69</LabelColor>
+            <MarkerSize>8, 6</MarkerSize>
+            <ValueTypeSeparator>-</ValueTypeSeparator>
+            <Visible>False</Visible>
+            <Width>0</Width>
+          </SeriesLabels>
+          <ShowShadow>False</ShowShadow>
+          <Title>{ScriptedTimeCriticality.series_a_name}</Title>
+          <TrendLines isList="true" count="0" />
+          <ValueDataColumn>ScriptedTimeCriticality.value_a</ValueDataColumn>
+        </Item14>
+      </Series>
+      <SeriesLabels Ref="39" type="Stimulsoft.Report.Chart.StiNoneLabels" isKey="true">
+        <Chart isRef="12" />
+        <MarkerSize>8, 6</MarkerSize>
+        <ValueTypeSeparator>-</ValueTypeSeparator>
+        <Width>0</Width>
+      </SeriesLabels>
+      <SeriesLabelsConditions isList="true" count="0" />
+      <Sort isList="true" count="0" />
+      <Strips isList="true" count="0" />
+      <Style Ref="40" type="Stimulsoft.Report.Chart.StiStyle29" isKey="true">
+        <Conditions isList="true" count="0" />
+        <Name />
+      </Style>
+    </LineChartLines>
+  </Components>
+  <Conditions isList="true" count="0" />
+  <DataSourceName>ScriptedReportMeta</DataSourceName>
+  <Expressions isList="true" count="0" />
+  <Filters isList="true" count="0" />
+  <Name>LineChart_Band</Name>
+  <Page isRef="0" />
+  <Parent isRef="0" />
+  <Sort isList="true" count="0" />
+</LineChart_Band>

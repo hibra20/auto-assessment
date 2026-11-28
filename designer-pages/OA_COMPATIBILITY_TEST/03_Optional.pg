@@ -1,6 +1,6 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="yes"?>
 <StiSerializer version="1.02" type="Net" application="StiPage">
-  <BeforePrintEvent>PageOptional.Skip = ScriptedCompatMeta.show_optional != "1";</BeforePrintEvent>
+  <BeforePrintEvent>PageOptional.Skip = !(ScriptedCompatHeader.included_chapters.Contains(",compat-optional,") || ScriptedCompatHeader.included_chapters.Contains(",compat-none,"));</BeforePrintEvent>
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
   <Components isList="true" count="4">

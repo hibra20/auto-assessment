@@ -1400,7 +1400,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>3.8,0,4.8,0.5</ClientRectangle>
+          <ClientRectangle>3.8,0,4,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1418,7 +1418,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>8.6,0,4.6,0.5</ClientRectangle>
+          <ClientRectangle>7.8,0,3.8,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1436,7 +1436,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>13.2,0,2.6,0.5</ClientRectangle>
+          <ClientRectangle>11.6,0,2.6,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1454,7 +1454,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>15.8,0,2.6,0.5</ClientRectangle>
+          <ClientRectangle>14.2,0,2.6,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1472,7 +1472,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>18.4,0,2.6,0.5</ClientRectangle>
+          <ClientRectangle>16.8,0,4.2,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1557,7 +1557,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>3.8,0,4.8,0.5</ClientRectangle>
+          <ClientRectangle>3.8,0,4,0.5</ClientRectangle>
           <Conditions isList="true" count="2">
             <value>ScriptedIntensity.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8.5_x002C_Bold,True,False,</value>
             <value>ScriptedIntensity.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8.5,True,False,</value>
@@ -1578,7 +1578,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>8.6,0,4.6,0.5</ClientRectangle>
+          <ClientRectangle>7.8,0,3.8,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -1596,7 +1596,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>13.2,0,2.6,0.5</ClientRectangle>
+          <ClientRectangle>11.6,0,2.6,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -1614,7 +1614,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>15.8,0,2.6,0.5</ClientRectangle>
+          <ClientRectangle>14.2,0,2.6,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -1632,7 +1632,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>18.4,0,2.6,0.5</ClientRectangle>
+          <ClientRectangle>16.8,0,4.2,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -1641,7 +1641,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G20_10_Cf</Name>
           <Page isRef="0" />
           <Parent isRef="61" />
-          <Text>{ScriptedIntensity.case_text}</Text>
+          <Text>{ScriptedIntensity.case_text}
+{ScriptedIntensity.bound_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -1741,11 +1742,11 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G20_12_Quality_SubheadingText</Name>
           <Page isRef="0" />
           <Parent isRef="72" />
-          <Text>Margins of the elements close to or beyond their limit, per planning case (complete)</Text>
+          <Text>Margins of the elements close to or beyond their limit, per planning case, n-0 and (n-1)' (complete)</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-          <Bookmark>Margins of the elements close to or beyond their limit, per planning case (complete)</Bookmark>
+          <Bookmark>Margins of the elements close to or beyond their limit, per planning case, n-0 and (n-1)' (complete)</Bookmark>
         </G20_12_Quality_SubheadingText>
       </Components>
       <Conditions isList="true" count="0" />
@@ -1758,12 +1759,12 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
     <G20_13_Quality_HeaderBand Ref="74" type="HeaderBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,15.37,27,0.5</ClientRectangle>
-      <Components isList="true" count="10">
+      <Components isList="true" count="11">
         <G20_13_Ha Ref="75" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>0,0,3.6,0.5</ClientRectangle>
+          <ClientRectangle>0,0,3,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1781,7 +1782,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>3.6,0,4.6,0.5</ClientRectangle>
+          <ClientRectangle>3,0,1.3,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1790,7 +1791,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G20_13_Hb</Name>
           <Page isRef="0" />
           <Parent isRef="74" />
-          <Text>Element</Text>
+          <Text>Level</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -1799,7 +1800,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>8.2,0,4.2,0.5</ClientRectangle>
+          <ClientRectangle>4.3,0,3.6,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1808,7 +1809,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G20_13_Hc</Name>
           <Page isRef="0" />
           <Parent isRef="74" />
-          <Text>Grid / station</Text>
+          <Text>Element</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -1817,7 +1818,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>12.4,0,1.9,0.5</ClientRectangle>
+          <ClientRectangle>7.9,0,3,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1826,7 +1827,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G20_13_Hd</Name>
           <Page isRef="0" />
           <Parent isRef="74" />
-          <Text>Type</Text>
+          <Text>Grid / station</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -1835,7 +1836,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>14.3,0,2.2,0.5</ClientRectangle>
+          <ClientRectangle>10.9,0,1.6,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1844,7 +1845,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G20_13_He</Name>
           <Page isRef="0" />
           <Parent isRef="74" />
-          <Text>Criterion</Text>
+          <Text>Type</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -1853,7 +1854,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>16.5,0,2.2,0.5</ClientRectangle>
+          <ClientRectangle>12.5,0,1.9,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1862,7 +1863,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G20_13_Hf</Name>
           <Page isRef="0" />
           <Parent isRef="74" />
-          <Text>REF</Text>
+          <Text>Criterion</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -1871,7 +1872,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>18.7,0,2.2,0.5</ClientRectangle>
+          <ClientRectangle>14.4,0,2,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1880,7 +1881,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G20_13_Hg</Name>
           <Page isRef="0" />
           <Parent isRef="74" />
-          <Text>Case</Text>
+          <Text>REF / n-1</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -1889,7 +1890,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>20.9,0,2.2,0.5</ClientRectangle>
+          <ClientRectangle>16.4,0,2,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1898,7 +1899,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G20_13_Hh</Name>
           <Page isRef="0" />
           <Parent isRef="74" />
-          <Text>Change</Text>
+          <Text>Case</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -1907,7 +1908,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>23.1,0,2,0.5</ClientRectangle>
+          <ClientRectangle>18.4,0,4.2,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8,Bold</Font>
@@ -1916,12 +1917,30 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>G20_13_Hi</Name>
           <Page isRef="0" />
           <Parent isRef="74" />
-          <Text>Time</Text>
+          <Text>Change</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_13_Hi>
         <G20_13_Hj Ref="84" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>[120:120:120]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>22.6,0,2.5,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8,Bold</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>G20_13_Hj</Name>
+          <Page isRef="0" />
+          <Parent isRef="74" />
+          <Text>Time</Text>
+          <TextBrush>White</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </G20_13_Hj>
+        <G20_13_Hk Ref="85" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>[120:120:120]</Brush>
           <CanGrow>True</CanGrow>
@@ -1931,14 +1950,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8,Bold</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G20_13_Hj</Name>
+          <Name>G20_13_Hk</Name>
           <Page isRef="0" />
           <Parent isRef="74" />
           <Text>Status</Text>
           <TextBrush>White</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G20_13_Hj>
+        </G20_13_Hk>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
@@ -1946,17 +1965,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Page isRef="0" />
       <Parent isRef="0" />
     </G20_13_Quality_HeaderBand>
-    <G20_14_Quality_DataBand Ref="85" type="DataBand" isKey="true">
+    <G20_14_Quality_DataBand Ref="86" type="DataBand" isKey="true">
       <Brush>Transparent</Brush>
       <BusinessObjectGuid isNull="true" />
       <CanBreak>True</CanBreak>
       <ClientRectangle>0,15.99,27,0.5</ClientRectangle>
-      <Components isList="true" count="10">
-        <G20_14_Ca Ref="86" type="Text" isKey="true">
+      <Components isList="true" count="11">
+        <G20_14_Ca Ref="87" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>0,0,3.6,0.5</ClientRectangle>
+          <ClientRectangle>0,0,3,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -1964,17 +1983,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_14_Ca</Name>
           <Page isRef="0" />
-          <Parent isRef="85" />
+          <Parent isRef="86" />
           <Text>{ScriptedMargins.case_name}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_14_Ca>
-        <G20_14_Cb Ref="87" type="Text" isKey="true">
+        <G20_14_Cb Ref="88" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>3.6,0,4.6,0.5</ClientRectangle>
+          <ClientRectangle>3,0,1.3,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -1982,17 +2001,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_14_Cb</Name>
           <Page isRef="0" />
-          <Parent isRef="85" />
-          <Text>{ScriptedMargins.element_name}</Text>
+          <Parent isRef="86" />
+          <Text>{ScriptedMargins.level}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_14_Cb>
-        <G20_14_Cc Ref="88" type="Text" isKey="true">
+        <G20_14_Cc Ref="89" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>8.2,0,4.2,0.5</ClientRectangle>
+          <ClientRectangle>4.3,0,3.6,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -2000,17 +2019,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_14_Cc</Name>
           <Page isRef="0" />
-          <Parent isRef="85" />
-          <Text>{ScriptedMargins.location_text}</Text>
+          <Parent isRef="86" />
+          <Text>{ScriptedMargins.element_name}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_14_Cc>
-        <G20_14_Cd Ref="89" type="Text" isKey="true">
+        <G20_14_Cd Ref="90" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>12.4,0,1.9,0.5</ClientRectangle>
+          <ClientRectangle>7.9,0,3,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -2018,17 +2037,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_14_Cd</Name>
           <Page isRef="0" />
-          <Parent isRef="85" />
-          <Text>{ScriptedMargins.element_type}</Text>
+          <Parent isRef="86" />
+          <Text>{ScriptedMargins.location_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_14_Cd>
-        <G20_14_Ce Ref="90" type="Text" isKey="true">
+        <G20_14_Ce Ref="91" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>14.3,0,2.2,0.5</ClientRectangle>
+          <ClientRectangle>10.9,0,1.6,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -2036,17 +2055,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_14_Ce</Name>
           <Page isRef="0" />
-          <Parent isRef="85" />
-          <Text>{ScriptedMargins.criterion}</Text>
+          <Parent isRef="86" />
+          <Text>{ScriptedMargins.element_type}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_14_Ce>
-        <G20_14_Cf Ref="91" type="Text" isKey="true">
+        <G20_14_Cf Ref="92" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>16.5,0,2.2,0.5</ClientRectangle>
+          <ClientRectangle>12.5,0,1.9,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -2054,17 +2073,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_14_Cf</Name>
           <Page isRef="0" />
-          <Parent isRef="85" />
-          <Text>{ScriptedMargins.ref_text}</Text>
+          <Parent isRef="86" />
+          <Text>{ScriptedMargins.criterion}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_14_Cf>
-        <G20_14_Cg Ref="92" type="Text" isKey="true">
+        <G20_14_Cg Ref="93" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>18.7,0,2.2,0.5</ClientRectangle>
+          <ClientRectangle>14.4,0,2,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -2072,17 +2091,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_14_Cg</Name>
           <Page isRef="0" />
-          <Parent isRef="85" />
-          <Text>{ScriptedMargins.case_text}</Text>
+          <Parent isRef="86" />
+          <Text>{ScriptedMargins.ref_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_14_Cg>
-        <G20_14_Ch Ref="93" type="Text" isKey="true">
+        <G20_14_Ch Ref="94" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>20.9,0,2.2,0.5</ClientRectangle>
+          <ClientRectangle>16.4,0,2,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -2090,17 +2109,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_14_Ch</Name>
           <Page isRef="0" />
-          <Parent isRef="85" />
-          <Text>{ScriptedMargins.change_text}</Text>
+          <Parent isRef="86" />
+          <Text>{ScriptedMargins.case_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_14_Ch>
-        <G20_14_Ci Ref="94" type="Text" isKey="true">
+        <G20_14_Ci Ref="95" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
-          <ClientRectangle>23.1,0,2,0.5</ClientRectangle>
+          <ClientRectangle>18.4,0,4.2,0.5</ClientRectangle>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,8</Font>
@@ -2108,13 +2127,31 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_14_Ci</Name>
           <Page isRef="0" />
-          <Parent isRef="85" />
-          <Text>{ScriptedMargins.time_text}</Text>
+          <Parent isRef="86" />
+          <Text>{ScriptedMargins.change_text}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_14_Ci>
-        <G20_14_Cj Ref="95" type="Text" isKey="true">
+        <G20_14_Cj Ref="96" type="Text" isKey="true">
+          <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+          <Brush>Transparent</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>22.6,0,2.5,0.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,8</Font>
+          <GrowToHeight>True</GrowToHeight>
+          <Margins>0.12,0.12,0,0</Margins>
+          <Name>G20_14_Cj</Name>
+          <Page isRef="0" />
+          <Parent isRef="86" />
+          <Text>{ScriptedMargins.time_text}</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </G20_14_Cj>
+        <G20_14_Ck Ref="97" type="Text" isKey="true">
           <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <CanGrow>True</CanGrow>
@@ -2127,14 +2164,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,8</Font>
           <GrowToHeight>True</GrowToHeight>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>G20_14_Cj</Name>
+          <Name>G20_14_Ck</Name>
           <Page isRef="0" />
-          <Parent isRef="85" />
+          <Parent isRef="86" />
           <Text>{ScriptedMargins.status}</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </G20_14_Cj>
+        </G20_14_Ck>
       </Components>
       <Conditions isList="true" count="0" />
       <DataSourceName>ScriptedMargins</DataSourceName>
@@ -2145,12 +2182,12 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
     </G20_14_Quality_DataBand>
-    <G20_15_OverloadCountsNone_Band Ref="96" type="DataBand" isKey="true">
+    <G20_15_OverloadCountsNone_Band Ref="98" type="DataBand" isKey="true">
       <Brush>Transparent</Brush>
       <BusinessObjectGuid isNull="true" />
       <ClientRectangle>0,16.81,27,1</ClientRectangle>
       <Components isList="true" count="1">
-        <G20_15_OverloadCountsNone_Text Ref="97" type="Text" isKey="true">
+        <G20_15_OverloadCountsNone_Text Ref="99" type="Text" isKey="true">
           <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
           <Brush>[247:248:250]</Brush>
           <CanGrow>True</CanGrow>
@@ -2161,7 +2198,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.3,0.3,0.1,0.1</Margins>
           <Name>G20_15_OverloadCountsNone_Text</Name>
           <Page isRef="0" />
-          <Parent isRef="96" />
+          <Parent isRef="98" />
           <Text>No element comes close to its limit.</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -2179,11 +2216,11 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
     </G20_15_OverloadCountsNone_Band>
-    <G20_F_BandPageFooter_Method Ref="98" type="PageFooterBand" isKey="true">
+    <G20_F_BandPageFooter_Method Ref="100" type="PageFooterBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
       <Components isList="true" count="3">
-        <G20_F_FooterRule_Method Ref="99" type="Text" isKey="true">
+        <G20_F_FooterRule_Method Ref="101" type="Text" isKey="true">
           <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0,26.7,0.15</ClientRectangle>
@@ -2193,12 +2230,12 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_F_FooterRule_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="98" />
+          <Parent isRef="100" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_F_FooterRule_Method>
-        <G20_F_FooterLeft_Method Ref="100" type="Text" isKey="true">
+        <G20_F_FooterLeft_Method Ref="102" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.15,20.6,0.75</ClientRectangle>
@@ -2208,13 +2245,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_F_FooterLeft_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="98" />
+          <Parent isRef="100" />
           <Text>PRE-ASSESSMENT | NOT FOR OPERATIONAL USE  ·  {ScriptedPageHeader.template_version} · contract {ScriptedPageHeader.data_contract_version} · publisher {ScriptedPageHeader.publisher_version}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
         </G20_F_FooterLeft_Method>
-        <G20_F_FooterRight_Method Ref="101" type="Text" isKey="true">
+        <G20_F_FooterRight_Method Ref="103" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>20.7,0.15,6,0.75</ClientRectangle>
@@ -2225,7 +2262,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Margins>0.12,0.12,0,0</Margins>
           <Name>G20_F_FooterRight_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="98" />
+          <Parent isRef="100" />
           <Text>Page {PageNumber} of {TotalPageCount}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>

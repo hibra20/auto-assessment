@@ -5,7 +5,6 @@ import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from xml.etree import ElementTree as ET
 
 import pytest
 
@@ -306,13 +305,13 @@ class App:
 
 
 def test_table_contract_is_single_versioned_contract_seven():
-    assert gl.PUBLISHER_VERSION == "8.8.0"
-    assert gl.MASTER_TEMPLATE_VERSION == "9.1.0"
-    assert gl.DATA_CONTRACT_VERSION == "7.6"
+    assert gl.PUBLISHER_VERSION == "8.9.0"
+    assert gl.MASTER_TEMPLATE_VERSION == "9.2.0"
+    assert gl.DATA_CONTRACT_VERSION == "7.7"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
     assert not [field for _, fields in gl.TABLES for field, _ in fields if any(char.isdigit() for char in field)]
     assert not [name for name, _ in gl.TABLES if any(char.isdigit() for char in name)], "nor table names"
-    assert len(gl.TABLES) == 36
+    assert len(gl.TABLES) == 41
     # Contract 7.0: the statistics of the reporting core.
     for name in ("ScriptedCaseStatistics", "ScriptedCoverage", "ScriptedScope", "ScriptedOutageWindows",
                  "ScriptedCriticalLines", "ScriptedCriticalTransformers", "ScriptedCriticalNodes", "ScriptedContingencyRegister",
@@ -1148,7 +1147,7 @@ def test_publication_validation_failure_does_not_reset_or_claim_validated():
         gl.publish_report(report, payload, log=messages.append)
 
     assert report.reset_calls == 0
-    assert messages == ["Validating report tables before publication."]
+    assert messages == ["Validating the report tables written."]
 
 
 def test_publication_write_failure_keeps_cell_context_and_clears_partial_data():

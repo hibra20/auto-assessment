@@ -629,6 +629,7 @@ def assessment(page):
         ("Newly negative", "{ScriptedCriterionTotals.newly_negative}", 2.3,
          violation_conditions("ScriptedCriterionTotals.violation"))],
         filters=('ScriptedCriterionTotals.criterion_group == "thermal"',))
+    _distributions(page, "thermal")
     _ranking(page, "thermal", "The most critical lines and transformers over all planning cases")
     page.chapter("voltage", "Nodes (QDS, n-0): how many lie outside their voltage band, how far and how long, and the "
                             "lowest margins to the band, per planning case against REF.")
@@ -640,7 +641,149 @@ def assessment(page):
         ("Newly negative", "{ScriptedCriterionTotals.newly_negative}", 2.3,
          violation_conditions("ScriptedCriterionTotals.violation"))],
         filters=('ScriptedCriterionTotals.criterion_group == "voltage"',), empty="No planning case was calculated.")
+    _distributions(page, "voltage")
     _ranking(page, "voltage", "The most critical nodes over all planning cases")
+
+
+# The fixed colours of the distribution series: REF dark grey, then one colour per case slot. A legend names every
+# series, so the charts also read in black and white by the order of the legend.
+SERIES_COLOURS = ((90, 90, 90), (31, 119, 180), (255, 127, 14), (44, 160, 44), (214, 39, 40), (148, 103, 189),
+                  (140, 86, 75))
+# view: (chart title, x-axis title)
+DISTRIBUTION_TEXTS = {
+    "thermal_full": ("Loading of the lines and transformers: duration per class (n-0)", "Loading class, up to (%)"),
+    "thermal_full_cum": ("Duration above each loading (n-0)", "Loading above (%)"),
+    "thermal_excess": ("Overload beyond the limit: duration per class (n-0)", "Overload class, up to (%-points)"),
+    "thermal_excess_cum": ("Duration with an overload beyond each amount (n-0)", "Overload more than (%-points)"),
+    "voltage_full": ("Voltage of the nodes: duration per class (n-0)", "Voltage class, up to (p.u.)"),
+    "voltage_low": ("Under-voltage below the band: duration per class (n-0)", "Distance below the band, up to (p.u.)"),
+    "voltage_low_cum": ("Duration below the band by more than each amount (n-0)", "Below the band by more than (p.u.)"),
+    "voltage_high": ("Over-voltage above the band: duration per class (n-0)", "Distance above the band, up to (p.u.)"),
+    "voltage_high_cum": ("Duration above the band by more than each amount (n-0)", "Above the band by more than (p.u.)"),
+}
+DISTRIBUTION_Y_TITLE = "Element-hours (h)"
+HALF_WIDTH, PAIR_GAP, CHART_HEIGHT = 13.2, 0.3, 7.0
+
+
+def _own_refs(fragment, start):
+    """Give every element of `fragment` that has a Ref a new number from `start` on (references to elements outside
+    the fragment stay); the next free number."""
+    for item in fragment.iter():
+        if item.get("Ref"):
+            item.set("Ref", str(start))
+            start += 1
+    return start
+
+
+def _set_colour(series, colour, line):
+    red, green, blue = colour
+    if line:
+        set_tag(series, "LineColor", "{}, {}, {}".format(red, green, blue))
+        marker = series.find("Marker")
+        set_tag(marker, "BorderColor", "{}, {}, {}".format(red, green, blue))
+        set_tag(marker, "Brush", "[{}:{}:{}]".format(red, green, blue))
+    else:
+        set_tag(series, "BorderColor", "{}, {}, {}".format(red, green, blue))
+        set_tag(series, "Brush", "[{}:{}:{}]".format(red, green, blue))
+
+
+def distribution_band(view, block, cumulative_view=None):
+    """A chart band of one distribution view and block of cases: a column chart (histogram) or line chart (cumulative
+    curve) with one series for REF and each case slot, across the page; with `cumulative_view` the histogram and its
+    cumulative curve side by side."""
+    def parts(chart_view, x, width):
+        line = gl.VIEW_CHART[chart_view] == "cumulative"
+        band = component("line_chart" if line else "chart")
+        title, chart = [item for item in band.find("Components")]
+        source = gl.distribution_source(chart_view, block)
+        heading, x_title = DISTRIBUTION_TEXTS[chart_view]
+        set_text(title, heading)
+        chart.find("DataSourceName").text = source
+        area = chart.find("Area")
+        set_tag(area.find("XAxis").find("Title"), "Text", x_title)
+        set_tag(area.find("YAxis").find("Title"), "Text", DISTRIBUTION_Y_TITLE)
+        set_tag(area.find("YAxis").find("Labels"), "Placement", "OneLine")
+        # Seven series: the legend stands in rows of four above the plot, the bars carry no value labels.
+        legend = chart.find("Legend")
+        set_tag(legend, "Columns", "4")
+        set_tag(legend, "Direction", "LeftToRight")
+        set_tag(legend, "HorAlignment", "Left")
+        set_tag(legend, "VertAlignment", "TopOutside")
+        set_tag(chart.find("SeriesLabels"), "Visible", "False")
+        container = chart.find("Series")
+        template = list(container)[0]
+        container.clear()
+        next_ref = max_ref(band) + 1
+        for slot in range(gl.CASE_SLOTS + 1):
+            item = copy.deepcopy(template)
+            item.tag = "Item{}{}".format("Line" if line else "Column", gl.SLOT_KEYS[slot].capitalize())
+            next_ref = _own_refs(item, next_ref)
+            item.find("ArgumentDataColumn").text = source + ".class_label"
+            item.find("ValueDataColumn").text = "{}.{}".format(source, gl.series_value_field(slot))
+            item.find("Title").text = "{{{}.{}}}".format(source, gl.series_name_field(slot))
+            _set_colour(item, SERIES_COLOURS[slot], line)
+            set_tag(item.find("SeriesLabels"), "Visible", "False")
+            container.append(item)
+        container.attrib = {"isList": "true", "count": str(len(container))}
+        rectangle(title, x=x, y=0.1, width=width, height=0.6)
+        rectangle(chart, x=x, y=0.8, width=width, height=CHART_HEIGHT - 0.9)
+        rectangle(band, height=CHART_HEIGHT)
+        return band, title, chart
+
+    host, title, chart = parts(view, 0.0, HALF_WIDTH if cumulative_view else 26.7)
+    if cumulative_view:
+        other, *added = parts(cumulative_view, HALF_WIDTH + PAIR_GAP, HALF_WIDTH)
+        offset = max_ref(host)
+        offset_refs(other, offset)
+        own = str(int(other.get("Ref")))
+        for item in other.iter():
+            if item.get("isRef") == own:
+                item.set("isRef", host.get("Ref"))
+        container = host.find("Components")
+        for item in added:
+            container.append(item)
+        container.attrib = {"isList": "true", "count": str(len(container))}
+    return host
+
+
+def distribution_token(base, block):
+    return "{}_{}".format(base, gl.BLOCK_LETTERS[block - 1].lower())
+
+
+def option_filter(token):
+    return 'ScriptedPageHeader.report_options.Contains(",{},")'.format(token)
+
+
+def _distributions(page, group):
+    """The distribution charts of a criterion group: per pair of histogram and cumulative curve and per block of cases
+    one band side by side and one band per chart across the page; report_options says which of them print."""
+    page.section("Distribution over the period: REF and the planning cases on the same classes (n-0)")
+    page.paragraph("Time-weighted from every QDS time step with a value: a class (a, b] holds the element-hours with a "
+                   "value above a up to and including b; the first class holds every value up to the lower end, the last "
+                   "every value above the upper end. A cumulative curve gives at each threshold the exact duration "
+                   "beyond it, taken from the values, not from the classes; the area under the overload curve is the "
+                   "intensity. Steps without a value add nothing and are counted below. Up to {} cases per chart; "
+                   "further cases follow in the next chart.".format(gl.CASE_SLOTS),
+                   filters=('ScriptedPageHeader.report_options.Contains("_a,")',))
+    for histogram, cumulative, _extent in gl.DISTRIBUTION_PAIRS:
+        if gl.VIEW_GROUP[histogram] != group:
+            continue
+        for block in range(1, gl.DISTRIBUTION_BLOCKS + 1):
+            variants = [(histogram + "_pair", histogram, cumulative)] if cumulative else []
+            variants += [(histogram + "_alone", histogram, None)]
+            variants += [(cumulative + "_alone", cumulative, None)] if cumulative else []
+            for base, view, paired in variants:
+                band = page.add(distribution_band(view, block, paired), "ScriptedReportMeta", gap=0.2)
+                set_list(band, "Filters", [encode(option_filter(distribution_token(base, block)))])
+    page.table("ScriptedDistributionTotals", [
+        ("Result", "{ScriptedDistributionTotals.case_name}", 4.0, ()),
+        ("Elements", "{ScriptedDistributionTotals.elements}", 1.8, ()),
+        ("Duration with a value", "{ScriptedDistributionTotals.valued_text}", 7.6, ()),
+        ("Without a value", "{ScriptedDistributionTotals.missing_text}", 4.3,
+         violation_conditions("ScriptedDistributionTotals.violation")),
+        ("Beyond the limit", "{ScriptedDistributionTotals.beyond_text}", 5.5, ()),
+        ("Check", "{ScriptedDistributionTotals.check_text}", 3.5, ())],
+        filters=('ScriptedDistributionTotals.criterion_group == "{}"'.format(group),))
 
 
 def _ranking(page, group, title=None, complete=False):
@@ -699,6 +842,23 @@ def contingency(page):
         ("Worst finding", "{ScriptedContingencyElements.worst_text}", 6.8, ()),
         ("n-1 (reference)", "{ScriptedContingencyElements.reference_text}", 3.8, ())],
         filters=("ScriptedContingencyElements.shown == 1",))
+    page.section("Duration of the largest violation over the contingencies per study time, beyond each amount")
+    page.paragraph("Per study time the worst contingency counts once, weighted with the duration the study time "
+                   "stands for; several contingencies at one time are no longer duration. Element-hours beyond the "
+                   "limit and beyond one, two and four classes of the violation range; criteria without a violation "
+                   "in n-1 and (n-1)' have no row.", source="ScriptedReportMeta",
+                   filters=('!ScriptedReportMeta.empty_tables.Contains(",ScriptedNminusExceedance,")',))
+    page.table("ScriptedNminusExceedance", [
+        ("Planning case", "{ScriptedNminusExceedance.case_name}", 3.6, ()),
+        ("Level", "{ScriptedNminusExceedance.level}", 1.6, ()),
+        ("Criterion", "{ScriptedNminusExceedance.criterion}", 2.2, ()),
+        ("Beyond the limit (element-h)", "{ScriptedNminusExceedance.any_text}", 3.4,
+         violation_conditions("ScriptedNminusExceedance.violation")),
+        ("Further beyond (element-h)", "{ScriptedNminusExceedance.first_text}", 3.4, ()),
+        ("", "{ScriptedNminusExceedance.second_text}", 3.4, ()),
+        ("", "{ScriptedNminusExceedance.fourth_text}", 3.4, ()),
+        ("Largest", "{ScriptedNminusExceedance.largest_text}", 1.8, ()),
+        ("Note", "{ScriptedNminusExceedance.note}", 3.9, ())])
     page.chapter("time", "When the network is critical: critical elements per n-1 study time and the most critical "
                          "n-0 violation episodes (consecutive time steps beyond the limit).")
     chart_band(page.band("main", "11_Time.pg", "TimeCourse_Band"), 6.5)
@@ -774,6 +934,46 @@ def method(page):
         ("Measured / source", "{ScriptedPerformance.note}", 9.5, ())])
 
 
+def _grid_matrix(page):
+    """The grid matrix in blocks of up to CASE_SLOTS cases: one table per number of case columns and block (a table
+    has fixed columns; its header reads the case names from the first row of its rows)."""
+    for block in range(1, gl.DISTRIBUTION_BLOCKS + 1):
+        for count in range(1, gl.CASE_SLOTS + 1):
+            width = round((26.7 - 4.6 - 4.0) / count, 4)
+            columns = [("Grid", "{ScriptedGridMatrix.element_name}", 4.6,
+                        violation_conditions("ScriptedGridMatrix.violation")),
+                       ("REF (absolute)", "{ScriptedGridMatrix.ref_text}", 4.0, ())]
+            columns += [("{{ScriptedGridMatrix.{}}}".format(gl.case_name_field(slot)),
+                         "{{ScriptedGridMatrix.{}}}".format(gl.case_text_field(slot)), width, ())
+                        for slot in range(1, count + 1)]
+            columns[-1] = columns[-1][:2] + (round(26.7 - sum(column[2] for column in columns[:-1]), 4), ())
+            page.table("ScriptedGridMatrix", columns, filters=(
+                "ScriptedGridMatrix.col_count == {}".format(count), "ScriptedGridMatrix.block == {}".format(block),
+                option_filter("grid_overview")))
+
+
+def grids(page):
+    page.chapter("grids", "The planning cases per grid: the technical verdict counts the findings of the elements of the "
+                          "grid; missing results and other gaps of the run stay in every grid. The verdict of the run "
+                          "is the one of the assessed equipment. " + gl.VERDICT_CAVEAT)
+    page.section("Overview: technical verdict per grid and planning case")
+    page.paragraph("Each cell: the verdict of the case for the elements of the grid, the elements over their limit and "
+                   "outside the voltage band in n-0', and the n-1 findings of the grid (cells). REF is assessed on its "
+                   "own (absolute).", filters=(option_filter("grid_overview"),))
+    _grid_matrix(page)
+    page.section("Summary per grid")
+    page.table("ScriptedGridSummary", [
+        ("Grid", "{ScriptedGridSummary.grid_name}", 3.0, ()),
+        ("Result", "{ScriptedGridSummary.case_name}", 3.0, ()),
+        ("Verdict", "{ScriptedGridSummary.verdict}", 3.2, violation_conditions("ScriptedGridSummary.violation")),
+        ("Lines and transformers", "{ScriptedGridSummary.thermal_text}", 5.0, ()),
+        ("Nodes", "{ScriptedGridSummary.voltage_text}", 4.5, ()),
+        ("Contingencies", "{ScriptedGridSummary.contingency_text}", 3.5, ()),
+        ("Reasons and quality", "{ScriptedGridSummary.reasons}\n{ScriptedGridSummary.quality_text}", 4.5, ())],
+        filters=(option_filter("grid_single"),))
+    page.note("ScriptedGridMatrix", "No grid with assessed equipment.")
+
+
 def register_elements(page):
     page.chapter("registers", "Complete lists behind the rankings and totals of the decision report; printed only in "
                               "the detailed profile.")
@@ -784,25 +984,27 @@ def register_elements(page):
     page.section("Intensity per planning case and element (complete)", bookmark=True)
     page.table("ScriptedIntensity", [
         ("Planning case", "{ScriptedIntensity.case_name}", 3.8, ()),
-        ("Element", "{ScriptedIntensity.element_name}", 4.8, violation_conditions("ScriptedIntensity.violation")),
-        ("Grid / station", "{ScriptedIntensity.location_text}", 4.6, ()),
+        ("Element", "{ScriptedIntensity.element_name}", 4.0, violation_conditions("ScriptedIntensity.violation")),
+        ("Grid / station", "{ScriptedIntensity.location_text}", 3.8, ()),
         ("Criterion", "{ScriptedIntensity.criterion}", 2.6, ()),
         ("REF", "{ScriptedIntensity.ref_text}", 2.6, ()),
-        ("Case", "{ScriptedIntensity.case_text}", 2.6, ()),
+        ("Case", "{ScriptedIntensity.case_text}\n{ScriptedIntensity.bound_text}", 4.2, ()),
         ("Change", "{ScriptedIntensity.delta_text}", 3.0, ()),
         ("Hours beyond", "{ScriptedIntensity.hours_text}", 2.7, ())],
         empty="No element lies beyond its limit in any assessed case.")
-    page.section("Margins of the elements close to or beyond their limit, per planning case (complete)", bookmark=True)
+    page.section("Margins of the elements close to or beyond their limit, per planning case, n-0 and (n-1)' "
+                 "(complete)", bookmark=True)
     page.table("ScriptedMargins", [
-        ("Planning case", "{ScriptedMargins.case_name}", 3.6, ()),
-        ("Element", "{ScriptedMargins.element_name}", 4.6, ()),
-        ("Grid / station", "{ScriptedMargins.location_text}", 4.2, ()),
-        ("Type", "{ScriptedMargins.element_type}", 1.9, ()),
-        ("Criterion", "{ScriptedMargins.criterion}", 2.2, ()),
-        ("REF", "{ScriptedMargins.ref_text}", 2.2, ()),
-        ("Case", "{ScriptedMargins.case_text}", 2.2, ()),
-        ("Change", "{ScriptedMargins.change_text}", 2.2, ()),
-        ("Time", "{ScriptedMargins.time_text}", 2.0, ()),
+        ("Planning case", "{ScriptedMargins.case_name}", 3.0, ()),
+        ("Level", "{ScriptedMargins.level}", 1.3, ()),
+        ("Element", "{ScriptedMargins.element_name}", 3.6, ()),
+        ("Grid / station", "{ScriptedMargins.location_text}", 3.0, ()),
+        ("Type", "{ScriptedMargins.element_type}", 1.6, ()),
+        ("Criterion", "{ScriptedMargins.criterion}", 1.9, ()),
+        ("REF / n-1", "{ScriptedMargins.ref_text}", 2.0, ()),
+        ("Case", "{ScriptedMargins.case_text}", 2.0, ()),
+        ("Change", "{ScriptedMargins.change_text}", 4.2, ()),
+        ("Time", "{ScriptedMargins.time_text}", 2.5, ()),
         ("Status", "{ScriptedMargins.status}", 1.6, violation_conditions("ScriptedMargins.violation"))],
         empty="No element comes close to its limit.")
 
@@ -881,6 +1083,7 @@ PAGE_PLAN = (
     ("05_Contingency", contingency, None, True),
     ("06_Quality", quality, None, True),
     ("07_Method", method, None, True),
+    ("08_Grids", grids, "grids", True),
     ("20_Registerelements", register_elements, "registers", False),
     ("21_Registercontingencies", register_contingencies, "registers", True),
     ("22_Registertime", register_time, "registers", True),

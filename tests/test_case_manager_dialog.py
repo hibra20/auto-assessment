@@ -837,9 +837,11 @@ def test_settings_tab_shows_every_setting_with_source_and_hover_text(monkeypatch
 
     _, seen = _run(monkeypatch, records, config, steps)
 
-    assert seen["pages"] == ["Network scope", "Limits", "Classification", "Report and run", "Contingency analysis",
-                             "QDS time base", "Fixed background & rules"]
-    assert seen["keys"] == {key for key, setting in gl.SETTINGS_BY_KEY.items() if setting["kind"] not in ("grids", "elements")}
+    assert seen["pages"] == ["Network scope", "Limits", "Classification", "Report and run", "Charts and grids",
+                             "Contingency analysis", "QDS time base", "Fixed background & rules"]
+    # The grid lists of the network scope have a page of their own; the grids of the grid assessment are a setting row.
+    assert seen["keys"] == {key for key, setting in gl.SETTINGS_BY_KEY.items()
+                            if setting["kind"] != "elements" and setting["section"] != "Network scope"}
     assert seen["line_limit"] == ("110", gl.SOURCE_USER) and seen["warning"] == gl.SOURCE_OUTAGE_ASSESSMENT
     assert seen["read_only"] and all(seen["read_only"].values()), "category B and post-fault fields are read only"
     assert all(len(text) > 40 for text in seen["tips"].values()), seen["tips"]
@@ -1069,3 +1071,27 @@ def test_zoom_respects_system_scaling_without_clipping_table_text(monkeypatch, r
         assert dialog.ui_zoom == 1.1
         assert entry.get() == '', 'zoom shortcuts must not insert text into a filter'
     _run(monkeypatch, records, config, steps)
+
+
+def test_the_grids_of_the_grid_assessment_are_chosen_in_a_list(monkeypatch, records, config):
+    config["settings"] = {"report_grids": ["North", "South"], "grid_report": "both"}
+
+    def steps(dialog, root, seen):
+        dialog.notebook.select(dialog.settings_tab)
+        root.update()
+        box = dialog.setting_inputs["report_grids"]
+        seen["names"] = box.get(0, "end")
+        seen["shown"] = [box.get(index) for index in box.curselection()]
+        box.selection_clear(0, "end")
+        box.selection_set(1)
+        box.event_generate("<<ListboxSelect>>")
+        root.update()
+        seen["text"] = dialog.setting_vars["report_grids"].get()
+        seen["applied"] = dialog.apply_settings(quiet=True)
+        seen["value"] = dialog.editor.settings_overrides().get("report_grids")
+        seen["choice"] = dialog.setting_vars["grid_report"].get()
+
+    _, seen = _run(monkeypatch, records, config, steps)
+    assert seen["names"] == ("North", "South") and seen["shown"] == ["North", "South"]
+    assert (seen["text"], seen["applied"], seen["value"]) == ("South", True, ("South",))
+    assert seen["choice"] == "overview and one summary per grid"

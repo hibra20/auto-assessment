@@ -9,7 +9,7 @@
       <Name>SQLite</Name>
     </SQLite>
   </Databases>
-  <DataSources isList="true" count="38">
+  <DataSources isList="true" count="79">
     <ScriptedReportMeta Ref="2" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedReportMeta</Alias>
       <Columns isList="true" count="21">
@@ -545,7 +545,7 @@
     </ScriptedCaseSummary>
     <ScriptedPageHeader Ref="24" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedPageHeader</Alias>
-      <Columns isList="true" count="9">
+      <Columns isList="true" count="10">
         <value>study_name,System.String</value>
         <value>model_name,System.String</value>
         <value>run_id,System.String</value>
@@ -555,6 +555,7 @@
         <value>data_contract_version,System.String</value>
         <value>report_profile,System.String</value>
         <value>included_chapters,System.String</value>
+        <value>report_options,System.String</value>
       </Columns>
       <CommandTimeout>30</CommandTimeout>
       <Dictionary isRef="0" />
@@ -614,7 +615,7 @@
     </ScriptedStateMatrix>
     <ScriptedIntensity Ref="27" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedIntensity</Alias>
-      <Columns isList="true" count="12">
+      <Columns isList="true" count="13">
         <value>case_order,System.Int32</value>
         <value>row_order,System.Int32</value>
         <value>case_name,System.String</value>
@@ -626,6 +627,7 @@
         <value>case_text,System.String</value>
         <value>delta_text,System.String</value>
         <value>hours_text,System.String</value>
+        <value>bound_text,System.String</value>
         <value>violation,System.Int32</value>
       </Columns>
       <CommandTimeout>30</CommandTimeout>
@@ -638,7 +640,7 @@
     </ScriptedIntensity>
     <ScriptedMargins Ref="28" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedMargins</Alias>
-      <Columns isList="true" count="13">
+      <Columns isList="true" count="14">
         <value>case_order,System.Int32</value>
         <value>row_order,System.Int32</value>
         <value>case_name,System.String</value>
@@ -651,6 +653,7 @@
         <value>change_text,System.String</value>
         <value>time_text,System.String</value>
         <value>status,System.String</value>
+        <value>level,System.String</value>
         <value>violation,System.Int32</value>
       </Columns>
       <CommandTimeout>30</CommandTimeout>
@@ -850,7 +853,137 @@
       <Parameters isList="true" count="0" />
       <SqlCommand>SELECT * FROM "ScriptedListCounts"</SqlCommand>
     </ScriptedListCounts>
-    <ScriptedContingencyEventRegister Ref="38" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+    <ScriptedDistribution Ref="38" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistribution</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>68b77e8927aed17e4977220677d24973</Key>
+      <Name>ScriptedDistribution</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" ORDER BY "group_order", "view", "block", "class_order"</SqlCommand>
+    </ScriptedDistribution>
+    <ScriptedDistributionTotals Ref="39" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistributionTotals</Alias>
+      <Columns isList="true" count="10">
+        <value>group_order,System.Int32</value>
+        <value>criterion_group,System.String</value>
+        <value>case_order,System.Int32</value>
+        <value>case_name,System.String</value>
+        <value>elements,System.Int32</value>
+        <value>valued_text,System.String</value>
+        <value>missing_text,System.String</value>
+        <value>beyond_text,System.String</value>
+        <value>check_text,System.String</value>
+        <value>violation,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>5c9d30977b3c7bd840a614070fc98e54</Key>
+      <Name>ScriptedDistributionTotals</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistributionTotals" ORDER BY "group_order", "case_order"</SqlCommand>
+    </ScriptedDistributionTotals>
+    <ScriptedNminusExceedance Ref="40" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedNminusExceedance</Alias>
+      <Columns isList="true" count="12">
+        <value>case_order,System.Int32</value>
+        <value>row_order,System.Int32</value>
+        <value>case_name,System.String</value>
+        <value>level,System.String</value>
+        <value>criterion,System.String</value>
+        <value>any_text,System.String</value>
+        <value>first_text,System.String</value>
+        <value>second_text,System.String</value>
+        <value>fourth_text,System.String</value>
+        <value>largest_text,System.String</value>
+        <value>note,System.String</value>
+        <value>violation,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>657e040db8c43520f26a8511a4a9e862</Key>
+      <Name>ScriptedNminusExceedance</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedNminusExceedance" ORDER BY "case_order", "row_order"</SqlCommand>
+    </ScriptedNminusExceedance>
+    <ScriptedGridMatrix Ref="41" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedGridMatrix</Alias>
+      <Columns isList="true" count="18">
+        <value>block,System.Int32</value>
+        <value>row_order,System.Int32</value>
+        <value>element_name,System.String</value>
+        <value>ref_text,System.String</value>
+        <value>case_a_text,System.String</value>
+        <value>case_b_text,System.String</value>
+        <value>case_c_text,System.String</value>
+        <value>case_d_text,System.String</value>
+        <value>case_e_text,System.String</value>
+        <value>case_f_text,System.String</value>
+        <value>case_a_name,System.String</value>
+        <value>case_b_name,System.String</value>
+        <value>case_c_name,System.String</value>
+        <value>case_d_name,System.String</value>
+        <value>case_e_name,System.String</value>
+        <value>case_f_name,System.String</value>
+        <value>col_count,System.Int32</value>
+        <value>violation,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>4c670c090483f1014911dd43cbd1a235</Key>
+      <Name>ScriptedGridMatrix</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedGridMatrix" ORDER BY "block", "row_order"</SqlCommand>
+    </ScriptedGridMatrix>
+    <ScriptedGridSummary Ref="42" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedGridSummary</Alias>
+      <Columns isList="true" count="11">
+        <value>grid_order,System.Int32</value>
+        <value>case_order,System.Int32</value>
+        <value>grid_name,System.String</value>
+        <value>case_name,System.String</value>
+        <value>verdict,System.String</value>
+        <value>reasons,System.String</value>
+        <value>thermal_text,System.String</value>
+        <value>voltage_text,System.String</value>
+        <value>contingency_text,System.String</value>
+        <value>quality_text,System.String</value>
+        <value>violation,System.Int32</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>fbc602ec39d001a85e816f47d4dda83e</Key>
+      <Name>ScriptedGridSummary</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedGridSummary" ORDER BY "grid_order", "case_order"</SqlCommand>
+    </ScriptedGridSummary>
+    <ScriptedContingencyEventRegister Ref="43" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedContingencyEventRegister</Alias>
       <Columns isList="true" count="17">
         <value>case_order,System.Int32</value>
@@ -879,7 +1012,1123 @@
       <Parameters isList="true" count="0" />
       <SqlCommand>SELECT * FROM "ScriptedContingencyEvents" ORDER BY "case_order", "row_order"</SqlCommand>
     </ScriptedContingencyEventRegister>
-    <ScriptedThermalTotals Ref="39" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+    <ScriptedDistThermalExcessA Ref="44" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalExcessA</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>8483369948c122f28cfb6b55b0babfdb</Key>
+      <Name>ScriptedDistThermalExcessA</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_excess' AND "block" = 1 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalExcessA>
+    <ScriptedDistThermalExcessB Ref="45" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalExcessB</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>333b5f26a4a4138a8589bd65c8978878</Key>
+      <Name>ScriptedDistThermalExcessB</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_excess' AND "block" = 2 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalExcessB>
+    <ScriptedDistThermalExcessC Ref="46" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalExcessC</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>51c63c1183121d482796bc5e18fc8038</Key>
+      <Name>ScriptedDistThermalExcessC</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_excess' AND "block" = 3 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalExcessC>
+    <ScriptedDistThermalExcessCumA Ref="47" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalExcessCumA</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>6eec517b0e3b5ca7cd58d72d0d828526</Key>
+      <Name>ScriptedDistThermalExcessCumA</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_excess_cum' AND "block" = 1 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalExcessCumA>
+    <ScriptedDistThermalExcessCumB Ref="48" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalExcessCumB</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>9a88f6d5c543b6d89e249db8e4338f17</Key>
+      <Name>ScriptedDistThermalExcessCumB</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_excess_cum' AND "block" = 2 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalExcessCumB>
+    <ScriptedDistThermalExcessCumC Ref="49" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalExcessCumC</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>a8bc4bbc73513c40d8f359e9fe8bfa9d</Key>
+      <Name>ScriptedDistThermalExcessCumC</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_excess_cum' AND "block" = 3 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalExcessCumC>
+    <ScriptedDistThermalExcessCumD Ref="50" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalExcessCumD</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>f793e082ac6b488ad3d05dbe8063515d</Key>
+      <Name>ScriptedDistThermalExcessCumD</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_excess_cum' AND "block" = 4 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalExcessCumD>
+    <ScriptedDistThermalExcessD Ref="51" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalExcessD</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>ff49b7d98d51f69a579ff4177e6e5d31</Key>
+      <Name>ScriptedDistThermalExcessD</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_excess' AND "block" = 4 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalExcessD>
+    <ScriptedDistThermalFullA Ref="52" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalFullA</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>f41187380ee6af0a5919b5aac0d134d2</Key>
+      <Name>ScriptedDistThermalFullA</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_full' AND "block" = 1 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalFullA>
+    <ScriptedDistThermalFullB Ref="53" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalFullB</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>012796ef8b8283b7cb69546eb1ee03da</Key>
+      <Name>ScriptedDistThermalFullB</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_full' AND "block" = 2 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalFullB>
+    <ScriptedDistThermalFullC Ref="54" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalFullC</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>564b38a8ba2db2daa5acf2f33b9ef1c3</Key>
+      <Name>ScriptedDistThermalFullC</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_full' AND "block" = 3 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalFullC>
+    <ScriptedDistThermalFullCumA Ref="55" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalFullCumA</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>ae7973ed94fdd1d47f00d00e23b417fd</Key>
+      <Name>ScriptedDistThermalFullCumA</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_full_cum' AND "block" = 1 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalFullCumA>
+    <ScriptedDistThermalFullCumB Ref="56" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalFullCumB</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>e592a0dc3f3dcb8de1e909b110bcb629</Key>
+      <Name>ScriptedDistThermalFullCumB</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_full_cum' AND "block" = 2 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalFullCumB>
+    <ScriptedDistThermalFullCumC Ref="57" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalFullCumC</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>bef388c171da7214f11d9e28175066d3</Key>
+      <Name>ScriptedDistThermalFullCumC</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_full_cum' AND "block" = 3 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalFullCumC>
+    <ScriptedDistThermalFullCumD Ref="58" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalFullCumD</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>6ecaaaf37e2c111587c9c9e2181af293</Key>
+      <Name>ScriptedDistThermalFullCumD</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_full_cum' AND "block" = 4 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalFullCumD>
+    <ScriptedDistThermalFullD Ref="59" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistThermalFullD</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>af3aaf017ef4adfd97346e7df9f2781d</Key>
+      <Name>ScriptedDistThermalFullD</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'thermal_full' AND "block" = 4 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistThermalFullD>
+    <ScriptedDistVoltageFullA Ref="60" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageFullA</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>df4fc24fc71364f8217bc7cae7ee753b</Key>
+      <Name>ScriptedDistVoltageFullA</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_full' AND "block" = 1 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageFullA>
+    <ScriptedDistVoltageFullB Ref="61" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageFullB</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>a87dbb6bff56419e4eb76d13df77a76f</Key>
+      <Name>ScriptedDistVoltageFullB</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_full' AND "block" = 2 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageFullB>
+    <ScriptedDistVoltageFullC Ref="62" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageFullC</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>2cea3d788928a51c328401e7c57b2e5b</Key>
+      <Name>ScriptedDistVoltageFullC</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_full' AND "block" = 3 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageFullC>
+    <ScriptedDistVoltageFullD Ref="63" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageFullD</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>27ad7b28fa2bfd935fb01261fb64407f</Key>
+      <Name>ScriptedDistVoltageFullD</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_full' AND "block" = 4 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageFullD>
+    <ScriptedDistVoltageHighA Ref="64" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageHighA</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>e675d84cc99d2253c20ad1904f8bc8a8</Key>
+      <Name>ScriptedDistVoltageHighA</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_high' AND "block" = 1 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageHighA>
+    <ScriptedDistVoltageHighB Ref="65" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageHighB</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>4f5515f8348f444fd0996b55acfd4b1c</Key>
+      <Name>ScriptedDistVoltageHighB</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_high' AND "block" = 2 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageHighB>
+    <ScriptedDistVoltageHighC Ref="66" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageHighC</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>0ed9bf0a900d3a69a88dd1482f009028</Key>
+      <Name>ScriptedDistVoltageHighC</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_high' AND "block" = 3 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageHighC>
+    <ScriptedDistVoltageHighCumA Ref="67" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageHighCumA</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>3559e264eb712a279944dee73574be94</Key>
+      <Name>ScriptedDistVoltageHighCumA</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_high_cum' AND "block" = 1 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageHighCumA>
+    <ScriptedDistVoltageHighCumB Ref="68" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageHighCumB</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>ef9456b9feb18afe506cc5f1cb52607c</Key>
+      <Name>ScriptedDistVoltageHighCumB</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_high_cum' AND "block" = 2 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageHighCumB>
+    <ScriptedDistVoltageHighCumC Ref="69" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageHighCumC</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>c20b7cb7c7a86c816204514dda51c7b2</Key>
+      <Name>ScriptedDistVoltageHighCumC</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_high_cum' AND "block" = 3 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageHighCumC>
+    <ScriptedDistVoltageHighCumD Ref="70" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageHighCumD</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>208f331dcf185d04768823c062ab5434</Key>
+      <Name>ScriptedDistVoltageHighCumD</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_high_cum' AND "block" = 4 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageHighCumD>
+    <ScriptedDistVoltageHighD Ref="71" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageHighD</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>d15f2fcac53cde2e5edc89f0914ad503</Key>
+      <Name>ScriptedDistVoltageHighD</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_high' AND "block" = 4 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageHighD>
+    <ScriptedDistVoltageLowA Ref="72" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageLowA</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>a24c4dff56cf08f7249f541e68ab8679</Key>
+      <Name>ScriptedDistVoltageLowA</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_low' AND "block" = 1 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageLowA>
+    <ScriptedDistVoltageLowB Ref="73" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageLowB</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>f0931b42fb7d6787270759b08a8f0a58</Key>
+      <Name>ScriptedDistVoltageLowB</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_low' AND "block" = 2 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageLowB>
+    <ScriptedDistVoltageLowC Ref="74" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageLowC</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>b0fdfa42c0039760963a1109044ed407</Key>
+      <Name>ScriptedDistVoltageLowC</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_low' AND "block" = 3 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageLowC>
+    <ScriptedDistVoltageLowCumA Ref="75" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageLowCumA</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>18ca668abd42c0085700d26ab0e2bb54</Key>
+      <Name>ScriptedDistVoltageLowCumA</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_low_cum' AND "block" = 1 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageLowCumA>
+    <ScriptedDistVoltageLowCumB Ref="76" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageLowCumB</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>26dffd2365ab2d0fda3827542c5a69bb</Key>
+      <Name>ScriptedDistVoltageLowCumB</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_low_cum' AND "block" = 2 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageLowCumB>
+    <ScriptedDistVoltageLowCumC Ref="77" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageLowCumC</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>9fa4d9f4c82544870ff8bee342d05a55</Key>
+      <Name>ScriptedDistVoltageLowCumC</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_low_cum' AND "block" = 3 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageLowCumC>
+    <ScriptedDistVoltageLowCumD Ref="78" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageLowCumD</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>91e6a556f58d378f0c47cbaeaa6f6472</Key>
+      <Name>ScriptedDistVoltageLowCumD</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_low_cum' AND "block" = 4 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageLowCumD>
+    <ScriptedDistVoltageLowD Ref="79" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+      <Alias>ScriptedDistVoltageLowD</Alias>
+      <Columns isList="true" count="19">
+        <value>group_order,System.Int32</value>
+        <value>view,System.String</value>
+        <value>block,System.Int32</value>
+        <value>class_order,System.Int32</value>
+        <value>class_label,System.String</value>
+        <value>series_ref_name,System.String</value>
+        <value>series_a_name,System.String</value>
+        <value>series_b_name,System.String</value>
+        <value>series_c_name,System.String</value>
+        <value>series_d_name,System.String</value>
+        <value>series_e_name,System.String</value>
+        <value>series_f_name,System.String</value>
+        <value>value_ref,System.Double</value>
+        <value>value_a,System.Double</value>
+        <value>value_b,System.Double</value>
+        <value>value_c,System.Double</value>
+        <value>value_d,System.Double</value>
+        <value>value_e,System.Double</value>
+        <value>value_f,System.Double</value>
+      </Columns>
+      <CommandTimeout>30</CommandTimeout>
+      <Dictionary isRef="0" />
+      <Key>568a329830e07414f3c66cb33b250feb</Key>
+      <Name>ScriptedDistVoltageLowD</Name>
+      <NameInSource>SQLite</NameInSource>
+      <Parameters isList="true" count="0" />
+      <SqlCommand>SELECT * FROM "ScriptedDistribution" WHERE "view" = 'voltage_low' AND "block" = 4 ORDER BY "class_order"</SqlCommand>
+    </ScriptedDistVoltageLowD>
+    <ScriptedThermalTotals Ref="80" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
       <Alias>ScriptedThermalTotals</Alias>
       <Columns isList="true" count="11">
         <value>group_order,System.Int32</value>

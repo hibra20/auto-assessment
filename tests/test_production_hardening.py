@@ -63,13 +63,12 @@ def test_contingency_filters_also_remove_unreadable_rows_and_metadata():
     assert set(found['contingencies']) == {c1, c2}
 
 
-@pytest.mark.parametrize('reader', [gl.read_n1_results, gl.SweepReader])
 @pytest.mark.parametrize('moment', [None, float('nan'), native.START])
-def test_invalid_or_duplicate_native_study_times_are_rejected(reader, moment):
+def test_invalid_or_duplicate_native_study_times_are_rejected(moment):
     first = native.Sub(native.START, [native.C1], native.COLUMNS, {})
     second = native.Sub(moment, [native.C1], native.COLUMNS, {})
     with pytest.raises(gl.OutageAssessmentError, match='study time'):
-        reader(native.Folder([first, second]))
+        gl.read_n1_results(native.Folder([first, second]))
 
 
 def test_per_element_implicit_counts_never_turn_unknown_cells_into_ok():

@@ -3,7 +3,7 @@
     python3 ui/build_compatibility_report.py [--check] [--render DIR [--hide-optional] [--single-pass]]
 
 The test report checks, in the report engine inside PowerFactory, the constructs the modular report needs
-(T1 to T10, see powerfactory_tests/publish_compatibility_test.py, which also holds its data contract). It is built
+(T1 to T12, see powerfactory_tests/publish_compatibility_test.py, which also holds its data contract). It is built
 only from bands of the productive pages that PowerFactory already draws (page header and footer, chapter title,
 table header, register row, text block, chart host and its "no data" note) plus exactly the constructs under test:
 a page event that skips the optional page, AddAnchor/GetAnchorPageNumber for page numbers in the contents, a contents
@@ -209,8 +209,8 @@ def pages():
     page = new("compat-cover", "T1 mandatory page, T8 data from the IntReport database, T10 contract version.")
     page.paragraph("{ScriptedCompatMeta.data_marker}. Published by {ScriptedCompatMeta.publisher_version} on "
                    "{ScriptedCompatMeta.generated}; run {ScriptedCompatMeta.run_id}. This report expects test data "
-                   "contract 1.0; the script published contract {ScriptedCompatMeta.contract_version} "
-                   "(T10: both must read 1.0). If this sentence shows its fields filled, the report reads the tables "
+                   "contract " + probe.CONTRACT_VERSION + "; the script published contract "
+                   "{ScriptedCompatMeta.contract_version} (T10: both must read " + probe.CONTRACT_VERSION + "). If this sentence shows its fields filled, the report reads the tables "
                    "the script published into this IntReport (T8).")
     built.append(("00_Cover.pg", page.finish("Cover")))
 
@@ -230,12 +230,19 @@ def pages():
     page = new("compat-mandatory", "T1: printed whatever the profile; T4 continuous page numbers in the footer.")
     page.paragraph("This chapter is always printed. The footer counts every printed sheet as Page n of m; with the "
                    "optional chapter left out, m is one less and no number is skipped.")
+    included = 'ScriptedCompatHeader.included_chapters.Contains(",compat-optional,")'
+    page.filters(page.paragraph("T12: this line prints only while the optional chapter is included (band filter on "
+                                "the chapter list of the page header table)."), included)
+    page.filters(page.paragraph("T12: this line prints only while the optional chapter is left out."), "!" + included)
     built.append(("02_Mandatory.pg", page.finish("Mandatory")))
 
     page = new("compat-optional", "T2: printed only with SHOW_OPTIONAL = True; otherwise left out without an empty sheet.")
     page.paragraph("If this sheet is printed although the script ran with SHOW_OPTIONAL = False, or an empty sheet "
                    "with only header and footer stands in its place, the page event (Skip) does not work here.")
-    built.append(("03_Optional.pg", page.finish("Optional", 'PageOptional.Skip = ScriptedCompatMeta.show_optional != "1";')))
+    # T2 and T12: the page event of MASTER_GRIDLENS, an OR over the chapters of the page file.
+    built.append(("03_Optional.pg", page.finish("Optional", 'PageOptional.Skip = !(ScriptedCompatHeader.included_chapters'
+                                                '.Contains(",compat-optional,") || ScriptedCompatHeader.included_chapters'
+                                                '.Contains(",compat-none,"));')))
 
     page = new("compat-register", "T5: {ScriptedCompatMeta.register_rows} rows over several sheets, the header on every sheet.")
     register(page, "ScriptedCompatRegister",
@@ -284,8 +291,10 @@ def pages():
             "T6 empty register shows only the note, no orphan table header: yes / no.   T7 chart with three series, "
             "categories TEST A to C: yes / no.   T8 fields of the cover filled: yes / no.",
             "T9 PDF bookmarks: one per printed chapter titled as the chapter, none for an omitted one: yes / no.   T10 "
-            "cover reads contract 1.0 twice: yes / no.   T11 header Run and Contract filled on every sheet: yes / no.   "
-            "Generation time in PowerFactory (stopwatch, optional): ____ s."):
+            "cover reads contract " + probe.CONTRACT_VERSION + " twice: yes / no.   T11 header Run and Contract filled "
+            "on every sheet: yes / no.",
+            "T12 on the mandatory chapter exactly one of the two T12 lines is printed: the first with SHOW_OPTIONAL = "
+            "True, the second with False: yes / no.   Generation time in PowerFactory (stopwatch, optional): ____ s."):
         page.paragraph(text)
     built.append(("07_Checklist.pg", page.finish("Checklist")))
     return built

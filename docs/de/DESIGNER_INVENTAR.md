@@ -1,6 +1,6 @@
 # Inventar der Designer-Seiten
 
-Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2 Berichte, 44 Datenquellen in den Dictionaries). Nicht von Hand bearbeiten. Englisch: [../DESIGNER_INVENTORY.md](../DESIGNER_INVENTORY.md).
+Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (22 Seiten, 2 Berichte, 85 Datenquellen in den Dictionaries). Nicht von Hand bearbeiten. Englisch: [../DESIGNER_INVENTORY.md](../DESIGNER_INVENTORY.md).
 
 ## Übersicht
 
@@ -10,10 +10,11 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 | Gridlens | 01_Summary.pg | Executive Summary | 4 | 2 | 0 | 29.7 × 21 cm, Landscape |
 | Gridlens | 02_Matrix.pg | Network State Matrix | 3 | 1 | 0 | 29.7 × 21 cm, Landscape |
 | Gridlens | 03_Cases.pg | Planned Outages | 4 | 2 | 1 | 29.7 × 21 cm, Landscape |
-| Gridlens | 04_Assessment.pg | Thermal Assessment | 6 | 4 | 1 | 29.7 × 21 cm, Landscape |
-| Gridlens | 05_Contingency.pg | Contingency Assessment | 8 | 4 | 1 | 29.7 × 21 cm, Landscape |
+| Gridlens | 04_Assessment.pg | Thermal Assessment | 43 | 6 | 69 | 29.7 × 21 cm, Landscape |
+| Gridlens | 05_Contingency.pg | Contingency Assessment | 9 | 5 | 1 | 29.7 × 21 cm, Landscape |
 | Gridlens | 06_Quality.pg | Outage Effectiveness | 6 | 3 | 0 | 29.7 × 21 cm, Landscape |
 | Gridlens | 07_Method.pg | Methodology and Evidence | 6 | 3 | 0 | 29.7 × 21 cm, Landscape |
+| Gridlens | 08_Grids.pg | Grid Assessment | 4 | 25 | 0 | 29.7 × 21 cm, Landscape |
 | Gridlens | 20_Registerelements.pg | Technical Registers | 5 | 4 | 0 | 29.7 × 21 cm, Landscape |
 | Gridlens | 21_Registercontingencies.pg | Elements with n-1 findings over all planning cases (complete) | 9 | 31 | 0 | 29.7 × 21 cm, Landscape |
 | Gridlens | 22_Registertime.pg | n-0 violation episodes of REF and the planning cases (complete) | 4 | 10 | 0 | 29.7 × 21 cm, Landscape |
@@ -32,8 +33,8 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 | Bericht | Datenquellen | Spalten | SHA-256 (erste 12) | gleich wie |
 |---|---|---|---|---|
-| Gridlens | 38 | 436 | 148cc094f2e9 | – |
-| Compat | 6 | 28 | ede41819271e | – |
+| Gridlens | 79 | 1193 | 4221e093035b | – |
+| Compat | 6 | 29 | 500b41485e37 | – |
 
 ## Gridlens · 00_Cover.pg
 
@@ -157,11 +158,11 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Fußzeile**: PRE-ASSESSMENT \| NOT FOR OPERATIONAL USE  ·  {ScriptedPageHeader.template_version} · contract {ScriptedPageHeader.data_contract_version} · publisher {ScriptedPageHeader.publisher_version} \| Page {PageNumber} of {TotalPageCount}
 - **Lesezeichen**: Thermal Assessment, Voltage Assessment
 - **Verweise**: keine
-- **Abhängig von**: ScriptedCriterionTotals, ScriptedElementRanking, ScriptedListCounts, ScriptedPageHeader, ScriptedReportMeta, ScriptedThermalTotals
-- **Verwendete Felder**: ScriptedCriterionTotals: case_name, criterion_group, elements_text, intensity_text, margin_text, newly_negative, violation; ScriptedElementRanking: cases_text, criterion_group, element_name, hours_text, intensity_text, location_text, peak_text, rank, ref_text, shown, status, worst_case; ScriptedListCounts: list_id, text; ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedThermalTotals: case_name, intensity_case, intensity_ref
+- **Abhängig von**: ScriptedCriterionTotals, ScriptedDistThermalExcessA, ScriptedDistThermalExcessB, ScriptedDistThermalExcessC, ScriptedDistThermalExcessCumA, ScriptedDistThermalExcessCumB, ScriptedDistThermalExcessCumC, ScriptedDistThermalExcessCumD, ScriptedDistThermalExcessD, ScriptedDistThermalFullA, ScriptedDistThermalFullB, ScriptedDistThermalFullC, ScriptedDistThermalFullCumA, ScriptedDistThermalFullCumB, ScriptedDistThermalFullCumC, ScriptedDistThermalFullCumD, ScriptedDistThermalFullD, ScriptedDistVoltageFullA, ScriptedDistVoltageFullB, ScriptedDistVoltageFullC, ScriptedDistVoltageFullD, ScriptedDistVoltageHighA, ScriptedDistVoltageHighB, ScriptedDistVoltageHighC, ScriptedDistVoltageHighCumA, ScriptedDistVoltageHighCumB, ScriptedDistVoltageHighCumC, ScriptedDistVoltageHighCumD, ScriptedDistVoltageHighD, ScriptedDistVoltageLowA, ScriptedDistVoltageLowB, ScriptedDistVoltageLowC, ScriptedDistVoltageLowCumA, ScriptedDistVoltageLowCumB, ScriptedDistVoltageLowCumC, ScriptedDistVoltageLowCumD, ScriptedDistVoltageLowD, ScriptedDistributionTotals, ScriptedElementRanking, ScriptedListCounts, ScriptedPageHeader, ScriptedReportMeta, ScriptedThermalTotals
+- **Verwendete Felder**: ScriptedCriterionTotals: case_name, criterion_group, elements_text, intensity_text, margin_text, newly_negative, violation; ScriptedDistThermalExcessA: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalExcessB: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalExcessC: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalExcessCumA: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalExcessCumB: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalExcessCumC: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalExcessCumD: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalExcessD: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalFullA: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalFullB: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalFullC: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalFullCumA: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalFullCumB: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalFullCumC: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalFullCumD: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistThermalFullD: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageFullA: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageFullB: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageFullC: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageFullD: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageHighA: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageHighB: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageHighC: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageHighCumA: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageHighCumB: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageHighCumC: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageHighCumD: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageHighD: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageLowA: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageLowB: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageLowC: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageLowCumA: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageLowCumB: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageLowCumC: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageLowCumD: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistVoltageLowD: class_label, value_a, value_b, value_c, value_d, value_e, value_f, value_ref; ScriptedDistributionTotals: beyond_text, case_name, check_text, criterion_group, elements, missing_text, valued_text, violation; ScriptedElementRanking: cases_text, criterion_group, element_name, hours_text, intensity_text, location_text, peak_text, rank, ref_text, shown, status, worst_case; ScriptedListCounts: list_id, text; ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, report_options, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedThermalTotals: case_name, intensity_case, intensity_ref
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
-- **Bedingte Formatierung**: 18 Bedingung(en), Farben 122:86:0, 145:13:48, 255:232:237, 255:243:205
-- **Schriften**: Segoe UI,8 (31), Segoe UI,8,Bold (26), Segoe UI,9 (6), Segoe UI,15,Bold (2), Segoe UI,9,Bold (2), Tahoma,8 (2), Segoe UI,8.5 (2), Segoe UI,11,Bold (2), Segoe UI,8.5,Italic (2), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,10,Bold (1), Tahoma,12,Bold (1), Arial,8 (1), Arial,10 (1)
+- **Bedingte Formatierung**: 22 Bedingung(en), Farben 122:86:0, 145:13:48, 255:232:237, 255:243:205
+- **Schriften**: Segoe UI,8 (655), Segoe UI,9,Bold (138), Tahoma,8 (138), Segoe UI,10,Bold (69), Tahoma,12,Bold (69), Arial,8 (69), Segoe UI,8,Bold (38), Arial,10 (37), Segoe UI,9 (8), Segoe UI,11,Bold (4), Segoe UI,15,Bold (2), Segoe UI,8.5 (2), Segoe UI,8.5,Italic (2), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1)
 - **PowerFactory-Kompatibilität**: kein GroupHeaderBand; Feldnamen ohne Ziffern; leere Listen selbstschließend; jedes Diagramm liest seine eigene Tabelle direkt; eingebettetes Logo 27 kB
 
 **Diagramme**
@@ -169,6 +170,74 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 | Diagramm | Fläche | Reihen | Datenquelle | Argument | Werte |
 |---|---|---|---|---|---|
 | G04_2_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedThermalTotals | ScriptedThermalTotals.case_name | ScriptedThermalTotals.intensity_ref, ScriptedThermalTotals.intensity_case |
+| G04_8_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalFullA | ScriptedDistThermalFullA.class_label | ScriptedDistThermalFullA.value_ref, ScriptedDistThermalFullA.value_a, ScriptedDistThermalFullA.value_b, ScriptedDistThermalFullA.value_c, ScriptedDistThermalFullA.value_d, ScriptedDistThermalFullA.value_e, ScriptedDistThermalFullA.value_f |
+| G04_8_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalFullCumA | ScriptedDistThermalFullCumA.class_label | ScriptedDistThermalFullCumA.value_ref, ScriptedDistThermalFullCumA.value_a, ScriptedDistThermalFullCumA.value_b, ScriptedDistThermalFullCumA.value_c, ScriptedDistThermalFullCumA.value_d, ScriptedDistThermalFullCumA.value_e, ScriptedDistThermalFullCumA.value_f |
+| G04_9_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalFullA | ScriptedDistThermalFullA.class_label | ScriptedDistThermalFullA.value_ref, ScriptedDistThermalFullA.value_a, ScriptedDistThermalFullA.value_b, ScriptedDistThermalFullA.value_c, ScriptedDistThermalFullA.value_d, ScriptedDistThermalFullA.value_e, ScriptedDistThermalFullA.value_f |
+| G04_10_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalFullCumA | ScriptedDistThermalFullCumA.class_label | ScriptedDistThermalFullCumA.value_ref, ScriptedDistThermalFullCumA.value_a, ScriptedDistThermalFullCumA.value_b, ScriptedDistThermalFullCumA.value_c, ScriptedDistThermalFullCumA.value_d, ScriptedDistThermalFullCumA.value_e, ScriptedDistThermalFullCumA.value_f |
+| G04_11_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalFullB | ScriptedDistThermalFullB.class_label | ScriptedDistThermalFullB.value_ref, ScriptedDistThermalFullB.value_a, ScriptedDistThermalFullB.value_b, ScriptedDistThermalFullB.value_c, ScriptedDistThermalFullB.value_d, ScriptedDistThermalFullB.value_e, ScriptedDistThermalFullB.value_f |
+| G04_11_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalFullCumB | ScriptedDistThermalFullCumB.class_label | ScriptedDistThermalFullCumB.value_ref, ScriptedDistThermalFullCumB.value_a, ScriptedDistThermalFullCumB.value_b, ScriptedDistThermalFullCumB.value_c, ScriptedDistThermalFullCumB.value_d, ScriptedDistThermalFullCumB.value_e, ScriptedDistThermalFullCumB.value_f |
+| G04_12_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalFullB | ScriptedDistThermalFullB.class_label | ScriptedDistThermalFullB.value_ref, ScriptedDistThermalFullB.value_a, ScriptedDistThermalFullB.value_b, ScriptedDistThermalFullB.value_c, ScriptedDistThermalFullB.value_d, ScriptedDistThermalFullB.value_e, ScriptedDistThermalFullB.value_f |
+| G04_13_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalFullCumB | ScriptedDistThermalFullCumB.class_label | ScriptedDistThermalFullCumB.value_ref, ScriptedDistThermalFullCumB.value_a, ScriptedDistThermalFullCumB.value_b, ScriptedDistThermalFullCumB.value_c, ScriptedDistThermalFullCumB.value_d, ScriptedDistThermalFullCumB.value_e, ScriptedDistThermalFullCumB.value_f |
+| G04_14_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalFullC | ScriptedDistThermalFullC.class_label | ScriptedDistThermalFullC.value_ref, ScriptedDistThermalFullC.value_a, ScriptedDistThermalFullC.value_b, ScriptedDistThermalFullC.value_c, ScriptedDistThermalFullC.value_d, ScriptedDistThermalFullC.value_e, ScriptedDistThermalFullC.value_f |
+| G04_14_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalFullCumC | ScriptedDistThermalFullCumC.class_label | ScriptedDistThermalFullCumC.value_ref, ScriptedDistThermalFullCumC.value_a, ScriptedDistThermalFullCumC.value_b, ScriptedDistThermalFullCumC.value_c, ScriptedDistThermalFullCumC.value_d, ScriptedDistThermalFullCumC.value_e, ScriptedDistThermalFullCumC.value_f |
+| G04_15_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalFullC | ScriptedDistThermalFullC.class_label | ScriptedDistThermalFullC.value_ref, ScriptedDistThermalFullC.value_a, ScriptedDistThermalFullC.value_b, ScriptedDistThermalFullC.value_c, ScriptedDistThermalFullC.value_d, ScriptedDistThermalFullC.value_e, ScriptedDistThermalFullC.value_f |
+| G04_16_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalFullCumC | ScriptedDistThermalFullCumC.class_label | ScriptedDistThermalFullCumC.value_ref, ScriptedDistThermalFullCumC.value_a, ScriptedDistThermalFullCumC.value_b, ScriptedDistThermalFullCumC.value_c, ScriptedDistThermalFullCumC.value_d, ScriptedDistThermalFullCumC.value_e, ScriptedDistThermalFullCumC.value_f |
+| G04_17_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalFullD | ScriptedDistThermalFullD.class_label | ScriptedDistThermalFullD.value_ref, ScriptedDistThermalFullD.value_a, ScriptedDistThermalFullD.value_b, ScriptedDistThermalFullD.value_c, ScriptedDistThermalFullD.value_d, ScriptedDistThermalFullD.value_e, ScriptedDistThermalFullD.value_f |
+| G04_17_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalFullCumD | ScriptedDistThermalFullCumD.class_label | ScriptedDistThermalFullCumD.value_ref, ScriptedDistThermalFullCumD.value_a, ScriptedDistThermalFullCumD.value_b, ScriptedDistThermalFullCumD.value_c, ScriptedDistThermalFullCumD.value_d, ScriptedDistThermalFullCumD.value_e, ScriptedDistThermalFullCumD.value_f |
+| G04_18_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalFullD | ScriptedDistThermalFullD.class_label | ScriptedDistThermalFullD.value_ref, ScriptedDistThermalFullD.value_a, ScriptedDistThermalFullD.value_b, ScriptedDistThermalFullD.value_c, ScriptedDistThermalFullD.value_d, ScriptedDistThermalFullD.value_e, ScriptedDistThermalFullD.value_f |
+| G04_19_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalFullCumD | ScriptedDistThermalFullCumD.class_label | ScriptedDistThermalFullCumD.value_ref, ScriptedDistThermalFullCumD.value_a, ScriptedDistThermalFullCumD.value_b, ScriptedDistThermalFullCumD.value_c, ScriptedDistThermalFullCumD.value_d, ScriptedDistThermalFullCumD.value_e, ScriptedDistThermalFullCumD.value_f |
+| G04_20_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalExcessA | ScriptedDistThermalExcessA.class_label | ScriptedDistThermalExcessA.value_ref, ScriptedDistThermalExcessA.value_a, ScriptedDistThermalExcessA.value_b, ScriptedDistThermalExcessA.value_c, ScriptedDistThermalExcessA.value_d, ScriptedDistThermalExcessA.value_e, ScriptedDistThermalExcessA.value_f |
+| G04_20_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalExcessCumA | ScriptedDistThermalExcessCumA.class_label | ScriptedDistThermalExcessCumA.value_ref, ScriptedDistThermalExcessCumA.value_a, ScriptedDistThermalExcessCumA.value_b, ScriptedDistThermalExcessCumA.value_c, ScriptedDistThermalExcessCumA.value_d, ScriptedDistThermalExcessCumA.value_e, ScriptedDistThermalExcessCumA.value_f |
+| G04_21_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalExcessA | ScriptedDistThermalExcessA.class_label | ScriptedDistThermalExcessA.value_ref, ScriptedDistThermalExcessA.value_a, ScriptedDistThermalExcessA.value_b, ScriptedDistThermalExcessA.value_c, ScriptedDistThermalExcessA.value_d, ScriptedDistThermalExcessA.value_e, ScriptedDistThermalExcessA.value_f |
+| G04_22_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalExcessCumA | ScriptedDistThermalExcessCumA.class_label | ScriptedDistThermalExcessCumA.value_ref, ScriptedDistThermalExcessCumA.value_a, ScriptedDistThermalExcessCumA.value_b, ScriptedDistThermalExcessCumA.value_c, ScriptedDistThermalExcessCumA.value_d, ScriptedDistThermalExcessCumA.value_e, ScriptedDistThermalExcessCumA.value_f |
+| G04_23_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalExcessB | ScriptedDistThermalExcessB.class_label | ScriptedDistThermalExcessB.value_ref, ScriptedDistThermalExcessB.value_a, ScriptedDistThermalExcessB.value_b, ScriptedDistThermalExcessB.value_c, ScriptedDistThermalExcessB.value_d, ScriptedDistThermalExcessB.value_e, ScriptedDistThermalExcessB.value_f |
+| G04_23_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalExcessCumB | ScriptedDistThermalExcessCumB.class_label | ScriptedDistThermalExcessCumB.value_ref, ScriptedDistThermalExcessCumB.value_a, ScriptedDistThermalExcessCumB.value_b, ScriptedDistThermalExcessCumB.value_c, ScriptedDistThermalExcessCumB.value_d, ScriptedDistThermalExcessCumB.value_e, ScriptedDistThermalExcessCumB.value_f |
+| G04_24_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalExcessB | ScriptedDistThermalExcessB.class_label | ScriptedDistThermalExcessB.value_ref, ScriptedDistThermalExcessB.value_a, ScriptedDistThermalExcessB.value_b, ScriptedDistThermalExcessB.value_c, ScriptedDistThermalExcessB.value_d, ScriptedDistThermalExcessB.value_e, ScriptedDistThermalExcessB.value_f |
+| G04_25_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalExcessCumB | ScriptedDistThermalExcessCumB.class_label | ScriptedDistThermalExcessCumB.value_ref, ScriptedDistThermalExcessCumB.value_a, ScriptedDistThermalExcessCumB.value_b, ScriptedDistThermalExcessCumB.value_c, ScriptedDistThermalExcessCumB.value_d, ScriptedDistThermalExcessCumB.value_e, ScriptedDistThermalExcessCumB.value_f |
+| G04_26_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalExcessC | ScriptedDistThermalExcessC.class_label | ScriptedDistThermalExcessC.value_ref, ScriptedDistThermalExcessC.value_a, ScriptedDistThermalExcessC.value_b, ScriptedDistThermalExcessC.value_c, ScriptedDistThermalExcessC.value_d, ScriptedDistThermalExcessC.value_e, ScriptedDistThermalExcessC.value_f |
+| G04_26_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalExcessCumC | ScriptedDistThermalExcessCumC.class_label | ScriptedDistThermalExcessCumC.value_ref, ScriptedDistThermalExcessCumC.value_a, ScriptedDistThermalExcessCumC.value_b, ScriptedDistThermalExcessCumC.value_c, ScriptedDistThermalExcessCumC.value_d, ScriptedDistThermalExcessCumC.value_e, ScriptedDistThermalExcessCumC.value_f |
+| G04_27_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalExcessC | ScriptedDistThermalExcessC.class_label | ScriptedDistThermalExcessC.value_ref, ScriptedDistThermalExcessC.value_a, ScriptedDistThermalExcessC.value_b, ScriptedDistThermalExcessC.value_c, ScriptedDistThermalExcessC.value_d, ScriptedDistThermalExcessC.value_e, ScriptedDistThermalExcessC.value_f |
+| G04_28_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalExcessCumC | ScriptedDistThermalExcessCumC.class_label | ScriptedDistThermalExcessCumC.value_ref, ScriptedDistThermalExcessCumC.value_a, ScriptedDistThermalExcessCumC.value_b, ScriptedDistThermalExcessCumC.value_c, ScriptedDistThermalExcessCumC.value_d, ScriptedDistThermalExcessCumC.value_e, ScriptedDistThermalExcessCumC.value_f |
+| G04_29_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalExcessD | ScriptedDistThermalExcessD.class_label | ScriptedDistThermalExcessD.value_ref, ScriptedDistThermalExcessD.value_a, ScriptedDistThermalExcessD.value_b, ScriptedDistThermalExcessD.value_c, ScriptedDistThermalExcessD.value_d, ScriptedDistThermalExcessD.value_e, ScriptedDistThermalExcessD.value_f |
+| G04_29_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalExcessCumD | ScriptedDistThermalExcessCumD.class_label | ScriptedDistThermalExcessCumD.value_ref, ScriptedDistThermalExcessCumD.value_a, ScriptedDistThermalExcessCumD.value_b, ScriptedDistThermalExcessCumD.value_c, ScriptedDistThermalExcessCumD.value_d, ScriptedDistThermalExcessCumD.value_e, ScriptedDistThermalExcessCumD.value_f |
+| G04_30_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistThermalExcessD | ScriptedDistThermalExcessD.class_label | ScriptedDistThermalExcessD.value_ref, ScriptedDistThermalExcessD.value_a, ScriptedDistThermalExcessD.value_b, ScriptedDistThermalExcessD.value_c, ScriptedDistThermalExcessD.value_d, ScriptedDistThermalExcessD.value_e, ScriptedDistThermalExcessD.value_f |
+| G04_31_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistThermalExcessCumD | ScriptedDistThermalExcessCumD.class_label | ScriptedDistThermalExcessCumD.value_ref, ScriptedDistThermalExcessCumD.value_a, ScriptedDistThermalExcessCumD.value_b, ScriptedDistThermalExcessCumD.value_c, ScriptedDistThermalExcessCumD.value_d, ScriptedDistThermalExcessCumD.value_e, ScriptedDistThermalExcessCumD.value_f |
+| G04_44_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageFullA | ScriptedDistVoltageFullA.class_label | ScriptedDistVoltageFullA.value_ref, ScriptedDistVoltageFullA.value_a, ScriptedDistVoltageFullA.value_b, ScriptedDistVoltageFullA.value_c, ScriptedDistVoltageFullA.value_d, ScriptedDistVoltageFullA.value_e, ScriptedDistVoltageFullA.value_f |
+| G04_45_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageFullB | ScriptedDistVoltageFullB.class_label | ScriptedDistVoltageFullB.value_ref, ScriptedDistVoltageFullB.value_a, ScriptedDistVoltageFullB.value_b, ScriptedDistVoltageFullB.value_c, ScriptedDistVoltageFullB.value_d, ScriptedDistVoltageFullB.value_e, ScriptedDistVoltageFullB.value_f |
+| G04_46_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageFullC | ScriptedDistVoltageFullC.class_label | ScriptedDistVoltageFullC.value_ref, ScriptedDistVoltageFullC.value_a, ScriptedDistVoltageFullC.value_b, ScriptedDistVoltageFullC.value_c, ScriptedDistVoltageFullC.value_d, ScriptedDistVoltageFullC.value_e, ScriptedDistVoltageFullC.value_f |
+| G04_47_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageFullD | ScriptedDistVoltageFullD.class_label | ScriptedDistVoltageFullD.value_ref, ScriptedDistVoltageFullD.value_a, ScriptedDistVoltageFullD.value_b, ScriptedDistVoltageFullD.value_c, ScriptedDistVoltageFullD.value_d, ScriptedDistVoltageFullD.value_e, ScriptedDistVoltageFullD.value_f |
+| G04_48_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageLowA | ScriptedDistVoltageLowA.class_label | ScriptedDistVoltageLowA.value_ref, ScriptedDistVoltageLowA.value_a, ScriptedDistVoltageLowA.value_b, ScriptedDistVoltageLowA.value_c, ScriptedDistVoltageLowA.value_d, ScriptedDistVoltageLowA.value_e, ScriptedDistVoltageLowA.value_f |
+| G04_48_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageLowCumA | ScriptedDistVoltageLowCumA.class_label | ScriptedDistVoltageLowCumA.value_ref, ScriptedDistVoltageLowCumA.value_a, ScriptedDistVoltageLowCumA.value_b, ScriptedDistVoltageLowCumA.value_c, ScriptedDistVoltageLowCumA.value_d, ScriptedDistVoltageLowCumA.value_e, ScriptedDistVoltageLowCumA.value_f |
+| G04_49_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageLowA | ScriptedDistVoltageLowA.class_label | ScriptedDistVoltageLowA.value_ref, ScriptedDistVoltageLowA.value_a, ScriptedDistVoltageLowA.value_b, ScriptedDistVoltageLowA.value_c, ScriptedDistVoltageLowA.value_d, ScriptedDistVoltageLowA.value_e, ScriptedDistVoltageLowA.value_f |
+| G04_50_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageLowCumA | ScriptedDistVoltageLowCumA.class_label | ScriptedDistVoltageLowCumA.value_ref, ScriptedDistVoltageLowCumA.value_a, ScriptedDistVoltageLowCumA.value_b, ScriptedDistVoltageLowCumA.value_c, ScriptedDistVoltageLowCumA.value_d, ScriptedDistVoltageLowCumA.value_e, ScriptedDistVoltageLowCumA.value_f |
+| G04_51_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageLowB | ScriptedDistVoltageLowB.class_label | ScriptedDistVoltageLowB.value_ref, ScriptedDistVoltageLowB.value_a, ScriptedDistVoltageLowB.value_b, ScriptedDistVoltageLowB.value_c, ScriptedDistVoltageLowB.value_d, ScriptedDistVoltageLowB.value_e, ScriptedDistVoltageLowB.value_f |
+| G04_51_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageLowCumB | ScriptedDistVoltageLowCumB.class_label | ScriptedDistVoltageLowCumB.value_ref, ScriptedDistVoltageLowCumB.value_a, ScriptedDistVoltageLowCumB.value_b, ScriptedDistVoltageLowCumB.value_c, ScriptedDistVoltageLowCumB.value_d, ScriptedDistVoltageLowCumB.value_e, ScriptedDistVoltageLowCumB.value_f |
+| G04_52_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageLowB | ScriptedDistVoltageLowB.class_label | ScriptedDistVoltageLowB.value_ref, ScriptedDistVoltageLowB.value_a, ScriptedDistVoltageLowB.value_b, ScriptedDistVoltageLowB.value_c, ScriptedDistVoltageLowB.value_d, ScriptedDistVoltageLowB.value_e, ScriptedDistVoltageLowB.value_f |
+| G04_53_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageLowCumB | ScriptedDistVoltageLowCumB.class_label | ScriptedDistVoltageLowCumB.value_ref, ScriptedDistVoltageLowCumB.value_a, ScriptedDistVoltageLowCumB.value_b, ScriptedDistVoltageLowCumB.value_c, ScriptedDistVoltageLowCumB.value_d, ScriptedDistVoltageLowCumB.value_e, ScriptedDistVoltageLowCumB.value_f |
+| G04_54_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageLowC | ScriptedDistVoltageLowC.class_label | ScriptedDistVoltageLowC.value_ref, ScriptedDistVoltageLowC.value_a, ScriptedDistVoltageLowC.value_b, ScriptedDistVoltageLowC.value_c, ScriptedDistVoltageLowC.value_d, ScriptedDistVoltageLowC.value_e, ScriptedDistVoltageLowC.value_f |
+| G04_54_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageLowCumC | ScriptedDistVoltageLowCumC.class_label | ScriptedDistVoltageLowCumC.value_ref, ScriptedDistVoltageLowCumC.value_a, ScriptedDistVoltageLowCumC.value_b, ScriptedDistVoltageLowCumC.value_c, ScriptedDistVoltageLowCumC.value_d, ScriptedDistVoltageLowCumC.value_e, ScriptedDistVoltageLowCumC.value_f |
+| G04_55_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageLowC | ScriptedDistVoltageLowC.class_label | ScriptedDistVoltageLowC.value_ref, ScriptedDistVoltageLowC.value_a, ScriptedDistVoltageLowC.value_b, ScriptedDistVoltageLowC.value_c, ScriptedDistVoltageLowC.value_d, ScriptedDistVoltageLowC.value_e, ScriptedDistVoltageLowC.value_f |
+| G04_56_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageLowCumC | ScriptedDistVoltageLowCumC.class_label | ScriptedDistVoltageLowCumC.value_ref, ScriptedDistVoltageLowCumC.value_a, ScriptedDistVoltageLowCumC.value_b, ScriptedDistVoltageLowCumC.value_c, ScriptedDistVoltageLowCumC.value_d, ScriptedDistVoltageLowCumC.value_e, ScriptedDistVoltageLowCumC.value_f |
+| G04_57_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageLowD | ScriptedDistVoltageLowD.class_label | ScriptedDistVoltageLowD.value_ref, ScriptedDistVoltageLowD.value_a, ScriptedDistVoltageLowD.value_b, ScriptedDistVoltageLowD.value_c, ScriptedDistVoltageLowD.value_d, ScriptedDistVoltageLowD.value_e, ScriptedDistVoltageLowD.value_f |
+| G04_57_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageLowCumD | ScriptedDistVoltageLowCumD.class_label | ScriptedDistVoltageLowCumD.value_ref, ScriptedDistVoltageLowCumD.value_a, ScriptedDistVoltageLowCumD.value_b, ScriptedDistVoltageLowCumD.value_c, ScriptedDistVoltageLowCumD.value_d, ScriptedDistVoltageLowCumD.value_e, ScriptedDistVoltageLowCumD.value_f |
+| G04_58_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageLowD | ScriptedDistVoltageLowD.class_label | ScriptedDistVoltageLowD.value_ref, ScriptedDistVoltageLowD.value_a, ScriptedDistVoltageLowD.value_b, ScriptedDistVoltageLowD.value_c, ScriptedDistVoltageLowD.value_d, ScriptedDistVoltageLowD.value_e, ScriptedDistVoltageLowD.value_f |
+| G04_59_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageLowCumD | ScriptedDistVoltageLowCumD.class_label | ScriptedDistVoltageLowCumD.value_ref, ScriptedDistVoltageLowCumD.value_a, ScriptedDistVoltageLowCumD.value_b, ScriptedDistVoltageLowCumD.value_c, ScriptedDistVoltageLowCumD.value_d, ScriptedDistVoltageLowCumD.value_e, ScriptedDistVoltageLowCumD.value_f |
+| G04_60_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageHighA | ScriptedDistVoltageHighA.class_label | ScriptedDistVoltageHighA.value_ref, ScriptedDistVoltageHighA.value_a, ScriptedDistVoltageHighA.value_b, ScriptedDistVoltageHighA.value_c, ScriptedDistVoltageHighA.value_d, ScriptedDistVoltageHighA.value_e, ScriptedDistVoltageHighA.value_f |
+| G04_60_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageHighCumA | ScriptedDistVoltageHighCumA.class_label | ScriptedDistVoltageHighCumA.value_ref, ScriptedDistVoltageHighCumA.value_a, ScriptedDistVoltageHighCumA.value_b, ScriptedDistVoltageHighCumA.value_c, ScriptedDistVoltageHighCumA.value_d, ScriptedDistVoltageHighCumA.value_e, ScriptedDistVoltageHighCumA.value_f |
+| G04_61_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageHighA | ScriptedDistVoltageHighA.class_label | ScriptedDistVoltageHighA.value_ref, ScriptedDistVoltageHighA.value_a, ScriptedDistVoltageHighA.value_b, ScriptedDistVoltageHighA.value_c, ScriptedDistVoltageHighA.value_d, ScriptedDistVoltageHighA.value_e, ScriptedDistVoltageHighA.value_f |
+| G04_62_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageHighCumA | ScriptedDistVoltageHighCumA.class_label | ScriptedDistVoltageHighCumA.value_ref, ScriptedDistVoltageHighCumA.value_a, ScriptedDistVoltageHighCumA.value_b, ScriptedDistVoltageHighCumA.value_c, ScriptedDistVoltageHighCumA.value_d, ScriptedDistVoltageHighCumA.value_e, ScriptedDistVoltageHighCumA.value_f |
+| G04_63_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageHighB | ScriptedDistVoltageHighB.class_label | ScriptedDistVoltageHighB.value_ref, ScriptedDistVoltageHighB.value_a, ScriptedDistVoltageHighB.value_b, ScriptedDistVoltageHighB.value_c, ScriptedDistVoltageHighB.value_d, ScriptedDistVoltageHighB.value_e, ScriptedDistVoltageHighB.value_f |
+| G04_63_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageHighCumB | ScriptedDistVoltageHighCumB.class_label | ScriptedDistVoltageHighCumB.value_ref, ScriptedDistVoltageHighCumB.value_a, ScriptedDistVoltageHighCumB.value_b, ScriptedDistVoltageHighCumB.value_c, ScriptedDistVoltageHighCumB.value_d, ScriptedDistVoltageHighCumB.value_e, ScriptedDistVoltageHighCumB.value_f |
+| G04_64_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageHighB | ScriptedDistVoltageHighB.class_label | ScriptedDistVoltageHighB.value_ref, ScriptedDistVoltageHighB.value_a, ScriptedDistVoltageHighB.value_b, ScriptedDistVoltageHighB.value_c, ScriptedDistVoltageHighB.value_d, ScriptedDistVoltageHighB.value_e, ScriptedDistVoltageHighB.value_f |
+| G04_65_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageHighCumB | ScriptedDistVoltageHighCumB.class_label | ScriptedDistVoltageHighCumB.value_ref, ScriptedDistVoltageHighCumB.value_a, ScriptedDistVoltageHighCumB.value_b, ScriptedDistVoltageHighCumB.value_c, ScriptedDistVoltageHighCumB.value_d, ScriptedDistVoltageHighCumB.value_e, ScriptedDistVoltageHighCumB.value_f |
+| G04_66_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageHighC | ScriptedDistVoltageHighC.class_label | ScriptedDistVoltageHighC.value_ref, ScriptedDistVoltageHighC.value_a, ScriptedDistVoltageHighC.value_b, ScriptedDistVoltageHighC.value_c, ScriptedDistVoltageHighC.value_d, ScriptedDistVoltageHighC.value_e, ScriptedDistVoltageHighC.value_f |
+| G04_66_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageHighCumC | ScriptedDistVoltageHighCumC.class_label | ScriptedDistVoltageHighCumC.value_ref, ScriptedDistVoltageHighCumC.value_a, ScriptedDistVoltageHighCumC.value_b, ScriptedDistVoltageHighCumC.value_c, ScriptedDistVoltageHighCumC.value_d, ScriptedDistVoltageHighCumC.value_e, ScriptedDistVoltageHighCumC.value_f |
+| G04_67_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageHighC | ScriptedDistVoltageHighC.class_label | ScriptedDistVoltageHighC.value_ref, ScriptedDistVoltageHighC.value_a, ScriptedDistVoltageHighC.value_b, ScriptedDistVoltageHighC.value_c, ScriptedDistVoltageHighC.value_d, ScriptedDistVoltageHighC.value_e, ScriptedDistVoltageHighC.value_f |
+| G04_68_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageHighCumC | ScriptedDistVoltageHighCumC.class_label | ScriptedDistVoltageHighCumC.value_ref, ScriptedDistVoltageHighCumC.value_a, ScriptedDistVoltageHighCumC.value_b, ScriptedDistVoltageHighCumC.value_c, ScriptedDistVoltageHighCumC.value_d, ScriptedDistVoltageHighCumC.value_e, ScriptedDistVoltageHighCumC.value_f |
+| G04_69_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageHighD | ScriptedDistVoltageHighD.class_label | ScriptedDistVoltageHighD.value_ref, ScriptedDistVoltageHighD.value_a, ScriptedDistVoltageHighD.value_b, ScriptedDistVoltageHighD.value_c, ScriptedDistVoltageHighD.value_d, ScriptedDistVoltageHighD.value_e, ScriptedDistVoltageHighD.value_f |
+| G04_69_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageHighCumD | ScriptedDistVoltageHighCumD.class_label | ScriptedDistVoltageHighCumD.value_ref, ScriptedDistVoltageHighCumD.value_a, ScriptedDistVoltageHighCumD.value_b, ScriptedDistVoltageHighCumD.value_c, ScriptedDistVoltageHighCumD.value_d, ScriptedDistVoltageHighCumD.value_e, ScriptedDistVoltageHighCumD.value_f |
+| G04_70_OverloadCountsColumns | StiClusteredColumnArea | StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries, StiClusteredColumnSeries | ScriptedDistVoltageHighD | ScriptedDistVoltageHighD.class_label | ScriptedDistVoltageHighD.value_ref, ScriptedDistVoltageHighD.value_a, ScriptedDistVoltageHighD.value_b, ScriptedDistVoltageHighD.value_c, ScriptedDistVoltageHighD.value_d, ScriptedDistVoltageHighD.value_e, ScriptedDistVoltageHighD.value_f |
+| G04_71_LineChartLines | StiLineArea | StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries, StiLineSeries | ScriptedDistVoltageHighCumD | ScriptedDistVoltageHighCumD.class_label | ScriptedDistVoltageHighCumD.value_ref, ScriptedDistVoltageHighCumD.value_a, ScriptedDistVoltageHighCumD.value_b, ScriptedDistVoltageHighCumD.value_c, ScriptedDistVoltageHighCumD.value_d, ScriptedDistVoltageHighCumD.value_e, ScriptedDistVoltageHighCumD.value_f |
 
 **Bänder**
 
@@ -180,17 +249,77 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 | G04_4_Quality_HeaderBand (5 Texte) | HeaderBand | – | – | – | Standard | Standard |
 | G04_5_Quality_DataBand (5 Texte) | DataBand | ScriptedCriterionTotals | ScriptedCriterionTotals.criterion_group == "thermal"; ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | True | – |
 | G04_6_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G04_7_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "thermal"; ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
-| G04_8_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G04_9_Quality_DataBand (8 Texte) | DataBand | ScriptedElementRanking | ScriptedElementRanking.criterion_group == "thermal"; ScriptedElementRanking.shown == 1; ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | True | – |
-| G04_10_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
-| G04_11_Quality_HeaderBand (5 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G04_12_Quality_DataBand (5 Texte) | DataBand | ScriptedCriterionTotals | ScriptedCriterionTotals.criterion_group == "voltage"; ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | True | – |
-| G04_13_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCriterionTotals,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
-| G04_14_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G04_15_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "voltage"; ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
-| G04_16_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G04_17_Quality_DataBand (8 Texte) | DataBand | ScriptedElementRanking | ScriptedElementRanking.criterion_group == "voltage"; ScriptedElementRanking.shown == 1; ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | True | – |
+| G04_7_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains("_a,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_8_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_pair_a,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_9_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_alone_a,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_10_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_cum_alone_a,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_11_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_pair_b,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_12_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_alone_b,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_13_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_cum_alone_b,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_14_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_pair_c,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_15_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_alone_c,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_16_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_cum_alone_c,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_17_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_pair_d,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_18_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_alone_d,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_19_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_full_cum_alone_d,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_20_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_pair_a,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_21_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_alone_a,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_22_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_cum_alone_a,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_23_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_pair_b,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_24_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_alone_b,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_25_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_cum_alone_b,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_26_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_pair_c,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_27_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_alone_c,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_28_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_cum_alone_c,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_29_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_pair_d,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_30_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_alone_d,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_31_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",thermal_excess_cum_alone_d,"); ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_32_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G04_33_Quality_DataBand (6 Texte) | DataBand | ScriptedDistributionTotals | ScriptedDistributionTotals.criterion_group == "thermal"; ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | True | – |
+| G04_34_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
+| G04_35_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "thermal"; ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | Standard | – |
+| G04_36_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G04_37_Quality_DataBand (8 Texte) | DataBand | ScriptedElementRanking | ScriptedElementRanking.criterion_group == "thermal"; ScriptedElementRanking.shown == 1; ScriptedPageHeader.included_chapters.Contains(",thermal,") | – | True | – |
+| G04_38_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_39_Quality_HeaderBand (5 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G04_40_Quality_DataBand (5 Texte) | DataBand | ScriptedCriterionTotals | ScriptedCriterionTotals.criterion_group == "voltage"; ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | True | – |
+| G04_41_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedCriterionTotals,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_42_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
+| G04_43_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains("_a,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_44_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_full_alone_a,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_45_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_full_alone_b,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_46_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_full_alone_c,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_47_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_full_alone_d,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_48_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_pair_a,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_49_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_alone_a,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_50_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_cum_alone_a,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_51_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_pair_b,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_52_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_alone_b,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_53_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_cum_alone_b,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_54_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_pair_c,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_55_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_alone_c,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_56_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_cum_alone_c,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_57_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_pair_d,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_58_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_alone_d,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_59_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_low_cum_alone_d,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_60_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_pair_a,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_61_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_alone_a,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_62_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_cum_alone_a,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_63_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_pair_b,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_64_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_alone_b,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_65_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_cum_alone_b,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_66_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_pair_c,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_67_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_alone_c,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_68_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_cum_alone_c,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_69_OverloadCountsChart_Band (2 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_pair_d,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_70_OverloadCountsChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_alone_d,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_71_LineChart_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",voltage_high_cum_alone_d,"); ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_72_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G04_73_Quality_DataBand (6 Texte) | DataBand | ScriptedDistributionTotals | ScriptedDistributionTotals.criterion_group == "voltage"; ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | True | – |
+| G04_74_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
+| G04_75_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "voltage"; ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | Standard | – |
+| G04_76_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G04_77_Quality_DataBand (8 Texte) | DataBand | ScriptedElementRanking | ScriptedElementRanking.criterion_group == "voltage"; ScriptedElementRanking.shown == 1; ScriptedPageHeader.included_chapters.Contains(",voltage,") | – | True | – |
 
 ## Gridlens · 05_Contingency.pg
 
@@ -200,18 +329,18 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Fußzeile**: PRE-ASSESSMENT \| NOT FOR OPERATIONAL USE  ·  {ScriptedPageHeader.template_version} · contract {ScriptedPageHeader.data_contract_version} · publisher {ScriptedPageHeader.publisher_version} \| Page {PageNumber} of {TotalPageCount}
 - **Lesezeichen**: Contingency Assessment, Time Criticality
 - **Verweise**: keine
-- **Abhängig von**: ScriptedCaseStatistics, ScriptedContingencyElements, ScriptedContingencyRanking, ScriptedEpisodeRanking, ScriptedListCounts, ScriptedPageHeader, ScriptedReportMeta, ScriptedTimeCriticality
-- **Verwendete Felder**: ScriptedCaseStatistics: assessment, case_name, completeness_text, critical_lines, critical_nodes, critical_transformers, level, new_elements, violation, worsened_elements; ScriptedContingencyElements: cases_text, criterion, element_name, element_type, findings_text, rank, reference_text, shown, status, violation, worst_text; ScriptedContingencyRanking: contingency_name, finding_count, rank; ScriptedEpisodeRanking: case_name, change_text, criterion, duration_text, element_name, element_type, peak_text, period_text, rank, shown, status, violation; ScriptedListCounts: list_id, text; ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedTimeCriticality: time_label, value_a, value_ref
+- **Abhängig von**: ScriptedCaseStatistics, ScriptedContingencyElements, ScriptedContingencyRanking, ScriptedEpisodeRanking, ScriptedListCounts, ScriptedNminusExceedance, ScriptedPageHeader, ScriptedReportMeta, ScriptedTimeCriticality
+- **Verwendete Felder**: ScriptedCaseStatistics: assessment, case_name, completeness_text, critical_lines, critical_nodes, critical_transformers, level, new_elements, violation, worsened_elements; ScriptedContingencyElements: cases_text, criterion, element_name, element_type, findings_text, rank, reference_text, shown, status, violation, worst_text; ScriptedContingencyRanking: contingency_name, finding_count, rank; ScriptedEpisodeRanking: case_name, change_text, criterion, duration_text, element_name, element_type, peak_text, period_text, rank, shown, status, violation; ScriptedListCounts: list_id, text; ScriptedNminusExceedance: any_text, case_name, criterion, first_text, fourth_text, largest_text, level, note, second_text, violation; ScriptedPageHeader: data_contract_version, included_chapters, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables; ScriptedTimeCriticality: time_label, value_a, value_ref
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
-- **Bedingte Formatierung**: 6 Bedingung(en), Farben 122:86:0, 145:13:48, 255:232:237, 255:243:205
-- **Schriften**: Segoe UI,8 (32), Segoe UI,8,Bold (27), Segoe UI,9 (6), Segoe UI,11,Bold (3), Segoe UI,8.5,Italic (3), Segoe UI,15,Bold (2), Segoe UI,9,Bold (2), Tahoma,8 (2), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,8.5 (1), Segoe UI,10,Bold (1), Tahoma,12,Bold (1), Arial,8 (1)
+- **Bedingte Formatierung**: 8 Bedingung(en), Farben 122:86:0, 145:13:48, 255:232:237, 255:243:205
+- **Schriften**: Segoe UI,8 (41), Segoe UI,8,Bold (36), Segoe UI,9 (7), Segoe UI,11,Bold (4), Segoe UI,8.5,Italic (3), Segoe UI,15,Bold (2), Segoe UI,9,Bold (2), Tahoma,8 (2), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,8.5 (1), Segoe UI,10,Bold (1), Tahoma,12,Bold (1), Arial,8 (1)
 - **PowerFactory-Kompatibilität**: kein GroupHeaderBand; Feldnamen ohne Ziffern; leere Listen selbstschließend; jedes Diagramm liest seine eigene Tabelle direkt; eingebettetes Logo 27 kB
 
 **Diagramme**
 
 | Diagramm | Fläche | Reihen | Datenquelle | Argument | Werte |
 |---|---|---|---|---|---|
-| G05_14_TimeCourseChart | StiLineArea | StiLineSeries, StiLineSeries | ScriptedTimeCriticality | ScriptedTimeCriticality.time_label | ScriptedTimeCriticality.value_ref, ScriptedTimeCriticality.value_a |
+| G05_18_TimeCourseChart | StiLineArea | StiLineSeries, StiLineSeries | ScriptedTimeCriticality | ScriptedTimeCriticality.time_label | ScriptedTimeCriticality.value_ref, ScriptedTimeCriticality.value_a |
 
 **Bänder**
 
@@ -229,12 +358,16 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 | G05_10_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "n1_elements"; ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | Standard | – |
 | G05_11_Quality_HeaderBand (7 Texte) | HeaderBand | – | – | – | Standard | Standard |
 | G05_12_Quality_DataBand (7 Texte) | DataBand | ScriptedContingencyElements | ScriptedContingencyElements.shown == 1; ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | True | – |
-| G05_13_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",time,") | – | Standard | – |
-| G05_14_TimeCourse_Band (1 Texte) | DataBand | ScriptedReportMeta | !ScriptedReportMeta.empty_tables.Contains(",ScriptedTimeCriticality,"); ScriptedPageHeader.included_chapters.Contains(",time,") | – | Standard | – |
-| G05_15_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G05_16_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "episodes"; ScriptedPageHeader.included_chapters.Contains(",time,") | – | Standard | – |
-| G05_17_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G05_18_Quality_DataBand (8 Texte) | DataBand | ScriptedEpisodeRanking | ScriptedEpisodeRanking.shown == 1; ScriptedPageHeader.included_chapters.Contains(",time,") | – | True | – |
+| G05_13_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
+| G05_14_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | !ScriptedReportMeta.empty_tables.Contains(",ScriptedNminusExceedance,"); ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | Standard | – |
+| G05_15_Quality_HeaderBand (9 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G05_16_Quality_DataBand (9 Texte) | DataBand | ScriptedNminusExceedance | ScriptedPageHeader.included_chapters.Contains(",contingency,") | – | True | – |
+| G05_17_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.included_chapters.Contains(",time,") | – | Standard | – |
+| G05_18_TimeCourse_Band (1 Texte) | DataBand | ScriptedReportMeta | !ScriptedReportMeta.empty_tables.Contains(",ScriptedTimeCriticality,"); ScriptedPageHeader.included_chapters.Contains(",time,") | – | Standard | – |
+| G05_19_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
+| G05_20_MethodLevels_Band (1 Texte) | DataBand | ScriptedListCounts | ScriptedListCounts.list_id == "episodes"; ScriptedPageHeader.included_chapters.Contains(",time,") | – | Standard | – |
+| G05_21_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G05_22_Quality_DataBand (8 Texte) | DataBand | ScriptedEpisodeRanking | ScriptedEpisodeRanking.shown == 1; ScriptedPageHeader.included_chapters.Contains(",time,") | – | True | – |
 
 ## Gridlens · 06_Quality.pg
 
@@ -306,19 +439,94 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 | G07_17_Quality_HeaderBand (4 Texte) | HeaderBand | – | – | – | Standard | Standard |
 | G07_18_Quality_DataBand (4 Texte) | DataBand | ScriptedPerformance | ScriptedPageHeader.included_chapters.Contains(",method,") | – | True | – |
 
+## Gridlens · 08_Grids.pg
+
+- **Titel / Zweck**: Grid Assessment – The planning cases per grid: the technical verdict counts the findings of the elements of the grid; missing results and other gaps of the run stay in every grid. The verdict of the run is the one of the assessed equipment. Technical findings only, no operational release. A state without a violation but with missing results (time steps, load flows, n-1 cells) reads INCOMPLETE, never WITHIN LIMITS.
+- **Seite**: 29.7 × 21 cm, Landscape · Ränder (links, oben, rechts, unten): 1.5,1.2,1.5,1.2
+- **Kopfzeile**: NETWORK STATE AND PLANNED OUTAGE ANALYSIS \| Study: {ScriptedPageHeader.study_name}  \|  Model: {ScriptedPageHeader.model_name}  \|  Run: {ScriptedPageHeader.run_id}
+- **Fußzeile**: PRE-ASSESSMENT \| NOT FOR OPERATIONAL USE  ·  {ScriptedPageHeader.template_version} · contract {ScriptedPageHeader.data_contract_version} · publisher {ScriptedPageHeader.publisher_version} \| Page {PageNumber} of {TotalPageCount}
+- **Lesezeichen**: Grid Assessment
+- **Verweise**: keine
+- **Abhängig von**: ScriptedGridMatrix, ScriptedGridSummary, ScriptedPageHeader, ScriptedReportMeta
+- **Verwendete Felder**: ScriptedGridMatrix: block, case_a_name, case_a_text, case_b_name, case_b_text, case_c_name, case_c_text, case_d_name, case_d_text, case_e_name, case_e_text, case_f_name, case_f_text, col_count, element_name, ref_text, violation; ScriptedGridSummary: case_name, contingency_text, grid_name, quality_text, reasons, thermal_text, verdict, violation, voltage_text; ScriptedPageHeader: data_contract_version, model_name, publisher_version, report_options, run_id, study_name, template_version; ScriptedReportMeta: empty_tables
+- **Ausdrücke**: {PageNumber} {TotalPageCount}
+- **Bedingte Formatierung**: 50 Bedingung(en), Farben 122:86:0, 145:13:48, 255:232:237, 255:243:205
+- **Schriften**: Segoe UI,8 (140), Segoe UI,8,Bold (139), Segoe UI,9 (5), Segoe UI,11,Bold (2), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,15,Bold (1), Segoe UI,8.5 (1)
+- **PowerFactory-Kompatibilität**: kein GroupHeaderBand; Feldnamen ohne Ziffern; leere Listen selbstschließend; eingebettetes Logo 27 kB
+
+**Bänder**
+
+| Band | Art | Datenquelle | Filter | Sortierung | CanBreak | PrintOnAllPages |
+|---|---|---|---|---|---|---|
+| G08_1_quality_TitleBand (3 Texte) | DataBand | ScriptedReportMeta | – | – | Standard | – |
+| G08_2_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
+| G08_3_MethodLevels_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | Standard | – |
+| G08_4_Quality_HeaderBand (3 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_5_Quality_DataBand (3 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 1; ScriptedGridMatrix.block == 1; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_6_Quality_HeaderBand (4 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_7_Quality_DataBand (4 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 2; ScriptedGridMatrix.block == 1; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_8_Quality_HeaderBand (5 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_9_Quality_DataBand (5 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 3; ScriptedGridMatrix.block == 1; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_10_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_11_Quality_DataBand (6 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 4; ScriptedGridMatrix.block == 1; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_12_Quality_HeaderBand (7 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_13_Quality_DataBand (7 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 5; ScriptedGridMatrix.block == 1; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_14_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_15_Quality_DataBand (8 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 6; ScriptedGridMatrix.block == 1; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_16_Quality_HeaderBand (3 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_17_Quality_DataBand (3 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 1; ScriptedGridMatrix.block == 2; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_18_Quality_HeaderBand (4 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_19_Quality_DataBand (4 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 2; ScriptedGridMatrix.block == 2; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_20_Quality_HeaderBand (5 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_21_Quality_DataBand (5 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 3; ScriptedGridMatrix.block == 2; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_22_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_23_Quality_DataBand (6 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 4; ScriptedGridMatrix.block == 2; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_24_Quality_HeaderBand (7 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_25_Quality_DataBand (7 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 5; ScriptedGridMatrix.block == 2; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_26_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_27_Quality_DataBand (8 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 6; ScriptedGridMatrix.block == 2; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_28_Quality_HeaderBand (3 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_29_Quality_DataBand (3 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 1; ScriptedGridMatrix.block == 3; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_30_Quality_HeaderBand (4 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_31_Quality_DataBand (4 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 2; ScriptedGridMatrix.block == 3; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_32_Quality_HeaderBand (5 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_33_Quality_DataBand (5 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 3; ScriptedGridMatrix.block == 3; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_34_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_35_Quality_DataBand (6 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 4; ScriptedGridMatrix.block == 3; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_36_Quality_HeaderBand (7 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_37_Quality_DataBand (7 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 5; ScriptedGridMatrix.block == 3; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_38_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_39_Quality_DataBand (8 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 6; ScriptedGridMatrix.block == 3; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_40_Quality_HeaderBand (3 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_41_Quality_DataBand (3 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 1; ScriptedGridMatrix.block == 4; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_42_Quality_HeaderBand (4 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_43_Quality_DataBand (4 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 2; ScriptedGridMatrix.block == 4; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_44_Quality_HeaderBand (5 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_45_Quality_DataBand (5 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 3; ScriptedGridMatrix.block == 4; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_46_Quality_HeaderBand (6 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_47_Quality_DataBand (6 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 4; ScriptedGridMatrix.block == 4; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_48_Quality_HeaderBand (7 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_49_Quality_DataBand (7 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 5; ScriptedGridMatrix.block == 4; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_50_Quality_HeaderBand (8 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_51_Quality_DataBand (8 Texte) | DataBand | ScriptedGridMatrix | ScriptedGridMatrix.col_count == 6; ScriptedGridMatrix.block == 4; ScriptedPageHeader.report_options.Contains(",grid_overview,") | – | True | – |
+| G08_52_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
+| G08_53_Quality_HeaderBand (7 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G08_54_Quality_DataBand (7 Texte) | DataBand | ScriptedGridSummary | ScriptedPageHeader.report_options.Contains(",grid_single,") | – | True | – |
+| G08_55_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedGridMatrix,") | – | Standard | – |
+
 ## Gridlens · 20_Registerelements.pg
 
 - **Titel / Zweck**: Technical Registers – Complete lists behind the rankings and totals of the decision report; printed only in the detailed profile.
 - **Seite**: 29.7 × 21 cm, Landscape · Ränder (links, oben, rechts, unten): 1.5,1.2,1.5,1.2
 - **Kopfzeile**: NETWORK STATE AND PLANNED OUTAGE ANALYSIS \| Study: {ScriptedPageHeader.study_name}  \|  Model: {ScriptedPageHeader.model_name}  \|  Run: {ScriptedPageHeader.run_id}
 - **Fußzeile**: PRE-ASSESSMENT \| NOT FOR OPERATIONAL USE  ·  {ScriptedPageHeader.template_version} · contract {ScriptedPageHeader.data_contract_version} · publisher {ScriptedPageHeader.publisher_version} \| Page {PageNumber} of {TotalPageCount}
-- **Lesezeichen**: Technical Registers, Lines and transformers over their limit in REF or a case (complete), Nodes outside their voltage band in REF or a case (complete), Intensity per planning case and element (complete), Margins of the elements close to or beyond their limit, per planning case (complete)
+- **Lesezeichen**: Technical Registers, Lines and transformers over their limit in REF or a case (complete), Nodes outside their voltage band in REF or a case (complete), Intensity per planning case and element (complete), Margins of the elements close to or beyond their limit, per planning case, n-0 and (n-1)' (complete)
 - **Verweise**: keine
 - **Abhängig von**: ScriptedElementRanking, ScriptedIntensity, ScriptedMargins, ScriptedPageHeader, ScriptedReportMeta
-- **Verwendete Felder**: ScriptedElementRanking: cases_text, criterion_group, element_name, hours_text, intensity_text, location_text, peak_text, rank, ref_text, status, worst_case; ScriptedIntensity: case_name, case_text, criterion, delta_text, element_name, hours_text, location_text, ref_text, violation; ScriptedMargins: case_name, case_text, change_text, criterion, element_name, element_type, location_text, ref_text, status, time_text, violation; ScriptedPageHeader: data_contract_version, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables
+- **Verwendete Felder**: ScriptedElementRanking: cases_text, criterion_group, element_name, hours_text, intensity_text, location_text, peak_text, rank, ref_text, status, worst_case; ScriptedIntensity: bound_text, case_name, case_text, criterion, delta_text, element_name, hours_text, location_text, ref_text, violation; ScriptedMargins: case_name, case_text, change_text, criterion, element_name, element_type, level, location_text, ref_text, status, time_text, violation; ScriptedPageHeader: data_contract_version, model_name, publisher_version, run_id, study_name, template_version; ScriptedReportMeta: empty_tables
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
 - **Bedingte Formatierung**: 18 Bedingung(en), Farben 122:86:0, 145:13:48, 255:232:237, 255:243:205
-- **Schriften**: Segoe UI,8 (35), Segoe UI,8,Bold (34), Segoe UI,9 (4), Segoe UI,11,Bold (4), Segoe UI,8.5 (2), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,15,Bold (1)
+- **Schriften**: Segoe UI,8 (36), Segoe UI,8,Bold (35), Segoe UI,9 (4), Segoe UI,11,Bold (4), Segoe UI,8.5 (2), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,15,Bold (1)
 - **PowerFactory-Kompatibilität**: kein GroupHeaderBand; Feldnamen ohne Ziffern; leere Listen selbstschließend; eingebettetes Logo 27 kB
 
 **Bänder**
@@ -337,8 +545,8 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 | G20_10_Quality_DataBand (8 Texte) | DataBand | ScriptedIntensity | – | – | True | – |
 | G20_11_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedIntensity,") | – | Standard | – |
 | G20_12_Quality_SubheadingBand (1 Texte) | HeaderBand | – | – | – | Standard | False |
-| G20_13_Quality_HeaderBand (10 Texte) | HeaderBand | – | – | – | Standard | Standard |
-| G20_14_Quality_DataBand (10 Texte) | DataBand | ScriptedMargins | – | – | True | – |
+| G20_13_Quality_HeaderBand (11 Texte) | HeaderBand | – | – | – | Standard | Standard |
+| G20_14_Quality_DataBand (11 Texte) | DataBand | ScriptedMargins | – | – | True | – |
 | G20_15_OverloadCountsNone_Band (1 Texte) | DataBand | ScriptedReportMeta | ScriptedReportMeta.empty_tables.Contains(",ScriptedMargins,") | – | Standard | – |
 
 ## Gridlens · 21_Registercontingencies.pg
@@ -624,10 +832,10 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Lesezeichen**: Mandatory Chapter
 - **Verweise**: keine
 - **Abhängig von**: ScriptedCompatHeader, ScriptedCompatMeta
-- **Verwendete Felder**: ScriptedCompatHeader: contract_version, publisher_version, run_id
+- **Verwendete Felder**: ScriptedCompatHeader: contract_version, included_chapters, publisher_version, run_id
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
 - **Bedingte Formatierung**: 0 Bedingung(en), Farben keine
-- **Schriften**: Segoe UI,9 (5), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,8 (1), Segoe UI,20,Bold (1)
+- **Schriften**: Segoe UI,9 (7), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,8 (1), Segoe UI,20,Bold (1)
 - **PowerFactory-Kompatibilität**: kein GroupHeaderBand; Feldnamen ohne Ziffern; leere Listen selbstschließend; eingebettetes Logo 27 kB
 
 **Bänder**
@@ -636,6 +844,8 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 |---|---|---|---|---|---|---|
 | Mandatory2_quality_TitleBand (3 Texte) | DataBand | ScriptedCompatMeta | – | – | Standard | – |
 | Mandatory3_MethodLevels_Band (1 Texte) | DataBand | ScriptedCompatMeta | – | – | Standard | – |
+| Mandatory4_MethodLevels_Band (1 Texte) | DataBand | ScriptedCompatMeta | ScriptedCompatHeader.included_chapters.Contains(",compat-optional,") | – | Standard | – |
+| Mandatory5_MethodLevels_Band (1 Texte) | DataBand | ScriptedCompatMeta | !ScriptedCompatHeader.included_chapters.Contains(",compat-optional,") | – | Standard | – |
 
 ## Compat · 03_Optional.pg
 
@@ -747,7 +957,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 - **Verwendete Felder**: ScriptedCompatHeader: contract_version, publisher_version, run_id
 - **Ausdrücke**: {PageNumber} {TotalPageCount}
 - **Bedingte Formatierung**: 0 Bedingung(en), Farben keine
-- **Schriften**: Segoe UI,9 (8), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,8 (1), Segoe UI,20,Bold (1)
+- **Schriften**: Segoe UI,9 (9), Segoe UI,7.5 (2), Segoe UI,8.5,Bold (1), Segoe UI,8 (1), Segoe UI,20,Bold (1)
 - **PowerFactory-Kompatibilität**: kein GroupHeaderBand; Feldnamen ohne Ziffern; leere Listen selbstschließend; eingebettetes Logo 27 kB
 
 **Bänder**
@@ -759,6 +969,7 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 | Checklist4_MethodLevels_Band (1 Texte) | DataBand | ScriptedCompatMeta | – | – | Standard | – |
 | Checklist5_MethodLevels_Band (1 Texte) | DataBand | ScriptedCompatMeta | – | – | Standard | – |
 | Checklist6_MethodLevels_Band (1 Texte) | DataBand | ScriptedCompatMeta | – | – | Standard | – |
+| Checklist7_MethodLevels_Band (1 Texte) | DataBand | ScriptedCompatMeta | – | – | Standard | – |
 
 ## Redundanzen zwischen den Berichten
 
@@ -789,14 +1000,55 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 | ScriptedCriticalLines | ja | – |
 | ScriptedCriticalNodes | ja | – |
 | ScriptedCriticalTransformers | ja | – |
+| ScriptedDistThermalExcessA | ja | – |
+| ScriptedDistThermalExcessB | ja | – |
+| ScriptedDistThermalExcessC | ja | – |
+| ScriptedDistThermalExcessCumA | ja | – |
+| ScriptedDistThermalExcessCumB | ja | – |
+| ScriptedDistThermalExcessCumC | ja | – |
+| ScriptedDistThermalExcessCumD | ja | – |
+| ScriptedDistThermalExcessD | ja | – |
+| ScriptedDistThermalFullA | ja | – |
+| ScriptedDistThermalFullB | ja | – |
+| ScriptedDistThermalFullC | ja | – |
+| ScriptedDistThermalFullCumA | ja | – |
+| ScriptedDistThermalFullCumB | ja | – |
+| ScriptedDistThermalFullCumC | ja | – |
+| ScriptedDistThermalFullCumD | ja | – |
+| ScriptedDistThermalFullD | ja | – |
+| ScriptedDistVoltageFullA | ja | – |
+| ScriptedDistVoltageFullB | ja | – |
+| ScriptedDistVoltageFullC | ja | – |
+| ScriptedDistVoltageFullD | ja | – |
+| ScriptedDistVoltageHighA | ja | – |
+| ScriptedDistVoltageHighB | ja | – |
+| ScriptedDistVoltageHighC | ja | – |
+| ScriptedDistVoltageHighCumA | ja | – |
+| ScriptedDistVoltageHighCumB | ja | – |
+| ScriptedDistVoltageHighCumC | ja | – |
+| ScriptedDistVoltageHighCumD | ja | – |
+| ScriptedDistVoltageHighD | ja | – |
+| ScriptedDistVoltageLowA | ja | – |
+| ScriptedDistVoltageLowB | ja | – |
+| ScriptedDistVoltageLowC | ja | – |
+| ScriptedDistVoltageLowCumA | ja | – |
+| ScriptedDistVoltageLowCumB | ja | – |
+| ScriptedDistVoltageLowCumC | ja | – |
+| ScriptedDistVoltageLowCumD | ja | – |
+| ScriptedDistVoltageLowD | ja | – |
+| ScriptedDistribution | – | – |
+| ScriptedDistributionTotals | ja | – |
 | ScriptedElementRanking | ja | – |
 | ScriptedEpisodeRanking | ja | – |
 | ScriptedFindingClasses | ja | – |
+| ScriptedGridMatrix | ja | – |
+| ScriptedGridSummary | ja | – |
 | ScriptedIntensity | ja | – |
 | ScriptedKpis | ja | – |
 | ScriptedListCounts | ja | – |
 | ScriptedMargins | ja | – |
 | ScriptedModelQuality | ja | – |
+| ScriptedNminusExceedance | ja | – |
 | ScriptedOutageEffects | ja | – |
 | ScriptedOutageWindows | ja | – |
 | ScriptedPageHeader | ja | – |
@@ -825,9 +1077,9 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (21 Seiten, 2
 
 | Bericht | Unbenutzte Datenquellen |
 |---|---|
-| Gridlens | ScriptedContingencyEvents |
+| Gridlens | ScriptedContingencyEvents, ScriptedDistribution |
 | Compat | – |
 
 ### Datenquellen, die kein Bericht verwendet (veröffentlicht, nie gedruckt)
 
-ScriptedContingencyEvents
+ScriptedContingencyEvents, ScriptedDistribution

@@ -20,7 +20,7 @@ release has been validated in PowerFactory.
    the contents).
 5. Save the report.
 
-MASTER_GRIDLENS 9.1.0 requires publisher 8.8.0 and data contract 7.6. If SQL reports a missing table such
+MASTER_GRIDLENS 9.2.0 requires publisher 8.9.0 and data contract 7.7. If SQL reports a missing table such
 as `ScriptedScopeTotals`, check the publisher and contract versions in the run's `report_manifest.json`.
 Update `main.py` or `main_qt.py` in the same `IntReport`, load the matching dictionary and pages, and run
 the script again to republish the tables. The script passes `ScopeTotals` to `CreateTable`, and PowerFactory

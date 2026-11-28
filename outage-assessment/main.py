@@ -46,11 +46,11 @@ from datetime import datetime
 #   LOG_SCHEMA_VERSION          the run log files
 #   CASE_CONFIG_SCHEMA_VERSION  the saved case configuration
 # ---------------------------------------------------------------------------
-PUBLISHER_VERSION = '8.8.0'
+PUBLISHER_VERSION = '8.9.0'
 MASTER_TEMPLATE_NAME = 'MASTER_GRIDLENS'
-MASTER_TEMPLATE_VERSION = '9.1.0'
-DATA_CONTRACT_VERSION = '7.6'
-SETTINGS_VERSION = '1.2'
+MASTER_TEMPLATE_VERSION = '9.2.0'
+DATA_CONTRACT_VERSION = '7.7'
+SETTINGS_VERSION = '1.3'
 CLASSIFICATION_VERSION = '1.0'
 VERDICT_RULES_VERSION = '1.0'
 LOG_SCHEMA_VERSION = '1.0'
@@ -117,6 +117,8 @@ CONFIG_FOLDER, PREVIOUS_CONFIG_FOLDER = 'OutageAssessment', 'GridLens'
 # Default planning-case limit, adjustable in Settings -> Report and run.
 # Cases receive IDs C1, C2, ...; the engineer supplies their names.
 MAX_CASES = 5
+# Most planning cases a run may hold (upper bound of the setting 'max_cases').
+MAX_CASES_ALLOWED = 20
 CASE_CONFIG_SCHEMA = 'outage_assessment.cases'
 # Available assessments; (n-1)' requires the n-1 reference.
 N1_REFERENCE, N1_PRIME = 'n-1', "(n-1)'"
@@ -298,7 +300,7 @@ TABLES = (
     ("ScriptedPageHeader", (
         ("study_name", "string"), ("model_name", "string"), ("run_id", "string"), ("log_run_id", "string"),
         ("publisher_version", "string"), ("template_version", "string"), ("data_contract_version", "string"),
-        ("report_profile", "string"), ("included_chapters", "string"))),
+        ("report_profile", "string"), ("included_chapters", "string"), ("report_options", "string"))),
     ("ScriptedChapters", (
         ("chapter_order", "integer"), ("chapter_id", "string"), ("number_text", "string"), ("title", "string"),
         ("profile_text", "string"), ("included", "string"))),
@@ -312,12 +314,13 @@ TABLES = (
     ("ScriptedIntensity", (
         ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("element_name", "string"),
         ("location_text", "string"), ("element_type", "string"), ("criterion", "string"), ("ref_text", "string"),
-        ("case_text", "string"), ("delta_text", "string"), ("hours_text", "string"), ("violation", "integer"))),
+        ("case_text", "string"), ("delta_text", "string"), ("hours_text", "string"), ("bound_text", "string"),
+        ("violation", "integer"))),
     ("ScriptedMargins", (
         ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("element_name", "string"),
         ("location_text", "string"), ("element_type", "string"), ("criterion", "string"), ("ref_text", "string"),
         ("case_text", "string"), ("change_text", "string"), ("time_text", "string"), ("status", "string"),
-        ("violation", "integer"))),
+        ("level", "string"), ("violation", "integer"))),
     ("ScriptedOutageEffects", (
         ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("outage_name", "string"),
         ("window_text", "string"), ("status", "string"), ("evidence", "string"), ("after_text", "string"),
@@ -353,6 +356,25 @@ TABLES = (
         ("peak_text", "string"), ("change_text", "string"), ("status", "string"), ("violation", "integer"))),
     ("ScriptedListCounts", (
         ("list_id", "string"), ("shown", "integer"), ("total", "integer"), ("text", "string"))),
+    # Contract 7.7: distribution charts of Thermal and Voltage Assessment, n-1 exceedance and the grid assessment.
+    # A distribution row is one class or threshold of one view for REF and up to CASE_SLOTS cases (block).
+    ("ScriptedDistribution", (
+        ("group_order", "integer"), ("criterion_group", "string"), ("view", "string"), ("chart", "string"),
+        ("block", "integer"), ("class_order", "integer"), ("class_label", "string"), ("class_text", "string"))
+        + SERIES_NAME_FIELDS + SERIES_VALUE_FIELDS),
+    ("ScriptedDistributionTotals", (
+        ("group_order", "integer"), ("criterion_group", "string"), ("case_order", "integer"), ("case_name", "string"),
+        ("elements", "integer"), ("valued_text", "string"), ("missing_text", "string"), ("beyond_text", "string"),
+        ("check_text", "string"), ("violation", "integer"))),
+    ("ScriptedNminusExceedance", (
+        ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("level", "string"),
+        ("criterion", "string"), ("any_text", "string"), ("first_text", "string"), ("second_text", "string"),
+        ("fourth_text", "string"), ("largest_text", "string"), ("note", "string"), ("violation", "integer"))),
+    ("ScriptedGridMatrix", MATRIX_FIELDS),
+    ("ScriptedGridSummary", (
+        ("grid_order", "integer"), ("case_order", "integer"), ("grid_name", "string"), ("case_name", "string"),
+        ("verdict", "string"), ("reasons", "string"), ("thermal_text", "string"), ("voltage_text", "string"),
+        ("contingency_text", "string"), ("quality_text", "string"), ("violation", "integer"))),
 )
 REQUIRED_FIELDS = {
     "ScriptedReportMeta": (
@@ -383,7 +405,7 @@ REQUIRED_FIELDS = {
     "ScriptedResultProvenance": ("row_order", "level", "case_name", "object_name"),
     "ScriptedCaseSummary": ("case_order", "case_id", "case_name", "assessment", "violation"),
     "ScriptedPageHeader": ("study_name", "model_name", "run_id", "log_run_id", "publisher_version", "template_version",
-                           "data_contract_version", "report_profile", "included_chapters"),
+                           "data_contract_version", "report_profile", "included_chapters", "report_options"),
     "ScriptedChapters": ("chapter_order", "chapter_id", "number_text", "title", "profile_text", "included"),
     "ScriptedStateMatrix": ("case_order", "case_name", "ref_status", "ref_text", "scenario_status", "scenario_text",
                             "nminus_status", "nminus_text", "prime_status", "prime_text", "outage_change_text",
@@ -408,6 +430,15 @@ REQUIRED_FIELDS = {
     "ScriptedEpisodeRanking": ("rank", "shown", "case_name", "element_name", "criterion", "period_text",
                                "duration_text", "status", "violation"),
     "ScriptedListCounts": ("list_id", "shown", "total", "text"),
+    "ScriptedDistribution": ("group_order", "criterion_group", "view", "chart", "block", "class_order", "class_label",
+                             "class_text", "series_ref_name"),
+    "ScriptedDistributionTotals": ("group_order", "criterion_group", "case_order", "case_name", "elements",
+                                   "valued_text", "missing_text", "beyond_text", "check_text", "violation"),
+    "ScriptedNminusExceedance": ("case_order", "row_order", "case_name", "level", "criterion", "any_text",
+                                 "largest_text", "violation"),
+    "ScriptedGridMatrix": ("block", "row_order", "element_name", "ref_text", "col_count", "violation"),
+    "ScriptedGridSummary": ("grid_order", "case_order", "grid_name", "case_name", "verdict", "reasons", "thermal_text",
+                            "voltage_text", "contingency_text", "quality_text", "violation"),
 }
 
 # What every published table is, for the report templates and the documentation. Per table: the data contract
@@ -458,6 +489,14 @@ TABLE_INFO = {
     "ScriptedContingencyElements": ("7.5", '"rank"', "n-1: every element with findings over all cases, most critical first"),
     "ScriptedEpisodeRanking": ("7.5", '"rank"', "n-0: every violation episode of REF and the cases, most critical first"),
     "ScriptedListCounts": ("7.5", None, "how many rows of each list the decision report shows of how many"),
+    "ScriptedDistribution": ("7.7", '"group_order", "view", "block", "class_order"',
+                             "time-weighted histograms and cumulative duration curves of REF and the cases (n-0)"),
+    "ScriptedDistributionTotals": ("7.7", '"group_order", "case_order"',
+                                   "the durations behind the distribution charts: with and without a value, beyond the limit"),
+    "ScriptedNminusExceedance": ("7.7", '"case_order", "row_order"',
+                                 "n-1 and (n-1)': duration of the largest violation over the contingencies beyond thresholds"),
+    "ScriptedGridMatrix": ("7.7", '"block", "row_order"', "the technical verdict per grid and case"),
+    "ScriptedGridSummary": ("7.7", '"grid_order", "case_order"', "the findings per grid and case"),
 }
 # Data sources of a template that read a published table a second time, in another order or only some of its rows:
 # (table, ORDER BY, WHERE or None). No row is published twice. ScriptedContingencyEventRegister lists the single n-1
@@ -466,6 +505,22 @@ DESIGNER_SOURCES = {
     "ScriptedContingencyEventRegister": ("ScriptedContingencyEvents", '"case_order", "row_order"', None),
     "ScriptedThermalTotals": ("ScriptedCriterionTotals", '"case_order"', "\"criterion_group\" = 'thermal'"),
 }
+# A chart cannot filter its rows: every distribution chart reads its own source, one per view and block of cases.
+# Blocks of CASE_SLOTS cases each; the most cases a run may hold (COUNT_LIMITS) fill DISTRIBUTION_BLOCKS blocks.
+BLOCK_LETTERS = 'ABCDEFGHIJ'
+DISTRIBUTION_BLOCKS = -(-MAX_CASES_ALLOWED // CASE_SLOTS)
+
+
+def distribution_source(view, block):
+    """'ScriptedDistThermalFullCumA': the designer source of one distribution chart (no digits in a source name)."""
+    return 'ScriptedDist' + ''.join(part.capitalize() for part in view.split('_')) + BLOCK_LETTERS[block - 1]
+
+
+for _view in ('thermal_full', 'thermal_full_cum', 'thermal_excess', 'thermal_excess_cum', 'voltage_full', 'voltage_low',
+              'voltage_low_cum', 'voltage_high', 'voltage_high_cum'):
+    for _block in range(1, DISTRIBUTION_BLOCKS + 1):
+        DESIGNER_SOURCES[distribution_source(_view, _block)] = (
+            "ScriptedDistribution", '"class_order"', "\"view\" = '{}' AND \"block\" = {}".format(_view, _block))
 # The tables every page of MASTER_GRIDLENS reads (page header, footer, contents) and the tables each chapter reads
 # (its bands, texts and filters; a designer source counts as its table). A table that no printed chapter reads is
 # published without rows: the template still finds it, and no cell is written that no page prints. The pages are
@@ -477,14 +532,17 @@ CHAPTER_TABLES = {
     "matrix": ("ScriptedStateMatrix",),
     "outages": ("ScriptedOutageWindows",),
     "scenario": ("ScriptedCaseSummary",),
-    "thermal": ("ScriptedCriterionTotals", "ScriptedElementRanking", "ScriptedListCounts"),
-    "voltage": ("ScriptedCriterionTotals", "ScriptedElementRanking", "ScriptedListCounts"),
+    "thermal": ("ScriptedCriterionTotals", "ScriptedDistribution", "ScriptedDistributionTotals", "ScriptedElementRanking",
+                "ScriptedListCounts"),
+    "voltage": ("ScriptedCriterionTotals", "ScriptedDistribution", "ScriptedDistributionTotals", "ScriptedElementRanking",
+                "ScriptedListCounts"),
     "contingency": ("ScriptedCaseStatistics", "ScriptedContingencyElements", "ScriptedContingencyRanking",
-                    "ScriptedListCounts"),
+                    "ScriptedListCounts", "ScriptedNminusExceedance"),
     "time": ("ScriptedEpisodeRanking", "ScriptedListCounts", "ScriptedTimeCriticality"),
     "effectiveness": ("ScriptedOutageEffects",),
     "quality": ("ScriptedCoverage", "ScriptedListCounts", "ScriptedModelQuality"),
     "method": ("ScriptedAssessmentSettings", "ScriptedListCounts", "ScriptedPerformance", "ScriptedResultProvenance"),
+    "grids": ("ScriptedGridMatrix", "ScriptedGridSummary"),
     "registers": ("ScriptedAssessmentSettings", "ScriptedCalculationRuns", "ScriptedCases", "ScriptedContingencyElements",
                   "ScriptedContingencyEpisodes", "ScriptedContingencyEvents", "ScriptedContingencyRegister",
                   "ScriptedCriticalLines", "ScriptedCriticalNodes", "ScriptedCriticalTransformers",
@@ -514,6 +572,9 @@ UNPUBLISHED_FIELDS = {
     "ScriptedContingencyEpisodes": ("phase", "source_text", "element_type"),
     "ScriptedTimeCriticality": ("chart_title", "unit"),
     "ScriptedAssessmentSettings": ("setting_key",),
+    # The charts read one source per view and block; the group, the chart kind and the class in words stay the
+    # script's own (log and summary files).
+    "ScriptedDistribution": ("criterion_group", "chart", "class_text"),
 }
 TABLES = tuple((name, tuple(item for item in fields if item[0] not in UNPUBLISHED_FIELDS.get(name, ()))) for name, fields in TABLES)
 REQUIRED_FIELDS = {name: tuple(field for field in fields if field not in UNPUBLISHED_FIELDS.get(name, ()))
@@ -632,6 +693,18 @@ def grid_scope_text():
 
 def element_in_scope(obj):
     return grid_in_scope(element_grid_name(obj))
+
+
+NO_GRID = '(no grid)'
+
+
+def item_grid(item):
+    """The grid of a result series: as read, else the first part of its location, else NO_GRID."""
+    grid = item.get('grid')
+    if grid is None:
+        location = item.get('location') or ''
+        grid = location.split(' / ')[0] if location not in ('', '-') else ''
+    return grid or NO_GRID
 
 
 def result_category(obj, variable):
@@ -990,7 +1063,7 @@ def collect_series(elmres, counters=None):
         if filtered:
             grid_name = element_grid_name(obj)
             in_scope = grid_in_scope(grid_name)
-            counted = grids.setdefault(grid_name or '(no grid)', [0, in_scope])
+            counted = grids.setdefault(grid_name or NO_GRID, [0, in_scope])
             counted[0] += 1
             if not in_scope:
                 out_of_scope += 1
@@ -1114,6 +1187,7 @@ def collect_series(elmres, counters=None):
             'element_id': object_id(obj),
             'element_name': object_name(obj),
             'location': element_location(obj),
+            'grid': element_grid_name(obj),
             'voltage_level': voltage_level(obj),
             'nominal_kv': nominal,
             'limits': voltage_band(nominal) if category == 'voltage' else None,
@@ -1460,16 +1534,35 @@ def axis_gap_rows(hours):
             if step and later - earlier >= GAP_FACTOR * step}
 
 
+def edge_steps(hours, grid):
+    """(missing before the first row, missing after the last row) of a QDS result on its regular axis, from the QDS
+    grid (start, end, step in epoch seconds) of the run that calculated it; (0, 0) without that grid or when its
+    step is not the step of the axis. Whether PowerFactory writes a row at the period end itself is not verified, so
+    the last step of the period is never counted as missing: a missing step is certain, an extra one is not."""
+    if not grid or not hours or grid[0] is None or grid[1] is None or not grid[2]:
+        return 0, 0
+    start, end, step = grid
+    nominal = nominal_step(hours)
+    if not nominal or abs(nominal * 3600.0 - step) > 1.0:
+        return 0, 0
+    before = int(round((hours[0] * 3600.0 - start) / step))
+    after = int(round((end - step - hours[-1] * 3600.0) / step))
+    return max(0, before), max(0, after)
+
+
 def time_step_counts(result):
     """(expected, present, not converged, convergence unknown, without values) time steps of a QDS result: the nominal
-    grid from its first to its last row, the rows present, the rows PowerFactory flags as not converged (b:noconv),
-    the rows without a flag value and the converged rows where no branch has a value. Steps before the first and
-    after the last row are not known to the result and not counted."""
+    grid from its first to its last row together with the steps of the run's QDS period missing before the first
+    and after the last row (edge_steps), the rows present, the rows PowerFactory flags as not converged (b:noconv),
+    the rows without a flag value and the converged rows where no branch has a value. Without the QDS period of the
+    run (a re-evaluated kept run) steps before the first and after the last row are not known and not counted."""
     hours = list(result.get('hours') or ())
     if not hours:
         return 0, 0, 0, 0, 0
     step = nominal_step(hours)
     expected = int(round((hours[-1] - hours[0]) / step)) + 1 if step else len(hours)
+    if result.get('absolute'):
+        expected += sum(edge_steps(hours, result.get('expected_grid')))
     rows = set(range(len(hours)))
     return (max(expected, len(hours)), len(hours), len(nonconverged_rows(result) & rows),
             len(convergence_unknown_rows(result) & rows), len(unvalued_rows(result) & rows))
@@ -1614,7 +1707,8 @@ QDS_SPAN_OUTAGES, QDS_SPAN_CONFIGURED = 'outages', 'configured'
 # re-evaluation of the kept run.
 PROFILE_COMPACT, PROFILE_DETAILED = 'compact', 'detailed'
 # The chapters of MASTER_GRIDLENS in report order: (id, title, profile). The decision report ('every') prints in every
-# profile, the technical registers only in the detailed profile. Every band of a chapter carries a filter and every
+# profile, the technical registers only in the detailed profile, the grid assessment ('grids') only with the setting
+# 'grid_report'. Every band of a chapter carries a filter and every
 # page file a page event that leave it out unless its id is in ScriptedPageHeader.included_chapters.
 REPORT_CHAPTERS = (
     ('cover', 'Cover and Scope', 'every'),
@@ -1629,6 +1723,7 @@ REPORT_CHAPTERS = (
     ('effectiveness', 'Outage Effectiveness', 'every'),
     ('quality', 'Calculation Quality', 'every'),
     ('method', 'Methodology and Evidence', 'every'),
+    ('grids', 'Grid Assessment', 'grids'),
     ('registers', 'Technical Registers', PROFILE_DETAILED),
 )
 # Cover and summary always print: the summary holds the verdict, every class of negative finding and every quality
@@ -1645,8 +1740,26 @@ REPORT_PROFILE_CHOICES = ((PROFILE_COMPACT, 'compact: the decision report, ranki
 RENAMED_CHOICES = {'report_profile': {'standard': PROFILE_COMPACT, 'custom': PROFILE_COMPACT, 'full': PROFILE_DETAILED}}
 QDS_SPAN_CHOICES = ((QDS_SPAN_OUTAGES, 'first to last planned outage of the cases'),
                     (QDS_SPAN_CONFIGURED, 'as set in ComStatsim'))
+# The distribution charts of Thermal and Voltage Assessment: which charts, which range of values and how a histogram
+# and its cumulative curve stand. The full range shows every value of the period, the violation range only how far
+# the values lie beyond their limit (overload classes in %-points, voltage below and above the band in p.u.).
+CHARTS_BOTH, CHARTS_HISTOGRAM, CHARTS_CUMULATIVE, CHARTS_OFF = 'both', 'histogram', 'cumulative', 'off'
+DISTRIBUTION_CHART_CHOICES = ((CHARTS_BOTH, 'histogram and cumulative curve'), (CHARTS_HISTOGRAM, 'histogram only'),
+                              (CHARTS_CUMULATIVE, 'cumulative curve only'), (CHARTS_OFF, 'no distribution charts'))
+RANGE_BOTH, RANGE_FULL, RANGE_VIOLATION = 'both', 'full', 'violation'
+DISTRIBUTION_RANGE_CHOICES = ((RANGE_BOTH, 'full range and violation range'), (RANGE_FULL, 'full range only'),
+                              (RANGE_VIOLATION, 'violation range only'))
+ARRANGE_SIDE, ARRANGE_STACKED = 'side', 'stacked'
+DISTRIBUTION_ARRANGEMENT_CHOICES = ((ARRANGE_SIDE, 'side by side'), (ARRANGE_STACKED, 'one below the other'))
+# The optional chapter Grid Assessment: an overview matrix of the grids against the cases, a summary per grid, or
+# both. It never changes the assessment: the verdict of the run is the one of the assessed equipment (Network scope).
+GRID_REPORT_OFF, GRID_REPORT_OVERVIEW, GRID_REPORT_SINGLE, GRID_REPORT_BOTH = 'off', 'overview', 'single', 'both'
+GRID_REPORT_CHOICES = ((GRID_REPORT_OFF, 'not printed'), (GRID_REPORT_OVERVIEW, 'overview of every grid'),
+                       (GRID_REPORT_SINGLE, 'one summary per grid'), (GRID_REPORT_BOTH, 'overview and one summary per grid'))
+# Most classes or thresholds of one distribution chart: more cannot be read on a sheet.
+MAX_DISTRIBUTION_POINTS = 100
 # Upper bounds of the count settings: beyond them a run takes hours or the report gets unreadable.
-COUNT_LIMITS = {'top_n': 50, 'max_plot_points': 2000, 'max_n1_times': 20000, 'max_cases': 20, 'n1_step': 1440}
+COUNT_LIMITS = {'top_n': 50, 'max_plot_points': 2000, 'max_n1_times': 20000, 'max_cases': MAX_CASES_ALLOWED, 'n1_step': 1440}
 NOT_VERIFIED = 'not verified yet'
 CONTINGENCY_SETTINGS_NOTE = (
     'Read only: set in the contingency analysis (ComSimoutage) of the study case; Outage Assessment reads it '
@@ -1720,6 +1833,41 @@ SETTINGS = (
     _setting('report_chapters', 'Report', 'Chapters of the decision report', '', SELECTABLE_CHAPTERS, 'chapters',
              applies="n-0, n-1, (n-1)'",
              note='cover and summary always print; a chapter left out is not printed and its tables are not written'),
+    _setting('distribution_charts', 'Distribution charts', 'Charts in Thermal and Voltage Assessment', '',
+             CHARTS_BOTH, 'choice', choices=DISTRIBUTION_CHART_CHOICES,
+             note='time-weighted from every time step with a value; the report only, never the assessment'),
+    _setting('distribution_range', 'Distribution charts', 'Range of values', '', RANGE_BOTH, 'choice',
+             choices=DISTRIBUTION_RANGE_CHOICES,
+             note='full: every value of the period; violation: how far the values lie beyond their limit'),
+    _setting('distribution_arrangement', 'Distribution charts', 'Histogram and cumulative curve', '', ARRANGE_SIDE,
+             'choice', choices=DISTRIBUTION_ARRANGEMENT_CHOICES),
+    _setting('loading_class_from', 'Distribution charts', 'Loading classes from', '%', 0.0, 'tolerance',
+             note='values at or below it form the first class'),
+    _setting('loading_class_to', 'Distribution charts', 'Loading classes up to', '%', 150.0, 'limit',
+             note='values above it form the last class'),
+    _setting('loading_class_width', 'Distribution charts', 'Loading class width', '%-points', 10.0, 'limit'),
+    _setting('cumulative_loading_from', 'Distribution charts', 'Cumulative loading curve from', '%', 50.0,
+             'tolerance'),
+    _setting('cumulative_loading_to', 'Distribution charts', 'Cumulative loading curve up to', '%', 150.0, 'limit'),
+    _setting('cumulative_loading_step', 'Distribution charts', 'Cumulative loading curve step', '%-points', 5.0,
+             'limit'),
+    _setting('loading_excess_width', 'Distribution charts', 'Overload class width', '%-points', 5.0, 'limit',
+             applies="n-0, n-1, (n-1)'", note='violation range: classes of the loading beyond the limit'),
+    _setting('loading_excess_to', 'Distribution charts', 'Overload classes up to', '%-points', 50.0, 'limit',
+             applies="n-0, n-1, (n-1)'", note='a larger overload forms the last class'),
+    _setting('voltage_class_from', 'Distribution charts', 'Voltage classes from', 'p.u.', 0.85, 'pu'),
+    _setting('voltage_class_to', 'Distribution charts', 'Voltage classes up to', 'p.u.', 1.15, 'pu'),
+    _setting('voltage_class_width', 'Distribution charts', 'Voltage class width', 'p.u.', 0.01, 'pu'),
+    _setting('voltage_excess_width', 'Distribution charts', 'Voltage violation class width', 'p.u.', 0.01, 'pu',
+             applies="n-0, n-1, (n-1)'", note='violation range: classes of the distance beyond the band'),
+    _setting('voltage_excess_to', 'Distribution charts', 'Voltage violation classes up to', 'p.u.', 0.1, 'pu',
+             applies="n-0, n-1, (n-1)'"),
+    _setting('grid_report', 'Grid assessment', 'Grid assessment in the report', '', GRID_REPORT_OFF, 'choice',
+             applies="n-0, n-1, (n-1)'", choices=GRID_REPORT_CHOICES,
+             note='an extra chapter; the verdict of the run stays the one of the assessed equipment'),
+    _setting('report_grids', 'Grid assessment', 'Grids printed in the grid assessment', '', (), 'grids',
+             applies="n-0, n-1, (n-1)'",
+             note='only grids of the assessed equipment; no grid selected: every assessed grid'),
     _setting('run_reference', 'Run', 'Reference case (REF)', '', RUN_REFERENCE_CASE, 'choice', choices=ON_OFF_CHOICES,
              note='off: no comparison with a reference, every violation counts as found in the case'),
     _setting('qds_period', 'Run', 'QDS period', '', QDS_SPAN_OUTAGES, 'choice', applies="n-0, n-1, (n-1)'",
@@ -1747,7 +1895,15 @@ SETTINGS = (
 SETTINGS_BY_KEY = {setting['key']: setting for setting in SETTINGS}
 SAME_AS_ASSESSMENT = 'every grid (no n-1 grid filter)'
 # (lower, upper) pairs that must keep lower < upper; (warning, limit) pairs that must keep warning <= limit.
-_ORDERED_PAIRS = (('energized_min_pu', 'voltage_min_pu'), ('voltage_min_pu', 'voltage_max_pu'))
+_ORDERED_PAIRS = (('energized_min_pu', 'voltage_min_pu'), ('voltage_min_pu', 'voltage_max_pu'),
+                  ('loading_class_from', 'loading_class_to'), ('cumulative_loading_from', 'cumulative_loading_to'),
+                  ('voltage_class_from', 'voltage_class_to'))
+# (from, to, width) of the distribution charts: at most MAX_DISTRIBUTION_POINTS classes or thresholds each.
+_DISTRIBUTION_SPANS = (('loading_class_from', 'loading_class_to', 'loading_class_width'),
+                       ('cumulative_loading_from', 'cumulative_loading_to', 'cumulative_loading_step'),
+                       (None, 'loading_excess_to', 'loading_excess_width'),
+                       ('voltage_class_from', 'voltage_class_to', 'voltage_class_width'),
+                       (None, 'voltage_excess_to', 'voltage_excess_width'))
 _WARNING_PAIRS = (('line_warning', 'line_limit'), ('transformer_warning', 'transformer_limit'))
 
 
@@ -1823,6 +1979,9 @@ def parse_grids(key, value):
     """A grid selection: a list of distinct grid names; None for the contingencies means every grid (no filter)."""
     if value is None and key == 'contingency_grids':
         return None, None
+    if isinstance(value, str) and SETTINGS_BY_KEY[key]['section'] != 'Network scope':
+        # As the list of a settings page shows it: one grid name per line. A saved selection is always a list.
+        value = [name.strip() for name in value.split('\n') if name.strip()]
     if not isinstance(value, (list, tuple)) or not all(isinstance(name, str) and name.strip() for name in value):
         return None, '{}: a list of grid names is needed'.format(SETTINGS_BY_KEY[key]['label'])
     names = tuple(name.strip() for name in value)
@@ -1867,6 +2026,12 @@ def validate_settings(overrides):
             problems.append((warning, '{} ({} %) must not exceed {} ({} %)'.format(
                 SETTINGS_BY_KEY[warning]['label'], format_limit(values[warning]), SETTINGS_BY_KEY[limit]['label'],
                 format_limit(values[limit]))))
+    for start, end, width in _DISTRIBUTION_SPANS:
+        span = values[end] - (values[start] if start else 0.0)
+        if span > 0 and span / values[width] > MAX_DISTRIBUTION_POINTS + NUMERIC_TOLERANCE:
+            problems.append((width, '{} ({} {}) gives {} classes; at most {} can be read in a chart'.format(
+                SETTINGS_BY_KEY[width]['label'], format_limit(values[width]), SETTINGS_BY_KEY[width]['unit'],
+                int(math.ceil(span / values[width])), MAX_DISTRIBUTION_POINTS)))
     return problems
 
 
@@ -2032,7 +2197,7 @@ def loading_limits_text():
 # One pure function for every scenario. It compares the n-1 reference with
 # the planned-outage scenario (n-1)' for the same time step, contingency,
 # monitored element, quantity, post-fault phase and limit definition. The
-# n-0 QDS keeps its own statuses (step_status: PRE-EXISTING, DE-ENERGISED);
+# n-0 QDS keeps its own statuses (PRE-EXISTING, DE-ENERGISED);
 # nothing here changes them. Codes are Outage Assessment codes, not PowerFactory values.
 # ---------------------------------------------------------------------------
 CLASSIFICATION_STATUSES = (
@@ -2082,6 +2247,9 @@ def comparison_limit(quantity, category='line', minimum=None, maximum=None, valu
 
 def _measured(value):
     """A finite number, or None: NaN, infinity, None, booleans and texts are no measured value."""
+    if type(value) is float:
+        # The common case first (every value read from a result object); the same rule as below.
+        return value if math.isfinite(value) else None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return float(value) if math.isfinite(value) else None
@@ -2419,40 +2587,11 @@ def _read_n1_sub(sub, wanted, in_scope, meta, keep_unrecorded=False):
     return present, values, absent
 
 
-class SweepReader:
-    """A kept n-1 result (or a contingency analysis) read one study time at a time.
-
-    `times` are the study times of its sub-results; `read(moment)` returns
-    (contingencies with a row, explicit values, unreadable cells) of that study
-    time only, so a whole sweep is never held in memory. `meta` collects the
-    names, categories, nominal voltages and grids of every object read.
-    """
-
-    def __init__(self, source, in_scope=element_in_scope, recording_limits=None):
-        result = safe_attr(source, N1_RESULT_ATTRIBUTE) if class_name(source) == N1_COMMAND_CLASS else source
-        self._subs = {}
-        for item in _contents(result, '*.ElmRes') if result is not None else []:
-            moment = finite_number(safe_attr(item, 'cnttime'))
-            if class_name(item) != 'ElmRes':
-                continue
-            if moment is None or moment in self._subs:
-                raise OutageAssessmentError('The n-1 result contains an invalid or duplicate study time.')
-            self._subs[moment] = item
-        self.times = sorted(self._subs)
-        self.meta = {'elements': {}, 'contingencies': {}, 'categories': {}, 'nominal_kv': {}, 'grids': {}}
-        self.recording_limits = recording_limits or {}
-        self._in_scope = in_scope
-        self._wanted = {variable: quantity for quantity, variables in N1_VARIABLES.items() for variable in variables}
-
-    def read(self, moment):
-        return _read_n1_sub(self._subs[moment], self._wanted, self._in_scope, self.meta)
-
-
 class LoadedSweep:
-    """n-1 data already read by read_n1_results/load_n1, offered like a SweepReader (times, read, meta).
+    """n-1 data already read by read_n1_results/load_n1, exposed through times, read and meta.
 
-    Code 3 cells (None, inside the recording limits) are left out, as the
-    streaming reader leaves them out; only the study times of the data exist.
+    Code 3 cells (None, inside the recording limits) are left out;
+    only the study times of the data exist.
     """
 
     def __init__(self, data):
@@ -2806,7 +2945,7 @@ class ScenarioAggregate:
     """Streaming comparison of one (n-1)' scenario with n-1 and every statistic the reports need.
 
     add_time() takes the reference and the scenario of one study time (from
-    SweepReader.read() or a synthetic source) and keeps only aggregates:
+    LoadedSweep.read() or a synthetic source) and keeps only aggregates:
     nothing grows with time x contingency x element except the findings
     themselves. Cells inside the recording limits are counted, not stored.
     Elements the scenario's planned outages switch off are left out (they
@@ -2847,6 +2986,13 @@ class ScenarioAggregate:
         times = [moment / 3600.0 for moment in self.requested_times]
         self.study_steps = dict(zip(self.requested_times, row_steps(times))) if len(times) > 1 else {}
         self.intensity, self._time_peak = {}, {}
+        # Per criterion the duration in element-hours with the largest violation over the contingencies of a study
+        # time beyond each threshold of n1_exceedance_thresholds(): [n-1, (n-1)'] per threshold, and the largest
+        # violation [n-1, (n-1)']. The points of the cumulative curve of the n-1 intensity, same durations.
+        self.exceedance_thresholds = n1_exceedance_thresholds()
+        self.exceedance = {criterion: [[0.0, 0.0] for _ in values]
+                           for criterion, values in self.exceedance_thresholds.items()}
+        self.largest = {criterion: [0.0, 0.0] for criterion in self.exceedance_thresholds}
 
     @property
     def contingencies(self):
@@ -2989,6 +3135,14 @@ class ScenarioAggregate:
                 total = self.intensity.setdefault(key, [0.0, 0.0])
                 total[0] += ref_peak * step
                 total[1] += scen_peak * step
+                criterion = key[1]
+                durations, thresholds = self.exceedance[criterion], self.exceedance_thresholds[criterion]
+                largest = self.largest[criterion]
+                for side, peak in ((0, ref_peak), (1, scen_peak)):
+                    largest[side] = max(largest[side], peak)
+                    for index, threshold in enumerate(thresholds):
+                        if peak > threshold:
+                            durations[index][side] += step
         self.time_rows.append({'time': moment, 'critical_elements': len(time_elements),
                                'critical_contingencies': len(time_contingencies), 'caused_elements': len(time_caused),
                                'reference_elements': len(time_reference), 'critical_set': time_elements,
@@ -3167,6 +3321,9 @@ class ScenarioAggregate:
             'intensity': {key: tuple(value) for key, value in self.intensity.items()},
             'intensity_totals': n1_intensity_totals(self.intensity),
             'intensity_step_known': bool(self.study_steps),
+            'exceedance': {criterion: [tuple(pair) for pair in values] for criterion, values in self.exceedance.items()},
+            'exceedance_thresholds': dict(self.exceedance_thresholds),
+            'largest_violation': {criterion: tuple(pair) for criterion, pair in self.largest.items()},
             'episode_list': sorted(self.episodes, key=lambda item: (item['element'], item['contingency'], item['first'])),
             'events_top': [self._key(*item[2][:7], {'status': item[2][7], 'scenario_violation': item[2][8],
                                                     'change': item[2][9]})
@@ -3175,6 +3332,18 @@ class ScenarioAggregate:
             'quality': [{'time': key[0], 'contingency': key[1], 'status': key[2], 'cause': key[3], 'cells': value}
                         for key, value in sorted(self.quality.items(), key=lambda entry: (str(entry[0][0]), entry[0][1:]))],
         }
+
+
+def n1_exceedance_thresholds():
+    """{criterion: thresholds} of the n-1 exceedance table: 0 (any violation), one, two and four class widths of the
+    violation range (settings 'loading_excess_width', 'voltage_excess_width'), as far as the range reaches."""
+    found = {}
+    for criterion, width_key, end_key in (('loading', 'loading_excess_width', 'loading_excess_to'),
+                                          ('voltage_low', 'voltage_excess_width', 'voltage_excess_to'),
+                                          ('voltage_high', 'voltage_excess_width', 'voltage_excess_to')):
+        width, end = current_setting(width_key), current_setting(end_key)
+        found[criterion] = [0.0] + [round(width * factor, 9) for factor in (1, 2, 4) if width * factor <= end + 1e-9]
+    return found
 
 
 def n1_intensity_totals(intensity):
@@ -3227,7 +3396,7 @@ def compare_scenario(run_id, scenario_id, reference, scenario, requested_times, 
                      contingencies=None, parameters=None, event_limit=None):
     """Stream one (n-1)' scenario against the n-1 reference over the requested study times; the statistics.
 
-    `reference` and `scenario` are SweepReader-like sources: `times`,
+    `reference` and `scenario` are sources exposing `times`,
     `read(moment)`, `meta` and `recording_limits`. Each study time is read,
     classified and dropped before the next one is read.
     """
@@ -3257,6 +3426,7 @@ def level_statistics(run_id, level, reader, requested_times=None, parameters=Non
     parameters = parameters or classification_parameters()
     times = sorted(set(requested_times if requested_times is not None else reader.times))
     available = set(reader.times)
+    thresholds = {}
     critical, contingencies, critical_times, monitored = set(), set(), set(), set()
     maximum, events, calculated = {}, 0, 0
     for moment in times:
@@ -3268,8 +3438,11 @@ def level_statistics(run_id, level, reader, requested_times=None, parameters=Non
         for (contingency, element, quantity), value in values.items():
             if value is None:
                 continue
+            known = thresholds.get(element)
+            if known is None:
+                known = thresholds[element] = element_thresholds(reader.meta, element)
             for criterion in QUANTITY_CRITERIA[quantity]:
-                threshold = element_thresholds(reader.meta, element).get(criterion)
+                threshold = known.get(criterion)
                 size = criterion_violation(criterion, value, threshold)
                 margin = parameters[CRITERION_QUANTITY[criterion]]['limit'] + parameters['numeric']
                 if size is None or size <= margin:
@@ -3398,6 +3571,12 @@ def case_result(case, series, labels, plot_times, time_unit):
             stats['hours_over'] = hours_beyond_limit(item, stats, steps)
         if 'intensity' not in stats:
             stats['intensity'] = violation_intensity(item, stats, steps)
+        if 'missing_steps' not in stats:
+            # Time steps without a value (not in operation, de-energised, not converged): an intensity or a duration
+            # of this element is a lower bound.
+            values = item.get('values')
+            stats['missing_steps'] = values.count(MISSING) if values is not None else sum(
+                last - first + 1 for first, last in item.get('gaps') or ())
         for reference_key, delta_key, _ in DELTA_KEYS:
             stats[reference_key] = None
             stats[delta_key] = None
@@ -3428,6 +3607,7 @@ def case_result(case, series, labels, plot_times, time_unit):
         'provenance': case.get('provenance', 'CALCULATED'),
         'elapsed': case.get('elapsed'),
         'result_object': case.get('result_object', ''),
+        'distribution': result_distribution(by_category, steps) if series else None,
     }
 
 
@@ -3561,7 +3741,7 @@ def paired(results, category, case=None, windowed=False):
 
 
 def excess_function(item):
-    """excess() of one element with its limits looked up once."""
+    """Measure how far a value exceeds an element's limits, looking up the limits once."""
     if item['category'] in LOADING_CATEGORIES:
         limit = loading_limit(item['category'])
         return lambda value: value - limit if value > limit else 0.0
@@ -3569,20 +3749,8 @@ def excess_function(item):
     return lambda value: lower - value if value < lower else value - upper if value > upper else 0.0
 
 
-def excess(item, value):
-    """How far a value lies beyond its limit; 0 on or inside the limit."""
-    return excess_function(item)(value)
-
-
 def _tolerance(item):
     return change_tolerance(item['category'])
-
-
-def step_status(item, ref_value, case_value):
-    """Classify one time step; both values belong to the same element at the same instant."""
-    measure = excess_function(item)
-    return _classify(item['category'] == 'voltage', None if ref_value is None else measure(ref_value),
-                     None if case_value is None else measure(case_value), _tolerance(item))
 
 
 def _classify(is_voltage, in_ref, in_case, tolerance):
@@ -3624,6 +3792,9 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
     findings = []
     caused = violated = ref_violated = dark = 0.0
     best = None
+    # (case value, REF value, time) where the case comes closest to its limit with a REF value at the same step:
+    # the highest loading, the lowest and the highest voltage.
+    highest = lowest = None
     for row in rows:
         case_value = array_value(case_values, row) if case_values is not None else None
         ref_value = array_value(ref_values, row) if ref_values is not None else None
@@ -3652,12 +3823,25 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
             size = change if is_loading else abs(change)
             if best is None or size > best[0]:
                 best = (size, change, labels[row])
+            if highest is None or case_value > highest[0]:
+                highest = (case_value, ref_value, labels[row])
+            if not is_loading and (lowest is None or case_value < lowest[0]):
+                lowest = (case_value, ref_value, labels[row])
     # Equipment the case itself switches off is no finding of the case.
     status = STATUS_OUT_OF_SERVICE if out_of_service else _worst_status(statuses)
     case_stats = row_statistics(case_values, labels, rows) if case_values is not None else None
     ref_stats = row_statistics(ref_values, labels, rows) if ref_values is not None else None
     difference = case_stats['max'] - ref_stats['max'] if case_stats and ref_stats else None
+    coincident_margin = {}
+    if is_loading and highest:
+        limit = loading_limit(item['category'])
+        coincident_margin['thermal'] = (limit - highest[0], limit - highest[1], highest[2])
+    elif not is_loading and highest:
+        lower, upper = voltage_limits(item)
+        coincident_margin['voltage low'] = (lowest[0] - lower, lowest[1] - lower, lowest[2])
+        coincident_margin['voltage high'] = (upper - highest[0], upper - highest[1], highest[2])
     return {'item': item, 'ref': ref_stats, 'outage': case_stats, 'status': status,
+            'coincident_margin': coincident_margin,
             'coincident_delta': best[1] if best else None, 'coincident_time': best[2] if best else '',
             'maxima_difference': difference, 'caused_hours': caused, 'violation_hours': violated,
             'ref_violation_hours': ref_violated, 'deenergized_hours': dark, 'out_of_service': out_of_service,
@@ -5773,8 +5957,9 @@ def included_chapters(profile=None, chapters=None):
     `chapters` (default: setting 'report_chapters') with cover and summary, and the registers of `profile`."""
     profile = profile or current_setting('report_profile')
     chosen = set(current_setting('report_chapters') if chapters is None else chapters) | set(MANDATORY_CHAPTERS)
+    grids = current_setting('grid_report') != GRID_REPORT_OFF
     return [chapter for chapter, _title, level in REPORT_CHAPTERS
-            if (level == 'every' and chapter in chosen) or level == profile]
+            if (level == 'every' and chapter in chosen) or level == profile or (level == 'grids' and grids)]
 
 
 def printed_tables(chapters=None):
@@ -5800,6 +5985,189 @@ def violation_intensity(item, stats, steps):
     lower, upper = voltage_limits(item)
     return {'low': sum((lower - value) * step for value, step in zip(values, steps) if value != MISSING and value < lower),
             'high': sum((value - upper) * step for value, step in zip(values, steps) if value != MISSING and value > upper)}
+
+
+# ---------------------------------------------------------------------------
+# Distributions: time-weighted histograms and cumulative duration curves
+#
+# Computed per result (REF and every case) from every time step with a value, before the time series are released,
+# with the same durations as intensity and hours over the limit (row_steps): a step without a value adds nothing and
+# is counted as time without a value. A class (a, b] holds the values above a up to and including b; the first class
+# holds every value up to the lower end of the range, the last every value above its upper end, so that the classes
+# of a chart sum to the duration with a value. A cumulative curve gives at each threshold q the exact duration with a
+# value above q (below q for under-voltage), from the values themselves, never from the classes. Several elements
+# add up as element-hours. The violation range classes how far a value lies beyond its own limit (loading above the
+# limit in %-points, voltage below or above the band in p.u.), so elements with different limits share the classes;
+# the area under its cumulative curve is the intensity. The charts only describe; no verdict is taken from them.
+# ---------------------------------------------------------------------------
+DISTRIBUTION_VIEWS = (
+    # (view, criterion group, chart, what it shows)
+    ('thermal_full', 'thermal', 'histogram', 'loading'),
+    ('thermal_full_cum', 'thermal', 'cumulative', 'loading'),
+    ('thermal_excess', 'thermal', 'histogram', 'overload'),
+    ('thermal_excess_cum', 'thermal', 'cumulative', 'overload'),
+    ('voltage_full', 'voltage', 'histogram', 'voltage'),
+    ('voltage_low', 'voltage', 'histogram', 'under-voltage'),
+    ('voltage_low_cum', 'voltage', 'cumulative', 'under-voltage'),
+    ('voltage_high', 'voltage', 'histogram', 'over-voltage'),
+    ('voltage_high_cum', 'voltage', 'cumulative', 'over-voltage'),
+)
+VIEW_GROUP = {view: group for view, group, _chart, _what in DISTRIBUTION_VIEWS}
+VIEW_CHART = {view: chart for view, _group, chart, _what in DISTRIBUTION_VIEWS}
+# The charts that stand side by side as a pair: (histogram view, cumulative view or None, range).
+DISTRIBUTION_PAIRS = (('thermal_full', 'thermal_full_cum', RANGE_FULL),
+                      ('thermal_excess', 'thermal_excess_cum', RANGE_VIOLATION),
+                      ('voltage_full', None, RANGE_FULL),
+                      ('voltage_low', 'voltage_low_cum', RANGE_VIOLATION),
+                      ('voltage_high', 'voltage_high_cum', RANGE_VIOLATION))
+
+
+def _decimals(*values):
+    """Decimal places that show every value exactly (at most 4)."""
+    for places in range(5):
+        if all(abs(round(value, places) - value) < 1e-9 for value in values):
+            return places
+    return 4
+
+
+def class_edges(start, end, width):
+    """start, start + width, ... up to end; the last edge is `end` also when the width does not divide the span."""
+    count = max(1, int(math.ceil((end - start) / width - NUMERIC_TOLERANCE)))
+    return [round(start + width * index, 9) for index in range(count)] + [end]
+
+
+def _edge_label(value, places, digits):
+    """A class or threshold label that sorts like its value (a chart orders its categories alphabetically)."""
+    return '{:0{}.{}f}'.format(value, digits + (places + 1 if places else 0), places)
+
+
+def distribution_axes():
+    """{view: [(label, lower, upper)]} of the classes (a value v in (lower, upper]; lower None: up to upper, upper None:
+    above lower) and [(label, threshold)] of the cumulative views, from the active settings."""
+    def classes(start, end, width, first=True):
+        edges = class_edges(start, end, width)
+        places = _decimals(start, end, width)
+        digits = len(str(int(abs(end))))
+        found = [(_edge_label(start, places, digits), None, start)] if first else []
+        found += [(_edge_label(upper, places, digits), lower, upper) for lower, upper in zip(edges, edges[1:])]
+        return found + [('>' + _edge_label(end, places, digits), end, None)]
+
+    def thresholds(start, end, step):
+        places = _decimals(start, end, step)
+        digits = len(str(int(abs(end))))
+        return [(_edge_label(value, places, digits), value) for value in class_edges(start, end, step)]
+    loading_excess = (0.0, current_setting('loading_excess_to'), current_setting('loading_excess_width'))
+    voltage_excess = (0.0, current_setting('voltage_excess_to'), current_setting('voltage_excess_width'))
+    return {
+        'thermal_full': classes(current_setting('loading_class_from'), current_setting('loading_class_to'),
+                                current_setting('loading_class_width')),
+        'thermal_full_cum': thresholds(current_setting('cumulative_loading_from'), current_setting('cumulative_loading_to'),
+                                       current_setting('cumulative_loading_step')),
+        'thermal_excess': classes(*loading_excess, first=False),
+        'thermal_excess_cum': thresholds(*loading_excess),
+        'voltage_full': classes(current_setting('voltage_class_from'), current_setting('voltage_class_to'),
+                                current_setting('voltage_class_width')),
+        'voltage_low': classes(*voltage_excess, first=False),
+        'voltage_low_cum': thresholds(*voltage_excess),
+        'voltage_high': classes(*voltage_excess, first=False),
+        'voltage_high_cum': thresholds(*voltage_excess),
+    }
+
+
+class SortedValues:
+    """The values of one element that have a value, sorted, with the duration up to each of them: the duration with a
+    value at most, or below, any bound in O(log n). Equal steps (a regular QDS grid) need no list of durations."""
+
+    def __init__(self, values, steps):
+        uniform = steps[0] if steps and max(steps) - min(steps) <= 1e-12 else None
+        if uniform is not None:
+            self.values = sorted(values)
+            self.skip = bisect.bisect_right(self.values, MISSING)
+            self.step, self.prefix = uniform, None
+            self.total = (len(self.values) - self.skip) * uniform
+        else:
+            pairs = sorted((value, step) for value, step in zip(values, steps) if value != MISSING)
+            self.values, self.skip, self.step = [value for value, _step in pairs], 0, None
+            self.prefix = [0.0]
+            for _value, step in pairs:
+                self.prefix.append(self.prefix[-1] + step)
+            self.total = self.prefix[-1]
+
+    def _duration(self, index):
+        return (index - self.skip) * self.step if self.prefix is None else self.prefix[index]
+
+    def at_most(self, bound):
+        return self._duration(max(self.skip, bisect.bisect_right(self.values, bound)))
+
+    def below(self, bound):
+        return self._duration(max(self.skip, bisect.bisect_left(self.values, bound)))
+
+    def above(self, bound):
+        return self.total - self.at_most(bound)
+
+
+def _class_durations(ordered, classes, shift=0.0, sign=1):
+    """Duration per class of `ordered` (SortedValues); with sign -1 a class (a, b] holds shift - v in (a, b] (distance
+    below a lower bound), else v - shift in (a, b]."""
+    found = []
+    for _label, lower, upper in classes:
+        if sign > 0:
+            high = ordered.total if upper is None else ordered.at_most(shift + upper)
+            low = 0.0 if lower is None else ordered.at_most(shift + lower)
+        else:
+            high = ordered.below(shift - lower) if lower is not None else ordered.total
+            low = 0.0 if upper is None else ordered.below(shift - upper)
+        found.append(max(0.0, high - low))
+    return found
+
+
+def empty_distribution(axes=None):
+    axes = distribution_axes() if axes is None else axes
+    return {'views': {view: [0.0] * len(axes[view]) for view, *_rest in DISTRIBUTION_VIEWS},
+            'totals': {group: {'elements': 0, 'expected': 0.0, 'valued': 0.0} for group in ('thermal', 'voltage')}}
+
+
+def result_distribution(by_category, steps, axes=None):
+    """The distributions of one result (case_result): {'views': {view: [duration per class or threshold]}, 'totals':
+    {'thermal'|'voltage': {'elements', 'expected', 'valued'}}} in element-hours; None when the charts are off."""
+    if current_setting('distribution_charts') == CHARTS_OFF:
+        return None
+    axes = distribution_axes() if axes is None else axes
+    found = empty_distribution(axes)
+    views, totals = found['views'], found['totals']
+    period = sum(steps)
+    for category, entries in by_category.items():
+        group = 'voltage' if category == 'voltage' else 'thermal' if category in LOADING_CATEGORIES else None
+        if group is None:
+            continue
+        for item, _stats in entries:
+            values = item.get('values')
+            if values is None or len(values) != len(steps):
+                continue
+            ordered = SortedValues(values, steps)
+            totals[group]['elements'] += 1
+            totals[group]['expected'] += period
+            totals[group]['valued'] += ordered.total
+            if group == 'thermal':
+                limit = loading_limit(category)
+                parts = (('thermal_full', _class_durations(ordered, axes['thermal_full'])),
+                         ('thermal_full_cum', [ordered.above(value) for _label, value in axes['thermal_full_cum']]),
+                         ('thermal_excess', _class_durations(ordered, axes['thermal_excess'], limit)),
+                         ('thermal_excess_cum', [ordered.above(limit + value)
+                                                 for _label, value in axes['thermal_excess_cum']]))
+            else:
+                lower, upper = voltage_limits(item)
+                parts = (('voltage_full', _class_durations(ordered, axes['voltage_full'])),
+                         ('voltage_low', _class_durations(ordered, axes['voltage_low'], lower, -1)),
+                         ('voltage_low_cum', [ordered.below(lower - value) for _label, value in axes['voltage_low_cum']]),
+                         ('voltage_high', _class_durations(ordered, axes['voltage_high'], upper)),
+                         ('voltage_high_cum', [ordered.above(upper + value)
+                                               for _label, value in axes['voltage_high_cum']]))
+            for view, durations in parts:
+                target = views[view]
+                for index, duration in enumerate(durations):
+                    target[index] += duration
+    return found
 
 
 def intensity_text(value, unit):
@@ -5967,9 +6335,38 @@ def _counted_statuses(statuses, wanted):
     return ' · '.join('{} {}'.format(statuses.count(status), status) for status in wanted if statuses.count(status))
 
 
-def technical_verdict(results, case):
+def _grid_statuses(results, case, grid):
+    """(statuses, de-energised nodes) of the n-0' comparison of the elements of `grid` inside the outage windows, as
+    assess_case counts them for the whole case."""
+    statuses, dark = [], 0
+    for category in LOADING_CATEGORIES + ('voltage',):
+        for record in paired(results, category, case, True):
+            if item_grid(record['item']) != grid:
+                continue
+            status = limit_status(record)
+            statuses.append(status)
+            dark += category == 'voltage' and status == STATUS_DEENERGIZED
+    return statuses, dark
+
+
+def _grid_events(stats, grid):
+    """{status: cells} of the (n-1)' findings of the elements of `grid`."""
+    grids = (stats.get('meta') or {}).get('grids') or {}
+    events = {}
+    for element, counted in (stats.get('element_status') or {}).items():
+        if (grids.get(element) or NO_GRID) != grid:
+            continue
+        for (_criterion, status), count in counted.items():
+            events[status] = events.get(status, 0) + count
+    return events
+
+
+def technical_verdict(results, case, grid=None):
     """(verdict, reasons, scope) of one planning case by the rules above; reasons name every negative, open and
-    conditional point (not only the deciding one), scope the states that were assessed."""
+    conditional point (not only the deciding one), scope the states that were assessed.
+
+    With `grid` the findings are those of the elements of that grid only (a grid assessment); what concerns the whole
+    run - missing or non-converged results, n-1 gaps, a planned outage without effect - stays in every grid."""
     negative, open_points, conditions, scope = [], [], [], []
     reference = find_reference(results)
     if case.get('status') == CASE_N0_SKIPPED:
@@ -5984,7 +6381,10 @@ def technical_verdict(results, case):
         if judgement is None:
             open_points.append("n-0': no result row inside the outage windows")
         else:
-            statuses = judgement['loading_statuses'] + judgement['voltage_statuses']
+            if grid is None:
+                statuses, dark = judgement['loading_statuses'] + judgement['voltage_statuses'], judgement['deenergized']
+            else:
+                statuses, dark = _grid_statuses(results, case, grid)
             caused = _counted_statuses(statuses, (STATUS_NEW, STATUS_WORSENED, STATUS_EXCEEDED))
             if caused:
                 negative.append("n-0': {} element(s)".format(caused))
@@ -5999,9 +6399,9 @@ def technical_verdict(results, case):
             remaining = _counted_statuses(statuses, (STATUS_PREEXISTING, STATUS_IMPROVED))
             if remaining:
                 conditions.append("n-0': {} element(s) with a remaining violation".format(remaining))
-            if judgement['deenergized']:
+            if dark:
                 conditions.append("n-0': {} node(s) de-energised by the case (the supply interruption has to be "
-                                  "intended)".format(judgement['deenergized']))
+                                  "intended)".format(dark))
     entry = case.get('n1')
     if entry:
         if entry.get('status') != 'EVALUATED' or not entry.get('statistics'):
@@ -6009,7 +6409,7 @@ def technical_verdict(results, case):
         elif entry['statistics'].get('level') == N1_PRIME:
             scope.append("(n-1)'")
             stats = entry['statistics']
-            events = stats.get('events') or {}
+            events = (stats.get('events') or {}) if grid is None else _grid_events(stats, grid)
             caused = ' · '.join('{} {}'.format(events[status], status) for status in ('NEW', 'WORSENED') if events.get(status))
             if caused:
                 negative.append("(n-1)': {} finding(s)".format(caused))
@@ -6160,6 +6560,9 @@ def _intensities(payload, results):
                             totals[part][index] += value
                     unit = 'PP' if part == 'over' else 'pu'
                     worse = case_value is not None and ref_value is not None and case_value > ref_value + 1e-9
+                    bounds = ['{} {} time step(s) without a value'.format(side, stats['missing_steps'])
+                              for side, stats, value in (('REF', ref_stats, ref_value), ('case', case_stats, case_value))
+                              if value and stats and stats.get('missing_steps')]
                     listed.append((-(case_value or 0.0), item['element_name'].casefold(), {
                         'case_name': case['name'], 'element_name': item['element_name'],
                         'location_text': item.get('location') or '-', 'element_type': CATEGORY_TYPES[category],
@@ -6168,6 +6571,7 @@ def _intensities(payload, results):
                         'case_text': intensity_text(case_value, unit),
                         'delta_text': intensity_delta_text(case_value, ref_value, unit),
                         'hours_text': hours_text((case_stats or {}).get('hours_over') or 0.0),
+                        'bound_text': 'a lower bound: ' + ', '.join(bounds) if bounds else '',
                         'violation': 1 if worse else 2 if case_value or ref_value is None else 0}))
         for row_order, (_rank, _name, row) in enumerate(sorted(listed, key=lambda entry: entry[:2]), 1):
             payload['ScriptedIntensity'].append(dict(row, case_order=order, row_order=row_order))
@@ -6209,6 +6613,9 @@ def _margins(payload, results):
         if case.get('status') != CONVERGED:
             continue
         listed, newly, lowest, ref_lowest = [], {'thermal': 0, 'voltage': 0}, {}, {}
+        # The margins of the case and of REF at the same time step (compare_element), where the case has a REF value.
+        coincident = {(category, record['item']['key']): record.get('coincident_margin') or {}
+                      for category, records in (case.get('comparison') or {}).items() for record in records}
         for category, entries in by_result.items():
             ref_entries, case_entries = entries.get(REFERENCE_ID, {}), entries.get(case['id'], {})
             off = switched_off_keys(case, category)
@@ -6229,23 +6636,78 @@ def _margins(payload, results):
                     if not (_margin_listed(item, criterion, margin) or (
                             ref_margin is not None and _margin_listed(item, criterion, ref_margin))):
                         continue
-                    status = 'NEGATIVE' if margin < 0 else 'REDUCED' if ref_margin is not None and margin < ref_margin \
-                        else 'LOW'
+                    same = coincident.get((category, key), {}).get(criterion)
+                    if same is not None:
+                        # Reduced only where the case has less margin than REF at the same time step.
+                        reduced = same[0] < same[1] - change_tolerance(category)
+                        change = '{} at the same time step ({})'.format(_margin_text(criterion, same[0] - same[1]),
+                                                                        same[2])
+                    elif ref_margin is not None:
+                        reduced = margin < ref_margin - change_tolerance(category)
+                        change = '{} (lowest margins, other times)'.format(_margin_text(criterion, margin - ref_margin))
+                    else:
+                        reduced, change = False, 'not comparable: no reference value'
+                    status = 'NEGATIVE' if margin < 0 else 'REDUCED' if reduced else 'LOW'
                     listed.append((margin / (100.0 if criterion == 'thermal' else 1.0), item['element_name'].casefold(), {
                         'case_name': case['name'], 'element_name': item['element_name'],
                         'location_text': item.get('location') or '-', 'element_type': CATEGORY_TYPES[category],
                         'criterion': criterion, 'ref_text': _margin_text(criterion, ref_margin),
-                        'case_text': _margin_text(criterion, margin),
-                        'change_text': _margin_text(criterion, margin - ref_margin) if ref_margin is not None else
-                        'not comparable: no reference value',
-                        'time_text': moment or '-', 'status': status,
+                        'case_text': _margin_text(criterion, margin), 'change_text': change,
+                        'time_text': moment or '-', 'status': status, 'level': LEVEL_N0,
                         'violation': 1 if margin < 0 and ref_margin is not None and ref_margin >= 0
                         else 2 if margin < 0 or status == 'REDUCED' else 0}))
+        listed += _n1_margins(case)
         for row_order, (_rank, _name, row) in enumerate(sorted(listed, key=lambda entry: entry[:2]), 1):
             payload['ScriptedMargins'].append(dict(row, case_order=order, row_order=row_order))
         summary[case['id']] = {'lowest': lowest, 'ref_lowest': ref_lowest, 'newly': newly,
                                'reduced': sum(1 for _rank, _name, row in listed if row['status'] == 'REDUCED')}
     return summary
+
+
+N1_MARGIN_CRITERIA = (('loading', 'thermal'), ('voltage_low', 'voltage low'), ('voltage_high', 'voltage high'))
+
+
+def _n1_margins(case):
+    """[(rank, name, row)] of the smallest recorded n-1 and (n-1)' margin of every element close to or beyond its
+    threshold (loading from 'margin_warning_loading' on, voltage closer than VOLTAGE_MARGIN_WARNING to the band):
+    the extremes over every study time and contingency, so the change is the difference of two extremes at other
+    times or contingencies. Only cells PowerFactory recorded have a value; a margin is the distance to the n-1
+    threshold of the element (its rating or the global n-1 limit)."""
+    entry = case.get('n1') or {}
+    stats = entry.get('statistics')
+    if entry.get('status') != 'EVALUATED' or not stats or stats.get('level') != N1_PRIME:
+        return []
+    meta = _names(entry)
+    room = LOADING_MAX - current_setting('margin_warning_loading')
+    found = []
+    for element, extremes in (stats.get('element_extremes') or {}).items():
+        for criterion, label in N1_MARGIN_CRITERIA:
+            scenario, reference = extremes.get((criterion, 'scenario')), extremes.get((criterion, 'reference'))
+            if scenario is None:
+                continue
+            margin = -scenario[0]
+            ref_margin = -reference[0] if reference is not None else None
+            close = (lambda value: value <= room) if criterion == 'loading' else (
+                lambda value: value < VOLTAGE_MARGIN_WARNING)
+            if not (close(margin) or (ref_margin is not None and close(ref_margin))):
+                continue
+            reduced = ref_margin is not None and margin < ref_margin - change_tolerance(
+                'line' if criterion == 'loading' else 'voltage')
+            status = 'NEGATIVE' if margin < 0 else 'REDUCED' if reduced else 'LOW'
+            name = meta['elements'].get(element, element)
+            found.append((margin / (100.0 if criterion == 'loading' else 1.0), name.casefold(), {
+                'case_name': case['name'], 'element_name': name, 'location_text': meta['grids'].get(element) or '-',
+                'element_type': _element_type(meta, element), 'criterion': label,
+                'ref_text': _margin_text(label, ref_margin), 'case_text': _margin_text(label, margin),
+                'change_text': '{} (lowest margins, other times or contingencies)'.format(
+                    _margin_text(label, margin - ref_margin)) if ref_margin is not None else
+                'not comparable: no recorded n-1 value',
+                'time_text': '{}, contingency {}'.format(_time_text(scenario[2]),
+                                                         meta['contingencies'].get(scenario[3], scenario[3])),
+                'status': status, 'level': N1_PRIME,
+                'violation': 1 if margin < 0 and ref_margin is not None and ref_margin >= 0
+                else 2 if margin < 0 or status == 'REDUCED' else 0}))
+    return found
 
 
 def _outage_effects_table(payload, results, request):
@@ -6336,8 +6798,9 @@ def memory_report(journal):
     return text or 'not readable on this system'
 
 
-def _chapters(payload, study_case, project_name, request):
-    """The page header table and the chapters of the chosen profile."""
+def _chapters(payload, study_case, project_name, request, options=()):
+    """The page header table and the chapters of the chosen profile; `options` are the tokens of report_options
+    (distribution_options, grid_options) the band filters of the pages read."""
     profile = current_setting('report_profile')
     chosen = included_chapters(profile)
     for order, (chapter, title, level) in enumerate(REPORT_CHAPTERS, 1):
@@ -6347,6 +6810,7 @@ def _chapters(payload, study_case, project_name, request):
             'number_text': str(chosen.index(chapter) + 1) if chapter in chosen else '-',
             'profile_text': 'always' if chapter in MANDATORY_CHAPTERS else
             ('selected' if chapter in chosen else 'not selected') if level == 'every'
+            else 'with the setting Grid assessment' if level == 'grids'
             else 'only in the {} profile'.format(level),
             'included': '1' if chapter in chosen else '0'})
     journal = RUN_JOURNAL
@@ -6356,7 +6820,7 @@ def _chapters(payload, study_case, project_name, request):
         'log_run_id': journal.run_id if journal is not None else '-', 'publisher_version': PUBLISHER_VERSION,
         'template_version': '{} {}'.format(MASTER_TEMPLATE_NAME, MASTER_TEMPLATE_VERSION),
         'data_contract_version': DATA_CONTRACT_VERSION, 'report_profile': profile,
-        'included_chapters': ',' + ','.join(chosen) + ','})
+        'included_chapters': ',' + ','.join(chosen) + ',', 'report_options': ',' + ','.join(options) + ','})
 
 
 # ---------------------------------------------------------------------------
@@ -6727,7 +7191,8 @@ def _finding_classes(payload, results, margins):
         cases_text([case_id for case_id, summary in margins.items() if sum(summary.get('newly', {}).values())]),
         'Thermal and Voltage Assessment', 1)
     reduced = sum(summary.get('reduced', 0) for summary in margins.values())
-    add('Margins', 'listed margin smaller than in REF', reduced, 'margin(s)',
+    add('Margins', "listed margin smaller than in REF at the same time step, or in (n-1)' than in n-1", reduced,
+        'margin(s)',
         cases_text([case_id for case_id, summary in margins.items() if summary.get('reduced')]),
         'Technical Registers (detailed profile)', 2)
     effects = payload['ScriptedOutageEffects']
@@ -6792,6 +7257,298 @@ def _register_counts(payload, results):
         changed, len(settings)))
 
 
+# ---------------------------------------------------------------------------
+# Contract 7.7: distribution charts, n-1 exceedance and the grid assessment
+# ---------------------------------------------------------------------------
+VIEW_UNITS = {'thermal_full': '%', 'thermal_full_cum': '%', 'thermal_excess': '%-points',
+              'thermal_excess_cum': '%-points', 'voltage_full': 'p.u.', 'voltage_low': 'p.u.',
+              'voltage_low_cum': 'p.u.', 'voltage_high': 'p.u.', 'voltage_high_cum': 'p.u.'}
+
+
+def class_text(view, entry):
+    """What one class or threshold of a view holds: '(100, 110] %', '≤ 0 %', 'more than 5 %-points over the
+    limit', 'more than 0.02 p.u. below the band'."""
+    unit = VIEW_UNITS[view]
+    if VIEW_CHART[view] == 'cumulative':
+        _label, value = entry
+        where = {'thermal_full_cum': 'loading above {:g} %', 'thermal_excess_cum': 'more than {:g} %-points over the limit',
+                 'voltage_low_cum': 'more than {:g} p.u. below the band',
+                 'voltage_high_cum': 'more than {:g} p.u. above the band'}[view]
+        return where.format(value)
+    _label, lower, upper = entry
+    if lower is None:
+        return '≤ {:g} {}'.format(upper, unit)
+    if upper is None:
+        return '> {:g} {}'.format(lower, unit)
+    return '({:g}, {:g}] {}'.format(lower, upper, unit)
+
+
+def element_hours_text(value):
+    return '-' if value is None else '{:,.1f} element-hours'.format(value)
+
+
+def _distributed_cases(results):
+    """(order, case) of the planning cases with distributions, in run order."""
+    return [(order, case) for order, case in planning_results(results)
+            if case.get('status') == CONVERGED and case.get('distribution')]
+
+
+def _distribution_tables(payload, results):
+    """ScriptedDistribution (every class and threshold of every view, REF and the cases in blocks of CASE_SLOTS) and
+    ScriptedDistributionTotals (what the charts stand on). Returns the number of blocks; 0 without distributions."""
+    reference = find_reference(results)
+    ref_dist = (reference or {}).get('distribution')
+    cases = _distributed_cases(results)
+    if ref_dist is None and not cases:
+        return 0
+    axes = distribution_axes()
+    blocks = [cases[start:start + CASE_SLOTS] for start in range(0, len(cases), CASE_SLOTS)] or [[]]
+    for number, block in enumerate(blocks, 1):
+        for view, group, chart, _what in DISTRIBUTION_VIEWS:
+            for index, entry in enumerate(axes[view]):
+                row = {'group_order': 0 if group == 'thermal' else 1, 'criterion_group': group, 'view': view,
+                       'chart': chart, 'block': number, 'class_order': index + 1, 'class_label': entry[0],
+                       'class_text': class_text(view, entry),
+                       series_name_field(0): 'Reference' if ref_dist else 'no reference',
+                       series_value_field(0): ref_dist['views'][view][index] if ref_dist else None}
+                for slot in range(1, CASE_SLOTS + 1):
+                    case = block[slot - 1][1] if slot <= len(block) else None
+                    row[series_name_field(slot)] = case['name'] if case else ''
+                    row[series_value_field(slot)] = case['distribution']['views'][view][index] if case else None
+                payload['ScriptedDistribution'].append(row)
+    entries = ([(0, reference)] if ref_dist else []) + cases
+    for group_order, group in enumerate(('thermal', 'voltage')):
+        full = 'thermal_full' if group == 'thermal' else 'voltage_full'
+        for order, result in entries:
+            dist = result['distribution']
+            totals, views = dist['totals'][group], dist['views']
+            missing = max(0.0, totals['expected'] - totals['valued'])
+            classes = sum(views[full])
+            if group == 'thermal':
+                beyond = '{} over the limit'.format(element_hours_text(views['thermal_excess_cum'][0]))
+            else:
+                beyond = '{} below and {} above the band'.format(element_hours_text(views['voltage_low_cum'][0]),
+                                                                 element_hours_text(views['voltage_high_cum'][0]))
+            payload['ScriptedDistributionTotals'].append({
+                'group_order': group_order, 'criterion_group': group, 'case_order': order,
+                'case_name': result['name'], 'elements': totals['elements'],
+                'valued_text': '{:,.1f} of {} ({})'.format(
+                    totals['valued'], element_hours_text(totals['expected']),
+                    percent_text(totals['valued'] / totals['expected']) if totals['expected'] else 'n/a'),
+                'missing_text': element_hours_text(missing) + ' without a value' if missing > 1e-9 else 'none',
+                'beyond_text': beyond,
+                'check_text': 'classes sum to the time with a value' if abs(classes - totals['valued']) <= 1e-6 * max(
+                    1.0, totals['valued']) else 'classes do not sum to the time with a value',
+                'violation': 2 if missing > 1e-9 else 0})
+    return len(blocks)
+
+
+def distribution_options(blocks):
+    """The tokens of ScriptedPageHeader.report_options that let the distribution charts print: '<view>_pair_<block>'
+    for a histogram with its cumulative curve side by side, '<view>_alone_<block>' for a chart on its own."""
+    charts, extent = current_setting('distribution_charts'), current_setting('distribution_range')
+    if charts == CHARTS_OFF or not blocks:
+        return []
+    side = current_setting('distribution_arrangement') == ARRANGE_SIDE
+    tokens = []
+    for histogram, cumulative, extent_of in DISTRIBUTION_PAIRS:
+        if extent not in (RANGE_BOTH, extent_of):
+            continue
+        with_histogram = charts in (CHARTS_BOTH, CHARTS_HISTOGRAM)
+        with_curve = cumulative is not None and charts in (CHARTS_BOTH, CHARTS_CUMULATIVE)
+        if with_histogram and with_curve and side:
+            bases = [histogram + '_pair']
+        else:
+            bases = ([histogram + '_alone'] if with_histogram else []) + ([cumulative + '_alone'] if with_curve else [])
+        tokens += ['{}_{}'.format(base, BLOCK_LETTERS[block].lower()) for base in bases for block in range(blocks)]
+    return tokens
+
+
+def _threshold_text(criterion, value):
+    return '{:g} %-points'.format(value) if criterion == 'loading' else '{:g} p.u.'.format(value)
+
+
+def _n1_exceedance(payload, results):
+    """Per (n-1)' case, level and criterion: the duration of the largest violation over the contingencies of a study
+    time beyond 0, one, two and four classes of the violation range, and the largest violation."""
+    for order, case, entry in _n1_cases(results):
+        stats = entry['statistics']
+        if stats.get('level') != N1_PRIME or 'exceedance' not in stats:
+            continue
+        gap = n1_incomplete(stats)
+        row_order = 0
+        # A criterion without a violation on either side has no row: the chapter names every finding elsewhere.
+        criteria = [(criterion, label) for criterion, label in (('loading', 'loading'), ('voltage_low', 'voltage low'),
+                                                                ('voltage_high', 'voltage high'))
+                    if any(stats['exceedance'][criterion][0]) or any(stats['largest_violation'][criterion])]
+        for side, level in ((0, N1_REFERENCE), (1, N1_PRIME)):
+            for criterion, label in criteria:
+                thresholds = stats['exceedance_thresholds'][criterion]
+                durations = stats['exceedance'][criterion]
+                if not stats.get('intensity_step_known'):
+                    texts = ['not computable: a single study time has no duration'] + [''] * 3
+                else:
+                    texts = ['{:,.1f}'.format(durations[0][side])] + [
+                        '> {}: {:,.1f}'.format(_threshold_text(criterion, threshold), duration[side])
+                        for threshold, duration in zip(thresholds[1:], durations[1:])]
+                    texts += [''] * (4 - len(texts))
+                row_order += 1
+                beyond = durations[0][side] if durations else 0.0
+                payload['ScriptedNminusExceedance'].append({
+                    'case_order': order, 'row_order': row_order, 'case_name': case['name'], 'level': level,
+                    'criterion': label, 'any_text': texts[0], 'first_text': texts[1], 'second_text': texts[2],
+                    'fourth_text': texts[3],
+                    'largest_text': violation_amount_text(criterion, stats['largest_violation'][criterion][side]),
+                    'note': 'a lower bound: ' + gap if gap else '',
+                    'violation': 1 if side and beyond > durations[0][0] + 1e-9 else 2 if beyond > 0 else 0})
+
+
+def assessed_grids(results):
+    """Every grid with an assessed element in a QDS result or an n-1 statistic, sorted."""
+    found = set()
+    for result in results:
+        for entries in (result.get('by_category') or {}).values():
+            found.update(item_grid(item) for item, _stats in entries)
+        stats = ((result.get('n1') or {}).get('statistics') or {})
+        meta = stats.get('meta') or {}
+        found.update((meta.get('grids') or {}).get(element) or NO_GRID for element in meta.get('elements') or {})
+    return sorted(found, key=str.casefold)
+
+
+def _grid_figures(result, grid):
+    """What a QDS result shows in one grid: elements, those beyond their limit, extremes and intensities."""
+    figures = {'elements': 0, 'thermal_over': 0, 'nodes_out': 0, 'max_loading': None, 'min_voltage': None,
+               'max_voltage': None, 'over': 0.0, 'low': 0.0, 'high': 0.0}
+    for category, entries in (result.get('by_category') or {}).items():
+        for item, stats in entries:
+            if item_grid(item) != grid:
+                continue
+            figures['elements'] += 1
+            if stats is None:
+                continue
+            critical = is_critical(item, stats)
+            intensity = stats.get('intensity') or {}
+            if category in LOADING_CATEGORIES:
+                figures['thermal_over'] += critical
+                if figures['max_loading'] is None or stats['max'] > figures['max_loading'][0]:
+                    figures['max_loading'] = (stats['max'], item['element_name'], stats['time_max'])
+                figures['over'] += intensity.get('over', 0.0)
+            elif category == 'voltage':
+                figures['nodes_out'] += critical
+                if figures['min_voltage'] is None or stats['min'] < figures['min_voltage']:
+                    figures['min_voltage'] = stats['min']
+                if figures['max_voltage'] is None or stats['max'] > figures['max_voltage']:
+                    figures['max_voltage'] = stats['max']
+                figures['low'] += intensity.get('low', 0.0)
+                figures['high'] += intensity.get('high', 0.0)
+    return figures
+
+
+def _grid_thermal_text(figures):
+    if not figures['elements']:
+        return 'no assessed element'
+    peak = figures['max_loading']
+    return '{} over the limit; highest {}{}; {}'.format(
+        figures['thermal_over'], loading_text(peak[0]) if peak else 'n/a',
+        ' ({}, {})'.format(peak[1], peak[2]) if peak else '', intensity_text(figures['over'], 'PP'))
+
+
+def _grid_voltage_text(figures):
+    if figures['min_voltage'] is None:
+        return 'no node with a value'
+    return '{} outside the band; {} to {} p.u.; below {}, above {}'.format(
+        figures['nodes_out'], voltage_text(figures['min_voltage']), voltage_text(figures['max_voltage']),
+        intensity_text(figures['low'], 'pu'), intensity_text(figures['high'], 'pu'))
+
+
+def _grid_n1_text(case, grid):
+    entry = case.get('n1') or {}
+    stats = entry.get('statistics')
+    if entry.get('status') != 'EVALUATED' or not stats:
+        return 'not assessed' if not entry else 'not evaluated: ' + (entry.get('reason') or 'see Calculation Quality')
+    events = _grid_events(stats, grid)
+    level = "(n-1)'" if stats.get('level') == N1_PRIME else 'n-1'
+    found = ' · '.join('{} {}'.format(events[status], status.replace('_', '-')) for status in VIOLATION_STATUSES
+                       if events.get(status))
+    return '{}: {} (cells)'.format(level, found) if found else '{}: no finding'.format(level)
+
+
+def _result_quality_text(result):
+    """Gaps of a QDS result and of its n-1 statistics; they concern the whole run, not one grid."""
+    parts = [time_steps_gap_text(time_step_counts(result))] if result.get('hours') else []
+    stats = ((result.get('n1') or {}).get('statistics') or {})
+    if stats:
+        gap = n1_incomplete(stats)
+        if gap:
+            parts.append('n-1: ' + gap)
+    return '; '.join(part for part in parts if part) or 'complete'
+
+
+VERDICT_VIOLATION = {VERDICT_NOT_ADMISSIBLE: 1, VERDICT_NOT_CONCLUSIVE: 2, VERDICT_CONDITIONAL: 2, VERDICT_ADMISSIBLE: 0}
+GRID_NOT_EVALUATED = 'NOT EVALUATED'
+
+
+def _grid_tables(payload, results):
+    """The grid assessment: ScriptedGridMatrix (grids against the cases, the technical verdict of each case for the
+    elements of the grid) and ScriptedGridSummary (the findings per grid and case). Only with the setting
+    'grid_report'; the grids of 'report_grids' that hold assessed equipment, every assessed grid without a choice."""
+    if current_setting('grid_report') == GRID_REPORT_OFF:
+        return
+    assessed = assessed_grids(results)
+    chosen = current_setting('report_grids')
+    grids = [grid for grid in assessed if grid in chosen] if chosen else assessed
+    outside = [grid for grid in chosen or () if grid not in assessed]
+    reference = find_reference(results)
+    cases = planning_results(results)
+    columns = [(case['id'], case['name']) for _order, case in cases]
+    entries = []
+    for grid_order, grid in enumerate(grids, 1):
+        ref_figures = _grid_figures(reference, grid) if reference else None
+        if ref_figures is None:
+            ref_text, ref_status = 'no reference', STATE_NOT_EVALUATED
+        elif not ref_figures['elements']:
+            ref_text, ref_status = 'no assessed element', STATE_NOT_EVALUATED
+        else:
+            over = ref_figures['thermal_over'] + ref_figures['nodes_out']
+            gaps = time_steps_gap_text(time_step_counts(reference))
+            ref_status = STATE_VIOLATION if over else STATE_INCOMPLETE if gaps else STATE_WITHIN
+            ref_text = '{}\n{} over the limit, {} outside the band'.format(
+                ref_status, ref_figures['thermal_over'], ref_figures['nodes_out'])
+        if reference is not None:
+            payload['ScriptedGridSummary'].append({
+                'grid_order': grid_order, 'case_order': 0, 'grid_name': grid, 'case_name': reference['name'],
+                'verdict': ref_status, 'reasons': 'absolute assessment of the reference network',
+                'thermal_text': _grid_thermal_text(ref_figures), 'voltage_text': _grid_voltage_text(ref_figures),
+                'contingency_text': '-', 'quality_text': _result_quality_text(reference),
+                'violation': 2 if ref_status == STATE_VIOLATION else 0})
+        texts, worst = {}, 0
+        for order, case in cases:
+            figures = _grid_figures(case, grid)
+            n1_meta = (((case.get('n1') or {}).get('statistics') or {}).get('meta') or {})
+            in_n1 = any(((n1_meta.get('grids') or {}).get(element) or NO_GRID) == grid
+                        for element in n1_meta.get('elements') or {})
+            if not figures['elements'] and not in_n1:
+                verdict, reasons = GRID_NOT_EVALUATED, ['no assessed element of this grid in the case']
+            else:
+                verdict, reasons, _scope = technical_verdict(results, case, grid)
+            violation = VERDICT_VIOLATION.get(verdict, 2)
+            worst = 1 if 1 in (worst, violation) else max(worst, violation)
+            n1_text = _grid_n1_text(case, grid)
+            texts[case['id']] = '{}\n{} over the limit, {} outside the band\n{}'.format(
+                verdict, figures['thermal_over'], figures['nodes_out'], n1_text)
+            payload['ScriptedGridSummary'].append({
+                'grid_order': grid_order, 'case_order': order, 'grid_name': grid, 'case_name': case['name'],
+                'verdict': verdict, 'reasons': '; '.join(reasons), 'thermal_text': _grid_thermal_text(figures),
+                'voltage_text': _grid_voltage_text(figures), 'contingency_text': n1_text,
+                'quality_text': _result_quality_text(case), 'violation': violation})
+        entries.append((grid, ref_text, texts, worst))
+    for grid in outside:
+        entries.append((grid, 'not assessed: the grid holds no assessed equipment (Network scope)',
+                        {case_id: GRID_NOT_EVALUATED for case_id, _name in columns}, 2))
+    if entries:
+        _block_rows(payload, 'ScriptedGridMatrix', columns, entries, CASE_SLOTS)
+
+
 def _master_tables(payload, results, request, study_case, project_name):
     """Every table of contract 7.4 and 7.5; built from the results and tables already in the payload, nothing is
     calculated twice."""
@@ -6806,8 +7563,18 @@ def _master_tables(payload, results, request, study_case, project_name):
     _scope_totals(payload)
     _finding_classes(payload, results, margins)
     _register_counts(payload, results)
-    _chapters(payload, study_case, project_name, request)
+    blocks = _distribution_tables(payload, results)
+    _n1_exceedance(payload, results)
+    _grid_tables(payload, results)
+    _chapters(payload, study_case, project_name, request, distribution_options(blocks) + grid_options())
     _performance(payload, results)
+
+
+def grid_options():
+    """The tokens of ScriptedPageHeader.report_options of the grid assessment: overview, single summaries or both."""
+    mode = current_setting('grid_report')
+    return (['grid_overview'] if mode in (GRID_REPORT_OVERVIEW, GRID_REPORT_BOTH) else []) + (
+        ['grid_single'] if mode in (GRID_REPORT_SINGLE, GRID_REPORT_BOTH) else [])
 
 
 def build_cases_payload(study_case, results, project_name, result_name, request, generated_by, run_mode):
@@ -6907,6 +7674,17 @@ def api_error_code(value):
 # ---------------------------------------------------------------------------
 
 
+def _already_valid(value, kind):
+    """True when coerce_value would return `value` unchanged: a str, an int in 32 bit, a finite float. Most cells take
+    this path; the error text of coerce_value is only formed for the others."""
+    kind_of = type(value)
+    if kind == 'string':
+        return kind_of is str
+    if kind == 'integer':
+        return kind_of is int and -2 ** 31 <= value < 2 ** 31
+    return kind_of is float and math.isfinite(value)
+
+
 def validate_payload(payload):
     expected = {name for name, _ in TABLES}
     if set(payload) != expected:
@@ -6926,16 +7704,15 @@ def validate_payload(payload):
                 raise ValueError(name + ': unknown fields ' + repr(sorted(unknown)))
             required = REQUIRED_FIELDS[name]
             for field, kind in fields:
-                where = '{} row {}.{}'.format(name, index, field)
-                if field in row and row[field] is not None:
-                    row[field] = coerce_value(row[field], kind, where, field)
+                value = row.get(field)
+                if value is not None and not _already_valid(value, kind):
+                    row[field] = value = coerce_value(value, kind, '{} row {}.{}'.format(name, index, field), field)
                 if field not in required:
                     continue
-                value = row.get(field)
                 if value is None:
-                    raise ValueError(where + ': required field is missing')
+                    raise ValueError('{} row {}.{}: required field is missing'.format(name, index, field))
                 if kind == 'string' and (not str(value).strip()):
-                    raise ValueError(where + ': required text is empty')
+                    raise ValueError('{} row {}.{}: required text is empty'.format(name, index, field))
 
 
 def _check(returned, context):
@@ -6971,13 +7748,14 @@ def publish_report(report, payload, log=None, written=None):
                  table, phase, row_progress, completed, total, unit,
                  now - started))
 
-    emit('Validating report tables before publication.')
-    validate_payload(payload)
     left_out = [name for name, _fields in TABLES if payload[name] and name not in written]
     if left_out:
         emit('Chapters printed: {}. Written without rows, because no printed chapter reads them: {} ({} rows).'.format(
             ', '.join(included_chapters()), ', '.join(left_out), sum(len(payload[name]) for name in left_out)))
     payload = {name: payload[name] if name in written else [] for name, _fields in TABLES}
+    # Only what is written is checked here; the run validated every table right after building them.
+    emit('Validating the report tables written.')
+    validate_payload(payload)
     emit('Report table validation completed in {:.1f}s.'.format(
         time.monotonic() - started))
     if report is None or class_name(report) != 'IntReport':
@@ -7334,9 +8112,6 @@ class RunLogger:
 
     def _plain(self, text, level="INFO"):
         self._emit("{} {}{}".format(self.PREFIX, "" if level == "INFO" else level + ": ", text).rstrip())
-
-    def blank(self):
-        self._emit("")
 
     def section(self, title):
         self._emit("")
@@ -9474,6 +10249,39 @@ SETTING_HELP = {
                        "restriction. A chapter left out is not printed and the tables only it reads are written "
                        "without rows, so the publication and the PDF are faster. The calculation and the assessment "
                        "are the same; choose other chapters and re-evaluate the kept run to print them.",
+    'distribution_charts': "The distribution charts of Thermal and Voltage Assessment: a histogram (how long the "
+                           "elements lie in each class of values) and the cumulative curve (how long they lie above a "
+                           "threshold), for REF and every case with the same classes. Durations are element-hours from "
+                           "every time step with a value; a step without a value adds nothing. They describe the "
+                           "results and decide nothing; switched off they are not computed.",
+    'distribution_range': "Full range: every value of the period (loading in %, voltage in p.u.). Violation range: "
+                          "only how far the values lie beyond their own limit (overload in %-points, voltage below "
+                          "and above the band in p.u.); the area under its cumulative curve is the intensity.",
+    'distribution_arrangement': "Side by side: the histogram and its cumulative curve share one row, each half the "
+                                "width. One below the other: each chart is printed across the page.",
+    'loading_class_from': "Lower end of the loading classes: values at or below it form the first class.",
+    'loading_class_to': "Upper end of the loading classes: values above it form the last class.",
+    'loading_class_width': "Width of the loading classes in %-points; a class (a, b] holds the values above a up to "
+                           "and including b.",
+    'cumulative_loading_from': "First threshold of the cumulative loading curve.",
+    'cumulative_loading_to': "Last threshold of the cumulative loading curve.",
+    'cumulative_loading_step': "Distance of the thresholds of the cumulative loading curve; each point is the exact "
+                               "duration with a loading above it.",
+    'loading_excess_width': "Width of the overload classes (loading beyond the limit, %-points), also the steps of "
+                            "the n-1 exceedance table.",
+    'loading_excess_to': "Overloads beyond this form the last overload class.",
+    'voltage_class_from': "Lower end of the voltage classes: values at or below it form the first class.",
+    'voltage_class_to': "Upper end of the voltage classes: values above it form the last class.",
+    'voltage_class_width': "Width of the voltage classes in p.u.",
+    'voltage_excess_width': "Width of the classes of the distance below and above the voltage band, also the steps "
+                            "of the n-1 exceedance table.",
+    'voltage_excess_to': "Distances beyond this form the last voltage violation class.",
+    'grid_report': "Adds the chapter Grid Assessment: an overview of the technical verdict of every case per grid, a "
+                   "summary per grid and case, or both. The verdict of a grid counts the findings of its elements; "
+                   "missing results and other gaps of the run stay in every grid. It changes neither the "
+                   "calculation nor the verdict of the run (that is the one of the assessed equipment).",
+    'report_grids': "The grids the grid assessment prints. Only grids of the assessed equipment (Network scope) can "
+                    "be printed; a grid outside it is named as not assessed. No grid selected: every assessed grid.",
     'top_n': "Number of rows of the Top-N lists (most loaded lines, strongly loaded lines by case).",
     'max_plot_points': "Time plots draw every time step up to this number; longer series are drawn on an even grid "
                        "that is the same for REF and every case. The assessment always uses every time step.",
@@ -10051,7 +10859,8 @@ class CaseEditor:
 
     def grid_choices(self):
         """The grids to choose from: every grid of the model, plus selected ones the project no longer has."""
-        chosen = set(self.selected_grids('monitoring_grids')) | set(self.selected_grids('contingency_grids') or ())
+        chosen = set(self.selected_grids('monitoring_grids')) | set(self.selected_grids('contingency_grids') or ()) | set(
+            self.selected_grids('report_grids') or ())
         return sorted(set(self.grids or ()) | chosen, key=str.casefold)
 
     def set_grids(self, key, names):
@@ -10627,6 +11436,7 @@ class CaseManagerDialog:
     TAB_CASES, TAB_SETTINGS = 'Case Manager', 'Settings'
     SETTINGS_PAGES = (('Network scope', ('Network scope',)), ('Limits', ('Thermal limits', 'Voltage limits')),
                       ('Classification', ('Classification',)), ('Report and run', ('Report', 'Run')),
+                      ('Charts and grids', ('Distribution charts', 'Grid assessment')),
                       ('Contingency analysis', ('Contingency analysis',)))
     PAGE_TIME, PAGE_FIXED = 'QDS time base', 'Fixed background & rules'
     ZOOM_LEVELS = (75, 90, 100, 110, 125, 150, 175, 200)
@@ -11437,6 +12247,8 @@ class CaseManagerDialog:
                                   state='readonly', width=18)
         elif setting['kind'] == 'chapters':
             widget = self._chapter_checks(frame, variable, help_text)
+        elif setting['kind'] == 'grids':
+            widget = self._report_grid_list(frame, variable)
         else:
             widget = ttk.Entry(frame, textvariable=variable, width=12 if setting['editable'] else 18)
         widget.grid(row=row, column=1, sticky='w', padx=(0, 10), pady=1)
@@ -11482,6 +12294,33 @@ class CaseManagerDialog:
             ttk.Button(buttons, text=text, command=lambda chosen=chosen: variable.set(','.join(chosen))).grid(
                 row=0, column=column, padx=(0, 6))
         variable.trace_add('write', lambda *_args: self._sync_chapter_checks(variable.get()))
+        return box
+
+    def _report_grid_list(self, parent, variable):
+        """The grids of the model to choose several from; `variable` holds the chosen names, one per line (what
+        parse_setting reads)."""
+        tk = self.tk
+        box = tk.Listbox(parent, selectmode='multiple', exportselection=False, height=6, width=30, activestyle='dotbox',
+                         background=self.CARD, foreground=self.TEXT, selectbackground=self.SELECTED,
+                         selectforeground=self.TEXT, disabledforeground=self.MUTED, highlightthickness=1,
+                         highlightcolor=self.ACCENT, highlightbackground=self.BORDER, relief='flat',
+                         font=self.body_font, borderwidth=0)
+        names = self.editor.grid_choices()
+        for name in names:
+            box.insert('end', name)
+        box.bind('<<ListboxSelect>>', lambda _event: variable.set('\n'.join(
+            names[index] for index in box.curselection())), add='+')
+
+        def sync(*_args):
+            chosen = {name for name in variable.get().split('\n') if name}
+            box.selection_clear(0, 'end')
+            for index, name in enumerate(names):
+                if name in chosen:
+                    box.selection_set(index)
+        variable.trace_add('write', sync)
+        if not names:
+            box.insert('end', 'No grid could be read from the model')
+            box.configure(state='disabled')
         return box
 
     def _sync_chapter_checks(self, text):
@@ -11673,6 +12512,8 @@ class CaseManagerDialog:
             return dict(setting['choices']).get(value, str(value))
         if setting['kind'] == 'chapters':
             return ','.join(value)
+        if setting['kind'] == 'grids':
+            return '\n'.join(value)
         return format_limit(value)
 
     def fill_setting(self, key):
@@ -11693,7 +12534,7 @@ class CaseManagerDialog:
         problem = None
         if setting['editable']:
             _, problem = parse_setting(key, self.setting_value(key))
-            if setting['kind'] not in ('choice', 'chapters'):
+            if setting['kind'] not in ('choice', 'chapters', 'grids'):
                 widget.configure(style='Invalid.TEntry' if problem else 'TEntry')
         message.configure(text=problem or '')
         if not setting['editable']:
@@ -11734,7 +12575,7 @@ class CaseManagerDialog:
         for key, problem in problems:
             if key in self.setting_messages:
                 self.setting_messages[key].configure(text=problem)
-                if SETTINGS_BY_KEY[key]['kind'] not in ('choice', 'chapters'):
+                if SETTINGS_BY_KEY[key]['kind'] not in ('choice', 'chapters', 'grids'):
                     self.setting_inputs[key].configure(style='Invalid.TEntry')
         if problems:
             self.refresh_settings_state()
@@ -13699,7 +14540,7 @@ def defined_contingencies(app):
         found.append({'name': object_name(element), 'number': None, 'analysed': True,
                       'elements': [object_name(element)],
                       'element_items': [(object_key(element), object_name(element), class_name(element), grid)],
-                      'grids': [grid or '(no grid)']})
+                      'grids': [grid or NO_GRID]})
     return {'command': DEFINED_CONTINGENCIES, 'contingencies': found, 'defined': True}
 
 
@@ -14183,7 +15024,7 @@ def read_contingencies(study_case):
             'elements': [object_name(element) for element in elements],
             'element_items': [(object_key(element), object_name(element), class_name(element),
                                          element_grid_name(element)) for element in elements],
-            'grids': sorted({element_grid_name(element) or '(no grid)' for element in elements}, key=str.casefold),
+            'grids': sorted({element_grid_name(element) or NO_GRID for element in elements}, key=str.casefold),
         })
     return {'command': object_name(command), 'contingencies': found}
 
@@ -14659,6 +15500,8 @@ def evaluate_runs(runs, request, logger):
         result = evaluate_case(run, reference, logger)
         by_id[run['id']] = result
         results.append(result)
+    for result in results:
+        result['expected_grid'] = request.get('qds_grid')
     return results
 
 
@@ -14982,6 +15825,9 @@ def execute_outage_assessment(app):
             default_monitors = ensure_default_variables(original_result, logger)
             enable_parallel_computation(qds_guard, qds, logger)
             check_run_size(app, span_grid(qds, ready), len({plan["fingerprint"] for plan in ready}), logger)
+            # The QDS grid this run calculates: steps of it missing before the first or after the last result row
+            # make a result incomplete (edge_steps). Not for a re-evaluation: the period may have been changed since.
+            request["qds_grid"] = span_grid(qds, ready)
             span = set_qds_span(qds_guard, qds, ready, logger)
             request["qds_run_period"] = (
                 "QDS period {}, set for the run from the first planned outage of the calculated cases to one QDS "

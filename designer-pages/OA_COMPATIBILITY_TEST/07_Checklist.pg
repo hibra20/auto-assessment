@@ -2,7 +2,7 @@
 <StiSerializer version="1.02" type="Net" application="StiPage">
   <Border>None;Black;2;Solid;False;4;Black</Border>
   <Brush>Transparent</Brush>
-  <Components isList="true" count="7">
+  <Components isList="true" count="8">
     <Checklist1_BandPageHeader_Method Ref="1" type="PageHeaderBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,0.4,27,1</ClientRectangle>
@@ -746,7 +746,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Name>Checklist6_MethodLevels_Text</Name>
           <Page isRef="0" />
           <Parent isRef="16" />
-          <Text>T9 PDF bookmarks: one per printed chapter titled as the chapter, none for an omitted one: yes / no.   T10 cover reads contract 1.0 twice: yes / no.   T11 header Run and Contract filled on every sheet: yes / no.   Generation time in PowerFactory (stopwatch, optional): ____ s.</Text>
+          <Text>T9 PDF bookmarks: one per printed chapter titled as the chapter, none for an omitted one: yes / no.   T10 cover reads contract 1.1 twice: yes / no.   T11 header Run and Contract filled on every sheet: yes / no.</Text>
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
@@ -761,11 +761,43 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <Parent isRef="0" />
       <Sort isList="true" count="0" />
     </Checklist6_MethodLevels_Band>
-    <Checklist7_BandPageFooter_Method Ref="18" type="PageFooterBand" isKey="true">
+    <Checklist7_MethodLevels_Band Ref="18" type="DataBand" isKey="true">
+      <Brush>Transparent</Brush>
+      <BusinessObjectGuid isNull="true" />
+      <ClientRectangle>0,13.25,27,1.7</ClientRectangle>
+      <Components isList="true" count="1">
+        <Checklist7_MethodLevels_Text Ref="19" type="Text" isKey="true">
+          <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
+          <Brush>[247:248:250]</Brush>
+          <CanGrow>True</CanGrow>
+          <ClientRectangle>0.2,0.1,26.3,1.5</ClientRectangle>
+          <Conditions isList="true" count="0" />
+          <Expressions isList="true" count="0" />
+          <Font>Segoe UI,9</Font>
+          <Margins>0.3,0.3,0.1,0.1</Margins>
+          <Name>Checklist7_MethodLevels_Text</Name>
+          <Page isRef="0" />
+          <Parent isRef="18" />
+          <Text>T12 on the mandatory chapter exactly one of the two T12 lines is printed: the first with SHOW_OPTIONAL = True, the second with False: yes / no.   Generation time in PowerFactory (stopwatch, optional): ____ s.</Text>
+          <TextBrush>[55:55:55]</TextBrush>
+          <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+          <VertAlignment>Center</VertAlignment>
+        </Checklist7_MethodLevels_Text>
+      </Components>
+      <Conditions isList="true" count="0" />
+      <DataSourceName>ScriptedCompatMeta</DataSourceName>
+      <Expressions isList="true" count="0" />
+      <Filters isList="true" count="0" />
+      <Name>Checklist7_MethodLevels_Band</Name>
+      <Page isRef="0" />
+      <Parent isRef="0" />
+      <Sort isList="true" count="0" />
+    </Checklist7_MethodLevels_Band>
+    <Checklist8_BandPageFooter_Method Ref="20" type="PageFooterBand" isKey="true">
       <Brush>Transparent</Brush>
       <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
       <Components isList="true" count="3">
-        <Checklist7_FooterRule_Method Ref="19" type="Text" isKey="true">
+        <Checklist8_FooterRule_Method Ref="21" type="Text" isKey="true">
           <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0,26.7,0.15</ClientRectangle>
@@ -773,14 +805,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,9</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Checklist7_FooterRule_Method</Name>
+          <Name>Checklist8_FooterRule_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="18" />
+          <Parent isRef="20" />
           <TextBrush>[55:55:55]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Checklist7_FooterRule_Method>
-        <Checklist7_FooterLeft_Method Ref="20" type="Text" isKey="true">
+        </Checklist8_FooterRule_Method>
+        <Checklist8_FooterLeft_Method Ref="22" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.15,16,0.75</ClientRectangle>
@@ -788,15 +820,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Font>Segoe UI,7.5</Font>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Checklist7_FooterLeft_Method</Name>
+          <Name>Checklist8_FooterLeft_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="18" />
+          <Parent isRef="20" />
           <Text>SYNTHETIC TEST DATA | NOT A NETWORK ASSESSMENT</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Checklist7_FooterLeft_Method>
-        <Checklist7_FooterRight_Method Ref="21" type="Text" isKey="true">
+        </Checklist8_FooterLeft_Method>
+        <Checklist8_FooterRight_Method Ref="23" type="Text" isKey="true">
           <Border>None;Transparent;0;None;False;4;Black</Border>
           <Brush>Transparent</Brush>
           <ClientRectangle>20.7,0.15,6,0.75</ClientRectangle>
@@ -805,21 +837,21 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Font>Segoe UI,7.5</Font>
           <HorAlignment>Right</HorAlignment>
           <Margins>0.12,0.12,0,0</Margins>
-          <Name>Checklist7_FooterRight_Method</Name>
+          <Name>Checklist8_FooterRight_Method</Name>
           <Page isRef="0" />
-          <Parent isRef="18" />
+          <Parent isRef="20" />
           <Text>Page {PageNumber} of {TotalPageCount}</Text>
           <TextBrush>[90:90:90]</TextBrush>
           <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
           <VertAlignment>Center</VertAlignment>
-        </Checklist7_FooterRight_Method>
+        </Checklist8_FooterRight_Method>
       </Components>
       <Conditions isList="true" count="0" />
       <Expressions isList="true" count="0" />
-      <Name>Checklist7_BandPageFooter_Method</Name>
+      <Name>Checklist8_BandPageFooter_Method</Name>
       <Page isRef="0" />
       <Parent isRef="0" />
-    </Checklist7_BandPageFooter_Method>
+    </Checklist8_BandPageFooter_Method>
   </Components>
   <Conditions isList="true" count="0" />
   <Expressions isList="true" count="0" />

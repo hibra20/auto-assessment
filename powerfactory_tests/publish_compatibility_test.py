@@ -16,6 +16,9 @@ there. The report tests, one construct per page:
     T10 the contract version published by the script against the one the report expects
     T11 the page header filled on every sheet: it reads a one-row table no band runs through
         (ScriptedCompatHeader); a header on a table that bands run through is empty after them
+    T12 the chapter selection of MASTER_GRIDLENS: a band filtered on
+        ScriptedCompatHeader.included_chapters.Contains(",<id>,") prints only with its chapter, and the page
+        event of T2 skips a page with an OR of such tests (as on the page files of MASTER_GRIDLENS)
 
 How to run it:
 1. In PowerFactory create a NEW IntReport whose name contains "compatibility", e.g. "OA compatibility test".
@@ -38,9 +41,9 @@ REPORT_NAME_MARKER = "compatibility"
 SHOW_OPTIONAL = True
 # T5: rows of the multi-sheet register (about 22 rows fit on one sheet).
 REGISTER_ROWS = 300
-PROBE_VERSION = "1.0"
-# T10: the version of this test data contract; the report prints it and expects 1.0.
-CONTRACT_VERSION = "1.0"
+PROBE_VERSION = "1.1"
+# T10: the version of this test data contract; the report prints it and expects this version.
+CONTRACT_VERSION = "1.1"
 DATA_MARKER = "SYNTHETIC TEST DATA - NOT A NETWORK ASSESSMENT"
 FIELD_TYPES = {"string": 0, "integer": 1, "number": 2}
 HOST_TABLE_PREFIX = "Scripted"
@@ -52,7 +55,8 @@ TABLES = (
         ("generated", "string"), ("data_marker", "string"), ("show_optional", "string"),
         ("register_rows", "integer"), ("empty_tables", "string"))),
     ("ScriptedCompatHeader", (
-        ("run_id", "string"), ("contract_version", "string"), ("publisher_version", "string"))),
+        ("run_id", "string"), ("contract_version", "string"), ("publisher_version", "string"),
+        ("included_chapters", "string"))),
     ("ScriptedCompatChapters", (
         ("chapter_order", "integer"), ("anchor", "string"), ("title", "string"), ("included", "string"),
         ("mandatory", "string"))),
@@ -101,7 +105,9 @@ def payload(show_optional=SHOW_OPTIONAL, register_rows=REGISTER_ROWS, run_id="",
         "register_rows": register_rows, "empty_tables": "," + ",".join(empty) + ","}]
     meta = rows["ScriptedCompatMeta"][0]
     rows["ScriptedCompatHeader"] = [{"run_id": meta["run_id"], "contract_version": CONTRACT_VERSION,
-                                     "publisher_version": meta["publisher_version"]}]
+                                     "publisher_version": meta["publisher_version"],
+                                     "included_chapters": "," + ",".join(row["anchor"] for row in rows["ScriptedCompatChapters"]
+                                                                         if row["included"] == "1") + ","}]
     return rows
 
 

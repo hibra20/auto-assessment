@@ -180,8 +180,11 @@ def test_same_limit_definition_for_both_sides():
 def test_classification_does_not_touch_the_n0_statuses():
     item = {"category": "line", "limits": None}
     assert gl.STATUS_PREEXISTING == "PRE-EXISTING" and gl.STATUS_DEENERGIZED == "DE-ENERGISED"
-    assert gl.step_status(item, 110.0, 110.0) == "PRE-EXISTING"
-    assert gl.step_status({"category": "voltage", "limits": (0.95, 1.05)}, 1.0, None) == "DE-ENERGISED"
+    result = gl.compare_element(item, gl.value_array([110.0]), gl.value_array([110.0]), [0], [1.0], ["t0"])
+    assert result["status"] == "PRE-EXISTING"
+    node = {"category": "voltage", "limits": (0.95, 1.05)}
+    result = gl.compare_element(node, gl.value_array([None]), gl.value_array([1.0]), [0], [1.0], ["t0"])
+    assert result["status"] == "DE-ENERGISED"
 
 
 def test_pure_function_does_not_change_its_inputs():

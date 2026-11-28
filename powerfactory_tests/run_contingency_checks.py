@@ -42,6 +42,18 @@ T6  Study times set by Outage Assessment: the sweep shall follow the QDS period 
     endTime / step. It checks which of the two the calculation follows and
     whether the planned outage is applied per study time: its contingency
     must be missing inside the window and present outside it.
+T7  Sweep start: the same study times are calculated twice as a period
+    (calcPeriod 4, planned outages off): once starting at the first of them,
+    once starting EARLIER_STEPS QDS steps before. Every value of the common
+    study times is compared. Identical results allow Outage Assessment to share
+    one n-1 reference between cases whose study times overlap and to calculate
+    a case in separate sweeps per window; a difference means the sweep carries
+    a state history, and both stay off.
+T8  Convergence information: the status variables (b:..., c:... of columns
+    whose object is no equipment) the sub-results record, and whether one of
+    them marks a contingency. Tells which variable says that the load flow of a
+    contingency did not converge, so that Outage Assessment can read it instead
+    of treating a missing row as FAILED.
 
 Privacy: the output consists of fixed labels and fixed tokens only (PASS,
 TRUE, ...). No project, study case, object or user name, no value, study time,
@@ -58,7 +70,9 @@ ENABLED = False
 # The exact name of the project copy, e.g. '<project> - Outage Assessment TEST copy'.
 PROJECT_COPY_NAME = ""
 COPY_MARKER = "copy"
-RUN = ("T1", "T2", "T3", "T4", "T6")
+RUN = ("T1", "T2", "T3", "T4", "T6", "T7", "T8")
+# T7: QDS steps calculated in the comparison window, and how many steps earlier the second sweep starts.
+T7_STEPS, EARLIER_STEPS = 4, 6
 # Rows and columns of a sub-result inspected per check.
 SAMPLE_ROWS, SAMPLE_COLUMNS = 500, 2000
 # T6 (b) calculates every QDS step from the first to the last chosen time; above this only the window start.
@@ -70,7 +84,7 @@ EQUIPMENT_CLASSES = frozenset(("ElmLne", "ElmTr2", "ElmTr3", "ElmTr4", "ElmTerm"
 CODE_OK, CODE_SPARSE = 0, 3
 TEST_KEY, TEST_VALUE = "outage_assessment.test", "value-1"
 WRITTEN_ATTRIBUTES = ("isPlannedOutages", "outserv", "cDate", "cTime", "studyTime", "bIgnoreTime", "startTime",
-                      "endTime", "stepSize", "stepUnit")
+                      "endTime", "stepSize", "stepUnit", "calcPeriod")
 
 TOKENS = frozenset({"PASS", "FAIL", "TRUE", "FALSE", "SUCCESS", "ERROR", "NOT_RUN", "NOT_CONFIRMED", "NOT_VERIFIED",
                     "NOT_APPLICABLE", "NOT_DOCUMENTED", "ERROR_EXCEPTION", "STARTED", "VALUE_OTHER"}
@@ -100,7 +114,16 @@ LABELS = frozenset(
         "Execute with written studyTime", "Study times follow the studyTime vector",
         "Execute with written startTime/endTime/step", "Study times follow startTime/endTime/step",
         "Missing inside the planned-outage window", "Present outside the planned-outage window",
-        "Present at the window end", "Error", "Result")})
+        "Present at the window end", "Error", "Result")}
+    | {"T7 " + label for label in (
+        "Confirmed", "Comparison window inside the QDS period", "Execute starting at the first study time",
+        "Execute starting earlier", "Both sweeps calculated the common study times",
+        "Results at the common study times identical", "Error", "Result")}
+    | {"T8 " + label for label in (
+        "Sub-results present", "Status variable", "No status variable recorded", "A status variable marks a row",
+        "Error", "Result")})
+# T8 prints PowerFactory variable identifiers (no project data), checked against this form.
+VARIABLE_FORM = __import__("re").compile(r"^[a-z]:[A-Za-z0-9_]{1,40}$")
 PRECONDITION_TEXTS = {
     "disabled": "ENABLED is False; this tool runs only after an explicit release",
     "name": "PROJECT_COPY_NAME must name the project copy and contain the copy marker",
@@ -121,6 +144,12 @@ class Output:
         if label not in LABELS or token not in TOKENS:
             raise ValueError("label or token not on the allowlist")
         self._print("{}: {}".format(label, token))
+
+    def variable(self, label, name):
+        """A PowerFactory variable identifier such as b:noconv; nothing else passes."""
+        if label != "T8 Status variable" or not VARIABLE_FORM.match(name):
+            raise ValueError("label or variable not allowed")
+        self._print("{}: {}".format(label, name))
 
     def text(self, key):
         """A fixed explanation line (preconditions)."""
@@ -738,8 +767,121 @@ def test_study_times(ctx, out):
     return inside == "TRUE" and outside == "TRUE"
 
 
+def values_by_time(command):
+    """Study time -> local hash of every value of its sub-result (rows by contingency, columns by object and variable,
+    so that the row order of two runs does not matter); never printed."""
+    found = {}
+    _, subs = sub_results(command)
+    for sub in subs:
+        digest = hashlib.sha256()
+        try:
+            moment = float(sub.GetAttribute("cnttime"))
+            sub.Load()
+            rows, columns = int(sub.GetNumberOfRows()), int(sub.GetNumberOfColumns())
+            keys = [(identity(sub.GetObject(column)), str(sub.GetVariable(column))) for column in range(columns)]
+            cells = []
+            for row in range(rows):
+                code, obj = status(sub.GetObjectValue(row))
+                name = identity(obj) if code == CODE_OK and obj is not None else "row{}".format(row)
+                for column in range(columns):
+                    code, value = status(sub.GetValue(row, column))
+                    cells.append("{}|{}|{}|{:.6g}".format(name, keys[column], code,
+                                                          value if isinstance(value, float) else 0.0))
+            for cell in sorted(cells):
+                digest.update(cell.encode("utf-8", "replace"))
+            found[moment] = digest.hexdigest()
+        except Exception:
+            continue
+        finally:
+            try:
+                sub.Release()
+            except Exception:
+                pass
+    return found
+
+
+def sweep(ctx, restorer_out, start, end, step_size, step_unit):
+    """Calculate the contingency analysis as a period [start, end] without planned outages; study time -> hash."""
+    command = ctx["command"]
+    restorer = Restorer(restorer_out)
+    try:
+        restorer.write(command, "isPlannedOutages", 0)
+        settings = (("calcPeriod", 4),) if hasattr(command, "calcPeriod") else ()
+        for attribute, value in settings + (("stepSize", step_size), ("stepUnit", step_unit),
+                                            ("startTime", int(start)), ("endTime", int(end))):
+            restorer.write(command, attribute, value)
+        ok = execute(command)
+        return ok, values_by_time(command) if ok else {}
+    finally:
+        restorer.restore()
+
+
+def test_sweep_start(ctx, out):
+    grid = qds_grid(ctx["statsim"]) if ctx["statsim"] is not None else None
+    start, end, step = grid if grid else (None, None, None)
+    first = start + EARLIER_STEPS * step if grid else None
+    inside = bool(grid) and first + (T7_STEPS - 1) * step <= end
+    out.add("T7 Comparison window inside the QDS period", flag(inside))
+    if not inside:
+        return None
+    if not confirm("T7 calculates the contingency analysis twice over {} QDS steps without planned outages, once "
+                   "from a start {} steps earlier, compares the results and restores every value. Continue?".format(
+                       T7_STEPS, EARLIER_STEPS)):
+        out.add("T7 Confirmed", "NOT_CONFIRMED")
+        return None
+    ctx["written"] = True
+    last = first + (T7_STEPS - 1) * step
+    size, unit = ctx["statsim"].stepSize, ctx["statsim"].stepUnit
+    own_ok, own = sweep(ctx, out, first, last, size, unit)
+    out.add("T7 Execute starting at the first study time", "SUCCESS" if own_ok else "ERROR")
+    early_ok, early = sweep(ctx, out, first - EARLIER_STEPS * step, last, size, unit)
+    out.add("T7 Execute starting earlier", "SUCCESS" if early_ok else "ERROR")
+    common = [moment for moment in own if any(abs(moment - other) <= 1.0 for other in early)]
+    complete = own_ok and early_ok and len(common) == T7_STEPS
+    out.add("T7 Both sweeps calculated the common study times", flag(complete))
+    if not complete:
+        return False
+    identical = all(own[moment] == next(value for other, value in early.items() if abs(moment - other) <= 1.0)
+                    for moment in common)
+    out.add("T7 Results at the common study times identical", flag(identical))
+    return identical
+
+
+def test_convergence_information(ctx, out):
+    _, subs = sub_results(ctx["command"])
+    out.add("T8 Sub-results present", flag(subs))
+    if not subs:
+        return None
+    sub = subs[0]
+    names, marked = set(), False
+    try:
+        sub.Load()
+        rows, columns = int(sub.GetNumberOfRows()), int(sub.GetNumberOfColumns())
+        status_columns = []
+        for column in range(columns):
+            obj, variable = sub.GetObject(column), str(sub.GetVariable(column))
+            if class_of(obj) not in EQUIPMENT_CLASSES and VARIABLE_FORM.match(variable):
+                names.add(variable)
+                status_columns.append(column)
+        for row in range(min(rows, SAMPLE_ROWS)):
+            for column in status_columns:
+                code, value = status(sub.GetValue(row, column))
+                marked |= code == CODE_OK and isinstance(value, float) and value != 0.0
+    finally:
+        try:
+            sub.Release()
+        except Exception:
+            pass
+    for name in sorted(names):
+        out.variable("T8 Status variable", name)
+    if not names:
+        out.add("T8 No status variable recorded", "TRUE")
+    out.add("T8 A status variable marks a row", flag(marked))
+    return bool(names)
+
+
 TESTS = (("T1", test_run), ("T2", test_planned_outages), ("T3", test_not_analysed), ("T4", test_storage),
-         ("T6", test_study_times))
+         ("T6", test_study_times), ("T7", test_sweep_start), ("T8", test_convergence_information))
 
 
 def run(app, printer=None):

@@ -46,7 +46,7 @@ H, D = 3600.0, 86400.0
 
 
 # >>> copy of outage-assessment/main.py, written by ui/sync_case_manager_copy.py - do not edit >>>
-# Outage Assessment 8.8.0: 198 definitions.
+# Outage Assessment 8.9.0: 210 definitions.
 import hashlib
 import math
 import re
@@ -54,7 +54,7 @@ import textwrap
 from datetime import datetime
 
 
-PUBLISHER_VERSION = '8.8.0'
+PUBLISHER_VERSION = '8.9.0'
 
 
 CLASSIFICATION_VERSION = '1.0'
@@ -109,6 +109,9 @@ CONFIG_FOLDER, PREVIOUS_CONFIG_FOLDER = 'OutageAssessment', 'GridLens'
 
 
 MAX_CASES = 5
+
+
+MAX_CASES_ALLOWED = 20
 
 
 CASE_CONFIG_SCHEMA = 'outage_assessment.cases'
@@ -191,6 +194,9 @@ def element_grid_name(obj):
     return ''
 
 
+NO_GRID = '(no grid)'
+
+
 def finite_number(value):
     """Return a finite float, accepting decimal commas; invalid values return None."""
     if isinstance(value, (tuple, list)):
@@ -259,6 +265,7 @@ REPORT_CHAPTERS = (
     ('effectiveness', 'Outage Effectiveness', 'every'),
     ('quality', 'Calculation Quality', 'every'),
     ('method', 'Methodology and Evidence', 'every'),
+    ('grids', 'Grid Assessment', 'grids'),
     ('registers', 'Technical Registers', PROFILE_DETAILED),
 )
 
@@ -284,7 +291,37 @@ QDS_SPAN_CHOICES = ((QDS_SPAN_OUTAGES, 'first to last planned outage of the case
                     (QDS_SPAN_CONFIGURED, 'as set in ComStatsim'))
 
 
-COUNT_LIMITS = {'top_n': 50, 'max_plot_points': 2000, 'max_n1_times': 20000, 'max_cases': 20, 'n1_step': 1440}
+CHARTS_BOTH, CHARTS_HISTOGRAM, CHARTS_CUMULATIVE, CHARTS_OFF = 'both', 'histogram', 'cumulative', 'off'
+
+
+DISTRIBUTION_CHART_CHOICES = ((CHARTS_BOTH, 'histogram and cumulative curve'), (CHARTS_HISTOGRAM, 'histogram only'),
+                              (CHARTS_CUMULATIVE, 'cumulative curve only'), (CHARTS_OFF, 'no distribution charts'))
+
+
+RANGE_BOTH, RANGE_FULL, RANGE_VIOLATION = 'both', 'full', 'violation'
+
+
+DISTRIBUTION_RANGE_CHOICES = ((RANGE_BOTH, 'full range and violation range'), (RANGE_FULL, 'full range only'),
+                              (RANGE_VIOLATION, 'violation range only'))
+
+
+ARRANGE_SIDE, ARRANGE_STACKED = 'side', 'stacked'
+
+
+DISTRIBUTION_ARRANGEMENT_CHOICES = ((ARRANGE_SIDE, 'side by side'), (ARRANGE_STACKED, 'one below the other'))
+
+
+GRID_REPORT_OFF, GRID_REPORT_OVERVIEW, GRID_REPORT_SINGLE, GRID_REPORT_BOTH = 'off', 'overview', 'single', 'both'
+
+
+GRID_REPORT_CHOICES = ((GRID_REPORT_OFF, 'not printed'), (GRID_REPORT_OVERVIEW, 'overview of every grid'),
+                       (GRID_REPORT_SINGLE, 'one summary per grid'), (GRID_REPORT_BOTH, 'overview and one summary per grid'))
+
+
+MAX_DISTRIBUTION_POINTS = 100
+
+
+COUNT_LIMITS = {'top_n': 50, 'max_plot_points': 2000, 'max_n1_times': 20000, 'max_cases': MAX_CASES_ALLOWED, 'n1_step': 1440}
 
 
 NOT_VERIFIED = 'not verified yet'
@@ -362,6 +399,41 @@ SETTINGS = (
     _setting('report_chapters', 'Report', 'Chapters of the decision report', '', SELECTABLE_CHAPTERS, 'chapters',
              applies="n-0, n-1, (n-1)'",
              note='cover and summary always print; a chapter left out is not printed and its tables are not written'),
+    _setting('distribution_charts', 'Distribution charts', 'Charts in Thermal and Voltage Assessment', '',
+             CHARTS_BOTH, 'choice', choices=DISTRIBUTION_CHART_CHOICES,
+             note='time-weighted from every time step with a value; the report only, never the assessment'),
+    _setting('distribution_range', 'Distribution charts', 'Range of values', '', RANGE_BOTH, 'choice',
+             choices=DISTRIBUTION_RANGE_CHOICES,
+             note='full: every value of the period; violation: how far the values lie beyond their limit'),
+    _setting('distribution_arrangement', 'Distribution charts', 'Histogram and cumulative curve', '', ARRANGE_SIDE,
+             'choice', choices=DISTRIBUTION_ARRANGEMENT_CHOICES),
+    _setting('loading_class_from', 'Distribution charts', 'Loading classes from', '%', 0.0, 'tolerance',
+             note='values at or below it form the first class'),
+    _setting('loading_class_to', 'Distribution charts', 'Loading classes up to', '%', 150.0, 'limit',
+             note='values above it form the last class'),
+    _setting('loading_class_width', 'Distribution charts', 'Loading class width', '%-points', 10.0, 'limit'),
+    _setting('cumulative_loading_from', 'Distribution charts', 'Cumulative loading curve from', '%', 50.0,
+             'tolerance'),
+    _setting('cumulative_loading_to', 'Distribution charts', 'Cumulative loading curve up to', '%', 150.0, 'limit'),
+    _setting('cumulative_loading_step', 'Distribution charts', 'Cumulative loading curve step', '%-points', 5.0,
+             'limit'),
+    _setting('loading_excess_width', 'Distribution charts', 'Overload class width', '%-points', 5.0, 'limit',
+             applies="n-0, n-1, (n-1)'", note='violation range: classes of the loading beyond the limit'),
+    _setting('loading_excess_to', 'Distribution charts', 'Overload classes up to', '%-points', 50.0, 'limit',
+             applies="n-0, n-1, (n-1)'", note='a larger overload forms the last class'),
+    _setting('voltage_class_from', 'Distribution charts', 'Voltage classes from', 'p.u.', 0.85, 'pu'),
+    _setting('voltage_class_to', 'Distribution charts', 'Voltage classes up to', 'p.u.', 1.15, 'pu'),
+    _setting('voltage_class_width', 'Distribution charts', 'Voltage class width', 'p.u.', 0.01, 'pu'),
+    _setting('voltage_excess_width', 'Distribution charts', 'Voltage violation class width', 'p.u.', 0.01, 'pu',
+             applies="n-0, n-1, (n-1)'", note='violation range: classes of the distance beyond the band'),
+    _setting('voltage_excess_to', 'Distribution charts', 'Voltage violation classes up to', 'p.u.', 0.1, 'pu',
+             applies="n-0, n-1, (n-1)'"),
+    _setting('grid_report', 'Grid assessment', 'Grid assessment in the report', '', GRID_REPORT_OFF, 'choice',
+             applies="n-0, n-1, (n-1)'", choices=GRID_REPORT_CHOICES,
+             note='an extra chapter; the verdict of the run stays the one of the assessed equipment'),
+    _setting('report_grids', 'Grid assessment', 'Grids printed in the grid assessment', '', (), 'grids',
+             applies="n-0, n-1, (n-1)'",
+             note='only grids of the assessed equipment; no grid selected: every assessed grid'),
     _setting('run_reference', 'Run', 'Reference case (REF)', '', RUN_REFERENCE_CASE, 'choice', choices=ON_OFF_CHOICES,
              note='off: no comparison with a reference, every violation counts as found in the case'),
     _setting('qds_period', 'Run', 'QDS period', '', QDS_SPAN_OUTAGES, 'choice', applies="n-0, n-1, (n-1)'",
@@ -394,7 +466,16 @@ SETTINGS_BY_KEY = {setting['key']: setting for setting in SETTINGS}
 SAME_AS_ASSESSMENT = 'every grid (no n-1 grid filter)'
 
 
-_ORDERED_PAIRS = (('energized_min_pu', 'voltage_min_pu'), ('voltage_min_pu', 'voltage_max_pu'))
+_ORDERED_PAIRS = (('energized_min_pu', 'voltage_min_pu'), ('voltage_min_pu', 'voltage_max_pu'),
+                  ('loading_class_from', 'loading_class_to'), ('cumulative_loading_from', 'cumulative_loading_to'),
+                  ('voltage_class_from', 'voltage_class_to'))
+
+
+_DISTRIBUTION_SPANS = (('loading_class_from', 'loading_class_to', 'loading_class_width'),
+                       ('cumulative_loading_from', 'cumulative_loading_to', 'cumulative_loading_step'),
+                       (None, 'loading_excess_to', 'loading_excess_width'),
+                       ('voltage_class_from', 'voltage_class_to', 'voltage_class_width'),
+                       (None, 'voltage_excess_to', 'voltage_excess_width'))
 
 
 _WARNING_PAIRS = (('line_warning', 'line_limit'), ('transformer_warning', 'transformer_limit'))
@@ -472,6 +553,9 @@ def parse_grids(key, value):
     """A grid selection: a list of distinct grid names; None for the contingencies means every grid (no filter)."""
     if value is None and key == 'contingency_grids':
         return None, None
+    if isinstance(value, str) and SETTINGS_BY_KEY[key]['section'] != 'Network scope':
+        # As the list of a settings page shows it: one grid name per line. A saved selection is always a list.
+        value = [name.strip() for name in value.split('\n') if name.strip()]
     if not isinstance(value, (list, tuple)) or not all(isinstance(name, str) and name.strip() for name in value):
         return None, '{}: a list of grid names is needed'.format(SETTINGS_BY_KEY[key]['label'])
     names = tuple(name.strip() for name in value)
@@ -511,6 +595,12 @@ def validate_settings(overrides):
             problems.append((warning, '{} ({} %) must not exceed {} ({} %)'.format(
                 SETTINGS_BY_KEY[warning]['label'], format_limit(values[warning]), SETTINGS_BY_KEY[limit]['label'],
                 format_limit(values[limit]))))
+    for start, end, width in _DISTRIBUTION_SPANS:
+        span = values[end] - (values[start] if start else 0.0)
+        if span > 0 and span / values[width] > MAX_DISTRIBUTION_POINTS + NUMERIC_TOLERANCE:
+            problems.append((width, '{} ({} {}) gives {} classes; at most {} can be read in a chart'.format(
+                SETTINGS_BY_KEY[width]['label'], format_limit(values[width]), SETTINGS_BY_KEY[width]['unit'],
+                int(math.ceil(span / values[width])), MAX_DISTRIBUTION_POINTS)))
     return problems
 
 
@@ -847,9 +937,6 @@ class RunLogger:
 
     def _plain(self, text, level="INFO"):
         self._emit("{} {}{}".format(self.PREFIX, "" if level == "INFO" else level + ": ", text).rstrip())
-
-    def blank(self):
-        self._emit("")
 
     def section(self, title):
         self._emit("")
@@ -2139,6 +2226,39 @@ SETTING_HELP = {
                        "restriction. A chapter left out is not printed and the tables only it reads are written "
                        "without rows, so the publication and the PDF are faster. The calculation and the assessment "
                        "are the same; choose other chapters and re-evaluate the kept run to print them.",
+    'distribution_charts': "The distribution charts of Thermal and Voltage Assessment: a histogram (how long the "
+                           "elements lie in each class of values) and the cumulative curve (how long they lie above a "
+                           "threshold), for REF and every case with the same classes. Durations are element-hours from "
+                           "every time step with a value; a step without a value adds nothing. They describe the "
+                           "results and decide nothing; switched off they are not computed.",
+    'distribution_range': "Full range: every value of the period (loading in %, voltage in p.u.). Violation range: "
+                          "only how far the values lie beyond their own limit (overload in %-points, voltage below "
+                          "and above the band in p.u.); the area under its cumulative curve is the intensity.",
+    'distribution_arrangement': "Side by side: the histogram and its cumulative curve share one row, each half the "
+                                "width. One below the other: each chart is printed across the page.",
+    'loading_class_from': "Lower end of the loading classes: values at or below it form the first class.",
+    'loading_class_to': "Upper end of the loading classes: values above it form the last class.",
+    'loading_class_width': "Width of the loading classes in %-points; a class (a, b] holds the values above a up to "
+                           "and including b.",
+    'cumulative_loading_from': "First threshold of the cumulative loading curve.",
+    'cumulative_loading_to': "Last threshold of the cumulative loading curve.",
+    'cumulative_loading_step': "Distance of the thresholds of the cumulative loading curve; each point is the exact "
+                               "duration with a loading above it.",
+    'loading_excess_width': "Width of the overload classes (loading beyond the limit, %-points), also the steps of "
+                            "the n-1 exceedance table.",
+    'loading_excess_to': "Overloads beyond this form the last overload class.",
+    'voltage_class_from': "Lower end of the voltage classes: values at or below it form the first class.",
+    'voltage_class_to': "Upper end of the voltage classes: values above it form the last class.",
+    'voltage_class_width': "Width of the voltage classes in p.u.",
+    'voltage_excess_width': "Width of the classes of the distance below and above the voltage band, also the steps "
+                            "of the n-1 exceedance table.",
+    'voltage_excess_to': "Distances beyond this form the last voltage violation class.",
+    'grid_report': "Adds the chapter Grid Assessment: an overview of the technical verdict of every case per grid, a "
+                   "summary per grid and case, or both. The verdict of a grid counts the findings of its elements; "
+                   "missing results and other gaps of the run stay in every grid. It changes neither the "
+                   "calculation nor the verdict of the run (that is the one of the assessed equipment).",
+    'report_grids': "The grids the grid assessment prints. Only grids of the assessed equipment (Network scope) can "
+                    "be printed; a grid outside it is named as not assessed. No grid selected: every assessed grid.",
     'top_n': "Number of rows of the Top-N lists (most loaded lines, strongly loaded lines by case).",
     'max_plot_points': "Time plots draw every time step up to this number; longer series are drawn on an even grid "
                        "that is the same for REF and every case. The assessment always uses every time step.",
@@ -2716,7 +2836,8 @@ class CaseEditor:
 
     def grid_choices(self):
         """The grids to choose from: every grid of the model, plus selected ones the project no longer has."""
-        chosen = set(self.selected_grids('monitoring_grids')) | set(self.selected_grids('contingency_grids') or ())
+        chosen = set(self.selected_grids('monitoring_grids')) | set(self.selected_grids('contingency_grids') or ()) | set(
+            self.selected_grids('report_grids') or ())
         return sorted(set(self.grids or ()) | chosen, key=str.casefold)
 
     def set_grids(self, key, names):
@@ -3291,6 +3412,7 @@ class CaseManagerDialog:
     TAB_CASES, TAB_SETTINGS = 'Case Manager', 'Settings'
     SETTINGS_PAGES = (('Network scope', ('Network scope',)), ('Limits', ('Thermal limits', 'Voltage limits')),
                       ('Classification', ('Classification',)), ('Report and run', ('Report', 'Run')),
+                      ('Charts and grids', ('Distribution charts', 'Grid assessment')),
                       ('Contingency analysis', ('Contingency analysis',)))
     PAGE_TIME, PAGE_FIXED = 'QDS time base', 'Fixed background & rules'
     ZOOM_LEVELS = (75, 90, 100, 110, 125, 150, 175, 200)
@@ -4101,6 +4223,8 @@ class CaseManagerDialog:
                                   state='readonly', width=18)
         elif setting['kind'] == 'chapters':
             widget = self._chapter_checks(frame, variable, help_text)
+        elif setting['kind'] == 'grids':
+            widget = self._report_grid_list(frame, variable)
         else:
             widget = ttk.Entry(frame, textvariable=variable, width=12 if setting['editable'] else 18)
         widget.grid(row=row, column=1, sticky='w', padx=(0, 10), pady=1)
@@ -4146,6 +4270,33 @@ class CaseManagerDialog:
             ttk.Button(buttons, text=text, command=lambda chosen=chosen: variable.set(','.join(chosen))).grid(
                 row=0, column=column, padx=(0, 6))
         variable.trace_add('write', lambda *_args: self._sync_chapter_checks(variable.get()))
+        return box
+
+    def _report_grid_list(self, parent, variable):
+        """The grids of the model to choose several from; `variable` holds the chosen names, one per line (what
+        parse_setting reads)."""
+        tk = self.tk
+        box = tk.Listbox(parent, selectmode='multiple', exportselection=False, height=6, width=30, activestyle='dotbox',
+                         background=self.CARD, foreground=self.TEXT, selectbackground=self.SELECTED,
+                         selectforeground=self.TEXT, disabledforeground=self.MUTED, highlightthickness=1,
+                         highlightcolor=self.ACCENT, highlightbackground=self.BORDER, relief='flat',
+                         font=self.body_font, borderwidth=0)
+        names = self.editor.grid_choices()
+        for name in names:
+            box.insert('end', name)
+        box.bind('<<ListboxSelect>>', lambda _event: variable.set('\n'.join(
+            names[index] for index in box.curselection())), add='+')
+
+        def sync(*_args):
+            chosen = {name for name in variable.get().split('\n') if name}
+            box.selection_clear(0, 'end')
+            for index, name in enumerate(names):
+                if name in chosen:
+                    box.selection_set(index)
+        variable.trace_add('write', sync)
+        if not names:
+            box.insert('end', 'No grid could be read from the model')
+            box.configure(state='disabled')
         return box
 
     def _sync_chapter_checks(self, text):
@@ -4337,6 +4488,8 @@ class CaseManagerDialog:
             return dict(setting['choices']).get(value, str(value))
         if setting['kind'] == 'chapters':
             return ','.join(value)
+        if setting['kind'] == 'grids':
+            return '\n'.join(value)
         return format_limit(value)
 
     def fill_setting(self, key):
@@ -4357,7 +4510,7 @@ class CaseManagerDialog:
         problem = None
         if setting['editable']:
             _, problem = parse_setting(key, self.setting_value(key))
-            if setting['kind'] not in ('choice', 'chapters'):
+            if setting['kind'] not in ('choice', 'chapters', 'grids'):
                 widget.configure(style='Invalid.TEntry' if problem else 'TEntry')
         message.configure(text=problem or '')
         if not setting['editable']:
@@ -4398,7 +4551,7 @@ class CaseManagerDialog:
         for key, problem in problems:
             if key in self.setting_messages:
                 self.setting_messages[key].configure(text=problem)
-                if SETTINGS_BY_KEY[key]['kind'] not in ('choice', 'chapters'):
+                if SETTINGS_BY_KEY[key]['kind'] not in ('choice', 'chapters', 'grids'):
                     self.setting_inputs[key].configure(style='Invalid.TEntry')
         if problems:
             self.refresh_settings_state()
@@ -5182,7 +5335,7 @@ def read_contingencies(study_case):
             'elements': [object_name(element) for element in elements],
             'element_items': [(object_key(element), object_name(element), class_name(element),
                                          element_grid_name(element)) for element in elements],
-            'grids': sorted({element_grid_name(element) or '(no grid)' for element in elements}, key=str.casefold),
+            'grids': sorted({element_grid_name(element) or NO_GRID for element in elements}, key=str.casefold),
         })
     return {'command': object_name(command), 'contingencies': found}
 

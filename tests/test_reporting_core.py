@@ -199,7 +199,6 @@ def test_empty_register_errors_only_and_partial_coverage():
 
 
 def test_level_statistics_of_the_n1_reference_and_of_the_n0_qds():
-    times = [T0, T0 + H]
     reference = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 108.0, (C2, NODE, "voltage"): 0.89}),
                         T0 + H: ({C1, C2}, {(C1, LINE, "loading"): 99.0})})
     level = gl.level_statistics("RUN", "n-1", reference)
@@ -319,6 +318,32 @@ def test_n1_intensity_takes_the_worst_contingency_per_study_time_and_keeps_both_
     assert totals["voltage_low"][1] == pytest.approx(0.02) and totals["voltage_high"] == (0.0, 0.0), "kept apart"
     text = gl.n1_intensity_text(statistics, True)
     assert "loading 13.0 PP·h, voltage low 0.020 p.u.·h, voltage high 0" in text
+
+
+def test_n1_exceedance_is_the_cumulative_curve_of_the_worst_contingency_per_study_time():
+    times = [T0, T0 + H, T0 + 2 * H]
+    reference = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 104.0, (C2, LINE, "loading"): 102.0}),
+                        T0 + H: ({C1, C2}, {(C1, LINE, "loading"): 90.0}),
+                        T0 + 2 * H: ({C1, C2}, {})})
+    scenario = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 104.0, (C2, LINE, "loading"): 110.0}),
+                       T0 + H: ({C1, C2}, {(C1, LINE, "loading"): 103.0}),
+                       T0 + 2 * H: ({C1, C2}, {})})
+    statistics = compare(reference, scenario, times)
+    # Thresholds 0, 5, 10, 20 %-points: (n-1)' 10 PP at t0 and 3 PP at t1, n-1 4 PP at t0; one hour each. Two
+    # contingencies beyond the limit at t0 count once (the worst), never as two hours.
+    assert statistics["exceedance_thresholds"]["loading"] == [0.0, 5.0, 10.0, 20.0]
+    assert statistics["exceedance"]["loading"] == [(1.0, 2.0), (0.0, 1.0), (0.0, 0.0), (0.0, 0.0)]
+    assert statistics["largest_violation"]["loading"] == (pytest.approx(4.0), pytest.approx(10.0))
+    payload = gl.empty_payload()
+    case = {"id": "C1", "name": "Case 1", "status": gl.CONVERGED,
+            "n1": {"status": "EVALUATED", "statistics": dict(statistics, level=gl.N1_PRIME)}}
+    gl._n1_exceedance(payload, [case])
+    rows = {(row["level"], row["criterion"]): row for row in payload["ScriptedNminusExceedance"]}
+    assert rows[gl.N1_PRIME, "loading"]["any_text"] == "2.0"
+    assert rows[gl.N1_PRIME, "loading"]["first_text"] == "> 5 %-points: 1.0"
+    assert rows[gl.N1_PRIME, "loading"]["violation"] == 1, "(n-1)' longer beyond the limit than n-1"
+    assert rows[gl.N1_REFERENCE, "loading"]["any_text"] == "1.0"
+    assert set(rows) == {(gl.N1_REFERENCE, "loading"), (gl.N1_PRIME, "loading")}, "no row without a violation"
 
 
 def test_n1_intensity_of_an_incomplete_sweep_is_called_a_lower_bound():
