@@ -3,6 +3,15 @@
 Versions of the publisher script (`PUBLISHER_VERSION` in `outage-assessment/main.py`). Template and data contract
 versions are named where they change.
 
+## 8.9.1
+
+- MASTER_GRIDLENS 9.2.1: page selection events address the page through the event's `sender`, so importing a page
+  under another name no longer causes C# compilation errors such as CS0103 for `PageMatrix` or `PageGrids`.
+  The optional page of OA_COMPATIBILITY_TEST uses the same correction. Re-import the optional MASTER_GRIDLENS
+  pages (`02_Matrix.pg` through `24_Registermethod.pg`) and `OA_COMPATIBILITY_TEST/03_Optional.pg`; the dictionaries
+  and data contract 7.7 are unchanged.
+- Local render checks use positional page names to expose page-name dependencies during compilation.
+
 ## 8.9.0
 
 - Distribution charts in Thermal and Voltage Assessment (contract 7.7, MASTER_GRIDLENS 9.2.0): a time-weighted

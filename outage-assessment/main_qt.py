@@ -50,9 +50,9 @@ from datetime import datetime
 #   LOG_SCHEMA_VERSION          the run log files
 #   CASE_CONFIG_SCHEMA_VERSION  the saved case configuration
 # ---------------------------------------------------------------------------
-PUBLISHER_VERSION = '8.9.0'
+PUBLISHER_VERSION = '8.9.1'
 MASTER_TEMPLATE_NAME = 'MASTER_GRIDLENS'
-MASTER_TEMPLATE_VERSION = '9.2.0'
+MASTER_TEMPLATE_VERSION = '9.2.1'
 DATA_CONTRACT_VERSION = '7.7'
 SETTINGS_VERSION = '1.3'
 CLASSIFICATION_VERSION = '1.0'
