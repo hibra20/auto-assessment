@@ -46,7 +46,7 @@ H, D = 3600.0, 86400.0
 
 
 # >>> copy of outage-assessment/main.py, written by ui/sync_case_manager_copy.py - do not edit >>>
-# Outage Assessment 8.9.0: 210 definitions.
+# Outage Assessment 8.9.2: 210 definitions.
 import hashlib
 import math
 import re
@@ -54,7 +54,7 @@ import textwrap
 from datetime import datetime
 
 
-PUBLISHER_VERSION = '8.9.0'
+PUBLISHER_VERSION = '8.9.2'
 
 
 CLASSIFICATION_VERSION = '1.0'

@@ -43,7 +43,7 @@ Englische Fassungen stehen unter [docs/](docs).
    Die Vorschau zeigt den Umfang vor dem Start.
 4. Im Stimulsoft-Designer für [MASTER_GRIDLENS](designer-pages/MASTER_GRIDLENS)
    zuerst das `.dct`-Dictionary und danach die `.pg`-Seiten in Dateinamenreihenfolge
-   importieren. Die Vorlage 9.2.0 benötigt den Publisher 8.9.0 mit Datenvertrag 7.7.
+   importieren. Die Vorlage 9.2.2 benötigt den Publisher 8.9.2 mit Datenvertrag 7.7.
    Unter *Settings → Report and run* lassen sich Berichtsprofil und Kapitel wählen.
 5. Nach erfolgreicher Veröffentlichung den Bericht über `IntReport` erzeugen.
 
@@ -271,6 +271,34 @@ und `RESTORE`. Für die anschließende Anpassung von `main.py` und `main_qt.py` 
 gesamte Ausgabe von `[QDS parallel probe] BEGIN` bis `END` einschließlich der
 PowerFactory-Berechnungsmeldungen weitergeben. Ein Rückgabecode 0 und passende
 Einstellungen belegen allein noch keine tatsächliche parallele Ausführung.
+
+## Sicherheitsverhalten der Entwicklungswerkzeuge
+
+Der Release-Builder ersetzt weder vorhandene Versionsordner noch ZIP-Dateien. Ein zweiter Build derselben
+Version braucht einen anderen Ausgabeordner, zum Beispiel:
+
+```bash
+python ui/build_release.py --out dist/build-01
+python ui/build_release.py --out dist/build-02
+```
+
+Die CSV-Dateien von `compare_result_objects.py`, `inspect_result_data.py` und `inspect_qds_topology.py` sind für
+die Anzeige in Excel geschützt: Textfelder mit Formelpräfixen wie `=`, `+`, `-` oder `@` erhalten einen
+Tabulator innerhalb des in Anführungszeichen gesetzten Feldes. Das berücksichtigt auch führende Leerzeichen,
+Zeilenumbrüche und die entsprechenden Vollbreitenzeichen. Numerische Messwerte bleiben numerisch; Modellobjekte
+und JSON-/Textausgaben werden nicht verändert. Der Tabulator gehört zur gespeicherten CSV-Zeichenkette und
+muss bei Maschinenimporten berücksichtigt werden. Andere Tabellenkalkulationen und erneut gespeicherte Dateien
+müssen gesondert geprüft werden. Hintergrund: [OWASP CSV Injection](https://owasp.org/www-community/attacks/CSV_Injection).
+
+Paketwerkzeuge in der aktivierten Entwicklungsumgebung lassen sich ohne Quellpaket-Builds von PyPI aktualisieren:
+
+```bash
+python -m pip --isolated install --upgrade --only-binary=:all: --no-cache-dir --index-url https://pypi.org/simple pip setuptools
+python -m pip check
+```
+
+Diese Befehle benötigen Internetzugang. Vor dem Aufruf die gewünschte virtuelle Umgebung aktivieren;
+die in PowerFactory eingebettete Python-Umgebung wird damit nicht automatisch aktualisiert.
 
 ## Grenzen der Aussage
 

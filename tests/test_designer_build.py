@@ -54,6 +54,54 @@ def test_the_shared_components_and_standalone_compatibility_report():
         ET.parse(path)
 
 
+def test_both_dictionaries_declare_writable_host_numbering_counters():
+    names = {"ChapterNumber", "CapterNumber", "SectionNumber", "SubsectionNumber", "SubsubsectionNumber"}
+    for folder in (bm.TARGET, bc.TARGET):
+        root = ET.parse(next(folder.glob("*.dct"))).getroot()
+        variables = [(value.text or "").split(",") for value in root.findall("Variables/value")]
+        declared = [fields[1] for fields in variables]
+        assert names <= set(declared)
+        for name in names:
+            assert declared.count(name) == 1
+        for fields in variables:
+            if fields[1] in names:
+                assert fields[4:6] == ["System.Int32", "_x0030_"]
+                assert fields[6:] == ["False", "False", "False", "False"]
+
+
+def test_host_counter_upgrade_preserves_other_variables_and_is_idempotent():
+    root = ET.fromstring('''<StiSerializer><Variables isList="true" count="2">
+        <value>,CustomerCounter,CustomerCounter,,System.Int32,_x0037_,False,False,False,False</value>
+        <value>,ChapterNumber,ChapterNumber,,System.String,old,True,False,False,False</value>
+    </Variables></StiSerializer>''')
+    original = root.find("Variables/value").text
+    bm.ensure_host_report_counters(root)
+    once = ET.tostring(root)
+    bm.ensure_host_report_counters(root)
+    assert ET.tostring(root) == once
+    assert root.find("Variables/value").text == original
+    assert root.find("Variables").get("count") == "6"
+    chapter = next(value.text.split(",") for value in root.findall("Variables/value")
+                   if value.text.split(",")[1] == "ChapterNumber")
+    assert chapter[4:] == ["System.Int32", "_x0030_", "False", "False", "False", "False"]
+
+
+def test_page_events_do_not_depend_on_names_assigned_during_import():
+    pages = list(bm.TARGET.glob("*.pg")) + list(bc.TARGET.glob("*.pg"))
+    checked = 0
+    for path in pages:
+        root = ET.parse(path).getroot()
+        for event in root:
+            if not event.tag.endswith("Event") or not event.text:
+                continue
+            page_name = root.findtext("Name").split(":")[0]
+            assert page_name + "." not in event.text, path.name
+            if ".Skip" in event.text:
+                assert "((Stimulsoft.Report.Components.StiPage)sender).Skip" in event.text, path.name
+                checked += 1
+    assert checked == 13
+
+
 def test_a_page_changed_in_the_designer_is_not_overwritten(tmp_path, monkeypatch):
     monkeypatch.setattr(bm, "ROOT", tmp_path)
     built = bm.files()[bm.TARGET / "02_Matrix.pg"]

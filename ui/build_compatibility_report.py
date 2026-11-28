@@ -240,7 +240,7 @@ def pages():
     page.paragraph("If this sheet is printed although the script ran with SHOW_OPTIONAL = False, or an empty sheet "
                    "with only header and footer stands in its place, the page event (Skip) does not work here.")
     # T2 and T12: the page event of MASTER_GRIDLENS, an OR over the chapters of the page file.
-    built.append(("03_Optional.pg", page.finish("Optional", 'PageOptional.Skip = !(ScriptedCompatHeader.included_chapters'
+    built.append(("03_Optional.pg", page.finish("Optional", '((Stimulsoft.Report.Components.StiPage)sender).Skip = !(ScriptedCompatHeader.included_chapters'
                                                 '.Contains(",compat-optional,") || ScriptedCompatHeader.included_chapters'
                                                 '.Contains(",compat-none,"));')))
 
@@ -372,7 +372,8 @@ def render(out, show_optional=True, double_pass=True):
     data = out / "compatibility.xml"
     data_xml(probe.payload(show_optional=show_optional, run_id="LOCAL-TEST", generated="local render"), data)
     command = ["dotnet", "run", "-c", "Release", "--", str(TARGET), str(data), str(out), "--full", "--compile",
-               "--dump", "--mark", "SYNTHETIC TEST DATA"] + (["--double-pass"] if double_pass else [])
+               "--dump", "--designer-names", "--begin-render", str(ROOT / "tests" / "fixtures" / "report_begin_render.cs"),
+               "--mark", "SYNTHETIC TEST DATA"] + (["--double-pass"] if double_pass else [])
     done = subprocess.run(command, cwd=ROOT / "ui" / "stimulsoft_harness", capture_output=True, text=True)
     print("\n".join(line for line in done.stdout.splitlines() if "trial" not in line.lower()) or done.stderr)
     return done.returncode

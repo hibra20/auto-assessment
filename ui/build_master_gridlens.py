@@ -433,7 +433,8 @@ class Builder:
         optional = [chapter for chapter in found if chapter not in gl.MANDATORY_CHAPTERS]
         if skip_unless or (optional and len(optional) == len(found)):
             event = ET.Element("BeforePrintEvent")
-            event.text = '{}.Skip = !({});'.format(self.name, " || ".join(
+            # Open Page can rename a page; sender remains the page whose event is running.
+            event.text = '((Stimulsoft.Report.Components.StiPage)sender).Skip = !({});'.format(" || ".join(
                 chapter_filter(chapter) for chapter in ([skip_unless] if skip_unless else optional)))
             self.root.insert(0, event)
         container = self.root.find("Components")
@@ -1156,6 +1157,22 @@ def build_pages():
 
 
 TYPES = {"string": "System.String", "integer": "System.Int32", "number": "System.Double"}
+HOST_REPORT_COUNTERS = ("ChapterNumber", "CapterNumber", "SectionNumber", "SubsectionNumber", "SubsubsectionNumber")
+
+
+def ensure_host_report_counters(root):
+    """Keep host BeginRender numbering scripts valid when their dictionary is replaced."""
+    variables = root.find("Variables")
+    if variables is None:
+        variables = ET.SubElement(root, "Variables")
+    for variable in list(variables):
+        fields = (variable.text or "").split(",")
+        if variable.tag == "value" and len(fields) > 1 and fields[1] in HOST_REPORT_COUNTERS:
+            variables.remove(variable)
+    for name in HOST_REPORT_COUNTERS:
+        # Stimulsoft's serialized Int32 variable: initial value 0, writable, no input prompt.
+        ET.SubElement(variables, "value").text = ",{0},{0},,System.Int32,_x0030_,False,False,False,False".format(name)
+    variables.attrib = {"isList": "true", "count": str(len(variables))}
 
 
 def dictionary_for(base):
@@ -1188,6 +1205,7 @@ def dictionary_for(base):
     for ref, element in enumerate(elements, 2):
         element.set("Ref", str(ref))
         sources.append(element)
+    ensure_host_report_counters(root)
     return root
 
 
@@ -1254,7 +1272,8 @@ def render(out, profile, payload_profile, chapters=None):
     payload = {name: rows if name in written else [] for name, rows in payload.items()}
     render_demo.write_data(payload, TARGET, data)
     command = ["dotnet", "run", "-c", "Release", "--", str(TARGET), str(data), str(out), "--full", "--compile",
-               "--dump", "--layout", "--double-pass", "--mark", render_demo.MARK]
+               "--dump", "--layout", "--double-pass", "--designer-names", "--begin-render",
+               str(ROOT / "tests" / "fixtures" / "report_begin_render.cs"), "--mark", render_demo.MARK]
     done = subprocess.run(command, cwd=ROOT / "ui" / "stimulsoft_harness", capture_output=True, text=True)
     print("\n".join(line for line in done.stdout.splitlines() if "trial" not in line.lower()) or done.stderr)
     return done.returncode

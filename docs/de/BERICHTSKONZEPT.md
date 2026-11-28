@@ -79,7 +79,8 @@ geschriebene Zeilen) und das Laufprotokoll nennen die Wahl.
 Funktionsweise: Jedes Datenband eines abwählbaren Kapitels hat den Filter
 `ScriptedPageHeader.included_chapters.Contains(",<id>,")` (ein Kopfband druckt nur mit den Zeilen seines
 Datenbands); eine Seitendatei, deren Kapitel sich alle abwählen lassen, hat das Seitenereignis
-`Page<Name>.Skip = !(<dieselbe Prüfung für jedes ihrer Kapitel>)`. Das erste Band jedes Kapitels ruft
+`((Stimulsoft.Report.Components.StiPage)sender).Skip = !(<dieselbe Prüfung für jedes ihrer Kapitel>)`.
+Das Ereignis verwendet seinen Absender, weil Open Page importierte Seiten umbenennen kann. Das erste Band jedes Kapitels ruft
 `AddAnchor("<id>")` auf; das Inhaltsverzeichnis liest `ScriptedChapters` (nur `included == "1"`), verlinkt auf das
 Lesezeichen des Kapiteltitels und nennt die Seite mit `GetAnchorPageNumber(chapter_id)`.
 

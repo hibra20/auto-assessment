@@ -12,8 +12,8 @@ The result is a technical **pre-assessment**. It is no release of an outage
 and no proof of n-1 security, security of supply, protection coordination or
 safe electrical isolation.
 
-Current versions (all set in the section *Versions* of `main.py`): script `8.9.0` (`PUBLISHER_VERSION`), report
-template MASTER_GRIDLENS `9.2.0` (`MASTER_TEMPLATE_VERSION`), data contract `7.7` with 41 tables
+Current versions (all set in the section *Versions* of `main.py`): script `8.9.2` (`PUBLISHER_VERSION`), report
+template MASTER_GRIDLENS `9.2.2` (`MASTER_TEMPLATE_VERSION`), data contract `7.7` with 41 tables
 (`DATA_CONTRACT_VERSION`), settings `1.2`, classification rules `1.0`, verdict rules `1.0` (`VERDICT_RULES_VERSION`), run log schema `1.0`, saved case
 configuration `2`. The 7.3 templates are retired.
 
@@ -842,7 +842,7 @@ chapter reads it.
 
 | Script | Template | Result |
 |---|---|---|
-| 8.9.0 (contract 7.7) | MASTER_GRIDLENS 9.2.0 | works |
+| 8.9.2 (contract 7.7) | MASTER_GRIDLENS 9.2.2 | works; page events tolerate renamed pages and host numbering counters remain declared |
 | 8.9.0 (contract 7.7) | MASTER_GRIDLENS 9.1.0 | does not work: the 9.1.0 dictionary lacks the tables of contract 7.7 |
 | 8.8.0 (contract 7.6) | MASTER_GRIDLENS 9.2.0 | does not work: the tables of contract 7.7 are missing |
 | 8.8.0 (contract 7.6) | MASTER_GRIDLENS 9.1.0 | works |

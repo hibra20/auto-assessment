@@ -3,6 +3,16 @@
 Versions of the publisher script (`PUBLISHER_VERSION` in `outage-assessment/main.py`). Template and data contract
 versions are named where they change.
 
+## 8.9.2
+
+- MASTER_GRIDLENS 9.2.2: the dictionary declares writable integer counters `ChapterNumber`, `CapterNumber`,
+  `SectionNumber`, `SubsectionNumber` and `SubsubsectionNumber`, each initialized to zero. This keeps host report
+  BeginRender scripts that initialize these counters compilable after loading the dictionary. The counters
+  support both spellings of the chapter counter; the report's own chapter numbers still come from
+  `ScriptedChapters.number_text`. Other existing dictionary variables are preserved by the builder.
+- Reload `MASTER_GRIDLENS.dct` in the report designer. The compatibility dictionary carries the same counters;
+  reload `OA_COMPATIBILITY_TEST.dct` for that report as well. Page files and data contract 7.7 are unchanged.
+
 ## 8.9.1
 
 - MASTER_GRIDLENS 9.2.1: page selection events address the page through the event's `sender`, so importing a page

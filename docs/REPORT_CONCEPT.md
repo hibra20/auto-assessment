@@ -76,7 +76,8 @@ calculation: re-evaluate the kept run (*Evaluate kept run*) and publish. The set
 How it works: every data band of a chapter that can be left out has the filter
 `ScriptedPageHeader.included_chapters.Contains(",<id>,")` (a header band prints only with the rows of its data
 band); a page file whose chapters can all be left out has the page event
-`Page<Name>.Skip = !(<the same test for each of its chapters>)`. The first band of each chapter calls
+`((Stimulsoft.Report.Components.StiPage)sender).Skip = !(<the same test for each of its chapters>)`.
+The event uses its sender because Open Page can assign another name to an imported page. The first band of each chapter calls
 `AddAnchor("<id>")`; the contents reads `ScriptedChapters` (only `included == "1"`), links to the bookmark of the
 chapter title and names the page with `GetAnchorPageNumber(chapter_id)`.
 

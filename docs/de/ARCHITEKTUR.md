@@ -12,8 +12,8 @@ Das Ergebnis ist eine technische **Vorprüfung**. Es ist keine Freigabe einer
 Außerbetriebnahme und kein Nachweis für n-1-Sicherheit, Versorgungssicherheit,
 Schutzkoordination oder sichere elektrische Trennung.
 
-Aktuelle Versionen (alle im Abschnitt *Versions* von `main.py` gesetzt): Skript `8.9.0` (`PUBLISHER_VERSION`),
-Berichtsvorlage MASTER_GRIDLENS `9.2.0` (`MASTER_TEMPLATE_VERSION`), Datenvertrag `7.7` mit 41 Tabellen
+Aktuelle Versionen (alle im Abschnitt *Versions* von `main.py` gesetzt): Skript `8.9.2` (`PUBLISHER_VERSION`),
+Berichtsvorlage MASTER_GRIDLENS `9.2.2` (`MASTER_TEMPLATE_VERSION`), Datenvertrag `7.7` mit 41 Tabellen
 (`DATA_CONTRACT_VERSION`), Einstellungen `1.2`, Klassifikationsregeln `1.0`, Urteilsregeln `1.0` (`VERDICT_RULES_VERSION`), Protokollschema `1.0`, gespeicherte
 Fallkonfiguration `2`. Die 7.3-Vorlagen sind entfallen.
 
@@ -885,7 +885,7 @@ liest.
 
 | Skript | Vorlage | Ergebnis |
 |---|---|---|
-| 8.9.0 (Vertrag 7.7) | MASTER_GRIDLENS 9.2.0 | passt |
+| 8.9.2 (Vertrag 7.7) | MASTER_GRIDLENS 9.2.2 | passt; umbenannte Seiten und deklarierte Zähler des aufnehmenden Berichts |
 | 8.9.0 (Vertrag 7.7) | MASTER_GRIDLENS 9.1.0 | passt nicht: dem Dictionary 9.1.0 fehlen die Tabellen von Vertrag 7.7 |
 | 8.8.0 (Vertrag 7.6) | MASTER_GRIDLENS 9.2.0 | passt nicht: die Tabellen von Vertrag 7.7 fehlen |
 | 8.8.0 (Vertrag 7.6) | MASTER_GRIDLENS 9.1.0 | passt |

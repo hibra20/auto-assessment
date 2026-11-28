@@ -33,8 +33,8 @@ Erzeugt von `ui/inventory_designer_pages.py` aus `designer-pages/` (22 Seiten, 2
 
 | Bericht | Datenquellen | Spalten | SHA-256 (erste 12) | gleich wie |
 |---|---|---|---|---|
-| Gridlens | 79 | 1193 | 4221e093035b | – |
-| Compat | 6 | 29 | 500b41485e37 | – |
+| Gridlens | 79 | 1193 | 0ca8b23d35ed | – |
+| Compat | 6 | 29 | cb0a197eeeaf | – |
 
 ## Gridlens · 00_Cover.pg
 

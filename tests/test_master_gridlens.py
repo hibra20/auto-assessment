@@ -123,7 +123,8 @@ def test_a_page_file_is_skipped_only_when_none_of_its_chapters_prints():
             assert not event, path.name
         else:
             # The page header table is one row no band runs through: readable whenever the page starts.
-            assert event == "Page{}.Skip = !({});".format(path.stem[3:], " || ".join(map(_contains, own))), path.name
+            assert event == "((Stimulsoft.Report.Components.StiPage)sender).Skip = !({});".format(
+                " || ".join(map(_contains, own))), path.name
 
 
 def test_every_data_band_of_a_selectable_chapter_prints_only_with_its_chapter():
