@@ -2155,5 +2155,11 @@
   <Relations isList="true" count="0" />
   <Resources isList="true" count="0" />
   <UserFunctions isList="true" count="0" />
-  <Variables isList="true" count="0" />
+  <Variables isList="true" count="5">
+    <value>,ChapterNumber,ChapterNumber,,System.Int32,_x0030_,False,False,False,False</value>
+    <value>,CapterNumber,CapterNumber,,System.Int32,_x0030_,False,False,False,False</value>
+    <value>,SectionNumber,SectionNumber,,System.Int32,_x0030_,False,False,False,False</value>
+    <value>,SubsectionNumber,SubsectionNumber,,System.Int32,_x0030_,False,False,False,False</value>
+    <value>,SubsubsectionNumber,SubsubsectionNumber,,System.Int32,_x0030_,False,False,False,False</value>
+  </Variables>
 </StiSerializer>
