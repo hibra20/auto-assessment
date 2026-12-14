@@ -20,6 +20,7 @@ subsequent evaluation without recalculation.
 from __future__ import annotations
 
 import bisect
+import functools
 import getpass
 import hashlib
 import heapq
@@ -60,7 +61,7 @@ MAX_N1_TIMES = 2000
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.3.3'
+PUBLISHER_VERSION = '8.3.4'
 
 
 def script_identity():
@@ -806,7 +807,11 @@ def read_column(elmres, column, rows, buffer=None):
                 raise RuntimeError('ElmRes column {} returned {} values instead of {}.'.format(column, len(values), rows))
             RUN_STATS.count('columns_bulk')
             started = time.monotonic()
-            converted = [finite_number(value) for value in values]
+            # The usual column holds finite floats only and is taken as it is, without a call per value.
+            if set(map(type, values)) <= {float} and all(map(math.isfinite, values)):
+                converted = list(values)
+            else:
+                converted = [finite_number(value) for value in values]
             RUN_STATS.part(READ_SERVICE, READ_CONVERT, time.monotonic() - started)
             return converted
     RUN_STATS.count('values_cellwise', rows)
@@ -944,9 +949,10 @@ def collect_series(elmres, counters=None):
                 flagged.add(row)
     else:
         unknown = set(range(rows))
-    left_out = len(flagged | unknown)
+    left_rows = sorted(flagged | unknown)
+    left_out = len(left_rows)
     skip = bytearray(rows)
-    for row in flagged | unknown:
+    for row in left_rows:
         skip[row] = 1
     series = []
     dark_series = 0
@@ -954,6 +960,7 @@ def collect_series(elmres, counters=None):
     # Rows where at least one line or transformer has a loading value; a converged row without any is a data problem
     # (counted and named), not a load flow that failed.
     valued = bytearray(rows)
+    every_row_valued = False
     branches = 0
     # The Python share of the series loop: its time without the PowerFactory calls and the conversion of read_column.
     looping = time.monotonic()
@@ -963,7 +970,18 @@ def collect_series(elmres, counters=None):
         category = result_category(obj, variable)
         is_voltage = category == 'voltage'
         dark = missing = 0
-        for row, value in enumerate(read_column(elmres, column, rows)):
+        column_values = read_column(elmres, column, rows)
+        # A value at every assessed step and no de-energised node: the column is the series, without the steps left
+        # out. Those are filled for the check, so that one step without convergence does not slow every series down.
+        for row in left_rows:
+            column_values[row] = energized
+        complete = None not in column_values and (not is_voltage or min(column_values) >= energized)
+        for row in left_rows:
+            column_values[row] = None
+        if complete:
+            values = column_values
+            every_row_valued = every_row_valued or not is_voltage
+        for row, value in enumerate(() if complete else column_values):
             if skip[row]:
                 values.append(None)
                 continue
@@ -1005,8 +1023,8 @@ def collect_series(elmres, counters=None):
         # Every time step stays available for the comparison with the
         # reference at the same instant; only the plot is sampled, and only
         # the plotted points are built as (label, time, value) tuples.
-        array_values = value_array(values)
-        gaps = row_runs(row for row, value in enumerate(values) if value is None)
+        array_values = array('d', values) if complete and not left_rows else value_array(values)
+        gaps = row_runs(left_rows) if complete else row_runs(row for row, value in enumerate(values) if value is None)
         if gaps and counters is not None:
             counters['partial_series'] += 1
         series.append({
@@ -1030,7 +1048,7 @@ def collect_series(elmres, counters=None):
         sum(RUN_STATS.part_seconds(READ_SERVICE, name) for name in (READ_COLUMNS, READ_CELLS, READ_CONVERT)) - calls_before))
     # A converged step where no line or transformer has a loading value: the values stay as read (no value is no
     # measurement); the step is counted as a step without values and makes the result incomplete.
-    unvalued = [row for row in range(rows) if not valued[row] and not skip[row]] if branches else []
+    unvalued = [row for row in range(rows) if not valued[row] and not skip[row]] if branches and not every_row_valued else []
     if counters is not None:
         counters['nonconverged_rows'] = sorted(flagged)
         counters['convergence_unknown_rows'] = sorted(unknown)
@@ -1339,6 +1357,12 @@ def window_rows(hours, windows):
 
 
 def nominal_step(hours):
+    """_nominal_step() of an axis, remembered: it is asked again for every element and table."""
+    return _nominal_step(tuple(hours))
+
+
+@functools.lru_cache(maxsize=16)
+def _nominal_step(hours):
     """The time step of a result axis in hours, or 0.0 when the axis has no regular grid: the most frequent spacing of
     consecutive rows (of equally frequent ones the smallest) when at least half of the spacings have it. A QDS writes
     one row per step of its fixed grid, so a spacing of 1.5 steps or more means time steps without a result."""
@@ -1457,13 +1481,14 @@ def statistics(series):
 
 def array_statistics(values, labels):
     """statistics() of a value array: the same numbers and first times of the extremes, at C speed."""
-    present = [value for value in values if value != MISSING]
+    items = values.tolist()
+    present = [value for value in items if value != MISSING] if MISSING in items else items
     if not present:
         return None
     minimum = min(present)
     maximum = max(present)
     return {'min': minimum, 'max': maximum, 'mean': sum(present) / len(present),
-            'time_min': labels[values.index(minimum)], 'time_max': labels[values.index(maximum)]}
+            'time_min': labels[items.index(minimum)], 'time_max': labels[items.index(maximum)]}
 
 
 def format_limit(value):
@@ -3136,28 +3161,37 @@ def qds_level_statistics(run_id, result):
             else:
                 checks = (('loading', loading_limit(category)),)
             for criterion, threshold in checks:
-                for row, value in enumerate(values):
-                    if value is None or value == MISSING:
-                        continue
-                    size = criterion_violation(criterion, value, threshold)
-                    if size is None or size <= NUMERIC_TOLERANCE:
-                        continue
-                    critical.add(item['key'])
-                    critical_rows.add(row)
-                    best = maximum.get(criterion)
-                    if best is None or size > best['violation']:
-                        maximum[criterion] = {
-                            'run_id': run_id,
-                            'level': 'n-0',
-                            'time': labels[row] if row < len(labels) else row,
-                            'element': item['key'],
-                            'name': item['element_name'],
-                            'criterion': criterion,
-                            'unit': CRITERION_UNIT[criterion],
-                            'threshold': threshold,
-                            'value': value,
-                            'violation': size,
-                        }
+                bound = _measured(threshold)
+                if bound is None:
+                    continue
+                # criterion_violation() of every value, written out: this runs once per value of REF.
+                if criterion == 'voltage_low':
+                    found = [(bound - value, row) for row, value in enumerate(values)
+                             if value != MISSING and bound - value > NUMERIC_TOLERANCE]
+                elif not len(values) or max(values) - bound <= NUMERIC_TOLERANCE:
+                    continue
+                else:
+                    found = [(value - bound, row) for row, value in enumerate(values)
+                             if value - bound > NUMERIC_TOLERANCE]
+                if not found:
+                    continue
+                critical.add(item['key'])
+                critical_rows.update(row for _, row in found)
+                size, row = max(found, key=lambda entry: entry[0])
+                best = maximum.get(criterion)
+                if best is None or size > best['violation']:
+                    maximum[criterion] = {
+                        'run_id': run_id,
+                        'level': 'n-0',
+                        'time': labels[row] if row < len(labels) else row,
+                        'element': item['key'],
+                        'name': item['element_name'],
+                        'criterion': criterion,
+                        'unit': CRITERION_UNIT[criterion],
+                        'threshold': threshold,
+                        'value': values[row],
+                        'violation': size,
+                    }
     counted = {category: 0 for category in ('line', 'transformer', 'node')}
     for category in ('line', 'transformer', 'voltage'):
         for item, _stats in result['by_category'].get(category, ()):
@@ -3759,14 +3793,18 @@ def critical_steps(result):
     for category in ('line', 'transformer', 'voltage'):
         for item, _stats in result.get('by_category', {}).get(category, ()):
             values = item.get('values')
-            if values is None:
+            if values is None or not len(values):
                 continue
             if category == 'voltage':
                 lower, upper = voltage_limits(item)
                 low, high = lower - NUMERIC_TOLERANCE, upper + NUMERIC_TOLERANCE
+                if min(values) >= low and max(values) <= high:
+                    continue
                 rows = [row for row, value in enumerate(values) if value != MISSING and (value < low or value > high)]
             else:
                 bound = loading_limit(category) + NUMERIC_TOLERANCE
+                if max(values) <= bound:
+                    continue
                 rows = [row for row, value in enumerate(values) if value > bound]
             for row in rows:
                 found.setdefault(row, set()).add(item['key'])
@@ -5808,9 +5846,12 @@ def reference_episodes(reference):
             continue
         measure = excess_function(item)
         findings = []
-        for row in range(len(steps)):
-            value = array_value(values, row)
-            if value is not None and measure(value) > 0:
+        # Without a violation at either extreme there is none at any step.
+        stats = item.get('statistics')
+        if stats and not measure(stats['max']) and not measure(stats['min']):
+            continue
+        for row, value in enumerate(values[:len(steps)]):
+            if value != MISSING and measure(value) > 0:
                 findings.append((row, STATUS_EXCEEDED, value, None))
         found.extend((item, episode) for episode in build_episodes(item, findings, steps, gaps))
     reference['episodes'] = found
@@ -6410,16 +6451,23 @@ def publish_report(report, payload, log=None):
                 native_name, time.monotonic() - fields_started, cell_count))
             write_started = time.monotonic()
             written = 0
-            for index, row in enumerate(payload[name]):
-                for field, _ in fields:
-                    value = row.get(field)
-                    if value is None:
-                        continue
-                    context = 'SetValue({}.{}, row {})'.format(native_name, field, index)
-                    _check(report.SetValue(native_name, field, index, value), context)
-                    written += 1
-                    heartbeat('WRITE CELLS', native_name, written, cell_count,
-                              'cells', rows=(index, row_count))
+            set_value, names = report.SetValue, [field for field, _ in fields]
+            field, index = None, 0
+            try:
+                for index, row in enumerate(payload[name]):
+                    for field in names:
+                        value = row.get(field)
+                        if value is None:
+                            continue
+                        returned = set_value(native_name, field, index, value)
+                        if returned is not None and returned != 0:
+                            _check(returned, 'SetValue({}.{}, row {})'.format(native_name, field, index))
+                        written += 1
+                        heartbeat('WRITE CELLS', native_name, written, cell_count,
+                                  'cells', rows=(index, row_count))
+            except Exception:
+                context = 'SetValue({}.{}, row {})'.format(native_name, field, index)
+                raise
             write_seconds = time.monotonic() - write_started
             rate = '{:.1f} cells/s'.format(written / write_seconds) if written and write_seconds > 0 else 'n/a'
             emit('Outage Assessment: {} -> {}: {} rows, {} cells; writes {:.1f}s '
@@ -6740,7 +6788,11 @@ class RunLogger:
             self._wrapped(" " * (self.CLOCK + 3) + (name + " ").ljust(width, "."), " " + value)
 
     def table(self, header, rows, level="INFO", verbosity=LOG_STANDARD):
-        """Rows of strings in aligned columns, with a blank line before; the last column is not padded."""
+        """Rows of strings in aligned columns, with a blank line before; the last column is not padded.
+
+        A column is padded to at most TABLE_PAD_LIMIT characters; a longer cell (a list of names) moves only its
+        own row to the right instead of filling every other row with blanks.
+        """
         if self._hidden(level, verbosity):
             return
         lines = ([tuple(header)] if header else []) + [
@@ -6748,7 +6800,7 @@ class RunLogger:
         if not lines:
             return
         self._emit("")
-        widths = [max(len(line[i]) for line in lines) for i in range(len(lines[0]))]
+        widths = [min(TABLE_PAD_LIMIT, max(len(line[i]) for line in lines)) for i in range(len(lines[0]))]
         for number, line in enumerate(lines):
             self.detail("  ".join(
                 cell.ljust(widths[i]) if i < len(line) - 1 else cell
@@ -6757,6 +6809,10 @@ class RunLogger:
                 self.detail("  ".join(
                     "-" * widths[i] if i < len(line) - 1 else "-" * min(widths[i], 40)
                     for i in range(len(line))), wrap=False)
+
+
+# Widest padding of a column of a log table.
+TABLE_PAD_LIMIT = 80
 
 
 class WarningGroup:
@@ -14035,7 +14091,9 @@ def execute_outage_assessment(app):
             len(result_objects), object_name(study_case), result_objects.name_for("*"))
         if result_objects else "No calculation executed",
         request, _generated_by(), run_mode)
-    validate_payload(payload)
+    # publish_report() validates before it writes; without a report the tables are checked here.
+    if report is None:
+        validate_payload(payload)
     RUN_STATS.add("build report tables", time.monotonic() - building)
     RUN_STATS.count("report_rows", sum(len(payload.get(name) or []) for name, _ in TABLES))
     _log_findings(logger, payload)
