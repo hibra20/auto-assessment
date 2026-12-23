@@ -139,9 +139,18 @@ def inspect_cells(sub, vector, names, known):
     if held:
         emit("  cell check: GetColumnValues holds {} to {} in them, e.g. {}".format(
             min(held), max(held), "; ".join(examples)))
-    other = sorted({str(name) for name in names if name not in known})
-    if other:
-        emit("  cell check: rows that are none of the contingencies (not counted): {}".format(", ".join(other)))
+    loadings = [index for index in range(sub.GetNumberOfColumns()) if sub.GetVariable(index) == "c:loading"]
+    emit("  row check: {} rows for {} contingencies".format(rows, len(known)))
+    for row, name in enumerate(names):
+        if name in known and names.count(name) == 1:
+            continue
+        returned = sub.GetObjectValue(row)
+        outage = returned[1]
+        values = [sub.GetValue(row, index) for index in loadings]
+        written = [value for code, value in values if code == 0]
+        emit("  row check: row {} code {} object {} ({}), {} of {} loadings written, highest {}".format(
+            row, returned[0], name, outage.GetClassName() if outage is not None else "none", len(written),
+            len(values), max(written) if written else "-"))
 
 
 def read_sweep(command, attribute, vector, first, last, keep_from, known, check_cells=False):
@@ -256,8 +265,17 @@ def run_native(study_case, branches, vector, start, steps, method, screening, li
 def line_data(line):
     """(reactance in ohm of one system, rated current in kA) of a line, from its type or from its sections."""
     kind = get(line, "typ_id")
+    sections = line.GetContents("*.ElmLnesec", 1) or []
+    if kind is None and not sections:
+        # A line without type and sections (tower coupling, for example): the line's own totals, if it has them.
+        reactance, current = get(line, "X1"), get(line, "Inom")
+        tower = get(line, "c_ptow")
+        emit("  line {} has no type and no sections; tower {}, X1 {!r} ohm, Inom {!r} kA".format(
+            name_of(line), tower.GetClassName() if tower is not None else "none", reactance, current))
+        if reactance and current:
+            return reactance * get(line, "nlnum", 1), current
     parts = [(kind, line.GetAttribute("dline"))] if kind is not None else [
-        (get(section, "typ_id"), get(section, "dline")) for section in line.GetContents("*.ElmLnesec", 1) or []]
+        (get(section, "typ_id"), get(section, "dline")) for section in sections]
     if not parts or any(part is None or length is None for part, length in parts):
         raise RuntimeError("line {} has no type, neither itself nor in every section".format(name_of(line)))
     return (sum(part.GetAttribute("xline") * length for part, length in parts),
