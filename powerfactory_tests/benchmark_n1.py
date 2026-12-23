@@ -119,8 +119,36 @@ def column(result, vector, index, rows):
     return values
 
 
-def read_sweep(command, attribute, vector, first, last, keep_from):
-    """({(time, contingency, element): loading >= keep_from}, contingency rows read, study times read)."""
+def inspect_cells(sub, vector, names, known):
+    """Log once what GetColumnValues holds in cells for which GetValue reports no value."""
+    rows, total, without, held, examples = len(names), 0, {}, [], []
+    for index in range(sub.GetNumberOfColumns()):
+        element = sub.GetObject(index)
+        if element is None or sub.GetVariable(index) != "c:loading":
+            continue
+        for row, value in enumerate(column(sub, vector, index, rows)):
+            total += 1
+            code = sub.GetValue(row, index)[0]
+            if code != 0:
+                without[code] = without.get(code, 0) + 1
+                if value is not None:
+                    held.append(value)
+                    if len(examples) < 3:
+                        examples.append("{} / {}: {!r}".format(names[row], name_of(element), value))
+    emit("  cell check: {} loading cells, without a value by GetValue code {}".format(total, without or "none"))
+    if held:
+        emit("  cell check: GetColumnValues holds {} to {} in them, e.g. {}".format(
+            min(held), max(held), "; ".join(examples)))
+    other = sorted({str(name) for name in names if name not in known})
+    if other:
+        emit("  cell check: rows that are none of the contingencies (not counted): {}".format(", ".join(other)))
+
+
+def read_sweep(command, attribute, vector, first, last, keep_from, known, check_cells=False):
+    """({(time, contingency, element): loading >= keep_from}, contingency rows read, study times read).
+
+    A value counts only when GetValue confirms it: GetColumnValues also returns something for a cell without a value.
+    """
     found, rows_read, moments = {}, 0, set()
     result = get(command, attribute)
     if result is None:
@@ -136,16 +164,20 @@ def read_sweep(command, attribute, vector, first, last, keep_from):
             for row in range(rows):
                 code, outage = sub.GetObjectValue(row)[:2]
                 names.append(name_of(outage) if code == 0 and outage is not None else None)
-            rows_read += sum(1 for item in names if item is not None)
+            rows_read += sum(1 for item in names if item in known)
             moments.add(int(moment))
+            if check_cells:
+                inspect_cells(sub, vector, names, known)
+                check_cells = False
             for index in range(sub.GetNumberOfColumns()):
                 element = sub.GetObject(index)
                 if element is None or sub.GetVariable(index) != "c:loading":
                     continue
                 element_key = key_of(element)
                 for row, value in enumerate(column(sub, vector, index, rows)):
-                    if names[row] is not None and value is not None and value >= keep_from:
-                        found[(int(moment), names[row], element_key)] = float(value)
+                    if names[row] in known and value is not None and value >= keep_from:
+                        if sub.GetValue(row, index)[0] == 0:
+                            found[(int(moment), names[row], element_key)] = float(value)
         finally:
             sub.Release()
     return found, rows_read, moments
@@ -205,20 +237,32 @@ class Analysis:
             raise RuntimeError("Execute returned {!r}".format(code))
 
 
-def run_native(study_case, branches, vector, start, steps, method, screening, limit):
+def run_native(study_case, branches, vector, start, steps, method, screening, limit, check_cells=False):
     """One native variant: (violations, figures)."""
     with Analysis(study_case, branches, method, screening, limit) as analysis:
         began = time.monotonic()
         analysis.sweep(start, steps)
         calculated = time.monotonic() - began
         keep = STORE_FROM if method == 0 else limit
-        found, rows, moments = read_sweep(analysis.command, "p_rescnt", vector, start, start + steps * 3600, keep)
+        found, rows, moments = read_sweep(analysis.command, "p_rescnt", vector, start, start + steps * 3600, keep,
+                                          analysis.outages, check_cells)
         figures = {"calculate": calculated, "read": time.monotonic() - began - calculated,
                    "ac_cases": rows, "times": len(moments)}
     return found, figures
 
 
 # ----------------------------------------------------------------- own screening (variant E)
+
+def line_data(line):
+    """(reactance in ohm of one system, rated current in kA) of a line, from its type or from its sections."""
+    kind = get(line, "typ_id")
+    parts = [(kind, line.GetAttribute("dline"))] if kind is not None else [
+        (get(section, "typ_id"), get(section, "dline")) for section in line.GetContents("*.ElmLnesec", 1) or []]
+    if not parts or any(part is None or length is None for part, length in parts):
+        raise RuntimeError("line {} has no type, neither itself nor in every section".format(name_of(line)))
+    return (sum(part.GetAttribute("xline") * length for part, length in parts),
+            min(part.GetAttribute("sline") for part, _ in parts))
+
 
 def network(branches):
     """(node per branch end, number of nodes, reactances p.u. at 100 MVA, ratings MVA) of the current topology."""
@@ -244,7 +288,8 @@ def network(branches):
     for branch in branches:
         line = branch.GetClassName() == "ElmLne"
         cubicles = [branch.GetAttribute(name) for name in (("bus1", "bus2") if line else ("bushv", "buslv"))]
-        kind = branch.GetAttribute("typ_id")
+        if any(cubicle is None for cubicle in cubicles):
+            raise RuntimeError("{} is not connected on both sides".format(name_of(branch)))
         nodes = []
         for side, cubicle in enumerate(cubicles):
             key = root(terminal(cubicle))
@@ -254,11 +299,14 @@ def network(branches):
         if line:
             voltage = cubicles[0].GetAttribute("cterm").GetAttribute("uknom")
             parallel = branch.GetAttribute("nlnum")
-            ohm = kind.GetAttribute("xline") * branch.GetAttribute("dline") / parallel
-            reactance.append(ohm * 100.0 / voltage ** 2)
-            rating.append(math.sqrt(3) * voltage * kind.GetAttribute("sline") * parallel)
+            ohm, current = line_data(branch)
+            reactance.append(ohm / parallel * 100.0 / voltage ** 2)
+            rating.append(math.sqrt(3) * voltage * current * parallel)
         else:
             parallel = branch.GetAttribute("ntnum")
+            kind = get(branch, "typ_id")
+            if kind is None:
+                raise RuntimeError("transformer {} has no type".format(name_of(branch)))
             sn = kind.GetAttribute("strn")
             reactance.append(kind.GetAttribute("uktr") / 100.0 * 100.0 / (sn * parallel))
             rating.append(sn * parallel)
@@ -433,7 +481,7 @@ def run_own(study_case, branches, vector, start, steps, limit, reference):
             analysis.only(contingencies)
             analysis.sweep(start + first * 3600, length)
             values, read_rows, _ = read_sweep(analysis.command, "p_rescnt", vector, start + first * 3600,
-                                              start + (first + length) * 3600 - 1, limit)
+                                              start + (first + length) * 3600 - 1, limit, analysis.outages)
             found.update(values)
             rows += read_rows
     figures = {"calculate": time.monotonic() - began, "read": 0.0, "ac_cases": rows, "times": len(selected)}
@@ -449,9 +497,10 @@ def compare(label, found, figures, truth, limit, reference_seconds):
     mine = {key for key, value in found.items() if value >= limit}
     seconds = figures["calculate"] + figures["read"]
     missed = truth - mine
-    emit("  RESULT {:<6} {:>9.1f} s ({} of REF)  AC cases {}  violations {}  found {}  missed {}  added {}".format(
+    emit("  RESULT {:<6} {:>9.1f} s ({} of REF, read {:.1f})  AC cases {}  violations {}  found {}  missed {}  "
+         "added {}".format(
         label, seconds, "{:.0f} %".format(100 * seconds / reference_seconds) if reference_seconds else "-",
-        figures["ac_cases"], len(mine), len(mine & truth), len(missed), len(mine - truth)))
+        figures["read"], figures["ac_cases"], len(mine), len(mine & truth), len(missed), len(mine - truth)))
     for moment, contingency, element in sorted(missed)[:20]:
         emit("      missed: {} contingency {} element {}".format(
             datetime.fromtimestamp(moment).strftime("%Y-%m-%d %H:%M"), contingency, element.rsplit("\\", 1)[-1]))
@@ -479,7 +528,8 @@ def benchmark(study_case, branches, vector, start):
         reference, truth, limit, reference_seconds = {}, set(), LIMIT, None
         if allowed("REF"):
             try:
-                reference, figures = run_native(study_case, branches, vector, start, steps, 0, 0, LIMIT)
+                reference, figures = run_native(study_case, branches, vector, start, steps, 0, 0, LIMIT,
+                                                label == STAGES[0][0])
                 check(figures["times"] == steps, label + " REF calculated", "{} of {} hours, {} AC cases".format(
                     figures["times"], steps, figures["ac_cases"]))
                 if not any(value >= LIMIT for value in reference.values()):
