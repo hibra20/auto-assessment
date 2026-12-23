@@ -11,6 +11,9 @@ P0  Versions, numpy and scipy, and every calculation relevant element by name.
 P1  Contingency analyses that exist and every attribute of ComSimoutage with its description and value.
 P2  A temporary analysis "OA_probe_N1" with a few line contingencies, created step by step.
 P3  That analysis calculated once, then as a time sweep of SWEEP_STEPS hours from the QDS start time.
+P3b The calculation method and parallel switches of that temporary analysis, set by this script one value at a
+    time: what PowerFactory accepts, what it reports to calculate, which results it writes. Nothing has to be set in
+    a dialog.
 P4  Read only: planned outages, network variations and expansion stages (NANV), outages, scenarios, time
     characteristics and events, each by name with its times.
 P5  Topology fingerprint built from GetConnectedElements (breakers, disconnectors, in-service state), now, inside
@@ -25,6 +28,11 @@ EXECUTE_TEST = True
 CONTINGENCIES = 3
 SWEEP_STEPS = 3
 OUTAGE_SAMPLES = 5
+# (attribute, value) tried one at a time on the temporary analysis; every other method attribute keeps its default.
+METHOD_TRIALS = (("iopt_Linear", 1), ("iopt_Linear", 2), ("iopt_Linear", 3), ("copt_Linear", 1), ("copt_Linear", 2),
+                 ("iopt_method", 0), ("iopt_method", 2))
+PARALLEL_OPTIONS = ("iEnableParal", "iEnableParalDC", "iEnableParalTS")
+MESSAGE_WORDS = ("calculating", "method", "screening", "critical", "linear", "parallel", "error", "warn")
 
 import hashlib
 import json
@@ -198,6 +206,7 @@ def contingency_test(study_case):
             report("SKIPPED", "calculate the temporary analysis", "EXECUTE_TEST is off or a step above failed")
         else:
             execute(command, made)
+            method_trials(command)
     finally:
         try:
             command.Delete()
@@ -275,6 +284,63 @@ def run(command, label, expected, contingencies, moments=()):
                     label, index + 1), "wanted {}".format(moment_text(moments[index])))
     except Exception as exc:
         failed(label + ": read the results", exc)
+
+
+def window_lines():
+    """The lines of the output window, or None when a script cannot read it."""
+    try:
+        content = APP.GetOutputWindow().GetContent()
+    except Exception:
+        return None
+    return content.splitlines() if isinstance(content, str) else [str(line) for line in content]
+
+
+def trial(command, label):
+    """Execute once; report return code, time, result objects and what PowerFactory wrote about the method."""
+    before = window_lines()
+    started = time.monotonic()
+    try:
+        code = command.Execute()
+    except Exception as exc:
+        failed(label + ": Execute", exc)
+        return
+    seconds = time.monotonic() - started
+    after = window_lines()
+    written = ["{} {}".format(name, "present" if read(command, name)[1] is not None else "empty")
+               for name in ("p_rescnt", "p_rescntDC")]
+    check(code == 0, label + ": Execute", "returned {!r} after {:.2f} s; {}".format(code, seconds, ", ".join(written)))
+    if before is None or after is None:
+        report("FAILED", label + ": read the output window", "GetOutputWindow().GetContent() is not available")
+        return
+    for line in after[len(before):]:
+        if any(word in line.lower() for word in MESSAGE_WORDS) and "Iterations per outer loop" not in line:
+            emit("      PowerFactory: " + line.strip())
+
+
+def method_trials(command):
+    emit("P3b calculation method and parallel switches, set by the script")
+    if not write(command, "iEnableTS", 0, "method trials"):
+        return
+    for attribute, value in METHOD_TRIALS:
+        found, default = read(command, attribute)
+        label = "method {} = {}".format(attribute, value)
+        if not found:
+            report("SKIPPED", label, "the attribute is not readable")
+            continue
+        if write(command, attribute, value, "method trials"):
+            trial(command, label)
+        write(command, attribute, default, "method trials, back to the default")
+    for attribute in PARALLEL_OPTIONS:
+        found, default = read(command, attribute)
+        if not found:
+            report("SKIPPED", "parallel " + attribute, "the attribute is not readable")
+            continue
+        if write(command, attribute, 1, "parallel trials"):
+            if attribute == "iEnableParalTS":
+                write(command, "iEnableTS", 1, "parallel trials")
+            trial(command, "parallel " + attribute)
+            write(command, "iEnableTS", 0, "parallel trials")
+        write(command, attribute, default, "parallel trials, back to the default")
 
 
 def read_study_time(study_time):
