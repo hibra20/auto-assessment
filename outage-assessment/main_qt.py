@@ -60,7 +60,7 @@ ENERGIZED_MIN_PU = 0.1
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_HOURS; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_HOURS = 1
-PUBLISHER_VERSION = '8.3.21'
+PUBLISHER_VERSION = '8.3.25'
 
 
 def script_identity():
@@ -1538,12 +1538,6 @@ CATEGORY_EVALUATION, CATEGORY_CALCULATION = 'A', 'B'
 N1_LIMITS_POWERFACTORY, N1_LIMITS_GLOBAL = 'powerfactory', 'global'
 N1_LIMIT_CHOICES = ((N1_LIMITS_POWERFACTORY, 'use PowerFactory limits'), (N1_LIMITS_GLOBAL, 'global assessment limit'))
 ON_OFF_CHOICES = ((True, 'on'), (False, 'off'))
-# The QDS period of a run (setting 'qds_period'). Planned outages: Outage Assessment sets it for the run from the first
-# planned outage of the calculated cases to one QDS step after the last, so REF and every case cover
-# the same time; restored afterwards. As set: the period of the ComStatsim is used unchanged.
-QDS_SPAN_OUTAGES, QDS_SPAN_CONFIGURED = 'outages', 'configured'
-QDS_SPAN_CHOICES = ((QDS_SPAN_OUTAGES, 'first to last planned outage of the cases'),
-                    (QDS_SPAN_CONFIGURED, 'as set in ComStatsim'))
 # Upper bounds of the count settings: beyond them a run takes hours or the report gets unreadable.
 COUNT_LIMITS = {'n1_step_hours': 24}
 NOT_VERIFIED = 'not verified yet'
@@ -1615,10 +1609,6 @@ SETTINGS = (
     _setting('qds_step_hours', 'Run', 'Simulation time step', 'h', 0, 'whole', CATEGORY_CALCULATION,
              applies="n-0, n-1, (n-1)'",
              note='whole hours, 0 = as set in ComStatsim; written to ComStatsim for the run and restored'),
-    _setting('qds_period', 'Run', 'QDS period', '', QDS_SPAN_OUTAGES, 'choice', applies="n-0, n-1, (n-1)'",
-             choices=QDS_SPAN_CHOICES,
-             note='planned outages: from the first to one QDS step after the last planned outage of the '
-                  'calculated cases, written to ComStatsim for the run and restored'),
     _setting('n1_step_hours', 'Run', 'n-1 time step without n-0', 'h', N1_STEP_HOURS, 'count',
              CATEGORY_CALCULATION, applies="n-1, (n-1)'",
              note='only when n-0 is not ticked: the n-1 time sweep samples the outage windows with this step; '
@@ -1709,7 +1699,7 @@ def parse_grids(key, value):
 # times are not limited.
 RETIRED_SETTINGS = ('contingency_elements', 'loading_appendix_delta', 'voltage_appendix_delta', 'max_cases',
                     'max_n1_times', 'top_n', 'max_plot_points',
-                    'qds_step', 'n1_step')
+                    'qds_step', 'n1_step', 'qds_period')
 
 
 def current_overrides(overrides):
@@ -1861,17 +1851,6 @@ def current_setting(key):
     if _ACTIVE_SETTINGS is not None and key in _ACTIVE_SETTINGS:
         return _ACTIVE_SETTINGS[key]
     return SETTINGS_BY_KEY[key]['default']
-
-
-def follows_outages(overrides=None):
-    """True when the run sets the QDS period from its planned outages (setting 'qds_period').
-
-    `overrides` are the settings of a case configuration; None means the active settings.
-    """
-    if overrides is None:
-        return current_setting('qds_period') == QDS_SPAN_OUTAGES
-    value, problem = parse_setting('qds_period', overrides['qds_period']) if 'qds_period' in overrides else (None, '')
-    return (value if problem is None else SETTINGS_BY_KEY['qds_period']['default']) == QDS_SPAN_OUTAGES
 
 
 def loading_limit(category):
@@ -7268,7 +7247,7 @@ def _outage_details(outage, parts=None):
     return equipment_names, equipment_types, action_text, _format_pf_time(start), _format_pf_time(end)
 
 
-def _find_project_outages(app):
+def _find_project_outages(app, own=None):
     """Return unique planned outages from the operational-library folder.
 
     The whole active project is searched only when the outage folder yields
@@ -7296,8 +7275,12 @@ def _find_project_outages(app):
             "or active project. No calculation was started.")
     unique = {}
     for outage in found:
-        if class_name(outage) in OUTAGE_CLASSES:
+        if class_name(outage) not in OUTAGE_CLASSES:
+            continue
+        if not object_name(outage).startswith(OWN_DATES_PREFIX):
             unique[object_key(outage)] = outage
+        elif own is not None:
+            own.append(outage)
     return sorted(unique.values(), key=lambda item: (
         object_name(item).casefold(), class_name(item), object_key(item)))
 
@@ -7449,14 +7432,22 @@ def window_overlaps_period(window, period):
 
 
 def classify_planned_outages(app, logger, period=(None, None)):
-    """Report which planned outages PowerFactory will apply for this period.
+    """Which planned outages of the project overlap the period of the ComStatsim.
 
     Outage Assessment never applies an outage itself. PowerFactory does that during the
     calculation once PLANNED_OUTAGE_OPTION is set, driven by each outage's own
     time window. This pass only decides what to tell the reader, and whether an
-    outage run is worth starting at all.
+    outage run is worth starting at all. An outage outside the period is not
+    reported here: the cases are not known yet and the period usually follows
+    them; a case outside a period that stays as set says so in its own plan.
     """
-    objects = _find_project_outages(app)
+    own = []
+    objects = _find_project_outages(app, own)
+    for item in own:
+        if finite_number(safe_attr(item, 'outserv', 1)) != 1.0:
+            done = _set_scalar_attribute(item, 'outserv', 1)
+            logger.write("OUTAGES", "'{}' (own dates of an earlier run) was not 'Ignored'; {}.".format(
+                object_name(item), "it is now" if done else "set it to 'Ignored' by hand"), 3, "WARNING")
     records = [_outage_record(item) for item in objects]
     names = {}
     for record in records:
@@ -7488,17 +7479,10 @@ def classify_planned_outages(app, logger, period=(None, None)):
                 "{} to {}.".format(
                     _format_pf_time(window[0]), _format_pf_time(window[1]),
                     _format_pf_time(period[0]), _format_pf_time(period[1])))
-            grouped.add("window outside the simulated period {} to {}".format(
-                _format_pf_time(period[0]), _format_pf_time(period[1])), prefix + record["skip_reason"], record["name"])
             continue
         record["status"] = OUTAGE_CONSIDERED
         if overlap is True:
             record["skip_reason"] = ""
-            logger.write(
-                "OUTAGES",
-                prefix + "window {} to {} overlaps the simulated period; "
-                "PowerFactory will apply it.".format(
-                    _format_pf_time(window[0]), _format_pf_time(window[1])), 3, verbosity=LOG_DETAILED)
         else:
             record["skip_reason"] = (
                 "The outage window could not be compared with the simulated "
@@ -7510,7 +7494,7 @@ def classify_planned_outages(app, logger, period=(None, None)):
     grouped.flush()
     logger.table(
         ("#", "Planned outage", "Class", "Status", "Window", "Equipment"),
-        [(number, record["name"], record["source_class"], record["status"],
+        [(number, record["name"], record["source_class"], "-" if record.get("outside_period") else record["status"],
           period_text(record["start_time"], record["end_time"]) or "unknown",
           clip_text(record["equipment_name"] or "none listed", 60))
          for number, record in enumerate(records, 1)], verbosity=LOG_DETAILED)
@@ -7799,9 +7783,6 @@ def resolve_request(config, records, period=(None, None), source='gui', source_t
     problems = validate_case_config(config, None if source == 'per_outage' else MAX_CASES)
     if problems:
         raise OutageAssessmentError('The case configuration cannot be used: {}.'.format('; '.join(problems)))
-    if follows_outages(config.get('settings') or {}):
-        # The run sets the QDS period from the planned outages of its cases: none of them lies outside it.
-        period = (None, None)
     by_key = {record['key']: record for record in records}
     by_name = {record['id']: record for record in records}
     lookup = lambda key: by_key.get(key) or by_name.get(key)
@@ -7885,16 +7866,6 @@ def resolve_request(config, records, period=(None, None), source='gui', source_t
                 plan['warnings'].append('{} is set to Ignored in PowerFactory; Outage Assessment applies it for this case only'.format(record['name']))
             if None in window:
                 plan['warnings'].append('the window of {} is not readable; the complete period is assessed'.format(record['name']))
-        known = [window for window in windows.values() if None not in window]
-        begin, finish = period
-        if known and begin is not None and finish is not None:
-            inside = [window for window in known if window[0] < finish and window[1] > begin]
-            if not inside and len(known) == len(windows):
-                plan['status'] = PLAN_NOT_SIMULATED
-                plan['reason'] = 'No outage of this case falls into the simulated period {} to {}.'.format(
-                    _format_pf_time(begin), _format_pf_time(finish))
-            elif any(window[0] < begin or window[1] > finish for window in known):
-                plan['warnings'].append('part of the outage time lies outside the simulated period and is not assessed')
         if errors:
             plan['status'] = PLAN_NOT_EVALUATED
             plan['reason'] = 'Not calculated: ' + '; '.join(errors) + '.'
@@ -7929,9 +7900,8 @@ def per_outage_config(candidates, project_key=''):
 
 
 def per_outage_request(records, candidates, period=(None, None), project_key=''):
-    if follows_outages({}):
-        # The QDS period follows the outages, so an outage outside the period of the ComStatsim is a case too.
-        candidates = [record for record in records if record in candidates or record.get('outside_period')]
+    # The QDS period follows the outages, so an outage outside the period of the ComStatsim is a case too.
+    candidates = [record for record in records if record in candidates or record.get('outside_period')]
     request = resolve_request(per_outage_config(candidates, project_key), records, period, 'per_outage',
                               'one case per planned outage in the simulated period')
     request['skipped'] = [record for record in records if record not in candidates]
@@ -8174,10 +8144,6 @@ SETTING_HELP = {
                 "smaller step resolves short outages better and lengthens the run in proportion. Outage Assessment "
                 "writes it to ComStatsim for the run and restores it afterwards. With n-0 not ticked, 'n-1 time step "
                 "without n-0' applies instead.",
-    'qds_period': "First to last planned outage: Outage Assessment sets the QDS period for the run from the start of "
-                  "the first planned outage of the calculated cases to one step after the last (ComStatsim calcPeriod, "
-                  "startTime, endTime) and restores it afterwards, so REF and every case cover the same time. As set "
-                  "in ComStatsim: the period of the QDS is used unchanged; outages outside it are not calculated.",
     'n1_step_hours': "Only for a run without n-0 (n-1 only, no quasi-dynamic simulation): the n-1 time sweep "
                "samples the windows of the planned outages of the calculated cases every this many hours, from "
                "local midnight of the first window on. With n-0 the n-1 study times are the QDS steps inside the "
@@ -8267,8 +8233,7 @@ COLUMN_HELP = {
     'mark': "Check box: tick to add the planned outage to the selected case, untick to remove it (also Space).\n"
             "\u2611 in case: part of the selected case.\n\u2610: free.\nfixed: fixed background outage of every case, "
             "cannot be ticked.",
-    'outage_status': "in simulated period: the window lies in the ComStatsim period.\n"
-                     "outside simulated period: has no effect in this run.\n"
+    'outage_status': "in simulated period: the QDS period of the run follows the outages of the cases.\n"
                      "Ignored in PowerFactory: set to Ignored there; Outage Assessment applies it only for a case that "
                      "contains it.",
     'prio': "Priority of the planned outage in PowerFactory.",
@@ -8385,8 +8350,6 @@ class CaseEditor:
         self.inactive_grids = {name for name, active in pairs or () if not active}
         self.contingencies = contingencies
         self.by_key = {record['key']: record for record in self.records}
-        # The period of the active ComStatsim; with the QDS period set from the outages none lies outside.
-        self.configured_period = period
         self._qds_text = qds_text or qds_period_text(period)
         # (label, value) lines of the ComStatsim time base, shown read only.
         self.qds_info = list(qds_info or qds_time_info(None, period))
@@ -8614,12 +8577,8 @@ class CaseEditor:
 
     # --- available planned outages -----------------------------------------------
     def outage_status(self, record):
-        begin, finish = self.period
-        start, end = record['window']
         if record.get('originally_ignored'):
             return 'Ignored in PowerFactory'
-        if begin is not None and start is not None and end is not None and (end <= begin or start >= finish):
-            return 'outside simulated period'
         return 'in simulated period'
 
     def available_rows(self, case_id, search='', show=OUTAGE_FILTERS[0]):
@@ -8704,17 +8663,11 @@ class CaseEditor:
         return current_overrides(self.config.get('settings'))
 
     @property
-    def period(self):
-        return (None, None) if follows_outages(self.settings_overrides()) else self.configured_period
-
-    @property
     def qds_text(self):
         return self.period_line()
 
     def period_line(self, ready=()):
-        """The QDS period of the run as text; with `ready` cases and the period set from the outages, their span."""
-        if not follows_outages(self.settings_overrides()):
-            return self._qds_text + ' (as set in the active ComStatsim)'
+        """The QDS period of the run as text: the span of the outages of the `ready` cases."""
         windows = [window for plan in ready for window in plan['windows'].values()]
         if windows and not any(None in window for window in windows):
             span = '{} - {}'.format(_format_pf_time(min(window[0] for window in windows)),
@@ -8848,7 +8801,7 @@ class CaseEditor:
         return 'No case can be calculated.\n\n{}\n\nCalculate the reference only?'.format(why)
 
     def request(self):
-        request = resolve_request(self.config, self.records, self.period, 'gui')
+        request = resolve_request(self.config, self.records, (None, None), 'gui')
         request['evaluate_stamp'] = self.evaluate_stamp
         return request
 
@@ -9209,7 +9162,7 @@ class Theme:
 # The tone of every status text a table shows as a pill.
 STATUS_TONES = {
     'ready': 'success', 'not calculated': 'warning', 'excluded': 'neutral',
-    'in simulated period': 'success', 'outside simulated period': 'neutral', 'Ignored in PowerFactory': 'warning',
+    'in simulated period': 'success', 'Ignored in PowerFactory': 'warning',
     'error': 'danger', 'warning': 'warning',
 }
 
@@ -10635,7 +10588,7 @@ class CaseManagerDialog:
             ('mark', 'In case', 78, False, (('in case', MARK_IN_CASE), ('free', MARK_FREE), ('fixed', MARK_FIXED))),
             ('fs', 'Planned outage', 140, True, None), ('equipment', 'Equipment', 110, True, None),
             ('start', 'Start', 128, False, None), ('end', 'End', 128, False, None), ('days', 'Days', 62, False, None),
-            ('status', 'Status', 150, False, ('in simulated period', 'outside simulated period', 'Ignored in PowerFactory'))),
+            ('status', 'Status', 150, False, ('in simulated period', 'Ignored in PowerFactory'))),
             tips={'mark': COLUMN_HELP['mark'], 'status': COLUMN_HELP['outage_status']},
             empty_text='No planned outages available', check_column=0, pill_columns=('status',),
             tint=lambda cells: Theme.PRIMARY_SOFT if cells[0] == MARK_IN_CASE else None,
@@ -11121,7 +11074,7 @@ class CaseManagerDialog:
         self.fixed_table = self.qt.FilterTable(self, (
             ('fs', 'Planned outage', 170, True, None), ('equipment', 'Equipment', 150, True, None),
             ('start', 'Start', 128, False, None), ('end', 'End', 128, False, None), ('days', 'Days', 62, False, None),
-            ('status', 'Status', 150, False, ('in simulated period', 'outside simulated period', 'Ignored in PowerFactory'))),
+            ('status', 'Status', 150, False, ('in simulated period', 'Ignored in PowerFactory'))),
             tips={'status': COLUMN_HELP['outage_status']}, empty_text='No fixed background outage',
             pill_columns=('status',))
         self.fixed_table.setMinimumHeight(220)
@@ -11610,8 +11563,9 @@ class CaseManagerDialog:
             fields.addWidget(start_edit, 1, 0)
             fields.addWidget(end_edit, 1, 1)
             card.addLayout(fields)
-            card.addWidget(self.label('For the calculation a temporary planned outage with these dates replaces the '
-                                      'original, which is not changed. An empty start removes them.', 'hint',
+            card.addWidget(self.label('For the calculation the case gets its own planned outage with these dates (OA_OWN_…), '
+                                      'which stays in the project; the original is not changed. An empty start '
+                                      'removes them.', 'hint',
                                       wrap=True))
             layout.addWidget(dates)
 
@@ -11850,22 +11804,19 @@ def qds_period_source(qds):
             "user-defined to compare the planned outages with it".format(kind))
 
 
-def follow_outage_statuses(records, logger):
+def follow_outage_statuses(records):
     """With the QDS period set from the outages, an outage outside the period of the ComStatsim is calculated too."""
     moved = [record for record in records if record.pop("outside_period", False)]
     for record in moved:
         record["status"] = OUTAGE_CONSIDERED
         record["skip_reason"] = ""
-    if moved:
-        logger.write("OUTAGES", "{} planned outage(s) outside the period of the ComStatsim are considered: the QDS "
-                     "period of this run follows the planned outages (Settings: QDS period).".format(len(moved)), 3)
 
 
 def span_grid(qds, plans):
     """The QDS time grid of a run: the outage span of `plans` with the period set from the outages, else qds_grid."""
     step = qds_step(qds)
     span = outage_span([window for plan in plans for window in plan["windows"].values()], step) \
-        if follows_outages() and plans else None
+        if plans else None
     return (span[0], span[1], step) if span is not None else qds_grid(qds)
 
 
@@ -11924,13 +11875,13 @@ def _write_qds_period(guard, qds, start, end):
     return None
 
 
-def set_qds_span(guard, qds, plans, logger):
+def set_qds_span(guard, qds, plans, logger, before=None):
     """Phase 1: the QDS period of every run from the planned outages of `plans`; None when it stays as set.
 
     Written temporarily through `guard` and restored verified: calcPeriod (4, user-defined), startTime,
     endTime and, where readable, stepNumber.
     """
-    if not follows_outages() or not plans:
+    if not plans:
         return None
     step = qds_step(qds)
     span = outage_span([window for plan in plans for window in plan["windows"].values()], step)
@@ -11939,7 +11890,7 @@ def set_qds_span(guard, qds, plans, logger):
             "the QDS time step is not readable" if step is None else "a planned outage window is not readable"),
             4, "WARNING")
         return None
-    before = "{} [{}]".format(qds_period_text(qds_period(qds)), qds_period_source(qds))
+    before = before or "{} [{}]".format(qds_period_text(qds_period(qds)), qds_period_source(qds))
     start, end = int(round(span[0])), int(round(span[1]))
     attribute = _write_qds_period(guard, qds, start, end)
     if attribute:
@@ -11951,7 +11902,7 @@ def set_qds_span(guard, qds, plans, logger):
             details=["Wanted: {} = {}".format(attribute, _format_pf_time(value) if attribute.endswith("Time") else value),
                      "Read back: {}".format(_format_setting_value(current) if found else "unreadable"),
                      "Period as set before: " + before],
-            hint="Set 'QDS period' in Settings to 'as set in ComStatsim' and set the period in the QDS yourself.")
+            hint="Check the time period of the ComStatsim in the active study case.")
     if _read_setting(qds, "stepNumber")[0]:
         # Derived by PowerFactory in some versions; written where it is not, so both agree on the period.
         guard.set(qds, "stepNumber", int(round((end - start) / step)), "QDS period [stepNumber]")
@@ -12743,8 +12694,9 @@ def _log_qds_settings(qds, result, study_time_state, logger):
                            _format_setting_value(value)))
     fields.append(("Initial study time", _format_study_time(study_time_state["date"], study_time_state["time"])))
     logger.fields("Quasi-dynamic simulation (ComStatsim)", fields)
-    logger.detail("Outage Assessment changes only 'Planned Outages' and, for the run, the simulated period; both are "
-                  "restored afterwards.")
+    logger.detail("These are the values stored in ComStatsim. For the run Outage Assessment sets 'Planned Outages' and, "
+                  "from the outages of the cases, the period, and, if set in Settings, the time step; "
+                  "everything is restored afterwards.")
     option_names = set(QDS_OPTION_ATTRIBUTES)
     try:
         option_names.update(
@@ -12869,52 +12821,62 @@ def _isolate_outages(guard, active_keys, records, label):
                 "with exactly its own planned outages.".format(record["name"], label))
 
 
-# Temporary planned outages that carry the own dates of a case; deleted after the calculation.
+# Planned outages that carry the own dates of a case. They stay in the project next to the original, one per case
+# and outage, always 'Ignored' outside the calculation; the discovery of planned outages leaves them out.
 OWN_DATES_PREFIX = SNAPSHOT_PREFIX + 'OWN_'
+OWN_DATES_NAME_LENGTH = 40  # PowerFactory shortens longer object names
 
 
-def _own_dates_outage(record, start, end):
-    """A copy of the planned outage of `record` with `start` and `end`; the original is not changed."""
+def own_dates_name(case_id, outage_name):
+    name = '{}{}_{}'.format(OWN_DATES_PREFIX, case_id, outage_name)
+    if len(name) <= OWN_DATES_NAME_LENGTH:
+        return name
+    return name[:OWN_DATES_NAME_LENGTH - 7] + '_' + hashlib.sha256(name.encode('utf-8')).hexdigest()[:6]
+
+
+def _own_dates_outage(record, start, end, case_id):
+    """The planned outage of `record` with `start` and `end` for case `case_id`; the original is not changed.
+
+    The one an earlier run left in the project is used again while it holds the same equipment.
+    """
     original = record['_object']
     failure = "The planned outage with the own dates of '{}' could not be created".format(record['name'])
+    wanted = own_dates_name(case_id, record['name'])
+    equipment = sorted(record.get('component_keys') or ())
     try:
-        copies = _as_objects(original.GetParent().AddCopy(original))
+        folder = original.GetParent()
+        copy = next((item for item in _as_objects(folder.GetContents('*')) if object_name(item) == wanted), None)
+        if copy is not None and sorted(_outage_parts(copy)[1]) != equipment:
+            copy.Delete()
+            copy = None
+        if copy is None:
+            copies = _as_objects(folder.AddCopy(original))
+            if not copies:
+                raise OutageAssessmentError(failure + ": PowerFactory made no copy.")
+            copy = copies[0]
+            copy.loc_name = wanted
+    except OutageAssessmentError:
+        raise
     except Exception as exc:
         raise OutageAssessmentError("{}: {}.".format(failure, _friendly_exception(exc))) from None
-    copy = copies[0] if copies else None
-    if copy is None:
-        raise OutageAssessmentError(failure + ": PowerFactory made no copy.")
-    try:
-        copy.loc_name = OWN_DATES_PREFIX + record['name']
-    except Exception:
-        pass
-    problem = None
+    problem = None if object_name(copy) == wanted else 'the copy could not be named ' + wanted
     start_name, end_name = OUTAGE_START_ATTRIBUTES[0], OUTAGE_END_ATTRIBUTES[0]
     writes = [(start_name, int(round(start))), (end_name, int(round(end)))]
     # PowerFactory checks every single write, so a window after the old end gets its end first.
     if start > (finite_number(safe_attr(copy, end_name)) or 0):
         writes.reverse()
-    for attribute, value in writes + [('outserv', 1)]:
-        if not _set_scalar_attribute(copy, attribute, value):
+    for attribute, value in [('outserv', 1)] + writes:
+        if problem is None and not _set_scalar_attribute(copy, attribute, value):
             problem = "[{}] did not take the value".format(attribute)
-            break
-    if problem is None and sorted(_outage_parts(copy)[1]) != sorted(record.get('component_keys') or ()):
+    if problem is None and sorted(_outage_parts(copy)[1]) != equipment:
         problem = 'the copy does not hold the same equipment'
     if problem:
-        _delete_own_dates([copy])
-        raise OutageAssessmentError("{}: {}.".format(failure, problem))
-    return copy
-
-
-def _delete_own_dates(copies, logger=None):
-    for copy in copies:
-        name = object_name(copy)
         try:
             copy.Delete()
-        except Exception as exc:
-            if logger:
-                logger.write("RESTORE", "The temporary planned outage '{}' could not be deleted; delete it by hand: "
-                             "{}.".format(name, _friendly_exception(exc)), 5, "ERROR")
+        except Exception:
+            problem += "; delete '{}' by hand".format(object_name(copy))
+        raise OutageAssessmentError("{}: {}.".format(failure, problem))
+    return copy
 
 
 def _window_on(outage):
@@ -12927,27 +12889,27 @@ def _window_on(outage):
 def case_outages(plan, records, logger):
     """The planned outages to calculate `plan` with.
 
-    Without own dates these are `records`. For every outage with own dates a
-    temporary planned outage with these dates stands in its place and the
-    original is 'Ignored'; both are undone when the block ends.
+    Without own dates these are `records`. For every outage with own dates the
+    case's own planned outage with these dates stands in its place and the
+    original is 'Ignored'. When the block ends the original is as before; the
+    own one stays in the project, 'Ignored'.
     """
     if not plan.get('overridden'):
         yield records
         return
-    copies, replaced = [], {}
+    replaced = {}
     try:
         with StateGuard() as guard:
             for record in plan['overridden']:
                 start, end = plan['windows'][record['key']]
-                copy = _own_dates_outage(record, start, end)
-                copies.append(copy)
+                copy = _own_dates_outage(record, start, end, plan.get('id', ''))
                 if not guard.set(record['_object'], 'outserv', 1, "'Ignored' flag of outage '{}'".format(record['name'])):
                     raise OutageAssessmentError("Outage '{}' could not be set to 'Ignored', so its own dates cannot be "
                                                 "calculated.".format(record['name']))
                 replaced[record['key']] = dict(record, _object=copy, window=(start, end),
                                                start_time=_format_pf_time(start), end_time=_format_pf_time(end))
                 logger.write("CALCULATION", "TEST outage dates: case {}: '{}' is planned {}; own dates from the GUI {} - "
-                             "{}. Temporary planned outage '{}' reads back {}, equipment {}; the original is set to "
+                             "{}. Planned outage '{}' reads back {}, equipment {}; the original is set to "
                              "'Ignored'.".format(plan.get('id', '?'), record['name'],
                                                  _window_on(record['_object']), _format_pf_time(start),
                                                  _format_pf_time(end), object_name(copy), _window_on(copy),
@@ -12957,12 +12919,12 @@ def case_outages(plan, records, logger):
                              verbosity=LOG_COMPACT)
             yield [replaced.get(record['key'], record) for record in records]
     finally:
-        _delete_own_dates(copies, logger)
         for record in plan['overridden']:
             if record['key'] in replaced:
-                logger.write("RESTORE", "TEST outage dates: temporary planned outage of '{}' deleted; the original "
-                             "reads {}, 'Ignored' = {}.".format(record['name'], _window_on(record['_object']),
-                                                                safe_attr(record['_object'], 'outserv', '?')), 4,
+                logger.write("RESTORE", "TEST outage dates: '{}' stays in the project ('Ignored'); the original "
+                             "'{}' reads {}, 'Ignored' = {}.".format(
+                                 object_name(replaced[record['key']]['_object']), record['name'],
+                                 _window_on(record['_object']), safe_attr(record['_object'], 'outserv', '?')), 4,
                              verbosity=LOG_COMPACT)
 
 
@@ -13546,6 +13508,69 @@ def n1_filter_of(obj):
     """The n-1 filter a kept n-1 result was calculated with, from its description; '' when it carries none."""
     match = re.search(r'(n-1 filter: .*)$', object_description(obj))
     return match.group(1) if match else ''
+
+
+# Elements that can feed a network part on their own; a terminal that still reaches one is not dead.
+FEEDING_CLASSES = ('ElmXnet', 'ElmSym', 'ElmGenstat', 'ElmPvsys', 'ElmVsc', 'ElmVscmono', 'ElmVac', 'ElmSvs')
+
+
+def _connection_terminals(obj):
+    cubicles = (safe_attr(obj, attribute) for attribute in ('bus1', 'bus2', 'bushv', 'buslv', 'busmv'))
+    return [terminal for terminal in (safe_attr(cubicle, 'cterm') for cubicle in cubicles if cubicle) if terminal]
+
+
+def _connected_at(terminal):
+    try:
+        cubicles = terminal.GetContents('*.StaCubic') or []
+    except Exception:
+        return []
+    return [item for item in (safe_attr(cubicle, 'obj_id') for cubicle in cubicles) if item]
+
+
+def _dead_end(element, terminal, switched_off):
+    """True when `terminal` of `element` reaches, through closed couplers, only equipment that is switched off.
+
+    Anything that cannot be read counts as connected.
+    """
+    own = object_key(element)
+    if own not in {object_key(item) for item in _connected_at(terminal)} and object_key(terminal) not in switched_off:
+        return False
+    seen, queue = set(), [terminal]
+    while queue:
+        node = queue.pop()
+        key = object_key(node)
+        if key in seen or key in switched_off:
+            continue
+        seen.add(key)
+        for item in _connected_at(node):
+            item_key = object_key(item)
+            if item_key == own or item_key in switched_off:
+                continue
+            if class_name(item) == 'ElmCoup':
+                if safe_attr(item, 'on_off', 1):
+                    queue.extend(_connection_terminals(item))
+            elif class_name(item) in FEEDING_CLASSES or len(_connection_terminals(item)) > 1:
+                return False
+    return True
+
+
+def cut_off_contingencies(equipment, switched_off):
+    """{contingency key: names} of the contingencies whose equipment the planned outages cut off without naming it,
+    for example the compensation at the dead end of a switched-off line.
+
+    PowerFactory does not calculate them in (n-1)', so they are not applicable there, not failed.
+    """
+    found = {}
+    for outage, elements in equipment:
+        if not switched_off or {object_key(element) for element in elements} & switched_off:
+            continue
+        # Dead because of the outages: a stub that leads nowhere even without them does not count.
+        cut = [element for element in elements
+               if any(_dead_end(element, terminal, switched_off) and not _dead_end(element, terminal, set())
+                      for terminal in _connection_terminals(element))]
+        if elements and len(cut) == len(elements):
+            found[object_key(outage)] = ', '.join(object_name(element) for element in cut)
+    return found
 
 
 def drop_contingencies(data, keys):
@@ -14279,7 +14304,13 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
             raise OutageAssessmentError("The initial Study Case time could not be restored after the n-1 run of {}: {}.".format(
                 plan['id'], "; ".join(clock_errors)))
         if entry['status'] == 'CALCULATED':
-            entry['elements_of'] = elements_of
+            switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
+            cut = cut_off_contingencies(equipment, switched_off) if prime else {}
+            if cut:
+                logger.write("CALCULATION", "(n-1)': not applicable, cut off by the planned outages of case {}: {}.".format(
+                    plan['id'], clip_text(', '.join(sorted(cut.values(), key=str.casefold)), 600)), 4)
+            entry['elements_of'] = {key: elements | switched_off if key in cut else elements
+                                    for key, elements in elements_of.items()}
             entry['filtered_out'] = dict(filtered)
             for kind, sweep in ((N1_REFERENCE, entry['reference']), (N1_PRIME, entry['scenario'])):
                 if sweep and sweep.get('applied'):
@@ -14638,8 +14669,7 @@ def execute_outage_assessment(app):
         ("Contingencies (n-1)", "{} {}".format(request["contingency_scope"], n1_filter_text())
          if N1_REFERENCE in (request.get("assessments") or ()) else "not calculated"),
         ("Log", request.get("log_level") or LOG_LEVEL)])
-    if follows_outages() or not n0:
-        follow_outage_statuses(records, logger)
+    follow_outage_statuses(records)
     _log_plan(logger, request)
     ready = [plan for plan in request["cases"] if plan["status"] == PLAN_READY]
     logger.step(4, "Calculation (phase 1): every run into its kept result object")
@@ -14675,14 +14705,14 @@ def execute_outage_assessment(app):
         else:
             default_monitors = ensure_default_variables(original_result, logger)
             enable_parallel_computation(qds_guard, qds, logger)
+            period_as_set = "{} [{}]".format(qds_period_text(qds_period(qds)), qds_period_source(qds))
             set_qds_step(qds_guard, qds, logger)
             check_run_size(app, span_grid(qds, ready), len({plan["fingerprint"] for plan in ready}), logger)
-            span = set_qds_span(qds_guard, qds, ready, logger)
+            span = set_qds_span(qds_guard, qds, ready, logger, period_as_set)
             request["qds_run_period"] = (
                 "QDS period {}, set for the run from the first planned outage of the calculated cases to one QDS "
                 "step after the last (as set in ComStatsim: {}).".format(qds_period_text(span["span"]), span["before"])
-                if span else "QDS period as set in ComStatsim: {} [{}].".format(qds_period_text(qds_period(qds)),
-                                                                                 qds_period_source(qds)))
+                if span else "QDS period as set in ComStatsim: {}.".format(period_as_set))
             if setting_value('run_reference'):
                 runs.append(_calculate_reference(app, study_case, qds, request, records, original_result, logger,
                                                  result_objects, study_time_state))
