@@ -4,8 +4,9 @@ Activate the project and study case, then run this whole file as a separate ComP
 dialog. Send back the output window, or the log file named in the first and last lines.
 
 It runs one small time sweep (3 hours from the start time of the ComStatsim, one contingency per line and two-winding
-transformer) four times: full AC, and DC screening with screeningMeth 0 and 1, the latter two with low limits so that
-some cases are critical. For every run it lists the result objects of the command, their rows, variables and values.
+transformer): once full AC, then DC screening with three pairs of limits (the first above every loading of the base
+case, the last below the highest one), because the screening failed with limits far below the base case. For every run
+it lists the result objects, and for every row the flags b:inoconv and b:bbfail and how many values it holds.
 The temporary contingency analysis (OA_probe*) is deleted and the study time is put back.
 """
 
@@ -17,7 +18,8 @@ APP = None
 LOG_PATH = None
 PREFIX = "OA_probe"
 HOURS = 3
-SCREEN_LIMIT = 40.0  # % loading; low on purpose, so that the small test network has critical cases
+SCREEN_LIMITS = ((100.0, 80.0), (85.0, 70.0), (75.0, 60.0))  # (maxLoadAbs, maxLoad) in % loading
+FLAGS = ("b:inoconv", "b:bbfail", "b:iterTotal", "b:isLinear", "b:number")
 RESULT_ATTRIBUTES = ("p_rescnt", "p_rescntDC", "p_rescntAC", "p_resnk", "p_resvar", "p_recnt")
 SETTINGS = ("iopt_Linear", "screeningMeth", "maxLoad", "maxLoadAbs", "vmin", "vmax", "maxVolt", "loadmax",
             "loadmax_nk", "isPlannedOutages", "iEnableTS")
@@ -72,6 +74,12 @@ def describe(sub, show_values):
             found = sub.GetObjectValue(row)
             outage = found[1] if found[0] == 0 else None
             summary = []
+            for flag in FLAGS:
+                for index in range(columns):
+                    if sub.GetVariable(index) == flag:
+                        code, value = sub.GetValue(row, index)
+                        summary.append("{} {}".format(flag[2:], "{:g}".format(value) if code == 0 else "code {}".format(code)))
+                        break
             for variable in ("c:loading", "m:u", "m:u1"):
                 values, codes = [], {}
                 for index in range(columns):
@@ -90,9 +98,9 @@ def describe(sub, show_values):
         sub.Release()
 
 
-def run(study_case, branches, label, method, screening, start):
+def run(study_case, branches, label, method, limits, start):
     emit("")
-    emit("=== {} (iopt_Linear {}, screeningMeth {})".format(label, method, screening))
+    emit("=== {} (iopt_Linear {})".format(label, method))
     command = study_case.CreateObject("ComSimoutage", PREFIX + "_N1")
     try:
         for number, branch in enumerate(branches):
@@ -102,7 +110,7 @@ def run(study_case, branches, label, method, screening, start):
                 return
         wanted = [("isPlannedOutages", 0), ("iopt_Linear", method)]
         if method == 3:
-            wanted += [("screeningMeth", screening), ("maxLoad", SCREEN_LIMIT - 10.0), ("maxLoadAbs", SCREEN_LIMIT)]
+            wanted += [("screeningMeth", 0), ("maxLoadAbs", limits[0]), ("maxLoad", limits[1])]
         wanted += [("loadmax", 0.0), ("loadmax_nk", 0.0), ("iEnableTS", 1), ("calcPeriod", 4), ("stepUnit", 2),
                    ("stepSize", 1)]
         times = [("startTime", start), ("endTime", start + HOURS * 3600)]
@@ -158,9 +166,10 @@ def main():
     clock = APP.GetFromStudyCase("SetTime")
     before = [(name, get(clock, name)) for name in ("cDate", "cTime")] if clock is not None else []
     try:
-        run(study_case, branches, "full AC", 0, 0, int(start))
-        for screening in (0, 1):
-            run(study_case, branches, "DC screening", 3, screening, int(start))
+        run(study_case, branches, "full AC", 0, None, int(start))
+        for limits in SCREEN_LIMITS:
+            run(study_case, branches, "DC screening, maxLoadAbs {:g}, maxLoad {:g}".format(*limits), 3, limits,
+                int(start))
     finally:
         lost = [name for name, value in before if value is not None and get(clock, name) != value
                 and not write(clock, name, value)]
