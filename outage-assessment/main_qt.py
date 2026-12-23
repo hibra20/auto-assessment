@@ -61,7 +61,7 @@ MAX_N1_TIMES = 2000
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.3.5'
+PUBLISHER_VERSION = '8.3.8'
 
 
 def script_identity():
@@ -2104,6 +2104,8 @@ N1_VARIABLES = {'loading': ('c:loading',), 'voltage': ('m:u',)}
 # Recording limits of the ComSimoutage: below loadmax, and inside vlmin..vlmax, nothing is written (code 3).
 N1_RECORDING_LIMITS = {'loading': ('loadmax',), 'voltage': ('vlmin', 'vlmax')}
 CODE_NOT_RECORDED = 3
+# GetColumnValues holds 1e35 in a cell without a value; from here on a bulk entry is checked with GetValue.
+N1_NO_VALUE = 1e30
 STATE_NOT_RECORDED = 'not_recorded'
 # ComStatsim stepUnit: 0 seconds, 1 minutes, 2 hours, 3 days.
 STEP_UNIT_SECONDS = {0: 1.0, 1: 60.0, 2: 3600.0, 3: 86400.0}
@@ -2269,9 +2271,23 @@ def _read_n1_sub(sub, wanted, in_scope, meta, keep_unrecorded=False):
             columns.append((column, key, quantity))
         rows = int(sub.GetNumberOfRows())
         contingencies = []
+        def written(row):
+            return any(_status_pair(sub.GetValue(row, column))[0] == 0 for column, _key, _quantity in columns)
+
+        with_values = set()
         for row in range(rows):
             code, outage = _status_pair(sub.GetObjectValue(row))
+            if code == 0 and outage is None and written(row):  # the base case: values, but no outage
+                contingencies.append(None)
+                continue
             contingency = object_key(outage) if code == 0 and outage is not None else None
+            if contingency is not None:
+                # PowerFactory 2026 repeats the last contingency in a trailing row that holds no value.
+                if contingency in with_values and not written(row):
+                    contingencies.append(None)
+                    continue
+                if written(row):
+                    with_values.add(contingency)
             if contingency is None or contingency in present:
                 raise OutageAssessmentError('The n-1 result contains an unreadable or duplicate contingency row.')
             meta['contingencies'].setdefault(contingency, object_name(outage))
@@ -2351,7 +2367,8 @@ def _n1_column(sub, column, rows, quantity='loading'):
     The whole column comes in one GetColumnValues call when it holds a value
     in every row; otherwise each cell is read to tell code 3 from a missing
     value. A zero in a bulk column can be a measured zero or an unrecorded
-    sparse cell; read that column cell by cell to preserve its native codes.
+    sparse cell, and N1_NO_VALUE marks a cell without a value; read such a
+    column cell by cell to preserve its native codes.
     """
     vector = COLUMN_BUFFER
     if vector is not None:
@@ -2362,7 +2379,7 @@ def _n1_column(sub, column, rows, quantity='loading'):
             code, bulk = None, None
         if code == 0.0 and _is_sequence(bulk) and len(bulk) == rows:
             numbers = [finite_number(value) for value in bulk]
-            if all(number is not None and number > 0.0 for number in numbers):
+            if all(number is not None and 0.0 < number < N1_NO_VALUE for number in numbers):
                 RUN_STATS.count('columns_bulk')
                 return numbers
     RUN_STATS.count('values_cellwise', rows)
@@ -8337,8 +8354,9 @@ class CaseEditor:
     """
 
     def __init__(self, records, config, period, qds_text='', qds_info=None, grids=None, contingencies=CONTINGENCIES_NOT_READ,
-                 kept=(), elements=()):
+                 kept=(), elements=(), stages=()):
         self.records = list(records)
+        self.stages = list(stages or ())
         # Stamps of earlier runs whose result objects are kept in the study case (kept_stamps), newest first,
         # and the one chosen for a re-evaluation without calculation (None: calculate now).
         self.kept_stamps = list(kept or ())
@@ -9002,6 +9020,149 @@ QT_BINDING = 'auto'
 QT_BINDINGS = ('PyQt6', 'PyQt5')
 _QT = None
 _QT_APPLICATION = None
+
+
+# ---------------------------------------------------------------------------
+# Topology over the period, from the plan data only (no calculation): planned
+# outage windows and the activation times of expansion stages. Switching by
+# characteristics, scripts or events is not in these data.
+# ---------------------------------------------------------------------------
+TOPOLOGY_ALL = 'All planned outages'
+
+
+def read_topology_stages(app):
+    """[{name, variation, time, active}] of the expansion stages of the project; read only.
+
+    `active` says whether the variation of the stage is active in the study case; None when that is not readable.
+    """
+    try:
+        project = app.GetActiveProject()
+        found = list(project.GetContents('*.IntSstage', 1) or [])
+    except Exception:
+        return []
+    try:
+        active = {object_key(item) for item in app.GetActiveNetworkVariations() or []}
+    except Exception:
+        active = None
+    stages = []
+    for stage in found:
+        moment = finite_number(safe_attr(stage, 'tAcTime'))
+        if moment is None:
+            continue
+        try:
+            variation = stage.GetParent()
+        except Exception:
+            variation = None
+        stages.append({'name': object_name(stage), 'time': moment,
+                       'variation': object_name(variation) if variation is not None else '',
+                       'active': None if active is None or variation is None else object_key(variation) in active})
+    return sorted(stages, key=lambda item: (item['time'], item['name']))
+
+
+def topology_timeline(records, stages=()):
+    """The planned states of the network one after the other, from the windows of `records` and the `stages`.
+
+    {'segments': [{start, end, state, outages, stages}], 'changes': n, 'states': n}. A state is the set of
+    equipment switched off plus the stages in force; equal states carry the same letter. Stages of a variation
+    that is not active are left out. A margin before and after shows the state without the outages.
+    """
+    windows = []
+    for record in records:
+        start, end = record.get('window') or (None, None)
+        if start is not None and end is not None and end > start:
+            windows.append((start, end, record))
+    if not windows:
+        return {'segments': [], 'changes': 0, 'states': 0}
+    first, last = min(item[0] for item in windows), max(item[1] for item in windows)
+    margin = max((last - first) * 0.05, 3600.0)
+    begin, finish = math.floor((first - margin) / 3600) * 3600, math.ceil((last + margin) / 3600) * 3600
+    stages = [stage for stage in stages if stage.get('active') is not False]
+    cuts = {begin, finish} | {moment for start, end, _ in windows for moment in (start, end)}
+    cuts |= {stage['time'] for stage in stages if begin < stage['time'] < finish}
+    cuts = sorted(cuts)
+    letters, segments = {}, []
+    for start, end in zip(cuts, cuts[1:]):
+        outages = [record for low, high, record in windows if low <= start and high >= end]
+        in_force = [stage['name'] for stage in stages if stage['time'] <= start]
+        equipment = frozenset(part for record in outages for part in (record.get('component_keys') or [record['key']]))
+        key = (equipment, tuple(in_force))
+        if key not in letters:
+            number = len(letters)
+            letters[key] = chr(65 + number) if number < 26 else chr(64 + number // 26) + chr(65 + number % 26)
+        if segments and segments[-1]['state'] == letters[key]:
+            segments[-1]['end'] = end
+            continue
+        segments.append({'start': start, 'end': end, 'state': letters[key], 'stages': in_force,
+                         'outages': ['{} ({})'.format(record.get('name') or record['key'],
+                                                      record.get('equipment_name') or '-') for record in outages]})
+    return {'segments': segments, 'changes': len(segments) - 1, 'states': len(letters)}
+
+
+def topology_segment_text(segments, index):
+    """What is switched off in a segment and what differs from the one before."""
+    segment = segments[index]
+    before = set(segments[index - 1]['outages']) if index else set()
+    now = set(segment['outages'])
+    lines = ['State {}'.format(segment['state']),
+             '{} to {}'.format(_format_pf_time(segment['start']), _format_pf_time(segment['end'])),
+             '', 'Switched off:'] + ([' - ' + item for item in segment['outages']] or [' - nothing'])
+    if index:
+        changes = ([' - out of service: ' + item for item in sorted(now - before)]
+                   + [' - back in service: ' + item for item in sorted(before - now)]
+                   + [' - expansion stage now in force: ' + name for name in segment['stages']
+                      if name not in segments[index - 1]['stages']])
+        lines += ['', 'Change from the state before:'] + (changes or [' - none'])
+    return '\n'.join(lines)
+
+
+# The two screening approaches as the window explains them. A step is (kind, title, formula or detail lines,
+# side branch of a decision or None). Kinds: 'data', 'matrix' (sensitivities), 'screen' (cheap), 'ac' (expensive),
+# 'decision', 'planned' (part of the concept, not built).
+FLOW_KINDS = {'data': ('#EEF3F7', '#9FB4C4', '#1B2F44'), 'matrix': ('#E39B3A', '#C47D20', '#FFFFFF'),
+              'screen': ('#D6EDF7', '#7FBCD8', '#1B2F44'), 'ac': ('#1D4F7A', '#1D4F7A', '#FFFFFF'),
+              'decision': ('#FFF8EA', '#D6B47D', '#1B2F44'), 'planned': ('#FFFFFF', '#94A3B8', '#64748B')}
+FLOW_LEGEND = (('data', 'Data'), ('matrix', 'Sensitivities'), ('screen', 'Screening (cheap)'),
+               ('ac', 'AC load flow (expensive)'), ('decision', 'Decision'), ('planned', 'Planned, not built'))
+# (key, title, steps, (first, last, caption) of the repeated part, paragraphs)
+N1_METHODS = (
+    ('P', 'P - PowerFactory screening',
+     (('data', 'Contingencies j', ('one per element',), None),
+      ('ac', 'n-0 AC load flow', ('base case of the time step t',), None),
+      ('screen', 'Screening of every outage j', ('DC load flow per outage', 'loading ρ_k of every element k'), None),
+      ('decision', 'Critical?', ('ρ ≥ maxLoadAbs', 'or (ρ ≥ maxLoad and Δρ ≥ stepLoad)'),
+       ('no', 'screening result only')),
+      ('ac', 'AC load flow', ('for the critical cases of this time step',), None),
+      ('data', 'Results', ('compare the loadings with the limit',), None)),
+     (1, 4, 'for every time step t'),
+     ('PowerFactory screens itself (contingency analysis, method "screening with AC for critical cases").',
+      'Benchmark settings: maxLoadAbs = limit, maxLoad = 80 % of the limit, stepLoad as set in PowerFactory.',
+      'Strengths: native, no network model of our own.',
+      'Measured on a test network with 50 branch contingencies: one day 3.4 s instead of 9.2 s with nothing '
+      'missed; one year 980 s instead of 843 s with 5 of 38,790 violations missed.',
+      'Not covered by these measurements: voltages.')),
+    ('E', 'E - own screening with LODF',
+     (('data', 'n-0 quasi-dynamic simulation', ('P_k(t), Q_k(t) of every element, every time step',), None),
+      ('planned', 'Group time steps by topology', ('topology fingerprint',), None),
+      ('matrix', 'DC model of the network', ('B = Aᵀ · diag(1/x) · A', 'PTDF = diag(1/x) · A · B⁻¹ · Aᵀ'), None),
+      ('matrix', 'Outage distribution factors', ('LODF_k,j = PTDF_k,j / (1 − PTDF_j,j)',), None),
+      ('decision', 'Does outage j split the network?', ('1 − PTDF_j,j ≈ 0',), ('yes', 'AC at every time step')),
+      ('screen', 'Flow after the outage', ('P_k⁽ʲ⁾(t) = P_k(t) + LODF_k,j · P_j(t)',), None),
+      ('screen', 'Loading after the outage', ('ρ = 100 % · √(P_k⁽ʲ⁾² + Q_k²) / S_max,k', 'corrected with the n-0 loading'),
+       None),
+      ('decision', 'Candidate?', ('ρ_k⁽ʲ⁾(t) ≥ limit − 10 points',), ('no', 'discarded')),
+      ('planned', 'Keep the top n time steps per outage', ('not built: every candidate is calculated',), None),
+      ('ac', 'AC load flow', ('only candidate time steps and outages',), None),
+      ('data', 'Results', ('compare the loadings with the limit',), None)),
+     (2, 8, 'for every topology (today: one)'),
+     ('Outage Assessment would screen itself and ask PowerFactory only for the critical cases.',
+      'x: series reactance per unit of a line or transformer from its type. A: incidence matrix (branches x nodes). '
+      'S_max: rated apparent power. The screening is one matrix operation per topology, no load flow.',
+      'The estimate contains no voltages, no reactive redistribution and no controller reactions; the margin of 10 '
+      'points and the AC recalculation cover for that. Tap changers and three-winding transformers are not modelled.',
+      'Not measured in PowerFactory yet.')),
+)
+N1_METHODS_NOTE = ('Explanation only: neither approach is used by the calculation yet. n-1 runs with the method of '
+                   'PowerFactory\'s contingency analysis (AC load flow for every contingency).')
 
 
 class Theme:
@@ -9876,6 +10037,135 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
                 return True
             return super().event(event)
 
+    class TopologyStrip(QtWidgets.QWidget):
+        """The planned states over the period as blocks; equal states share a colour and a letter."""
+
+        COLOURS = (Theme.GAP, Theme.PRIMARY_SOFT, Theme.OVERLAP, Theme.SUCCESS_SOFT, Theme.DANGER_SOFT,
+                   Theme.SELECTED, Theme.WARNING_SOFT, Theme.BORDER_STRONG)
+
+        def __init__(self, on_select):
+            super().__init__()
+            self.on_select, self.segments, self.blocks, self.selected = on_select, [], [], None
+            self.setMinimumHeight(48)
+
+        def set_segments(self, segments):
+            self.segments, self.selected = list(segments), None
+            self.update()
+
+        def paintEvent(self, _event):
+            painter = QtGui.QPainter(self)
+            painter.setRenderHint(antialias)
+            painter.fillRect(self.rect(), colour(Theme.SURFACE))
+            self.blocks = []
+            if not self.segments:
+                painter.setPen(colour(Theme.MUTED))
+                painter.drawText(self.rect(), align_left, 'No planned outage with a readable window.')
+                return
+            first, last = self.segments[0]['start'], self.segments[-1]['end']
+            scale = (self.width() - 2) / (last - first)
+            height = self.height() - 22
+            names = []
+            for segment in self.segments:
+                if segment['state'] not in names:
+                    names.append(segment['state'])
+            for index, segment in enumerate(self.segments):
+                left = 1 + (segment['start'] - first) * scale
+                block = QtCore.QRectF(left, 4, max((segment['end'] - segment['start']) * scale, 2), height)
+                self.blocks.append(block)
+                painter.fillRect(block, colour(self.COLOURS[names.index(segment['state']) % len(self.COLOURS)]))
+                painter.setPen(QtGui.QPen(colour(Theme.PRIMARY if index == self.selected else Theme.BORDER_STRONG),
+                                          2 if index == self.selected else 1))
+                painter.drawRect(block)
+                if block.width() > 16:
+                    painter.setPen(colour(Theme.TEXT))
+                    painter.drawText(block, enum('AlignmentFlag.AlignCenter'), segment['state'])
+            painter.setPen(colour(Theme.MUTED))
+            caption = QtCore.QRectF(1, height + 5, self.width() - 2, 18)
+            painter.drawText(caption, enum('AlignmentFlag.AlignLeft'), _format_pf_time(first))
+            painter.drawText(caption, enum('AlignmentFlag.AlignRight'), _format_pf_time(last))
+
+        def mousePressEvent(self, event):
+            point = QtCore.QPointF(event.position() if hasattr(event, 'position') else event.pos())
+            for index, block in enumerate(self.blocks):
+                if block.contains(point):
+                    self.selected = index
+                    self.update()
+                    self.on_select(index)
+                    return
+
+    class FlowDiagram(QtWidgets.QWidget):
+        """A flowchart of one approach (N1_METHODS)."""
+
+        LINE, TITLE, PAD, GAP = 17, 19, 8, 18
+
+        def __init__(self, steps, loop):
+            super().__init__()
+            self.steps, self.loop = tuple(steps), loop
+            self.heights = [2 * self.PAD + self.TITLE + self.LINE * len(step[2]) for step in self.steps]
+            self.setMinimumHeight(sum(self.heights) + self.GAP * (len(self.steps) - 1) + 44)
+            self.setMinimumWidth(460)
+
+        def paintEvent(self, _event):
+            painter = QtGui.QPainter(self)
+            painter.setRenderHint(antialias)
+            painter.fillRect(self.rect(), colour(Theme.SURFACE))
+            width = self.width()
+            box, side = min(width * 0.62, 460), width * 0.22
+            left = max(24.0, (width - box - side - 36) / 2)
+            centre, top, rects = left + box / 2, 22.0, []
+            for height in self.heights:
+                rects.append(QtCore.QRectF(left, top, box, height))
+                top += height + self.GAP
+            wrap = _enum_int(enum('AlignmentFlag.AlignCenter')) | _enum_int(enum('TextFlag.TextWordWrap'))
+            first, last, caption = self.loop
+            frame = QtCore.QRectF(left - 16, rects[first].top() - 14, box + side + 52,
+                                  rects[last].bottom() - rects[first].top() + 22)
+            painter.setPen(QtGui.QPen(colour('#5B8DEF'), 1.2, enum('PenStyle.DashLine')))
+            painter.setBrush(enum('BrushStyle.NoBrush'))
+            painter.drawRoundedRect(frame, 10, 10)
+            painter.drawText(QtCore.QRectF(frame.left(), frame.top() + 1, frame.width() - 8, 14),
+                             enum('AlignmentFlag.AlignRight'), '↻ ' + caption)
+            bold = QtGui.QFont(self.font())
+            bold.setBold(True)
+            for index, ((kind, title, lines, branch), rect) in enumerate(zip(self.steps, rects)):
+                fill, border, text = FLOW_KINDS[kind]
+                pen = QtGui.QPen(colour(border), 1.3,
+                                 enum('PenStyle.DashLine') if kind == 'planned' else enum('PenStyle.SolidLine'))
+                painter.setPen(pen)
+                painter.setBrush(colour(fill))
+                if kind == 'decision':
+                    cut, middle = 22, rect.center().y()
+                    painter.drawPolygon(QtGui.QPolygonF([
+                        QtCore.QPointF(rect.left(), middle), QtCore.QPointF(rect.left() + cut, rect.top()),
+                        QtCore.QPointF(rect.right() - cut, rect.top()), QtCore.QPointF(rect.right(), middle),
+                        QtCore.QPointF(rect.right() - cut, rect.bottom()), QtCore.QPointF(rect.left() + cut, rect.bottom())]))
+                else:
+                    painter.drawRoundedRect(rect, 7, 7)
+                painter.setPen(colour(text))
+                painter.setFont(bold)
+                painter.drawText(QtCore.QRectF(rect.left(), rect.top() + self.PAD, box, self.TITLE), wrap, title)
+                painter.setFont(self.font())
+                for number, line in enumerate(lines):
+                    painter.drawText(QtCore.QRectF(rect.left() + 6, rect.top() + self.PAD + self.TITLE
+                                                   + number * self.LINE, box - 12, self.LINE), wrap, line)
+                painter.setPen(QtGui.QPen(colour(Theme.MUTED), 1.4))
+                if index + 1 < len(rects):
+                    end = rects[index + 1].top()
+                    painter.drawLine(QtCore.QPointF(centre, rect.bottom()), QtCore.QPointF(centre, end))
+                    for offset in (-4, 4):
+                        painter.drawLine(QtCore.QPointF(centre + offset, end - 6), QtCore.QPointF(centre, end))
+                if branch is not None:
+                    middle = rect.center().y()
+                    note = QtCore.QRectF(rect.right() + 36, middle - 20, side - 4, 40)
+                    painter.drawLine(QtCore.QPointF(rect.right(), middle), QtCore.QPointF(note.left(), middle))
+                    painter.drawText(QtCore.QRectF(rect.right() + 4, middle - 17, 30, 15),
+                                     enum('AlignmentFlag.AlignCenter'), branch[0])
+                    painter.setPen(QtGui.QPen(colour(Theme.BORDER_STRONG), 1))
+                    painter.setBrush(colour(Theme.SUBTLE))
+                    painter.drawRoundedRect(note, 6, 6)
+                    painter.setPen(colour(Theme.TEXT))
+                    painter.drawText(note.adjusted(3, 0, -3, 0), wrap, branch[1])
+
     class Window(QtWidgets.QDialog):
         """The dialog window; closing and Escape go through the case manager's own cancel."""
 
@@ -9895,6 +10185,7 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
     return types.SimpleNamespace(
         binding=binding, QtCore=QtCore, QtGui=QtGui, QtWidgets=QtWidgets, Qt=Qt, enum=enum, roles=roles, keys=keys,
         QShortcut=QShortcut, KeyFilter=KeyFilter, FilterTable=FilterTable, Timeline=Timeline, Window=Window,
+        TopologyStrip=TopologyStrip, FlowDiagram=FlowDiagram,
         colour=colour, align_left=align_left)
 
 
@@ -10168,6 +10459,76 @@ class CaseManagerDialog:
         self.page_hint.setText('Configure network scope, evaluation limits and calculation settings.' if settings else
                                'Build independent cases. Check the settings. Start the calculation.')
 
+    def _build_topology(self):
+        """A slim strip: when the planned topology changes, for all outages or for the selected case."""
+        widgets = self.qt.QtWidgets
+        frame, card = self.card(spacing=4)
+        row = widgets.QHBoxLayout()
+        row.setSpacing(10)
+        row.addWidget(self.label('Topology', 'cardTitle'))
+        self.topology_scope = widgets.QComboBox()
+        self.topology_scope.addItems([TOPOLOGY_ALL, 'Selected case'])
+        self.topology_scope.currentIndexChanged.connect(lambda *_args: self.safe(self.refresh_topology)())
+        self.tip(self.topology_scope, 'Planned topology from outage windows and expansion stages. Switching by '
+                                      'characteristics, scripts or events is not included. Click a block for details.')
+        row.addWidget(self.topology_scope)
+        self.topology_strip = self.qt.TopologyStrip(self.safe(self.show_segment))
+        row.addWidget(self.topology_strip, 1)
+        self.topology_count = self.pill('', 'primary')
+        row.addWidget(self.topology_count, 0, self.qt.enum('AlignmentFlag.AlignVCenter'))
+        card.addLayout(row)
+        card.setContentsMargins(14, 8, 14, 6)
+        frame.setFixedHeight(64)
+        return frame
+
+    def refresh_topology(self):
+        records = self.editor.records
+        if self.topology_scope.currentIndex() == 1:
+            case = self.editor.case(self.selected)
+            keys = set(case['outages']) if case else set()
+            records = [record for record in records if record['key'] in keys]
+        self.topology = topology_timeline(records, self.editor.stages)
+        self.topology_strip.set_segments(self.topology['segments'])
+        self.topology_count.setText('{} changes, {} different states'.format(self.topology['changes'],
+                                                                            self.topology['states']))
+
+    def show_segment(self, index):
+        self.info('Planned topology', topology_segment_text(self.topology['segments'], index))
+
+    def explain_methods(self):
+        """Both screening approaches side by side in their own window over the case manager."""
+        widgets = self.qt.QtWidgets
+        window = widgets.QDialog(self.window)
+        window.setWindowTitle('How n-1 screening works')
+        window.setStyleSheet('QDialog {{ background: {}; }}'.format(Theme.BACKGROUND))
+        window.resize(1180, 880)
+        layout = widgets.QVBoxLayout(window)
+        columns = widgets.QHBoxLayout()
+        columns.setSpacing(12)
+        for _key, title, steps, loop, paragraphs in N1_METHODS:
+            frame, card = self.card(spacing=8)
+            self.card_title(card, title)
+            card.addWidget(self.scrolled(self.qt.FlowDiagram(steps, loop)), 3)
+            text = widgets.QTextBrowser()
+            text.setPlainText('\n\n'.join(paragraphs))
+            card.addWidget(text, 1)
+            columns.addWidget(frame, 1)
+        layout.addLayout(columns, 1)
+        legend = widgets.QHBoxLayout()
+        for kind, name in FLOW_LEGEND:
+            swatch = widgets.QLabel()
+            swatch.setFixedSize(12, 12)
+            swatch.setStyleSheet('background: {}; border: 1px solid {};'.format(*FLOW_KINDS[kind][:2]))
+            legend.addWidget(swatch)
+            legend.addWidget(self.label(name, 'hint'))
+            legend.addSpacing(10)
+        legend.addStretch(1)
+        legend.addWidget(self.button('Close', window.close))
+        layout.addLayout(legend)
+        layout.addWidget(self.label(N1_METHODS_NOTE, 'hint', wrap=True))
+        self.method_window = window
+        window.show()
+
     def _build_footer(self):
         widgets = self.qt.QtWidgets
         footer = widgets.QFrame()
@@ -10248,6 +10609,7 @@ class CaseManagerDialog:
         self.case_split.addWidget(self.panes)
         self.case_split.addWidget(self._build_calculation())
         layout.addWidget(self.case_split, 1)
+        layout.addWidget(self._build_topology())
 
     def _build_available(self, card):
         self.card_title(card, 'Available planned outages', HELP_TEXTS['planned_outages'])
@@ -10393,7 +10755,11 @@ class CaseManagerDialog:
         note = self.label("n-1 and (n-1)': results in the log and reports", 'hint')
         self.tip(note, N1_NOTE)
         note.setContentsMargins(26, 0, 0, 0)
-        card.addWidget(note)
+        line = widgets.QHBoxLayout()
+        line.addWidget(note)
+        line.addWidget(self.button('i', self.explain_methods, tip='How n-1 screening works'))
+        line.addStretch(1)
+        card.addLayout(line)
         qds = self.label('QDS  ' + self.editor.qds_text, 'sectionTitle', wrap=True)
         self.tip(qds, HELP_TEXTS['qds'])
         card.addWidget(qds)
@@ -10962,6 +11328,7 @@ class CaseManagerDialog:
         """Fixed background and rules, the calculation preview, the problems, the status line and the page labels."""
         with RUN_STATS.measure("case manager: refresh after an edit"):
             self._refresh_overview()
+            self.refresh_topology()
 
     def _refresh_overview(self):
         widgets = self.qt.QtWidgets
@@ -11377,7 +11744,8 @@ class CaseManagerDialog:
 
 
 def run_case_manager(records, config, period, config_path, user='', qds_text='', qds_info=None, grids=None,
-                     contingencies=CONTINGENCIES_NOT_READ, kept=(), elements=()):
+                     contingencies=CONTINGENCIES_NOT_READ, kept=(), elements=(),
+                     stages=()):
     """Show the case manager; the edited configuration on "Start calculation", None on Cancel."""
     import sys
     try:
@@ -11388,7 +11756,7 @@ def run_case_manager(records, config, period, config_path, user='', qds_text='',
     except Exception as exc:
         raise CaseManagerUnavailable('The case manager cannot open a window: {}'.format(_friendly_exception(exc))) from None
     dialog = CaseManagerDialog(qt, CaseEditor(records, config, period, qds_text, qds_info, grids, contingencies, kept,
-                                              elements), config_path, user)
+                                              elements, stages), config_path, user)
     # PyQt ends the whole process on an exception it cannot hand to a replaced excepthook; inside
     # PowerFactory that would close PowerFactory. While the window is open, such errors are shown instead.
     previous_hook = sys.excepthook
@@ -13320,7 +13688,7 @@ def log_saved_cases(logger, saved, path, records, period):
 
 
 def obtain_case_request(app, records, candidates, period, logger, qds_info=None, grids=None,
-                        contingencies=CONTINGENCIES_NOT_READ, kept=(), elements=()):
+                        contingencies=CONTINGENCIES_NOT_READ, kept=(), elements=(), stages=()):
     """The planning cases of this run: from the case manager, the saved configuration or one per outage."""
     try:
         project_key = object_key(app.GetActiveProject())
@@ -13353,7 +13721,8 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
         with RUN_STATS.wait():
             config = run_case_manager(records, saved or empty_case_config(project_key), period, path, _generated_by(),
                                       qds_text=qds_period_text(period), qds_info=qds_info, grids=grids,
-                                      contingencies=contingencies, kept=kept, elements=elements)
+                                      contingencies=contingencies, kept=kept, elements=elements,
+                                      stages=stages)
     except CaseManagerUnavailable as exc:
         if saved is not None:
             logger.write("CASES", "{} Using the saved configuration revision {} instead.".format(exc, saved.get("revision")), 3, "WARNING")
@@ -13968,12 +14337,13 @@ def execute_outage_assessment(app):
         grids = project_grids(app)
         elements = []
         kept = kept_stamps(study_case)
+        stages = read_topology_stages(app)
     logger.write("CASES", "Read {} planned outage(s) in {:.1f}s and {} grid(s) in {:.1f}s.".format(
         len(records), outages_read - started, len(grids), time.monotonic() - outages_read), 3)
     # n-1 always defines its own contingencies from the n-1 filter (_n1_command); the preview shows those.
     contingencies = read_once(read_contingency_preview)
     request = obtain_case_request(app, records, candidates, period, logger, qds_time_info(qds, period), grids,
-                                  contingencies, kept, elements)
+                                  contingencies, kept, elements, stages)
     # n-0 is the quasi-dynamic simulation (ComStatsim), n-1 the contingency analysis with its own time sweep
     # (ComSimoutage). Without n-0 no QDS runs: the n-1 study times then come from the outage windows.
     n0 = 'n-0' in (request.get("assessments") or ['n-0'])

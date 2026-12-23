@@ -1,4 +1,4 @@
-"""Standalone ComPython benchmark: is n-1 screening worth it compared with full AC, for a day, a week, a year?
+"""Standalone ComPython benchmark: is n-1 screening worth it compared with full AC? A day and a week; a year with RUN_YEAR.
 
 Activate the project and study case, then run this whole file as a separate ComPython. Nothing has to be set in a
 dialog. Send back the output window, or the log file named in the first and last lines.
@@ -8,7 +8,7 @@ from the start time of the ComStatsim):
 
   REF    full AC load flow for every contingency and hour: the reference for what a screening may not miss.
   P-DC   PowerFactory: DC screening, AC load flow for critical cases.
-  P-ACL  PowerFactory: linearised AC screening, AC load flow for critical cases.
+  P-ACL  PowerFactory: linearised AC screening. Not in VARIANTS: it calculated every case in AC.
   E      own screening: one quasi-dynamic simulation gives the n-0 flows, LODF factors from a DC model of the network
          give the n-1 loadings of every hour, only the hours and contingencies above the screening threshold are
          recalculated in AC. Needs numpy and scipy.
@@ -22,7 +22,10 @@ restored and read back. Not covered: voltage, generator and load contingencies, 
 (the own screening uses one topology), planned outages.
 """
 
-STAGES = (("1 day", 24), ("1 week", 168), ("1 year", 8760))
+STAGES = (("1 day", 24), ("1 week", 168))
+RUN_YEAR = False          # adds one year (8760 h); takes about 15 minutes per variant on the small test network
+# (variant, screeningMeth of PowerFactory); None: the own screening. ("P-ACL", 1) screened nothing and is left out.
+VARIANTS = (("P-DC", 0), ("E", None))
 LIMIT = 100.0
 FALLBACK_LIMIT = 80.0
 MARGIN = 10.0             # own screening: recalculate from limit - MARGIN
@@ -365,16 +368,22 @@ def base_flows(study_case, branches, vector, start, steps):
     import numpy as np
 
     qds = APP.GetFromStudyCase("ComStatsim")
-    result = study_case.CreateObject("ElmRes", PREFIX + "_flows")
+    # PowerFactory writes a quasi-dynamic simulation into its own result object: add the variables there.
+    result, own = get(qds, "results"), None
+    if result is None:
+        result = own = study_case.CreateObject("ElmRes", PREFIX + "_flows")
+    monitors = []
     saved = [(name, get(qds, name)) for name in ("results", "calcPeriod", "stepSize", "stepUnit", "startTime",
                                                  "endTime", "iopt_maint", "iEnableParal")]
     try:
         for number, branch in enumerate(branches):
             side = "bus1" if branch.GetClassName() == "ElmLne" else "bushv"
-            monitor = result.CreateObject("IntMon", "m{:05d}".format(number))
+            monitor = result.CreateObject("IntMon", "{}_m{:05d}".format(PREFIX, number))
+            monitors.append(monitor)
             monitor.SetAttribute("obj_id", branch)
             monitor.SetAttribute("vars", ["m:P:" + side, "m:Q:" + side, "c:loading"])
-        require(qds, "results", result)
+        if own is not None:
+            require(qds, "results", own)
         for name, value in (("calcPeriod", 4), ("stepSize", 1), ("stepUnit", 2), ("iopt_maint", 0)):
             require(qds, name, value)
         end = start + (steps - 1) * 3600
@@ -387,38 +396,44 @@ def base_flows(study_case, branches, vector, start, steps):
         code = qds.Execute()
         if code != 0:
             raise RuntimeError("the quasi-dynamic simulation returned {!r}".format(code))
-        result.Load()
-        rows = result.GetNumberOfRows()
+        written = get(qds, "results") or result
+        emit("      QDS result object: bound before {}, after the run {}".format(name_of(result), name_of(written)))
+        written.Load()
+        rows = written.GetNumberOfRows()
         if rows != steps:
-            raise RuntimeError("the quasi-dynamic simulation wrote {} rows for {} hours".format(rows, steps))
+            raise RuntimeError("the quasi-dynamic simulation wrote {} rows ({} columns) into {} for {} hours".format(
+                rows, written.GetNumberOfColumns(), name_of(written), steps))
         position = {key_of(branch): number for number, branch in enumerate(branches)}
         data = {name: np.zeros((rows, len(branches))) for name in ("P", "Q", "L")}
         unusable = np.zeros(rows, dtype=bool)
-        filled = 0
-        for index in range(result.GetNumberOfColumns()):
-            variable = result.GetVariable(index)
+        filled = set()
+        for index in range(written.GetNumberOfColumns()):
+            variable = written.GetVariable(index)
             if variable == "b:noconv":
-                flags = column(result, vector, index, rows)
+                flags = column(written, vector, index, rows)
                 unusable |= np.array([flag != 0 for flag in flags])
                 continue
-            element = result.GetObject(index)
+            element = written.GetObject(index)
             number = position.get(key_of(element)) if element is not None else None
             if number is None:
                 continue
             name = "L" if variable == "c:loading" else "P" if variable.startswith("m:P") else "Q"
-            values = column(result, vector, index, rows)
+            values = column(written, vector, index, rows)
             data[name][:, number] = [value if value is not None else 0.0 for value in values]
-            filled += 1
-        result.Release()
-        check(filled == 3 * len(branches), "read the n-0 flows", "{} of {} columns, {} hours without convergence"
-              .format(filled, 3 * len(branches), int(unusable.sum())))
+            filled.add((name, number))
+        written.Release()
+        check(len(filled) == 3 * len(branches), "read the n-0 flows", "{} of {} columns, {} hours without convergence"
+              .format(len(filled), 3 * len(branches), int(unusable.sum())))
     finally:
         lost = []
         for name, value in saved:
             if value is not None and get(qds, name) != value and not write(qds, name, value):
                 lost.append("{} should be {!r}".format(name, value))
         check(not lost, "restore the ComStatsim settings", "; ".join(lost) or "read back")
-        result.Delete()
+        for monitor in monitors:
+            monitor.Delete()
+        if own is not None:
+            own.Delete()
     return data["P"], data["Q"], data["L"], unusable
 
 
@@ -529,7 +544,7 @@ def compare(label, found, figures, truth, limit, reference_seconds):
 
 def benchmark(study_case, branches, vector, start):
     estimate = {}
-    for label, steps in STAGES:
+    for label, steps in STAGES + ((("1 year", 8760),) if RUN_YEAR else ()):
         emit("")
         emit("=== {} ({} hours, {} contingencies, parallel time sweep {})".format(
             label, steps, len(branches), "on" if steps >= PARALLEL_FROM else "off"))
@@ -560,7 +575,7 @@ def benchmark(study_case, branches, vector, start):
                     reference_seconds, figures["calculate"], figures["read"], len(truth)))
             except Exception as exc:
                 report("FAILED", label + " REF", "{}: {}".format(type(exc).__name__, exc))
-        for variant, screening in (("P-DC", 0), ("P-ACL", 1), ("E", None)):
+        for variant, screening in VARIANTS:
             if not allowed(variant):
                 continue
             try:
