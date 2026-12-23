@@ -58,9 +58,9 @@ VOLTAGE_MAX = 1.1
 ENERGIZED_MIN_PU = 0.1
 # Upper bound of n-1 study times per case: every study time calculates every contingency.
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
-# outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
-N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.3.18'
+# outages are sampled every N1_STEP_HOURS; with n-0 the n-1 study times are the QDS steps instead.
+N1_STEP_HOURS = 1
+PUBLISHER_VERSION = '8.3.20'
 
 
 def script_identity():
@@ -1545,7 +1545,7 @@ QDS_SPAN_OUTAGES, QDS_SPAN_CONFIGURED = 'outages', 'configured'
 QDS_SPAN_CHOICES = ((QDS_SPAN_OUTAGES, 'first to last planned outage of the cases'),
                     (QDS_SPAN_CONFIGURED, 'as set in ComStatsim'))
 # Upper bounds of the count settings: beyond them a run takes hours or the report gets unreadable.
-COUNT_LIMITS = {'n1_step': 1440}
+COUNT_LIMITS = {'n1_step_hours': 24}
 NOT_VERIFIED = 'not verified yet'
 CONTINGENCY_SETTINGS_NOTE = (
     'Read only: set in the contingency analysis (ComSimoutage) of the study case; Outage Assessment reads it '
@@ -1612,14 +1612,14 @@ SETTINGS = (
              'limit', applies="n-1, (n-1)'"),
     _setting('run_reference', 'Run', 'Reference case (REF)', '', RUN_REFERENCE_CASE, 'choice', choices=ON_OFF_CHOICES,
              note='off: no comparison with a reference, every violation counts as found in the case'),
-    _setting('qds_step', 'Run', 'Simulation time step', 'min', 0, 'whole', CATEGORY_CALCULATION,
+    _setting('qds_step_hours', 'Run', 'Simulation time step', 'h', 0, 'whole', CATEGORY_CALCULATION,
              applies="n-0, n-1, (n-1)'",
-             note='whole minutes, 0 = as set in ComStatsim; written to ComStatsim for the run and restored'),
+             note='whole hours, 0 = as set in ComStatsim; written to ComStatsim for the run and restored'),
     _setting('qds_period', 'Run', 'QDS period', '', QDS_SPAN_OUTAGES, 'choice', applies="n-0, n-1, (n-1)'",
              choices=QDS_SPAN_CHOICES,
              note='planned outages: from the first to one QDS step after the last planned outage of the '
                   'calculated cases, written to ComStatsim for the run and restored'),
-    _setting('n1_step', 'Run', 'n-1 time step without n-0', 'min', N1_STEP_MINUTES, 'count',
+    _setting('n1_step_hours', 'Run', 'n-1 time step without n-0', 'h', N1_STEP_HOURS, 'count',
              CATEGORY_CALCULATION, applies="n-1, (n-1)'",
              note='only when n-0 is not ticked: the n-1 time sweep samples the outage windows with this step; '
                   'with n-0 it uses the QDS steps'),
@@ -1708,7 +1708,8 @@ def parse_grids(key, value):
 # The limits for planning cases and n-1 study times went on 23 Dec 2026: cases are fixed at MAX_CASES, study
 # times are not limited.
 RETIRED_SETTINGS = ('contingency_elements', 'loading_appendix_delta', 'voltage_appendix_delta', 'max_cases',
-                    'max_n1_times', 'top_n', 'max_plot_points')
+                    'max_n1_times', 'top_n', 'max_plot_points',
+                    'qds_step', 'n1_step')
 
 
 def validate_settings(overrides):
@@ -1837,7 +1838,7 @@ def active_overrides():
 _SETTING_CONSTANTS = {
     'energized_min_pu': 'ENERGIZED_MIN_PU',
     'run_reference': 'RUN_REFERENCE_CASE',
-    'n1_step': 'N1_STEP_MINUTES',
+    'n1_step_hours': 'N1_STEP_HOURS',
 }
 
 
@@ -2139,14 +2140,14 @@ def outage_span(windows, step):
     return start, end
 
 
-def n1_only_grid(plans, minutes=None):
+def n1_only_grid(plans, hours=None):
     """(start, end, step) of the n-1 study times of a run without the QDS (n-1 only); None without a known window.
 
-    The step is the setting 'n1_step' (minutes); the grid spans the windows of the planned outages of `plans`
+    The step is the setting 'n1_step_hours'; the grid spans the windows of the planned outages of `plans`
     from local midnight of the first start to one step after the last end (outage_span). Nothing of the
     ComStatsim is read: the quasi-dynamic simulation and the n-1 time sweep are separate calculations.
     """
-    step = (setting_value('n1_step') if minutes is None else minutes) * 60.0
+    step = (setting_value('n1_step_hours') if hours is None else hours) * 3600.0
     windows = [window for plan in plans for window in plan['windows'].values() if None not in window]
     span = outage_span(windows, step)
     return (span[0], span[1], step) if span is not None else None
@@ -8164,7 +8165,7 @@ SETTING_HELP = {
                         "and the node is reported as DE-ENERGISED, not as a voltage violation.",
     'run_reference': "On: Outage Assessment calculates the reference REF (R0 or Rfix) and compares every case with it. Off: "
                      "no reference; violations cannot be split into new and pre-existing.",
-    'qds_step': "Time step of the run in whole minutes, for example 15 or 60; 0 keeps the step set in ComStatsim. A "
+    'qds_step_hours': "Time step of the run in whole hours, for example 1 or 4; 0 keeps the step set in ComStatsim. A "
                 "smaller step resolves short outages better and lengthens the run in proportion. Outage Assessment "
                 "writes it to ComStatsim for the run and restores it afterwards. With n-0 not ticked, 'n-1 time step "
                 "without n-0' applies instead.",
@@ -8172,8 +8173,8 @@ SETTING_HELP = {
                   "the first planned outage of the calculated cases to one step after the last (ComStatsim calcPeriod, "
                   "startTime, endTime) and restores it afterwards, so REF and every case cover the same time. As set "
                   "in ComStatsim: the period of the QDS is used unchanged; outages outside it are not calculated.",
-    'n1_step': "Only for a run without n-0 (n-1 only, no quasi-dynamic simulation): the n-1 time sweep "
-               "samples the windows of the planned outages of the calculated cases every this many minutes, from "
+    'n1_step_hours': "Only for a run without n-0 (n-1 only, no quasi-dynamic simulation): the n-1 time sweep "
+               "samples the windows of the planned outages of the calculated cases every this many hours, from "
                "local midnight of the first window on. With n-0 the n-1 study times are the QDS steps inside the "
                "windows and this setting is not used.",
     'post_fault_voltage': "Post-fault voltage limits per post-fault time phase. PowerFactory's post-fault phases are "
@@ -11864,35 +11865,58 @@ def span_grid(qds, plans):
 
 
 def set_qds_step(guard, qds, logger):
-    """The time step of the setting 'qds_step' in ComStatsim for this run; nothing when it stays as set.
+    """The time step of the setting 'qds_step_hours' in ComStatsim for this run; nothing when it stays as set.
 
     Written through `guard` and restored verified. A period given as date and
-    number of steps (calcPeriod 0) keeps its length.
+    number of steps (calcPeriod 0) keeps its length: it is written as startTime
+    and endTime, because ComStatsim does not take a new [stepNumber].
     """
-    minutes = current_setting('qds_step')
+    hours = current_setting('qds_step_hours')
     before = qds_step(qds)
-    found = '{:g} min'.format(before / 60) if before else 'unreadable'
+    found = '{:g} h'.format(before / 3600) if before else 'unreadable'
 
     def report(text):
         logger.write("CALCULATION", "TEST step size: GUI setting = {}; ComStatsim before = {}; {}".format(
-            '{} min'.format(minutes) if minutes else 'As set in ComStatsim', found, text), 4, verbosity=LOG_COMPACT)
+            '{} h'.format(hours) if hours else 'As set in ComStatsim', found, text), 4, verbosity=LOG_COMPACT)
 
-    if not minutes or before == minutes * 60:
+    def refused(attribute):
+        return OutageAssessmentError(
+            "The simulation time step could not be set: [{}] of the ComStatsim did not take the value, so no run "
+            "was started.".format(attribute), hint="Set 'Simulation time step' in Settings to 'As set in ComStatsim'.")
+
+    if not hours or before == hours * 3600:
         report('nothing to write.')
         return
+    from_date = finite_number(safe_attr(qds, 'calcPeriod')) == QDS_PERIOD_FROM_DATE
     start, end = qds_period(qds)
-    size, unit = step_setting(minutes * 60)
-    writes = [('stepUnit', unit), ('stepSize', size)]
-    if finite_number(safe_attr(qds, 'calcPeriod')) == QDS_PERIOD_FROM_DATE and start is not None:
-        writes.append(('stepNumber', int(round((end - start) / (minutes * 60)))))
-    for attribute, value in writes:
+    size, unit = step_setting(hours * 3600)
+    for attribute, value in (('stepUnit', unit), ('stepSize', size)):
         if not guard.set(qds, attribute, value, "simulation time step [{}]".format(attribute)):
-            raise OutageAssessmentError(
-                "The simulation time step could not be set: [{}] of the ComStatsim did not take the value, so no run "
-                "was started.".format(attribute), hint="Set 'Simulation time step' in Settings to 'As set in ComStatsim'.")
-    if qds_step(qds) != minutes * 60:
+            raise refused(attribute)
+    if qds_step(qds) != hours * 3600:
         raise OutageAssessmentError("The simulation time step was written but does not read back, so no run was started.")
-    report('written and read back = {:g} min; restored after the run.'.format(qds_step(qds) / 60))
+    if from_date and start is not None:
+        attribute = _write_qds_period(guard, qds, int(round(start)), int(round(end)))
+        if attribute:
+            raise refused(attribute)
+        if qds_period(qds) != (start, end):
+            raise OutageAssessmentError("The simulation time step was written, but the QDS period did not keep its "
+                                        "length, so no run was started.")
+    report('written and read back = {:g} h; restored after the run.'.format(qds_step(qds) / 3600))
+
+
+def _write_qds_period(guard, qds, start, end):
+    """Write [start, end) as a user-defined period (calcPeriod 4); the attribute that was not taken, else None."""
+    # PowerFactory checks every single write ("End date must not be before beginning"): a new period after the old
+    # end gets its end first. Restoring in reverse order then passes only valid periods too.
+    old_end = finite_number(safe_attr(qds, "endTime"))
+    times = (("startTime", start), ("endTime", end))
+    if old_end is not None and start > old_end:
+        times = times[::-1]
+    for attribute, value in (("calcPeriod", QDS_PERIOD_USER_DEFINED),) + times:
+        if not guard.set(qds, attribute, value, "QDS period [{}]".format(attribute)):
+            return attribute
+    return None
 
 
 def set_qds_span(guard, qds, plans, logger):
@@ -11912,22 +11936,17 @@ def set_qds_span(guard, qds, plans, logger):
         return None
     before = "{} [{}]".format(qds_period_text(qds_period(qds)), qds_period_source(qds))
     start, end = int(round(span[0])), int(round(span[1]))
-    # PowerFactory checks every single write ("End date must not be before beginning"): a new period after the old
-    # end gets its end first. Restoring in reverse order then passes only valid periods too.
-    old_end = finite_number(safe_attr(qds, "endTime"))
-    times = (("startTime", start), ("endTime", end))
-    if old_end is not None and start > old_end:
-        times = times[::-1]
-    for attribute, value in (("calcPeriod", QDS_PERIOD_USER_DEFINED),) + times:
-        if not guard.set(qds, attribute, value, "QDS period [{}]".format(attribute)):
-            found, current = _read_setting(qds, attribute)
-            raise OutageAssessmentError(
-                "The QDS period could not be set from the planned outages: [{}] of the ComStatsim did not take "
-                "the value, so no run was started.".format(attribute),
-                details=["Wanted: {} = {}".format(attribute, _format_pf_time(value) if attribute.endswith("Time") else value),
-                         "Read back: {}".format(_format_setting_value(current) if found else "unreadable"),
-                         "Period as set before: " + before],
-                hint="Set 'QDS period' in Settings to 'as set in ComStatsim' and set the period in the QDS yourself.")
+    attribute = _write_qds_period(guard, qds, start, end)
+    if attribute:
+        value = {"calcPeriod": QDS_PERIOD_USER_DEFINED, "startTime": start, "endTime": end}[attribute]
+        found, current = _read_setting(qds, attribute)
+        raise OutageAssessmentError(
+            "The QDS period could not be set from the planned outages: [{}] of the ComStatsim did not take "
+            "the value, so no run was started.".format(attribute),
+            details=["Wanted: {} = {}".format(attribute, _format_pf_time(value) if attribute.endswith("Time") else value),
+                     "Read back: {}".format(_format_setting_value(current) if found else "unreadable"),
+                     "Period as set before: " + before],
+            hint="Set 'QDS period' in Settings to 'as set in ComStatsim' and set the period in the QDS yourself.")
     if _read_setting(qds, "stepNumber")[0]:
         # Derived by PowerFactory in some versions; written where it is not, so both agree on the period.
         guard.set(qds, "stepNumber", int(round((end - start) / step)), "QDS period [stepNumber]")
@@ -14634,12 +14653,12 @@ def execute_outage_assessment(app):
                                       span_grid(qds, ready) if n0 else n1_grid, n0)
         elif not n0:
             request["qds_run_period"] = ("No quasi-dynamic simulation in this run: n-0 is not ticked, n-1 only. The n-1 "
-                                         "time sweep samples the outage windows every {} min.".format(
-                                             setting_value('n1_step')))
+                                         "time sweep samples the outage windows every {} h.".format(
+                                             setting_value('n1_step_hours')))
             logger.write("CALCULATION", "n-0 is not ticked: no quasi-dynamic simulation (ComStatsim) runs. n-1 is "
                          "calculated with the contingency analysis alone; its time sweep samples the windows of the "
-                         "planned outages every {} min ({}).".format(
-                             setting_value('n1_step'), 'grid {} to {}'.format(_format_pf_time(n1_grid[0]), _format_pf_time(
+                         "planned outages every {} h ({}).".format(
+                             setting_value('n1_step_hours'), 'grid {} to {}'.format(_format_pf_time(n1_grid[0]), _format_pf_time(
                                  n1_grid[1])) if n1_grid else 'no outage window is known'), 4, verbosity=LOG_COMPACT)
             if N1_REFERENCE not in (request.get("assessments") or ()):
                 logger.write("CALCULATION", "n-1 is not calculated: it is not ticked.", 4, "WARNING")
