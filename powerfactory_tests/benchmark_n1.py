@@ -386,7 +386,7 @@ def base_flows(study_case, branches, vector, start, steps):
             require(qds, "results", own)
         for name, value in (("calcPeriod", 4), ("stepSize", 1), ("stepUnit", 2), ("iopt_maint", 0)):
             require(qds, name, value)
-        end = start + (steps - 1) * 3600
+        end = start + steps * 3600  # exclusive: PowerFactory calculates no step at endTime
         order = [("startTime", start), ("endTime", end)]
         if start > (get(qds, "endTime") or 0):
             order.reverse()

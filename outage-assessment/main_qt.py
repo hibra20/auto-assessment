@@ -61,7 +61,7 @@ MAX_N1_TIMES = 2000
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.3.8'
+PUBLISHER_VERSION = '8.3.10'
 
 
 def script_identity():
@@ -2188,7 +2188,8 @@ def n1_study_times(windows, grid, limit=None):
                 raise OutageAssessmentError(
                     "The n-1 time sweep would need more than {} study times; every one calculates every "
                     "contingency. Shorten the outage windows or the period of the {}.".format(
-                        limit, 'QDS' if n1_steps_label() == 'QDS steps' else 'n-1 time sweep'))
+                        limit, 'QDS' if n1_steps_label() == 'QDS steps' else 'n-1 time sweep')
+                    + " The limit is set under Settings > Report and run > 'n-1 study times per case, at most'.")
             index += 1
             moment = start + index * step
     return sorted(times)
@@ -2271,25 +2272,35 @@ def _read_n1_sub(sub, wanted, in_scope, meta, keep_unrecorded=False):
             columns.append((column, key, quantity))
         rows = int(sub.GetNumberOfRows())
         contingencies = []
-        def written(row):
-            return any(_status_pair(sub.GetValue(row, column))[0] == 0 for column, _key, _quantity in columns)
-
-        with_values = set()
-        for row in range(rows):
+        def outage_of(row):
             code, outage = _status_pair(sub.GetObjectValue(row))
-            if code == 0 and outage is None and written(row):  # the base case: values, but no outage
+            return code, outage, object_key(outage) if code == 0 and outage is not None else None
+
+        def adds_nothing(row):
+            """True when no cell of `row` holds a value that the row before it does not hold."""
+            for column, _key, _quantity in columns:
+                code, value = _status_pair(sub.GetValue(row, column))
+                if code == 0 and _status_pair(sub.GetValue(row - 1, column)) != (0, value):
+                    return False
+            return True
+
+        # PowerFactory 2026 puts the base case (no outage) into row 0 and repeats the last contingency in a
+        # trailing row. Both can be empty like any row whose values lie inside the recording limits.
+        code, outage, _key = outage_of(0) if rows > 1 else (None, None, None)
+        has_base = code == 0 and outage is None
+        for row in range(rows):
+            if has_base and row == 0:
                 contingencies.append(None)
                 continue
-            contingency = object_key(outage) if code == 0 and outage is not None else None
-            if contingency is not None:
-                # PowerFactory 2026 repeats the last contingency in a trailing row that holds no value.
-                if contingency in with_values and not written(row):
-                    contingencies.append(None)
-                    continue
-                if written(row):
-                    with_values.add(contingency)
+            code, outage, contingency = outage_of(row)
+            if has_base and row == rows - 1 and row > 1 and contingency in present and (
+                    contingency == contingencies[-1]) and adds_nothing(row):
+                contingencies.append(None)
+                continue
             if contingency is None or contingency in present:
-                raise OutageAssessmentError('The n-1 result contains an unreadable or duplicate contingency row.')
+                raise OutageAssessmentError(
+                    'The n-1 result contains an unreadable or duplicate contingency row (row {} of {}, code {}, '
+                    'object {}).'.format(row, rows, code, object_name(outage) if outage is not None else 'none'))
             meta['contingencies'].setdefault(contingency, object_name(outage))
             present.add(contingency)
             contingencies.append(contingency)
@@ -2364,12 +2375,13 @@ class LoadedSweep:
 def _n1_column(sub, column, rows, quantity='loading'):
     """One column of an n-1 sub-result: a value, None for code 3 (inside the recording limits) or _ABSENT.
 
-    The whole column comes in one GetColumnValues call when it holds a value
-    in every row; otherwise each cell is read to tell code 3 from a missing
-    value. A zero in a bulk column can be a measured zero or an unrecorded
-    sparse cell, and N1_NO_VALUE marks a cell without a value; read such a
-    column cell by cell to preserve its native codes.
+    The whole column comes in one GetColumnValues call. A positive entry below
+    N1_NO_VALUE is a value. Every other entry can be a measured zero, an
+    unrecorded sparse cell or a cell without a value (PowerFactory holds 1e35
+    there), so only those cells are read one by one for their native codes.
+    Without a usable bulk read every cell is read.
     """
+    found, doubtful = [None] * rows, range(rows)
     vector = COLUMN_BUFFER
     if vector is not None:
         try:
@@ -2378,16 +2390,16 @@ def _n1_column(sub, column, rows, quantity='loading'):
         except Exception:
             code, bulk = None, None
         if code == 0.0 and _is_sequence(bulk) and len(bulk) == rows:
-            numbers = [finite_number(value) for value in bulk]
-            if all(number is not None and 0.0 < number < N1_NO_VALUE for number in numbers):
-                RUN_STATS.count('columns_bulk')
-                return numbers
-    RUN_STATS.count('values_cellwise', rows)
-    found = []
-    for row in range(rows):
+            found = [finite_number(value) for value in bulk]
+            doubtful = [row for row, number in enumerate(found)
+                        if number is None or not 0.0 < number < N1_NO_VALUE]
+            RUN_STATS.count('columns_bulk')
+    if doubtful:
+        RUN_STATS.count('values_cellwise', len(doubtful))
+    for row in doubtful:
         code, value = _status_pair(sub.GetValue(row, column))
-        found.append(finite_number(value) if code == 0 and finite_number(value) is not None
-                     else None if code == CODE_NOT_RECORDED else _ABSENT)
+        found[row] = (finite_number(value) if code == 0 and finite_number(value) is not None
+                      else None if code == CODE_NOT_RECORDED else _ABSENT)
     return found
 
 
@@ -13234,8 +13246,10 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
                                     "selection.".format(object_name(outage)))
         period = sweep_period(times, step)
         size, unit = step_setting(step)
-        for attribute, value in ((N1_PERIOD_ATTRIBUTE, N1_PERIOD_MODE), ('stepUnit', unit), ('stepSize', size),
-                                 ('startTime', int(round(period[0]))), ('endTime', int(round(period[-1] + step)))):
+        bounds = [('startTime', int(round(period[0]))), ('endTime', int(round(period[-1] + step)))]
+        if bounds[0][1] > (finite_number(safe_attr(command, 'endTime')) or 0):
+            bounds.reverse()
+        for attribute, value in [(N1_PERIOD_ATTRIBUTE, N1_PERIOD_MODE), ('stepUnit', unit), ('stepSize', size)] + bounds:
             if not guard.set(command, attribute, value, "time sweep [{}] of the contingency analysis".format(attribute)):
                 found, current = _read_setting(command, attribute)
                 raise OutageAssessmentError(
