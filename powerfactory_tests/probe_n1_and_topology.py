@@ -96,6 +96,13 @@ def grid_of(obj):
     return name_of(grid) if found and grid is not None else "-"
 
 
+def class_of(obj):
+    try:
+        return obj.GetClassName()
+    except Exception:
+        return "?"
+
+
 def contents(obj, pattern, recursive=0):
     return list(obj.GetContents(pattern, recursive) or [])
 
@@ -370,7 +377,13 @@ def topology_inventory(project):
             found, parts = read(obj, "components")
             if found and isinstance(parts, list):
                 times.append("components " + ", ".join(name_of(part) for part in parts))
+            found, ignored = read(obj, "outserv")
+            if found:
+                times.append("outserv {!r}".format(ignored))
             emit("      {}  {}  {}".format(kind, name_of(obj), "; ".join(times)))
+            if kind in ("IntScheme", "IntSstage"):
+                for part in contents(obj, "*", 1):
+                    emit("        holds {}  {}".format(class_of(part), name_of(part)))
 
 
 def connections():
@@ -396,11 +409,17 @@ def fingerprint(label):
 
 def sample_moments(project):
     moments = []
-    outages = [item for item in contents(project, "*.IntPlannedout", 1) if read(item, "outserv")[1] not in (1, True)]
-    for outage in sorted(outages, key=name_of)[:OUTAGE_SAMPLES]:
+    outages = sorted(contents(project, "*.IntPlannedout", 1), key=name_of)
+    for outage in outages[:OUTAGE_SAMPLES]:
         start, end = read(outage, "starttime")[1], read(outage, "endtime")[1]
-        if isinstance(start, (int, float)) and isinstance(end, (int, float)):
-            moments.append(("inside planned outage " + name_of(outage), (start + end) / 2))
+        ignored = read(outage, "outserv")[1]
+        try:
+            middle = (float(start) + float(end)) / 2
+        except (TypeError, ValueError):
+            report("SKIPPED", "sample planned outage " + name_of(outage),
+                   "start {!r} or end {!r} is not a number".format(start, end))
+            continue
+        moments.append(("inside planned outage {} (outserv {!r})".format(name_of(outage), ignored), middle))
     for stage in contents(project, "*.IntSstage", 1):
         active = read(stage, "tAcTime")[1]
         if isinstance(active, (int, float)) and active > 0:
