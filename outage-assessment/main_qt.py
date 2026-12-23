@@ -61,7 +61,7 @@ ENERGIZED_MIN_PU = 0.1
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.3.12'
+PUBLISHER_VERSION = '8.3.13'
 
 
 def script_identity():
@@ -13183,20 +13183,30 @@ def sweep_parts(found):
     return found.get('parts') or [found]
 
 
-def run_n1_blocks(command, times, step, active_keys, records, excluded, label, keep=None):
+def run_n1_blocks(command, times, step, active_keys, records, excluded, label, keep=None, notify=None):
     """run_n1_sweep for every block of `times`, so that nothing is calculated between windows far apart.
 
     One block gives the result of its sweep. Several give {'parts': [...]}, kept
-    as <name>, <name>_2, <name>_3, ...
+    as <name>, <name>_2, <name>_3, ... `notify` is told before and after every
+    run, because PowerFactory reports nothing while a sweep is calculating.
     """
     blocks = sweep_blocks(times, step)
-    if len(blocks) == 1:
-        return run_n1_sweep(command, times, step, active_keys, records, excluded, label, keep)
+    contingencies = sum(1 for outage in _contents(command, '*.ComOutage') if safe_attr(outage, 'outserv', 0) in (0, False)
+                        and outage not in excluded)
     parts = []
     for number, block in enumerate(blocks, 1):
-        named = keep and (keep[0], keep[1] if number == 1 else '{}_{}'.format(keep[1], number), keep[2])
-        parts.append(run_n1_sweep(command, block, step, active_keys, records, excluded,
-                                  '{} (block {} of {})'.format(label, number, len(blocks)), named))
+        name = label if len(blocks) == 1 else '{} (block {} of {})'.format(label, number, len(blocks))
+        named = keep if number == 1 else keep and (keep[0], '{}_{}'.format(keep[1], number), keep[2])
+        steps = len(sweep_period(block, step))
+        if notify:
+            notify('Calculating {}: {} study time(s) x {} contingencies = {} load flows. PowerFactory reports nothing '
+                   'until this run ends.'.format(name, steps, contingencies, steps * contingencies))
+        started = time.monotonic()
+        parts.append(run_n1_sweep(command, block, step, active_keys, records, excluded, name, named))
+        if notify:
+            notify('Finished {} in {:.0f} s.'.format(name, time.monotonic() - started))
+    if len(parts) == 1:
+        return parts[0]
     return {'parts': parts, 'window_times': list(times), 'applied': parts[0]['applied'],
             'settings': parts[0]['settings'],
             'calculated_times': [moment for part in parts for moment in part['calculated_times']]}
@@ -13453,7 +13463,8 @@ def _n1_reference_text(comparison):
     return '{} element(s) with a post-fault violation'.format(violated)
 
 
-def calculate_n1_case(command, plan, request, records, grid, excluded, prime, references, keep=None, label=None):
+def calculate_n1_case(command, plan, request, records, grid, excluded, prime, references, keep=None, label=None,
+                      notify=None):
     """Phase 1 for one planning case: n-1 (fixed outages only) and, when `prime`, (n-1)' (with the case's outages).
 
     Both use the QDS steps inside the case's outage windows. `references`
@@ -13474,7 +13485,7 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
     if reference is None:
         reference = references[key] = run_n1_blocks(
             command, times, grid[2], background, records, excluded, 'the n-1 reference of ' + label,
-            (keep[0], keep[1] + '_N1', mark.format('n-1')) if keep else None)
+            (keep[0], keep[1] + '_N1', mark.format('n-1')) if keep else None, notify)
     elif keep:
         reference = _copy_reference(reference, keep[0], keep[1] + '_N1', mark.format('n-1'))
     entry = {'status': 'CALCULATED', 'times': len(times), 'reference': reference, 'scenario': None,
@@ -13484,7 +13495,7 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
         active = background | {record['key'] for record in plan['members']}
         entry['scenario'] = run_n1_blocks(
             command, times, grid[2], active, records, excluded, "the (n-1)' scenario of " + label,
-            (keep[0], keep[1] + '_N1P', mark.format("(n-1)'")) if keep else None)
+            (keep[0], keep[1] + '_N1P', mark.format("(n-1)'")) if keep else None, notify)
     return entry
 
 
@@ -14062,7 +14073,8 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
         started = time.monotonic()
         try:
             entry = calculate_n1_case(command, plan, request, records, grid, excluded, prime, references,
-                                      (study_case, result_objects.name_for(plan['id'])))
+                                      (study_case, result_objects.name_for(plan['id'])),
+                                      notify=lambda message: logger.write("CALCULATION", message, 4))
         except StateRestoreError:
             raise
         except OutageAssessmentError as exc:
