@@ -20,6 +20,7 @@ subsequent evaluation without recalculation.
 from __future__ import annotations
 
 import bisect
+import contextlib
 import functools
 import getpass
 import hashlib
@@ -41,8 +42,6 @@ from datetime import datetime
 # ---------------------------------------------------------------------------
 
 HOST_TABLE_PREFIX = 'Scripted'
-TOP_N = 10
-MAX_PLOT_POINTS = 200
 # Defaults of the Settings tab (SETTINGS); a run uses the active settings
 # through loading_limit(), voltage_band(), setting_value() and the other
 # helpers, never these names directly (a constant is the default of its setting).
@@ -61,7 +60,7 @@ ENERGIZED_MIN_PU = 0.1
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.3.13'
+PUBLISHER_VERSION = '8.3.18'
 
 
 def script_identity():
@@ -1224,14 +1223,6 @@ def check_run_size(app, grid, cases, logger):
     return needed
 
 
-def sample_rows(count):
-    """Row indices of the plot: all up to MAX_PLOT_POINTS, otherwise a grid that depends only on `count`."""
-    limit = setting_value('max_plot_points')
-    if count <= limit:
-        return list(range(count))
-    return sorted({int(round(sample * (count - 1) / float(max(limit - 1, 1)))) for sample in range(limit)})
-
-
 def unique_time_labels(hours):
     """Calendar labels; where a clock change repeats a local time, with the UTC offset."""
     labels = [format_absolute_time(value) for value in hours]
@@ -1554,7 +1545,7 @@ QDS_SPAN_OUTAGES, QDS_SPAN_CONFIGURED = 'outages', 'configured'
 QDS_SPAN_CHOICES = ((QDS_SPAN_OUTAGES, 'first to last planned outage of the cases'),
                     (QDS_SPAN_CONFIGURED, 'as set in ComStatsim'))
 # Upper bounds of the count settings: beyond them a run takes hours or the report gets unreadable.
-COUNT_LIMITS = {'top_n': 50, 'max_plot_points': 2000, 'n1_step': 1440}
+COUNT_LIMITS = {'n1_step': 1440}
 NOT_VERIFIED = 'not verified yet'
 CONTINGENCY_SETTINGS_NOTE = (
     'Read only: set in the contingency analysis (ComSimoutage) of the study case; Outage Assessment reads it '
@@ -1619,11 +1610,11 @@ SETTINGS = (
              VOLTAGE_DELTA_TOLERANCE, 'tolerance', applies="n-1, (n-1)'"),
     _setting('margin_warning_loading', 'Classification', 'Reduced margin warning from, loading', '%', LOADING_WARNING,
              'limit', applies="n-1, (n-1)'"),
-    _setting('top_n', 'Report', 'Rows of the Top-N lists', 'rows', TOP_N, 'count'),
-    _setting('max_plot_points', 'Report', 'Points per time plot, at most', 'points', MAX_PLOT_POINTS, 'count',
-             note='longer series are drawn on an even grid that is the same for every case'),
     _setting('run_reference', 'Run', 'Reference case (REF)', '', RUN_REFERENCE_CASE, 'choice', choices=ON_OFF_CHOICES,
              note='off: no comparison with a reference, every violation counts as found in the case'),
+    _setting('qds_step', 'Run', 'Simulation time step', 'min', 0, 'whole', CATEGORY_CALCULATION,
+             applies="n-0, n-1, (n-1)'",
+             note='whole minutes, 0 = as set in ComStatsim; written to ComStatsim for the run and restored'),
     _setting('qds_period', 'Run', 'QDS period', '', QDS_SPAN_OUTAGES, 'choice', applies="n-0, n-1, (n-1)'",
              choices=QDS_SPAN_CHOICES,
              note='planned outages: from the first to one QDS step after the last planned outage of the '
@@ -1678,6 +1669,10 @@ def parse_setting(key, text):
         return None, '{} must be greater than 0 {}'.format(setting['label'], setting['unit']).rstrip()
     if setting['kind'] == 'tolerance' and value < 0:
         return None, '{} must not be negative'.format(setting['label'])
+    if setting['kind'] == 'whole':
+        if value != int(value) or value < 0:
+            return None, '{}: enter a whole number, 0 or more'.format(setting['label'])
+        return int(value), None
     if setting['kind'] == 'count':
         if value != int(value) or not 1 <= value <= COUNT_LIMITS[key]:
             return None, '{}: enter a whole number from 1 to {}'.format(setting['label'], COUNT_LIMITS[key])
@@ -1713,7 +1708,7 @@ def parse_grids(key, value):
 # The limits for planning cases and n-1 study times went on 23 Dec 2026: cases are fixed at MAX_CASES, study
 # times are not limited.
 RETIRED_SETTINGS = ('contingency_elements', 'loading_appendix_delta', 'voltage_appendix_delta', 'max_cases',
-                    'max_n1_times')
+                    'max_n1_times', 'top_n', 'max_plot_points')
 
 
 def validate_settings(overrides):
@@ -1778,6 +1773,8 @@ def setting_text(key, value):
         return ', '.join(element_label(key) for key in value) if value else 'every element'
     if value is None:
         return NOT_VERIFIED
+    if setting['kind'] == 'whole' and not value:
+        return 'as set in ComStatsim'
     if setting['kind'] == 'choice':
         return dict(setting['choices']).get(value, str(value))
     return '{} {}'.format(format_limit(value) if setting['kind'] != 'tolerance' else '{:g}'.format(value),
@@ -1838,8 +1835,6 @@ def active_overrides():
 
 # Settings whose default is a script constant: setting_value() reads the user override, else the constant.
 _SETTING_CONSTANTS = {
-    'top_n': 'TOP_N',
-    'max_plot_points': 'MAX_PLOT_POINTS',
     'energized_min_pu': 'ENERGIZED_MIN_PU',
     'run_reference': 'RUN_REFERENCE_CASE',
     'n1_step': 'N1_STEP_MINUTES',
@@ -2519,6 +2514,10 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
     counts = {}
     not_applicable = set()
     not_in_operation = 0
+    recording = {'reference': reference.get('recording_limits'), 'scenario': scenario.get('recording_limits')}
+    # Most cells lie inside the recording limits on both sides. Their outcome depends only on quantity and limit,
+    # so it is classified once and reused.
+    unrecorded = {}
     for moment, ref_values in sorted(reference['times'].items()):
         case_values = scenario['times'].get(moment)
         ref_absent = reference.get('absent', {}).get(moment) or set()
@@ -2535,6 +2534,24 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
                 continue
             category = reference['categories'].get(element, 'line')
             limit = n1_limit(quantity, category, reference['nominal_kv'].get(element))
+            key = (contingency, element, quantity)
+            alike = (quantity, category, reference['nominal_kv'].get(element))  # these fix the limit
+            empty = (case_values is not None and key in ref_values and ref_values[key] is None
+                     and key in case_values and case_values[key] is None and contingency in present
+                     and key not in ref_absent and key not in case_absent)
+            ref_side = case_side = None
+            if empty and alike in unrecorded:
+                outcome = unrecorded[alike]
+                counts[outcome['status']] = counts.get(outcome['status'], 0) + 1
+                entry = elements.setdefault((element, quantity), {'element': element, 'quantity': quantity,
+                                                                  'name': reference['elements'].get(element, element),
+                                                                  'category': category, 'worst': None})
+                worst = entry['worst']
+                if worst is None or N1_SEVERITY.index(outcome['status']) < N1_SEVERITY.index(worst['status']):
+                    entry['worst'] = dict(outcome, contingency_name=reference['contingencies'].get(
+                        contingency, contingency), reference_value=None, scenario_value=None,
+                        identity=dict(outcome['identity'], time=moment, contingency=contingency, element=element))
+                continue
             ref_side = _n1_side(ref_values, moment, contingency, element, quantity, limit, unreadable=ref_absent)
             if case_values is None:
                 case_side = dict(ref_side, state=STATE_FAILED, reason='the study time was not calculated')
@@ -2543,8 +2560,9 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
                 case_side = _n1_side(case_values, moment, contingency, element, quantity, limit, applicable, case_absent)
                 if case_side['state'] == STATE_MISSING and ref_side['state'] != STATE_MISSING:
                     case_side['reason'] = CUT_OFF_REASON
-            outcome = classify_n1(ref_side, case_side, parameters, {
-                'reference': reference.get('recording_limits'), 'scenario': scenario.get('recording_limits')})
+            outcome = classify_n1(ref_side, case_side, parameters, recording)
+            if empty:
+                unrecorded[alike] = outcome
             counts[outcome['status']] = counts.get(outcome['status'], 0) + 1
             if outcome['status'] == 'NOT_APPLICABLE':
                 not_applicable.add(reference['contingencies'].get(contingency, contingency))
@@ -4123,15 +4141,13 @@ def _top_lines_by_case(payload, results):
     by_result = _stats_by_result(results, 'line')
     ranked = {}
     for result_id, entries in by_result.items():
-        ordered = sorted(entries.values(), key=lambda entry: (-entry[1]['max'], entry[0]['element_name'].casefold()))[:setting_value('top_n')]
+        ordered = sorted(entries.values(), key=lambda entry: (-entry[1]['max'], entry[0]['element_name'].casefold()))
         ranked[result_id] = ['{} - {}'.format(item['element_name'], loading_text(stats['max'])) for item, stats in ordered]
     cases = outage_cases(results)
     rows = []
-    for rank in range(1, setting_value('top_n') + 1):
+    for rank in range(1, max((len(texts) for texts in ranked.values()), default=0) + 1):
         reference = ranked.get(REFERENCE_ID, [])
         texts = {case['id']: ranked[case['id']][rank - 1] if rank <= len(ranked.get(case['id'], [])) else 'n/a' for case in cases}
-        if rank > len(reference) and all(text == 'n/a' for text in texts.values()):
-            break
         rows.append((str(rank), reference[rank - 1] if rank <= len(reference) else 'n/a', texts, 0))
     _matrix_tables(payload, results, 'ScriptedTopLinesByCase', rows)
 
@@ -4200,7 +4216,7 @@ def _line_bars(payload, results):
             current = best.get(item['key'])
             if current is None or stats['max'] > current[1]:
                 best[item['key']] = (item['element_name'], stats['max'], _result_name(result))
-    for rank, (name, value, case_name) in enumerate(sorted(best.values(), key=lambda entry: (-entry[1], entry[0].casefold()))[:setting_value('top_n')], 1):
+    for rank, (name, value, case_name) in enumerate(sorted(best.values(), key=lambda entry: (-entry[1], entry[0].casefold())), 1):
         # The bar is drawn as a stack of three series of which only the one of its loading class carries the
         # value, so its colour follows the warning threshold and the limit of the settings.
         warning, limit = loading_warning('line'), loading_limit('line')
@@ -4302,7 +4318,7 @@ def _model_quality(payload, results, request=None):
                  '{} defined ({}); {} ready, {} not calculated{}.'.format(
                      _counted(len(plans), 'case', 'cases'), request.get('source_text', ''), len(plans) - len(blocked), len(blocked),
                      '; {} excluded from the calculation in the case manager'.format(len(request['disabled'])) if request.get('disabled') else ''),
-                 ', '.join(plan['name'] for plan in blocked[:5]) or '-')
+                 ', '.join(plan['name'] for plan in blocked) or '-')
     for number, warning in enumerate(request.get('warnings') or (), 1):
         label = 'Planning cases' if warning == (request.get('config') or {}).get('migration_note') else 'Fixed outages'
         _quality(payload, 'request_warning_{}'.format(number), label, 'WARNING', warning)
@@ -4315,12 +4331,12 @@ def _model_quality(payload, results, request=None):
         _quality(payload, 'coverage', 'Outage window coverage', 'WARNING' if partial else 'PASS',
                  '{} of {} case(s) have result rows for less than the complete outage time (window outside the simulated period or between time steps).'.format(len(partial), len(cases)) if partial
                  else 'Every outage window of every calculated case is covered by result rows.',
-                 ', '.join(case['name'] for case in partial[:5]) or '-')
+                 ', '.join(case['name'] for case in partial) or '-')
         spilled = [case for case in cases if (case.get('assessment') or {}).get('spill_rows')]
         _quality(payload, 'outside_window', 'Effect outside the outage windows', 'WARNING' if spilled else 'PASS',
                  '{} case(s) differ from Reference outside their outage windows; these time steps were assessed as well. Check whether PowerFactory applies the windows shifted or a switching state outlasts the outage.'.format(len(spilled)) if spilled
                  else 'No case differs from Reference outside its outage windows.',
-                 ', '.join(case['name'] for case in spilled[:5]) or '-')
+                 ', '.join(case['name'] for case in spilled) or '-')
     for category, label, singular, plural in CATEGORY_LABELS:
         evaluated = len(evaluated_keys(results, category))
         exceeded = len(critical_keys(results, category))
@@ -4368,14 +4384,14 @@ def _model_quality(payload, results, request=None):
     if cut_cases:
         _quality(payload, 'cut_off', 'Branches without a value only in a case', 'WARNING',
                  '; '.join('{}: {}'.format(name, _counted(count, 'line or transformer', 'lines or transformers'))
-                           for name, count in cut_cases[:8]) + '. They have a value in Reference at the same time: the '
+                           for name, count in cut_cases) + '. They have a value in Reference at the same time: the '
                  'case cuts them off (DE-ENERGISED); check the network state of the case.',
-                 ', '.join(name for name, _ in cut_cases[:5]))
+                 ', '.join(name for name, _ in cut_cases))
     dark_cases = [(case['name'], sum(1 for record in case['comparison']['voltage'] if record['status'] == STATUS_DEENERGIZED)) for case in cases if case.get('comparison')]
     dark_cases = [(name, count) for name, count in dark_cases if count]
     if dark_cases:
         _quality(payload, 'deenergized', 'Nodes de-energised by a case', 'WARNING',
-                 '; '.join('{}: {}'.format(name, _counted(count, 'node', 'nodes')) for name, count in dark_cases[:8])
+                 '; '.join('{}: {}'.format(name, _counted(count, 'node', 'nodes')) for name, count in dark_cases)
                  + '. They are reported separately and are no voltage value.')
     varying = sum((1 for r in ok for c, _, _, _ in CATEGORY_LABELS for item, _ in r['by_category'][c] if has_time_variation(item)))
     _quality(payload, 'time_variation', 'Time variation', 'PASS' if varying else 'WARNING',
@@ -4806,7 +4822,6 @@ def _calculation_runs(payload, results, request):
 # statistics before any display limit, and both reports print the same numbers for the same run ID.
 MAIN_EVENTS_PER_CRITERION = 10
 MAIN_REFERENCE_ROWS = 10
-RANKING_ROWS = 10
 CRITERION_LABELS = {'loading': 'Loading', 'voltage_low': 'Voltage low', 'voltage_high': 'Voltage high'}
 CATEGORY_TYPES = {'line': 'Line', 'transformer': 'Transformer', 'node': 'Node', 'voltage': 'Node'}
 STATUS_LETTERS = (('NEW', 'N'), ('WORSENED', 'W'), ('PRE_EXISTING', 'P'), ('IMPROVED', 'I'), ('RESOLVED', 'R'))
@@ -5277,7 +5292,7 @@ def _block_rows(payload, table, columns, entries, slots, priority=None):
 
 
 def _critical_elements(payload, results, view, notes):
-    """H07: up to 20 lines, 15 transformers and 20 nodes, most critical first; 'shown x of y' from the full count."""
+    """H07: every conspicuous line, transformer and node, most critical first."""
     columns = _prime_columns(results)
     tables = {'line': 'ScriptedCriticalLines', 'transformer': 'ScriptedCriticalTransformers', 'node': 'ScriptedCriticalNodes'}
     for group in ('line', 'transformer', 'node'):
@@ -5517,7 +5532,7 @@ def _contingency_register(payload, results):
             row['row_order'] = row_order
             payload['ScriptedContingencyRegister'].append(row)
     ranked = sorted(((count, name) for name, count in totals.items() if count), key=lambda item: (-item[0], item[1].casefold()))
-    for rank, (count, name) in enumerate(ranked[:RANKING_ROWS], 1):
+    for rank, (count, name) in enumerate(ranked, 1):
         payload['ScriptedContingencyRanking'].append({'rank': rank, 'contingency_name': name, 'finding_count': count})
 
 
@@ -5717,16 +5732,13 @@ def _n0_time_criticality(payload, results, notes):
         for case in cases:
             found |= steps[case['id']].get(row, set())
         return found
-    # The chart: the whole period on the plot grid; each point the largest count since the previous point.
-    previous = -1
-    for row in sample_rows(count):
-        bucket = range(previous + 1, row + 1)
-        previous = row
+    # The chart: one point for every time step of the period.
+    for row in range(count):
         payload['ScriptedTimeCriticality'].append({
             'time_label': labels[row], 'timestamp': float(hours[row] * 3600.0 if row < len(hours) else row),
             'chart_title': 'Distinct critical elements per QDS time step (n-0)', 'unit': 'elements',
-            series_name_field(0): 'Reference (n-0)', series_value_field(0): float(max(len(steps[REFERENCE_ID].get(r, ())) for r in bucket)),
-            series_name_field(1): 'all cases (n-0)', series_value_field(1): float(max(len(union(r)) for r in bucket))})
+            series_name_field(0): 'Reference (n-0)', series_value_field(0): float(len(steps[REFERENCE_ID].get(row, ()))),
+            series_name_field(1): 'all cases (n-0)', series_value_field(1): float(len(union(row)))})
     # The table: every time step where a case has other critical elements than Reference.
     columns = [(case['id'], case['name']) for case in cases]
     entries = []
@@ -5764,7 +5776,8 @@ def _assessment_settings(payload, request=None):
             if not n1 and 'n-0' not in setting['applies']:
                 status = 'not used: n-1 not calculated'
             else:
-                status = ('applied' if setting['category'] != CATEGORY_CALCULATION else 'applied to the n-1 run')
+                status = ('applied' if setting['category'] != CATEGORY_CALCULATION or 'n-0' in setting['applies']
+                          else 'applied to the n-1 run')
         order += 1
         payload['ScriptedAssessmentSettings'].append({
             'row_order': order, 'section': setting['section'], 'setting_key': key, 'label': setting['label'],
@@ -7830,10 +7843,6 @@ def resolve_request(config, records, period=(None, None), source='gui', source_t
                 plan['overridden'].append(record)
         if not plan['members']:
             errors.append('no planned outage is assigned')
-        if plan['overridden']:
-            errors.append('own dates for {} are not applied: Outage Assessment does not write the start and end times '
-                          'of a planned outage; create a planned outage with these dates instead'.format(
-                              ', '.join(record['name'] for record in plan['overridden'])))
         windows = plan['windows']
         for rule in config.get('rules') or ():
             first, second = lookup(rule.get('first')), lookup(rule.get('second'))
@@ -8153,11 +8162,12 @@ SETTING_HELP = {
                       "Voltages above it are assessed as a limit violation. Outage Assessment proposal, to be confirmed.",
     'energized_min_pu': "Below this voltage a node counts as de-energised at that time step: it is no measured value "
                         "and the node is reported as DE-ENERGISED, not as a voltage violation.",
-    'top_n': "Number of rows of the Top-N lists (most loaded lines, strongly loaded lines by case).",
-    'max_plot_points': "Time plots draw every time step up to this number; longer series are drawn on an even grid "
-                       "that is the same for REF and every case. The assessment always uses every time step.",
     'run_reference': "On: Outage Assessment calculates the reference REF (R0 or Rfix) and compares every case with it. Off: "
                      "no reference; violations cannot be split into new and pre-existing.",
+    'qds_step': "Time step of the run in whole minutes, for example 15 or 60; 0 keeps the step set in ComStatsim. A "
+                "smaller step resolves short outages better and lengthens the run in proportion. Outage Assessment "
+                "writes it to ComStatsim for the run and restores it afterwards. With n-0 not ticked, 'n-1 time step "
+                "without n-0' applies instead.",
     'qds_period': "First to last planned outage: Outage Assessment sets the QDS period for the run from the start of "
                   "the first planned outage of the calculated cases to one step after the last (ComStatsim calcPeriod, "
                   "startTime, endTime) and restores it afterwards, so REF and every case cover the same time. As set "
@@ -8244,7 +8254,7 @@ COLUMN_HELP = {
                  "Escape cancels. The generated case ID stays.",
     'case_status': "ready: will be calculated.\n"
                    "not calculated: reported as NOT EVALUATED or NOT SIMULATED, e.g. no planned outage assigned, "
-                   "an outage missing in the project, own dates, a broken outage rule, or outside the "
+                   "an outage missing in the project, a broken outage rule, or outside the "
                    "simulated period. The reason is under Problems and warnings.\n"
                    "excluded: the Run flag is unticked.",
     'case_count': "Number of planned outages assigned to this case.",
@@ -8329,6 +8339,20 @@ def filter_rows(rows, filters):
 def sort_rows(rows, column, descending=False):
     """Rows sorted by one column; equal cells keep their order."""
     return sorted(rows, key=lambda row: _sort_key(row[1][column]), reverse=descending)
+
+
+def outage_days(start, end):
+    """Calendar days on which an outage is in force, from the window texts shown in the tables; '-' when unknown.
+
+    An end at 00:00 does not count its day.
+    """
+    try:
+        first, last = (datetime.strptime(str(text)[:16], '%Y-%m-%d %H:%M') for text in (start, end))
+    except ValueError:
+        return '-'
+    if last <= first:
+        return '-'
+    return (last.date() - first.date()).days + (0 if (last.hour, last.minute) == (0, 0) else 1)
 
 
 class CaseEditor:
@@ -8492,13 +8516,13 @@ class CaseEditor:
         return record.get('start_time') or '?', record.get('end_time') or '?'
 
     def member_rows(self, case_id):
-        """(key, cells) of the case's planned outages: name, equipment, start, end, priority."""
+        """(key, cells) of the case's planned outages: name, equipment, start, end, days, priority."""
         case = self.case(case_id)
         rows = []
         for record in self.members(case_id):
             start, end = self.window_text(case, record)
             rows.append((record['key'], (record['id'], clip_text(record.get('equipment_name') or '-', 60), start, end,
-                                         int(record.get('priority') or 0))))
+                                         outage_days(start, end), int(record.get('priority') or 0))))
         return rows
 
     def add_outage(self, case_id, key):
@@ -8611,8 +8635,9 @@ class CaseEditor:
             if show == OUTAGE_FILTERS[3] and status != 'Ignored in PowerFactory':
                 continue
             mark = MARK_IN_CASE if record['key'] in members else MARK_FIXED if record['key'] in background else MARK_FREE
+            start, end = record.get('start_time') or '?', record.get('end_time') or '?'
             rows.append((record['key'], (mark, record['id'], clip_text(record.get('equipment_name') or '-', 60),
-                                         record.get('start_time') or '?', record.get('end_time') or '?', status)))
+                                         start, end, outage_days(start, end), status)))
         return rows
 
     def details(self, key):
@@ -8868,9 +8893,11 @@ class CaseEditor:
         return rows
 
     def fixed_rows(self):
-        """(key, cells) of the fixed background outages: name, equipment, start, end, status."""
+        """(key, cells) of the fixed background outages: name, equipment, start, end, days, status."""
         return [(record['key'], (record['id'], clip_text(record.get('equipment_name') or '-', 60), record.get('start_time') or '?',
-                                 record.get('end_time') or '?', self.outage_status(record))) for record in self.fixed()]
+                                 record.get('end_time') or '?',
+                                 outage_days(record.get('start_time'), record.get('end_time')),
+                                 self.outage_status(record))) for record in self.fixed()]
 
     def timeline(self, case_id):
         """(name, start, end, kind) of the case's and the fixed outages with readable windows, and the overlaps."""
@@ -10601,7 +10628,7 @@ class CaseManagerDialog:
         self.available_table = self.qt.FilterTable(self, (
             ('mark', 'In case', 78, False, (('in case', MARK_IN_CASE), ('free', MARK_FREE), ('fixed', MARK_FIXED))),
             ('fs', 'Planned outage', 140, True, None), ('equipment', 'Equipment', 110, True, None),
-            ('start', 'Start', 128, False, None), ('end', 'End', 128, False, None),
+            ('start', 'Start', 128, False, None), ('end', 'End', 128, False, None), ('days', 'Days', 62, False, None),
             ('status', 'Status', 150, False, ('in simulated period', 'outside simulated period', 'Ignored in PowerFactory'))),
             tips={'mark': COLUMN_HELP['mark'], 'status': COLUMN_HELP['outage_status']},
             empty_text='No planned outages available', check_column=0, pill_columns=('status',),
@@ -10643,7 +10670,7 @@ class CaseManagerDialog:
         member_layout.setSpacing(8)
         self.member_table = self.qt.FilterTable(self, (
             ('fs', 'Planned outage', 170, True, None), ('equipment', 'Equipment', 160, True, None),
-            ('start', 'Start', 128, False, None), ('end', 'End', 128, False, None), ('prio', 'Priority', 74, False, None)),
+            ('start', 'Start', 128, False, None), ('end', 'End', 128, False, None), ('days', 'Days', 62, False, None), ('prio', 'Priority', 74, False, None)),
             tips={'prio': COLUMN_HELP['prio']}, empty_text='No planned outages assigned to this case')
         member_layout.addWidget(self.member_table, 1)
         self.member_table.view.doubleClicked.connect(lambda _index: self.safe(lambda: self.show_details(self.member_table))())
@@ -11087,7 +11114,7 @@ class CaseManagerDialog:
                                    'Reference: T1\nCase A: T1 + line North\nCase B: T1 + line South'))
         self.fixed_table = self.qt.FilterTable(self, (
             ('fs', 'Planned outage', 170, True, None), ('equipment', 'Equipment', 150, True, None),
-            ('start', 'Start', 128, False, None), ('end', 'End', 128, False, None),
+            ('start', 'Start', 128, False, None), ('end', 'End', 128, False, None), ('days', 'Days', 62, False, None),
             ('status', 'Status', 150, False, ('in simulated period', 'outside simulated period', 'Ignored in PowerFactory'))),
             tips={'status': COLUMN_HELP['outage_status']}, empty_text='No fixed background outage',
             pill_columns=('status',))
@@ -11577,9 +11604,9 @@ class CaseManagerDialog:
             fields.addWidget(start_edit, 1, 0)
             fields.addWidget(end_edit, 1, 1)
             card.addLayout(fields)
-            card.addWidget(self.label('Recorded only: this version does not apply own dates, the case is reported NOT '
-                                      'EVALUATED. Create a planned outage with these dates for a calculation. An empty '
-                                      'start removes them.', 'hint', wrap=True))
+            card.addWidget(self.label('For the calculation a temporary planned outage with these dates replaces the '
+                                      'original, which is not changed. An empty start removes them.', 'hint',
+                                      wrap=True))
             layout.addWidget(dates)
 
             def apply_dates():
@@ -11834,6 +11861,38 @@ def span_grid(qds, plans):
     span = outage_span([window for plan in plans for window in plan["windows"].values()], step) \
         if follows_outages() and plans else None
     return (span[0], span[1], step) if span is not None else qds_grid(qds)
+
+
+def set_qds_step(guard, qds, logger):
+    """The time step of the setting 'qds_step' in ComStatsim for this run; nothing when it stays as set.
+
+    Written through `guard` and restored verified. A period given as date and
+    number of steps (calcPeriod 0) keeps its length.
+    """
+    minutes = current_setting('qds_step')
+    before = qds_step(qds)
+    found = '{:g} min'.format(before / 60) if before else 'unreadable'
+
+    def report(text):
+        logger.write("CALCULATION", "TEST step size: GUI setting = {}; ComStatsim before = {}; {}".format(
+            '{} min'.format(minutes) if minutes else 'As set in ComStatsim', found, text), 4, verbosity=LOG_COMPACT)
+
+    if not minutes or before == minutes * 60:
+        report('nothing to write.')
+        return
+    start, end = qds_period(qds)
+    size, unit = step_setting(minutes * 60)
+    writes = [('stepUnit', unit), ('stepSize', size)]
+    if finite_number(safe_attr(qds, 'calcPeriod')) == QDS_PERIOD_FROM_DATE and start is not None:
+        writes.append(('stepNumber', int(round((end - start) / (minutes * 60)))))
+    for attribute, value in writes:
+        if not guard.set(qds, attribute, value, "simulation time step [{}]".format(attribute)):
+            raise OutageAssessmentError(
+                "The simulation time step could not be set: [{}] of the ComStatsim did not take the value, so no run "
+                "was started.".format(attribute), hint="Set 'Simulation time step' in Settings to 'As set in ComStatsim'.")
+    if qds_step(qds) != minutes * 60:
+        raise OutageAssessmentError("The simulation time step was written but does not read back, so no run was started.")
+    report('written and read back = {:g} min; restored after the run.'.format(qds_step(qds) / 60))
 
 
 def set_qds_span(guard, qds, plans, logger):
@@ -12786,6 +12845,103 @@ def _isolate_outages(guard, active_keys, records, label):
                 "with exactly its own planned outages.".format(record["name"], label))
 
 
+# Temporary planned outages that carry the own dates of a case; deleted after the calculation.
+OWN_DATES_PREFIX = SNAPSHOT_PREFIX + 'OWN_'
+
+
+def _own_dates_outage(record, start, end):
+    """A copy of the planned outage of `record` with `start` and `end`; the original is not changed."""
+    original = record['_object']
+    failure = "The planned outage with the own dates of '{}' could not be created".format(record['name'])
+    try:
+        copies = _as_objects(original.GetParent().AddCopy(original))
+    except Exception as exc:
+        raise OutageAssessmentError("{}: {}.".format(failure, _friendly_exception(exc))) from None
+    copy = copies[0] if copies else None
+    if copy is None:
+        raise OutageAssessmentError(failure + ": PowerFactory made no copy.")
+    try:
+        copy.loc_name = OWN_DATES_PREFIX + record['name']
+    except Exception:
+        pass
+    problem = None
+    start_name, end_name = OUTAGE_START_ATTRIBUTES[0], OUTAGE_END_ATTRIBUTES[0]
+    writes = [(start_name, int(round(start))), (end_name, int(round(end)))]
+    # PowerFactory checks every single write, so a window after the old end gets its end first.
+    if start > (finite_number(safe_attr(copy, end_name)) or 0):
+        writes.reverse()
+    for attribute, value in writes + [('outserv', 1)]:
+        if not _set_scalar_attribute(copy, attribute, value):
+            problem = "[{}] did not take the value".format(attribute)
+            break
+    if problem is None and sorted(_outage_parts(copy)[1]) != sorted(record.get('component_keys') or ()):
+        problem = 'the copy does not hold the same equipment'
+    if problem:
+        _delete_own_dates([copy])
+        raise OutageAssessmentError("{}: {}.".format(failure, problem))
+    return copy
+
+
+def _delete_own_dates(copies, logger=None):
+    for copy in copies:
+        name = object_name(copy)
+        try:
+            copy.Delete()
+        except Exception as exc:
+            if logger:
+                logger.write("RESTORE", "The temporary planned outage '{}' could not be deleted; delete it by hand: "
+                             "{}.".format(name, _friendly_exception(exc)), 5, "ERROR")
+
+
+def _window_on(outage):
+    """'start - end' as the planned outage object holds it now."""
+    return '{} - {}'.format(*(_format_pf_time(safe_attr(outage, name)) or '?'
+                              for name in (OUTAGE_START_ATTRIBUTES[0], OUTAGE_END_ATTRIBUTES[0])))
+
+
+@contextlib.contextmanager
+def case_outages(plan, records, logger):
+    """The planned outages to calculate `plan` with.
+
+    Without own dates these are `records`. For every outage with own dates a
+    temporary planned outage with these dates stands in its place and the
+    original is 'Ignored'; both are undone when the block ends.
+    """
+    if not plan.get('overridden'):
+        yield records
+        return
+    copies, replaced = [], {}
+    try:
+        with StateGuard() as guard:
+            for record in plan['overridden']:
+                start, end = plan['windows'][record['key']]
+                copy = _own_dates_outage(record, start, end)
+                copies.append(copy)
+                if not guard.set(record['_object'], 'outserv', 1, "'Ignored' flag of outage '{}'".format(record['name'])):
+                    raise OutageAssessmentError("Outage '{}' could not be set to 'Ignored', so its own dates cannot be "
+                                                "calculated.".format(record['name']))
+                replaced[record['key']] = dict(record, _object=copy, window=(start, end),
+                                               start_time=_format_pf_time(start), end_time=_format_pf_time(end))
+                logger.write("CALCULATION", "TEST outage dates: case {}: '{}' is planned {}; own dates from the GUI {} - "
+                             "{}. Temporary planned outage '{}' reads back {}, equipment {}; the original is set to "
+                             "'Ignored'.".format(plan.get('id', '?'), record['name'],
+                                                 _window_on(record['_object']), _format_pf_time(start),
+                                                 _format_pf_time(end), object_name(copy), _window_on(copy),
+                                                 ', '.join(sorted(object_name(item) for item in
+                                                                  _outage_parts(copy)[1].values()
+                                                                  if item is not None)) or 'none'), 4,
+                             verbosity=LOG_COMPACT)
+            yield [replaced.get(record['key'], record) for record in records]
+    finally:
+        _delete_own_dates(copies, logger)
+        for record in plan['overridden']:
+            if record['key'] in replaced:
+                logger.write("RESTORE", "TEST outage dates: temporary planned outage of '{}' deleted; the original "
+                             "reads {}, 'Ignored' = {}.".format(record['name'], _window_on(record['_object']),
+                                                                safe_attr(record['_object'], 'outserv', '?')), 4,
+                             verbosity=LOG_COMPACT)
+
+
 def applied_text(command, records, option=PLANNED_OUTAGE_OPTION):
     """What PowerFactory will apply, read back from the objects: the option and every outage not Ignored."""
     found, value = _read_setting(command, option)
@@ -12872,9 +13028,9 @@ def _calculate_case(app, study_case, qds, plan, request, records, original_resul
     active = {record["key"] for record in plan["members"]} | {record["key"] for record in background}
     note = "iopt_maint=1; " + _active_text(plan, background)
     try:
-        with StateGuard() as guard:
-            _isolate_outages(guard, active, records, "case " + plan["id"])
-            logger.detail(applied_text(qds, records))
+        with case_outages(plan, records, logger) as own, StateGuard() as guard:
+            _isolate_outages(guard, active, own, "case " + plan["id"])
+            logger.detail(applied_text(qds, own))
             run = _calculate_qds(app, study_case, qds, plan["id"], plan["name"], original_result, logger,
                                  result_objects, plan["fingerprint"], announce=False)
         run.update(info, run_note=note)
@@ -13511,7 +13667,7 @@ def _copy_reference(reference, study_case, name, mark):
     return dict(reference, parts=parts) if 'parts' in reference else parts[0]
 
 
-def evaluate_n1_case(entry, plan, elements_of, run_id=''):
+def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
     """Phase 2 for one planning case: read the kept n-1 results and classify (n-1)' against n-1.
 
     Besides the comparison used by logs and model quality, the entry carries the
@@ -13522,6 +13678,16 @@ def evaluate_n1_case(entry, plan, elements_of, run_id=''):
     """
     if entry.get('status') != 'CALCULATED':
         return entry
+    mark = [time.monotonic()]
+
+    def step(text):
+        """Say what starts now and how long the step before took; a large sweep takes minutes."""
+        if notify:
+            now = time.monotonic()
+            notify('n-1 evaluation, {} ({:.0f} s since the step before).'.format(text, now - mark[0]))
+            mark[0] = now
+
+    step('reading the n-1 reference')
     reference, dropped = drop_contingencies(load_n1(entry['reference']), entry.get('filtered_out') or {})
     notes = []
     if entry.get('calculated_with'):
@@ -13535,6 +13701,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id=''):
     result = {'status': 'EVALUATED', 'times': len(reference['times']), 'contingencies': len(reference['contingencies']),
               'kind': entry['kind'],
               'details': notes + [n1_data_text(N1_REFERENCE, entry['reference'], reference, entry.get('qds_steps'))]}
+    step('statistics of the n-1 reference')
     requested = sorted(entry['reference'].get('window_times') or reference['times'])
     reference_source = LoadedSweep(reference)
     with RUN_STATS.measure("n-1 statistics"):
@@ -13548,8 +13715,10 @@ def evaluate_n1_case(entry, plan, elements_of, run_id=''):
             result['statistics'] = dict(compare_scenario(run_id, plan['id'], reference_source, reference_source, requested,
                                                          contingency_elements=elements_of), level=N1_REFERENCE)
         return result
+    step("reading the (n-1)' scenario")
     scenario, _ = drop_contingencies(load_n1(entry['scenario']), entry.get('filtered_out') or {})
     result['details'].append(n1_data_text(N1_PRIME, entry['scenario'], scenario, entry.get('qds_steps'), reference))
+    step("comparing (n-1)' with n-1")
     switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
     with RUN_STATS.measure("classify (n-1)' against n-1"):
         result['comparison'] = compare_n1(reference, scenario, switched_off, elements_of)
@@ -13559,6 +13728,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id=''):
     with RUN_STATS.measure("n-1 statistics"):
         result['statistics'] = compare_scenario(run_id, plan['id'], reference_source, LoadedSweep(scenario), requested,
                                                 switched_off, elements_of)
+    step('finished')
     return result
 
 
@@ -14072,9 +14242,10 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
         logger.case("n-1 · Case {} · {}".format(plan['id'], plan['name']))
         started = time.monotonic()
         try:
-            entry = calculate_n1_case(command, plan, request, records, grid, excluded, prime, references,
-                                      (study_case, result_objects.name_for(plan['id'])),
-                                      notify=lambda message: logger.write("CALCULATION", message, 4))
+            with case_outages(plan, records, logger) as own:
+                entry = calculate_n1_case(command, plan, request, own, grid, excluded, prime, references,
+                                          (study_case, result_objects.name_for(plan['id'])),
+                                          notify=lambda message: logger.write("CALCULATION", message, 4))
         except StateRestoreError:
             raise
         except OutageAssessmentError as exc:
@@ -14112,7 +14283,8 @@ def evaluate_n1(entries, request, ready, results, logger):
             if entry.get('status') == 'CALCULATED':
                 logger.case("n-1 evaluation · Case {} · {}".format(plan['id'], plan['name']))
             try:
-                done[id(entry)] = evaluate_n1_case(entry, plan, entry.get('elements_of') or {}, request.get('run_id') or '')
+                done[id(entry)] = evaluate_n1_case(entry, plan, entry.get('elements_of') or {}, request.get('run_id') or '',
+                                                   notify=lambda message: logger.write("EXTRACTION", message, 6))
             except OutageAssessmentError as exc:
                 done[id(entry)] = {'status': 'NOT EVALUATED', 'reason': str(exc), 'times': 0}
             evaluated = done[id(entry)]
@@ -14479,6 +14651,7 @@ def execute_outage_assessment(app):
         else:
             default_monitors = ensure_default_variables(original_result, logger)
             enable_parallel_computation(qds_guard, qds, logger)
+            set_qds_step(qds_guard, qds, logger)
             check_run_size(app, span_grid(qds, ready), len({plan["fingerprint"] for plan in ready}), logger)
             span = set_qds_span(qds_guard, qds, ready, logger)
             request["qds_run_period"] = (
