@@ -60,7 +60,7 @@ ENERGIZED_MIN_PU = 0.1
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_HOURS; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_HOURS = 1
-PUBLISHER_VERSION = '8.3.20'
+PUBLISHER_VERSION = '8.3.21'
 
 
 def script_identity():
@@ -1712,6 +1712,11 @@ RETIRED_SETTINGS = ('contingency_elements', 'loading_appendix_delta', 'voltage_a
                     'qds_step', 'n1_step')
 
 
+def current_overrides(overrides):
+    """The overrides without settings that no longer exist; a saved configuration may still hold them."""
+    return {key: value for key, value in (overrides or {}).items() if key not in RETIRED_SETTINGS}
+
+
 def validate_settings(overrides):
     """(key, message) for every problem of a set of overrides; [] when they can be used."""
     if not isinstance(overrides, dict):
@@ -1804,7 +1809,7 @@ def settings_snapshot(overrides=None):
         'classification_version': CLASSIFICATION_VERSION,
         'values': values,
         'sources': {key: setting_source(key, overrides) for key in values},
-        'overrides': clean_overrides(dict((key, values[key]) for key in overrides)),
+        'overrides': clean_overrides(dict((key, values[key]) for key in overrides if key in values)),
         'calculation_parameters': {setting['key']: NOT_VERIFIED if not setting['editable'] else
                                        setting_text(setting['key'], values[setting['key']])
                                        for setting in SETTINGS if setting['category'] == CATEGORY_CALCULATION},
@@ -7908,7 +7913,7 @@ def resolve_request(config, records, period=(None, None), source='gui', source_t
         'warnings': request_warnings,
         'disabled': disabled,
         'assessments': list(config.get('assessments') or ['n-0']),
-        'settings': dict(config.get('settings') or {}),
+        'settings': current_overrides(config.get('settings')),
         'log_level': normalized_log_level(config.get('log_level')),
     }
 
@@ -8696,7 +8701,7 @@ class CaseEditor:
 
     # --- settings ----------------------------------------------------------------
     def settings_overrides(self):
-        return dict(self.config.get('settings') or {})
+        return current_overrides(self.config.get('settings'))
 
     @property
     def period(self):
