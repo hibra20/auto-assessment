@@ -1,208 +1,55 @@
-# Outage Assessment Assessment
+# Outage Assessment
 
-Outage Assessment ist ein Python-Skript für DIgSILENT PowerFactory 2026. Im Fallmanager
-werden Planungsfälle aus Planned Outages zusammengestellt; Outage Assessment rechnet je
-Fall eine quasi-dynamische Simulation (QDS) und auf Wunsch die Contingency
-Analysis (n-1), vergleicht jeden Fall zum selben Zeitschritt mit einer Referenz
-und übergibt die Auswertung als Tabellen an einen PowerFactory-Bericht
-(Haupt- und Detailbericht).
+Python-Skript für DIgSILENT PowerFactory 2026. Im Fallmanager werden Planungsfälle aus Planned Outages
+zusammengestellt; das Skript rechnet je Fall eine quasi-dynamische Simulation (QDS) und auf Wunsch die
+Contingency Analysis (n-1), vergleicht jeden Fall zum selben Zeitschritt mit einer Referenz und übergibt die
+Auswertung als Tabellen an einen PowerFactory-Bericht.
 
-Das Ergebnis ist eine technische Vorprüfung, keine Freigabe einer
-Außerbetriebnahme und kein Nachweis für n-1-Sicherheit, Versorgungssicherheit,
-Schutzkoordination oder sichere elektrische Trennung.
+Das Ergebnis ist eine technische Vorprüfung, keine Freigabe einer Außerbetriebnahme und kein Nachweis für
+n-1-Sicherheit, Versorgungssicherheit, Schutzkoordination oder sichere elektrische Trennung.
+
+## Stand
+
+| Was | Wo |
+|---|---|
+| Skript (Publisher 8.3.5, Datenvertrag 7.3) | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
+| Bericht, nur Tabellen | [designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES](designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES), Quelle: [designer-pages/EXPORT/ex.pg](designer-pages/EXPORT/ex.pg) |
+| Tests | [tests/](tests) |
+| Proben für PowerFactory | [powerfactory_tests/](powerfactory_tests) |
+| Fenster-Vorschau und lokaler Stimulsoft-Renderer | [ui/](ui) |
 
 ## Dokumentation
 
-| Dokument | Inhalt |
-|---|---|
-| [docs/de/ARCHITEKTUR.md](docs/de/ARCHITEKTUR.md) | wie das Werkzeug arbeitet: Voraussetzungen, die sieben Schritte eines Laufs, was in PowerFactory geändert und zurückgesetzt wird, Planungsfälle, Bewertung, n-1, Einstellungen, Fehlerbehandlung |
-| [docs/de/FALLMANAGER.md](docs/de/FALLMANAGER.md) | Bedienung des Fallmanager-Fensters |
-| [docs/de/BERECHNUNG_UND_AUSWERTUNG.md](docs/de/BERECHNUNG_UND_AUSWERTUNG.md) | Formeln und Regeln der Bewertung im Detail |
-| [docs/de/POWERFACTORY.md](docs/de/POWERFACTORY.md) | jedes PowerFactory-Objekt und -Attribut, das Outage Assessment liest oder schreibt |
-| [docs/de/BERICHTSTABELLEN.md](docs/de/BERICHTSTABELLEN.md) | die 36 Berichtstabellen (Datenvertrag 7.6), ihre Felder und SQL-Datenquellen |
-| [docs/de/STOLPERSTELLEN.md](docs/de/STOLPERSTELLEN.md) | Stolperstellen aus echten Läufen (Ausbaustufen, QDS-Zeitraum, fehlende Werte, Ergebnisobjekte, Berichtsengine) und wie das Tool sie behandelt |
-| [docs/de/INSTALLATION.md](docs/de/INSTALLATION.md) | Skript und Vorlagen in PowerFactory einrichten, Kompatibilitätstest, Aktualisieren |
-| [CHANGELOG.md](CHANGELOG.md) | was sich je Publisher-Version geändert hat |
-| [DEV.md](DEV.md) | Entwicklungsstand, offene Punkte und geplante Weiterentwicklung |
-| [docs/de/BERICHTSKONZEPT.md](docs/de/BERICHTSKONZEPT.md) | die Vorlage MASTER_GRIDLENS: Kapitel, Kapitelauswahl, Berichtsprofile, Gestaltungsstandard, Kompatibilitätstest |
-| [docs/de/BERICHTSSEITEN.md](docs/de/BERICHTSSEITEN.md) | jede Seite von MASTER_GRIDLENS mit Kapiteln, Profil, übernommenen Bändern und Datenquellen |
-| [docs/de/DESIGNER_INVENTAR.md](docs/de/DESIGNER_INVENTAR.md) | Inventar aller Designer-Seiten: Datenquellen, Felder, Bänder, Diagramme, Formatierung |
-
-Englische Fassungen stehen unter [docs/](docs).
+Die Dokumente unter [docs/de/](docs/de) wurden für den neueren, zurückgenommenen Stand (Publisher 8.9) geschrieben.
+Formeln und PowerFactory-Grundlagen gelten weitgehend, Versionsangaben und einzelne Regeln nicht.
+[CHANGELOG.md](CHANGELOG.md), [DEV.md](DEV.md) und [TODOs.md](TODOs.md) beschreiben ebenfalls den 8.9-Stand und die
+offenen Ideen.
 
 ## In PowerFactory einrichten
 
-1. Ein Projekt und einen Studienfall aktivieren. `ComStatsim` mit Zeitraum,
-   Zeitschritt und Ergebnisvariablen für Auslastungen und Spannungen konfigurieren.
-2. [outage-assessment/main.py](outage-assessment/main.py) als
-   `ComPython` ausführen. Für die Veröffentlichung der Tabellen muss das Skript
-   unter dem zugehörigen `IntReport` liegen.
-3. Im Fallmanager oberhalb von n-0 einen Studiennamen eintragen und
-   Freischaltungen, Referenz, Berechnungsarten und Netzfilter prüfen. Der Name
-   erscheint im Bericht und nach dem Zeitstempel in den Ergebnisobjekten.
-   Die Vorschau zeigt den Umfang vor dem Start.
-4. Im Stimulsoft-Designer für [MASTER_GRIDLENS](designer-pages/MASTER_GRIDLENS)
-   zuerst das `.dct`-Dictionary und danach die `.pg`-Seiten in Dateinamenreihenfolge
-   importieren. Die Vorlage 9.2.2 benötigt den Publisher 8.9.2 mit Datenvertrag 7.7.
-   Unter *Settings → Report and run* lassen sich Berichtsprofil und Kapitel wählen.
+1. Projekt und Studienfall aktivieren; `ComStatsim` mit Zeitraum, Zeitschritt und Ergebnisvariablen für
+   Auslastungen und Spannungen konfigurieren.
+2. `main_qt.py` als `ComPython` unter dem zugehörigen `IntReport` ausführen. PyQt6 oder PyQt5 muss in der
+   Python-Umgebung von PowerFactory installiert sein.
+3. Im Fallmanager Planungsfälle, Referenz, Berechnungsarten und Netzfilter prüfen und starten.
+4. Im Stimulsoft-Designer zuerst das `.dct`-Dictionary, dann die `.pg`-Seiten in Dateinamenreihenfolge laden.
 5. Nach erfolgreicher Veröffentlichung den Bericht über `IntReport` erzeugen.
 
-Die Laufzeit benötigt die Python-Standardbibliothek, das PowerFactory-Modul
-und für den Fallmanager `tkinter`. Statt `main.py` lässt sich
-[outage-assessment/main_qt.py](outage-assessment/main_qt.py) verwenden: gleiche
-Rechnung, Fallmanager in PyQt6 oder PyQt5 (`QT_BINDING`), PyQt muss dann in der
-Python-Umgebung von PowerFactory installiert sein. Die Entwicklungspakete werden
-nur für die Tests benötigt. Ein eigenständiger Skriptlauf berechnet und
-validiert die Tabellen, veröffentlicht sie aber nicht. Das PDF wird über
-PowerFactory erzeugt.
+Protokolle liegen unter `~/OutageAssessment/logs/<Run-ID>/`, Fallkonfigurationen unter `~/OutageAssessment/cases`.
+Berechnete `ElmRes`-Kopien bleiben im Studienfall (Präfix `OA_<Zeitstempel>_`).
 
-## Konfiguration und Ergebnisse
-
-Jeder Lauf legt seine Protokolldateien unter `~/OutageAssessment/logs/<Run-ID>/`
-ab (`run.log`, `events.jsonl`, Konfiguration, Laufzeit, Rücksetzprotokoll,
-erhaltene Ergebnisobjekte, Tabellenmanifest, Ergebnis);
-`OUTAGE_ASSESSMENT_LOG_DIR` überschreibt den Ordner
-([Architektur, Abschnitt 12.1](docs/de/ARCHITEKTUR.md#121-protokolldateien-eines-laufs-seit-840)).
-
-Die Standardeinstellungen stehen am Anfang des Skripts. Die GUI und die
-Fallkonfiguration steuern die einzelnen Läufe. Konfigurationen liegen
-standardmäßig unter `~/OutageAssessment/cases`; `CASE_CONFIG_DIR` überschreibt diesen
-Ordner. Berechnete `ElmRes`-Kopien bleiben im Studienfall und tragen den Präfix
-`OA_<Zeitstempel>_`.
-
-Bei der erneuten Auswertung werden die Fingerabdrücke der gespeicherten
-Ergebnisse geprüft. Fehlende oder abweichende Fingerabdrücke erfordern eine
-Neuberechnung. Bei festen Hintergrundfreischaltungen gehört auch deren
-Zeitfenster zur Identität der Referenz.
-
-## Tests ausführen
-
-Die Qt-Oberfläche lässt sich ohne PowerFactory mit fiktiven Freischaltungen öffnen:
+## Vorschau und Tests
 
 ```sh
-.venv/bin/python -m pip install PyQt6
-./show_gui.sh
+./show_gui.sh                        # Fallmanager mit fiktiven Daten, ohne PowerFactory
+.venv/bin/python -m pytest -q        # Tests; native GUI-Tests nur mit --run-gui
+.venv/bin/python -m ruff check .
 ```
 
-Der Launcher verwendet bevorzugt `.venv` im Projekt oder im übergeordneten
-Verzeichnis. Mit `OUTAGE_ASSESSMENT_PYTHON=/pfad/zu/python ./show_gui.sh`
-lässt sich ein anderer Interpreter mit PyQt6 oder PyQt5 wählen.
-Die Vorschau startet keine Berechnung; gespeicherte Vorschau-Konfigurationen
-liegen nur in einem temporären Ordner und werden beim Schließen entfernt.
-
-Die virtuelle Umgebung wird manuell im übergeordneten Verzeichnis erstellt:
-
-```text
-nahriva_works/
-├── .venv/
-└── Outage AssessmentAssessment/
-    ├── outage-assessment/   main.py (tkinter), main_qt.py (PyQt), __init__.py
-    ├── designer-pages/      MASTER_GRIDLENS, OA_COMPATIBILITY_TEST (.dct + .pg)
-    ├── designer/            Bausteine und Bandbibliothek, aus denen ui/build_master_gridlens.py die Seiten baut
-    ├── powerfactory_tests/  manuelle Proben und Prüfskripte für PowerFactory
-    ├── tests/               automatische Tests (pytest)
-    ├── ui/                  Fallmanager-Vorschau, Sync- und Render-Skripte
-    ├── pyproject.toml       Testwerkzeuge (Gruppe dev), pytest, Ruff
-    └── run_tests.ps1
-```
-
-Die Testwerkzeuge stehen als Gruppe `dev` in [pyproject.toml](pyproject.toml),
-ohne feste Versionen (pip 25.1 oder neuer):
-
-```powershell
-..\.venv\Scripts\python.exe -m pip install --upgrade pip
-..\.venv\Scripts\python.exe -m pip install --group dev
-```
-
-Anschließend die Tests über PowerShell starten:
-
-```powershell
-.\run_tests.ps1
-.\run_tests.ps1 -NoGui
-.\run_tests.ps1 -GuiOnly
-.\run_tests.ps1 -PyQtOnly
-.\run_tests.ps1 -PytestArgs @('-k', 'n1', '--maxfail=1')
-```
-
-Der Runner verwendet ausschließlich `../.venv`. Er erstellt keine Umgebung und
-installiert keine Pakete. Der Aufruf funktioniert auch aus einem anderen
-Arbeitsverzeichnis; der Rückgabecode von pytest wird übernommen.
-
-Alle Tests laufen ohne Benutzereingaben. Azure CI führt für Tk und Qt die
-Fachlogik mit `-m "not gui"` aus und protokolliert jeden Testnamen. In diesen
-Tests darf kein natives GUI-Fenster geöffnet werden. Unerwartete Eingabe-,
-Dateiauswahl- und Meldungsdialoge führen in allen Tests sofort zu einem Fehler,
-auch ohne `gui`-Markierung. Erwartete Antworten müssen die Tests selbst vorgeben.
-Auch der normale lokale Testlauf öffnet keine Fenster: Native GUI-Tests werden
-standardmäßig übersprungen. Sie müssen mit `-GuiOnly`, `-PyQtOnly` oder bei
-direktem pytest-Aufruf mit `--run-gui` ausdrücklich aktiviert werden.
-
-`-GuiOnly` prüft die Tk-Oberfläche getrennt mit automatisierten Aktionen;
-ein Klick durch einen Menschen ist auch hier nicht vorgesehen. Ein nicht
-automatisierter Tk-Ereignisloop wird abgewiesen, angelegte Tk-Fenster werden
-am Testende geschlossen. Jeder Test hat standardmäßig 60 Sekunden Zeit. Bei
-einem blockierten Test beendet der Watchdog den gesamten pytest-Prozess mit
-einem Stacktrace. Die Grenze lässt sich mit `-GuiTimeoutSeconds 120` anpassen.
-
-Die Tk-GUI-Tests benötigen Tcl/Tk und eine grafische Sitzung. Für `-PyQtOnly`
-muss PyQt in der virtuellen Umgebung installiert sein. Die GUI-Aktionen werden
-vom Testcode ausgeführt; es sind keine manuellen Eingaben erforderlich.
-
-Unter macOS und Linux:
-
-```sh
-../.venv/bin/python -m pip install --upgrade pip
-../.venv/bin/python -m pip install --group dev
-../.venv/bin/python -m pytest -q
-```
-
-Die Tests prüfen die Fachlogik mit nachgebildeten PowerFactory-Aufrufen und
-beide Berichtssätze gegen den Datenvertrag. Die ausdrücklich aktivierten
-GUI-Tests prüfen zusätzlich die Bedienung. Ob `main.py` in
-PowerFactory seine Aufgabe erfüllt, zeigt der Einsatz dort; Probleme werden
-gemeldet und behoben.
-
-`outage-assessment/main.py` ist die eine Quelldatei des Programms. Nach jeder
-Änderung daran `main_qt.py` ableiten; dort wird nur der PyQt-Fensterblock von
-Hand gepflegt, alles andere kommt aus `main.py` (ein Test und die CI prüfen das):
-
-```powershell
-..\.venv\Scripts\python.exe ui/build_runtime.py
-```
-
-Bei geändertem Datenvertrag oder Layout die Designer-Dateien neu erzeugen
-(`ui/build_master_gridlens.py`, `ui/build_compatibility_report.py`,
-`ui/inventory_designer_pages.py`); ein Release-Paket baut
-`ui/build_release.py`. Einzelheiten:
-[docs/de/ARCHITEKTUR.md, Abschnitt 16](docs/de/ARCHITEKTUR.md#16-quellen-builds-und-release).
-
-Nach Änderungen am Fallmanager dessen eigenständige Kopie aktualisieren (ein
-Test schlägt sonst fehl):
-
-```powershell
-..\.venv\Scripts\python.exe ui/sync_case_manager_copy.py
-```
-
-## Azure DevOps CI
-
-Die [azure-pipelines.yml](azure-pipelines.yml) prüft die Qualität, mehr nicht:
-bei Pushes auf `main` und bei Pull Requests (Änderungen nur an `docs/` oder
-`.md`-Dateien starten keinen Lauf) installiert sie auf einem
-Microsoft-gehosteten Windows-Agent mit Python 3.11 die Gruppe `dev`, führt Ruff
-aus und danach die Tests ohne Desktop (`-m "not gui"`), je einmal für
-`main.py` (`OUTAGE_ASSESSMENT_TEST_RUNTIME=tk`) und `main_qt.py` (`qt`). Die
-Ergebnisse erscheinen im Reiter **Tests** des Laufs. Es entstehen keine
-Artefakte und keine Dateien im Repository. Die Python-Version steht als
-Variable `pythonVersion` am Anfang der YAML.
-
-Ruff prüft mit den Regeln `E9`, `F63`, `F7` und `F82` Syntaxfehler, fehlerhafte
-Kontrollstrukturen und undefinierte Namen.
-
-Einrichtung in Azure DevOps: unter **Pipelines → New pipeline** das Repository
-und **Existing Azure Pipelines YAML file** mit `/azure-pipelines.yml` wählen.
-Bei **Azure Repos Git** die Pipeline zusätzlich unter **Branch policies → Build
-validation** für `main` eintragen; der YAML-`pr`-Trigger gilt nur für GitHub
-und Bitbucket Cloud.
+Unter Windows: `.\run_tests.ps1` (nutzt `..\.venv`). Die Testwerkzeuge stehen als Gruppe `dev` in
+[pyproject.toml](pyproject.toml). Die CI ([azure-pipelines.yml](azure-pipelines.yml)) führt Ruff und die Tests ohne
+Desktop aus. Einige Tests schlagen derzeit fehl, weil sie Funktionen aus dem 8.9-Stand prüfen, die `main_qt.py`
+nicht hat.
 
 ## Hilfsskripte für PowerFactory
 
@@ -212,7 +59,6 @@ lokal zu verwenden (Ausnahme: `inspect_contingency_interface.py`).
 
 | Skript | Zweck |
 |---|---|
-| [ui/preview_case_manager.py](ui/preview_case_manager.py) | öffnet den Fallmanager mit den echten Planned Outages, nur lesend, und zeigt, was übergeben würde |
 | [powerfactory_tests/preview_pyqt_dialog.py](powerfactory_tests/preview_pyqt_dialog.py) | prüft, ob ein PyQt-Fenster aus PowerFactory startet (eigener Prozess; `PYTHON_EXECUTABLE`, Protokolle unter `~/OutageAssessment/logs`) |
 | [powerfactory_tests/inspect_planned_outages.py](powerfactory_tests/inspect_planned_outages.py) | zeigt, wie PowerFactory Planned Outages abbildet |
 | [powerfactory_tests/inspect_network_scope.py](powerfactory_tests/inspect_network_scope.py) | zeigt, welche Elemente der Netzfilter bewertet und auslässt |
@@ -267,38 +113,10 @@ dieser nicht eindeutig zugänglich ist, den vorhandenen Parallel Computing
 Manager als externes Objekt `parallel_manager` am `ComPython` hinterlegen.
 Im Diagnoselog stehen `METHOD`, `CATALOG`, `ATTRIBUTE` und `VALUE`, beim
 Konfigurationstest zusätzlich `REQUEST`, `BEFORE`, `SET`, `VERIFIED`, `EXECUTE`
-und `RESTORE`. Für die anschließende Anpassung von `main.py` und `main_qt.py` die
+und `RESTORE`. Für die anschließende Anpassung von `main_qt.py` die
 gesamte Ausgabe von `[QDS parallel probe] BEGIN` bis `END` einschließlich der
 PowerFactory-Berechnungsmeldungen weitergeben. Ein Rückgabecode 0 und passende
 Einstellungen belegen allein noch keine tatsächliche parallele Ausführung.
-
-## Sicherheitsverhalten der Entwicklungswerkzeuge
-
-Der Release-Builder ersetzt weder vorhandene Versionsordner noch ZIP-Dateien. Ein zweiter Build derselben
-Version braucht einen anderen Ausgabeordner, zum Beispiel:
-
-```bash
-python ui/build_release.py --out dist/build-01
-python ui/build_release.py --out dist/build-02
-```
-
-Die CSV-Dateien von `compare_result_objects.py`, `inspect_result_data.py` und `inspect_qds_topology.py` sind für
-die Anzeige in Excel geschützt: Textfelder mit Formelpräfixen wie `=`, `+`, `-` oder `@` erhalten einen
-Tabulator innerhalb des in Anführungszeichen gesetzten Feldes. Das berücksichtigt auch führende Leerzeichen,
-Zeilenumbrüche und die entsprechenden Vollbreitenzeichen. Numerische Messwerte bleiben numerisch; Modellobjekte
-und JSON-/Textausgaben werden nicht verändert. Der Tabulator gehört zur gespeicherten CSV-Zeichenkette und
-muss bei Maschinenimporten berücksichtigt werden. Andere Tabellenkalkulationen und erneut gespeicherte Dateien
-müssen gesondert geprüft werden. Hintergrund: [OWASP CSV Injection](https://owasp.org/www-community/attacks/CSV_Injection).
-
-Paketwerkzeuge in der aktivierten Entwicklungsumgebung lassen sich ohne Quellpaket-Builds von PyPI aktualisieren:
-
-```bash
-python -m pip --isolated install --upgrade --only-binary=:all: --no-cache-dir --index-url https://pypi.org/simple pip setuptools
-python -m pip check
-```
-
-Diese Befehle benötigen Internetzugang. Vor dem Aufruf die gewünschte virtuelle Umgebung aktivieren;
-die in PowerFactory eingebettete Python-Umgebung wird damit nicht automatisch aktualisiert.
 
 ## Grenzen der Aussage
 
@@ -313,5 +131,3 @@ die in PowerFactory eingebettete Python-Umgebung wird damit nicht automatisch ak
   der Begrenzung berechnet.
 - Das Spannungsband 0,9–1,1 p.u. ist ein Vorschlag und für das Netz zu
   bestätigen.
-- Was in PowerFactory noch nicht in einem echten Lauf bestätigt ist, steht in
-  [docs/de/ARCHITEKTUR.md, Abschnitt 15](docs/de/ARCHITEKTUR.md#15-worauf-in-powerfactory-zu-achten-ist).

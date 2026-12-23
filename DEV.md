@@ -1,5 +1,8 @@
 # Entwicklung: Stand, offene Punkte, Weiterentwicklung
 
+> Dieses Dokument beschreibt den Stand 8.9 mit `main.py` und MASTER_GRIDLENS (Commit `fa55a89` und früher). Gearbeitet
+> wird seit dem 14.12.2026 mit `main_qt.py` 8.3.x; die offenen Punkte und Ideen bleiben als Vorlage.
+
 Arbeitsstand von Outage Assessment für die Entwicklung. Was sich je Version geändert hat, steht in
 [CHANGELOG.md](CHANGELOG.md); wie das Werkzeug rechnet und bewertet, in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 und [docs/CALCULATION_AND_EVALUATION.md](docs/CALCULATION_AND_EVALUATION.md); die native Abnahme in

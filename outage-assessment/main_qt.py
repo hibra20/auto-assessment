@@ -61,7 +61,7 @@ MAX_N1_TIMES = 2000
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
 # outages are sampled every N1_STEP_MINUTES; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_MINUTES = 60
-PUBLISHER_VERSION = '8.3.4'
+PUBLISHER_VERSION = '8.3.5'
 
 
 def script_identity():
@@ -8756,7 +8756,7 @@ class CaseEditor:
 
     def contingency_preview(self):
         if self.contingencies == CONTINGENCIES_NOT_READ:
-            return 'contingencies not read in this window'
+            return 'The contingencies are counted when the run starts.'
         text = contingency_scope_text(self.contingencies, self.selected_grids('contingency_grids'),
                                       self.selected_grids('monitoring_grids'))
         return text
@@ -8798,6 +8798,20 @@ class CaseEditor:
         self.config['assessments'] = (['n-0'] if n0 else []) + ([N1_REFERENCE] if n1 else []) + (
             [N1_PRIME] if n1_prime else [])
         return None
+
+    def nothing_ready_text(self, request):
+        """The question of "Start calculation" when no case can be calculated, with the reason."""
+        if not self.config['cases']:
+            why = 'There is no planning case.'
+        elif not request['cases']:
+            why = 'Every planning case is unticked (excluded from the calculation).'
+        else:
+            lines = ['{}: {}'.format(self.case_label(plan['id']), clip_text(plan['reason'], 200))
+                     for plan in request['cases'][:5]]
+            if len(request['cases']) > 5:
+                lines.append('and {} more.'.format(len(request['cases']) - 5))
+            why = '\n'.join(lines)
+        return 'No case can be calculated.\n\n{}\n\nCalculate the reference only?'.format(why)
 
     def request(self):
         request = resolve_request(self.config, self.records, self.period, 'gui')
@@ -11326,7 +11340,7 @@ class CaseManagerDialog:
         request = self.editor.request()
         ready = [plan for plan in request['cases'] if plan['status'] == PLAN_READY]
         blocked = [plan for plan in request['cases'] if plan['status'] != PLAN_READY]
-        if not ready and not self.ask('Start calculation', 'No case can be calculated. Calculate the reference only?'):
+        if not ready and not self.ask('Start calculation', self.editor.nothing_ready_text(request)):
             return
         if blocked and ready and not self.ask(
                 'Start calculation', '{} case(s) cannot be calculated and will be reported with their reason:\n{}\n\n'
@@ -12655,7 +12669,10 @@ def contingency_candidates(app, grids):
         except Exception:
             objects = []
         for obj in objects:
-            if class_name(obj) != kind or object_key(obj) in seen:
+            if class_name(obj) != kind:
+                continue
+            key = object_key(obj)
+            if key in seen:
                 continue
             if kind == 'ElmLne':
                 try:
@@ -12665,7 +12682,7 @@ def contingency_candidates(app, grids):
                     pass
             if grids and element_grid_name(obj) not in grids:
                 continue
-            seen.add(object_key(obj))
+            seen.add(key)
             found.append(obj)
     return found
 
@@ -12709,10 +12726,10 @@ def defined_contingencies(app):
     of the case manager: one per candidate of every grid, read only."""
     found = []
     for element in contingency_candidates(app, ()) if app is not None else ():
-        grid = element_grid_name(element)
-        found.append({'name': object_name(element), 'number': None, 'analysed': True,
-                      'elements': [object_name(element)],
-                      'element_items': [(object_key(element), object_name(element), class_name(element), grid)],
+        name, grid = object_name(element), element_grid_name(element)
+        found.append({'name': name, 'number': None, 'analysed': True,
+                      'elements': [name],
+                      'element_items': [(object_key(element), name, class_name(element), grid)],
                       'grids': [grid or '(no grid)']})
     return {'command': DEFINED_CONTINGENCIES, 'contingencies': found, 'defined': True}
 
@@ -13273,6 +13290,35 @@ def saved_log_level(app):
     return normalized_log_level((saved or {}).get('log_level'))
 
 
+def read_once(function):
+    """A function that calls `function` the first time and returns that value from then on."""
+    found = []
+
+    def read():
+        if not found:
+            found.append(function())
+        return found[0]
+    return read
+
+
+def log_saved_cases(logger, saved, path, records, period):
+    """What the case manager opens with, and why a saved case cannot be calculated."""
+    if saved is None:
+        logger.write("CASES", "No saved case configuration yet for this project (looked for {}).".format(path), 3)
+        return
+    try:
+        plans = resolve_request(saved, records, period, "saved")["cases"]
+    except OutageAssessmentError as exc:
+        logger.write("CASES", "The saved case configuration has a problem: {}".format(exc), 3, "WARNING")
+        return
+    logger.write("CASES", "Saved case configuration revision {} with {} case(s), {} of them ready: {}".format(
+        saved.get("revision"), len(saved.get("cases") or ()),
+        sum(1 for plan in plans if plan["status"] == PLAN_READY), path), 3)
+    for plan in plans:
+        if plan["status"] != PLAN_READY:
+            logger.write("CASES", "Case '{}': {}".format(plan["name"], plan["reason"]), 3, "WARNING")
+
+
 def obtain_case_request(app, records, candidates, period, logger, qds_info=None, grids=None,
                         contingencies=CONTINGENCIES_NOT_READ, kept=(), elements=()):
     """The planning cases of this run: from the case manager, the saved configuration or one per outage."""
@@ -13292,12 +13338,22 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
                                "saved configuration revision {} ({})".format(saved.get("revision"), path))
     if CASE_SOURCE != "gui":
         raise OutageAssessmentError("CASE_SOURCE must be 'gui', 'saved' or 'per_outage', not {!r}.".format(CASE_SOURCE))
+    log_saved_cases(logger, saved, path, records, period)
+    if callable(contingencies):
+        # Reading every element takes long in a large model and only the n-1 preview shows it.
+        wanted = N1_REFERENCE in ((saved or {}).get("assessments") or ())
+        started = time.monotonic()
+        contingencies = contingencies() if wanted else CONTINGENCIES_NOT_READ
+        if wanted:
+            logger.write("CASES", "Read the n-1 contingencies for the preview in {:.1f}s.".format(
+                time.monotonic() - started), 3)
     logger.write("CASES", "Opening the case manager. PowerFactory waits until it is closed; nothing has been "
                  "changed or calculated yet.", 3)
     try:
-        config = run_case_manager(records, saved or empty_case_config(project_key), period, path, _generated_by(),
-                                  qds_text=qds_period_text(period), qds_info=qds_info, grids=grids,
-                                  contingencies=contingencies, kept=kept, elements=elements)
+        with RUN_STATS.wait():
+            config = run_case_manager(records, saved or empty_case_config(project_key), period, path, _generated_by(),
+                                      qds_text=qds_period_text(period), qds_info=qds_info, grids=grids,
+                                      contingencies=contingencies, kept=kept, elements=elements)
     except CaseManagerUnavailable as exc:
         if saved is not None:
             logger.write("CASES", "{} Using the saved configuration revision {} instead.".format(exc, saved.get("revision")), 3, "WARNING")
@@ -13898,19 +13954,26 @@ def execute_outage_assessment(app):
     result_objects = ResultStore(study_case=study_case)
     state_errors = []
     logger.step(3, "Planned outages and planning cases")
+    started = time.monotonic()
     with RUN_STATS.measure("read planned outages"):
         records, candidates = classify_planned_outages(app, logger, period)
     assign_definitions(records)
+    outages_read = time.monotonic()
+
+    def read_contingency_preview():
+        with RUN_STATS.measure("read grids and contingencies"):
+            return defined_contingencies(app)
     # Read only, for the network scope of the case manager.
     with RUN_STATS.measure("read grids and contingencies"):
         grids = project_grids(app)
-        # n-1 always defines its own contingencies from the n-1 filter (_n1_command); the preview shows those.
-        contingencies = defined_contingencies(app)
         elements = []
         kept = kept_stamps(study_case)
-    with RUN_STATS.wait():
-        request = obtain_case_request(app, records, candidates, period, logger, qds_time_info(qds, period), grids,
-                                      contingencies, kept, elements)
+    logger.write("CASES", "Read {} planned outage(s) in {:.1f}s and {} grid(s) in {:.1f}s.".format(
+        len(records), outages_read - started, len(grids), time.monotonic() - outages_read), 3)
+    # n-1 always defines its own contingencies from the n-1 filter (_n1_command); the preview shows those.
+    contingencies = read_once(read_contingency_preview)
+    request = obtain_case_request(app, records, candidates, period, logger, qds_time_info(qds, period), grids,
+                                  contingencies, kept, elements)
     # n-0 is the quasi-dynamic simulation (ComStatsim), n-1 the contingency analysis with its own time sweep
     # (ComSimoutage). Without n-0 no QDS runs: the n-1 study times then come from the outage windows.
     n0 = 'n-0' in (request.get("assessments") or ['n-0'])
@@ -13924,8 +13987,9 @@ def execute_outage_assessment(app):
     set_log_level(request.get("log_level"))
     # The settings are fixed here, after the case manager has closed, and apply to the whole run.
     request["settings_snapshot"] = activate_settings(request.get("settings"))
-    request["contingency_scope"] = contingency_scope_text(contingencies, current_setting("contingency_grids"),
-                                                          current_setting("monitoring_grids"))
+    request["contingency_scope"] = contingency_scope_text(
+        contingencies(), current_setting("contingency_grids"), current_setting("monitoring_grids")) \
+        if N1_REFERENCE in (request.get("assessments") or ()) else "not read: n-1 is not selected"
     logger.fields("Settings of this run", [
         ("Assessments", ", ".join("n-0 quasi-dynamic simulation" if item == "n-0" else item
                                   for item in request.get("assessments") or ["n-0"])),

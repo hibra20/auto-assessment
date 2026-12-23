@@ -72,10 +72,9 @@ def test_unattended_run_rejects_unautomated_interactions(pytester, interaction):
     assert "Unexpected" in result.stdout.str()
 
 
-@pytest.mark.parametrize("runtime", ["tk", "qt"])
-def test_non_gui_run_blocks_a_case_manager_before_loading_its_toolkit(pytester, runtime):
+def test_non_gui_run_blocks_a_case_manager_before_loading_its_toolkit(pytester):
     pytester.makeconftest((Path(__file__).with_name("conftest.py")).read_text())
-    path = Path(__file__).resolve().parents[1] / "outage-assessment" / ("main_qt.py" if runtime == "qt" else "main.py")
+    path = Path(__file__).resolve().parents[1] / "outage-assessment" / "main_qt.py"
     pytester.makepyfile(f'''
 import importlib.util
 spec = importlib.util.spec_from_file_location("runtime", {str(path)!r})

@@ -5,11 +5,12 @@ import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import pytest
 
 
-from _paths import delivered, report_tree
+from _paths import REPORTS, delivered, report_tree
 SCRIPT = delivered("main.py")
 SPEC = importlib.util.spec_from_file_location("outage_assessment_report", SCRIPT)
 gl = importlib.util.module_from_spec(SPEC)
@@ -27,9 +28,6 @@ def _assess_every_element(monkeypatch, tmp_path):
     # The IntVec a run creates for column reads; direct calls of collect_series use it too.
     buffer = PFObject("OutageAssessment_column_buffer", "IntVec")
     monkeypatch.setattr(gl, "COLUMN_BUFFER", buffer)
-    # These tests read every published table; which tables a profile and a chapter selection write with rows is
-    # tested in test_master_tables.py.
-    monkeypatch.setattr(gl, "printed_tables", lambda chapters=None: set(dict(gl.TABLES)))
 
 
 class PFObject:
@@ -70,9 +68,6 @@ class PlannedOutage(PFObject):
 
 
 class ElmRes(PFObject):
-    # As every QDS result: the ComStatsim records its own convergence flag b:noconv (0 = converged).
-    records_noconv = True
-
     def __init__(self, name="Configured QDS Result"):
         super().__init__(name, "ElmRes")
         self.deleted = False
@@ -83,6 +78,14 @@ class ElmRes(PFObject):
         self.objects = (self.time, self.line, self.term, self.term)
         self.units = ("h", "%", "p.u.", "deg")
         self.columns = ([0.0, 1.0], [90.0, 110.0], [0.96, 0.94], [0.0, 2.0])
+        self._record_convergence()
+
+    def _record_convergence(self):
+        """b:noconv = 0 at every step: the script assesses only steps that carry the flag."""
+        self.variables = tuple(v for v in self.variables if v != "b:noconv") + ("b:noconv",)
+        self.objects = self.objects[:len(self.variables) - 1] + (PFObject("Quasi-Dynamic Simulation", "ComStatsim"),)
+        self.units = self.units[:len(self.variables) - 1] + ("",)
+        self.columns = self.columns[:len(self.variables) - 1] + ([0] * len(self.columns[0]),)
 
     def clone(self):
         return ElmRes(self.loc_name)
@@ -106,34 +109,27 @@ class ElmRes(PFObject):
     def GetNumberOfRows(self):
         return 2
 
-    def _recorded(self):
-        """(variables, objects, units, columns) with the convergence flag of the ComStatsim when it is recorded."""
-        if not self.records_noconv or "b:noconv" in self.variables:
-            return self.variables, self.objects, self.units, self.columns
-        return (self.variables + ("b:noconv",), self.objects + (PFObject("Quasi-Dynamic Simulation", "ComStatsim"),),
-                self.units + ("",), self.columns + ([0.0] * self.GetNumberOfRows(),))
-
     def GetNumberOfColumns(self):
-        return len(self._recorded()[3])
+        return len(self.columns)
 
     def GetVariable(self, column):
-        return self._recorded()[0][column]
+        return self.variables[column]
 
     def GetObject(self, column):
-        return self._recorded()[1][column]
+        return self.objects[column]
 
     def GetUnit(self, column):
-        return self._recorded()[2][column]
+        return self.units[column]
 
     def GetColumnValues(self, vector, column):
         """As PowerFactory: fills the IntVec `vector` (attribute V) with the whole column and returns 0."""
         if gl.class_name(vector) != "IntVec":
             raise TypeError("PowerFactory requires an IntVec argument")
-        vector.V = list(self._recorded()[3][column])
+        vector.V = list(self.columns[column])
         return 0
 
     def FindColumn(self, variable):
-        return self._recorded()[0].index(variable)
+        return self.variables.index(variable)
 
 
 class ImplicitTimeElmRes(ElmRes):
@@ -145,12 +141,13 @@ class ImplicitTimeElmRes(ElmRes):
         self.objects = (self.line, self.term, self.term)
         self.units = ("%", "p.u.", "deg")
         self.columns = ([90.0, 110.0], [0.96, 0.94], [0.0, 2.0])
+        self._record_convergence()
         self.scale = [0.0, 1.0]
 
     def GetValue(self, row, column):
         if column == -1:
             return self.scale[row]
-        return self._recorded()[3][column][row]
+        return self.columns[column][row]
 
     def GetUnit(self, column):
         if column == -1:
@@ -305,21 +302,24 @@ class App:
 
 
 def test_table_contract_is_single_versioned_contract_seven():
-    assert gl.PUBLISHER_VERSION == "8.9.2"
-    assert gl.MASTER_TEMPLATE_VERSION == "9.2.2"
-    assert gl.DATA_CONTRACT_VERSION == "7.7"
+    assert gl.PUBLISHER_VERSION == "8.3.1"
+    assert gl.TEMPLATE_VERSION == "7.3.0"
+    assert gl.DATA_CONTRACT_VERSION == "7.3"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
     assert not [field for _, fields in gl.TABLES for field, _ in fields if any(char.isdigit() for char in field)]
     assert not [name for name, _ in gl.TABLES if any(char.isdigit() for char in name)], "nor table names"
     assert len(gl.TABLES) == 41
-    # Contract 7.0: the statistics of the reporting core.
-    for name in ("ScriptedCaseStatistics", "ScriptedCoverage", "ScriptedScope", "ScriptedOutageWindows",
-                 "ScriptedCriticalLines", "ScriptedCriticalTransformers", "ScriptedCriticalNodes", "ScriptedContingencyRegister",
+    # Contract 7.0: the statistics of the reporting core for the main (H02-H10) and the detail report (D01-D12).
+    for name in ("ScriptedCaseStatistics", "ScriptedCaseStatusCounts", "ScriptedCoverage", "ScriptedScope", "ScriptedOutageWindows",
+                 "ScriptedReferenceFindings", "ScriptedCriticalLines", "ScriptedCriticalTransformers", "ScriptedCriticalNodes",
+                 "ScriptedDetailLines", "ScriptedDetailTransformers", "ScriptedDetailVoltageLow", "ScriptedDetailVoltageHigh",
+                 "ScriptedClassificationMatrix", "ScriptedContingencyRegister",
                  "ScriptedContingencyRanking", "ScriptedContingencyEvents", "ScriptedContingencyEpisodes", "ScriptedQualityRegister",
                  "ScriptedTimeCriticality", "ScriptedTimeMatrix", "ScriptedAssessmentSettings", "ScriptedResultProvenance"):
         assert name in dict(gl.TABLES)
     tables = dict(gl.TABLES)
-    for name in ("ScriptedCases", "ScriptedCalculationRuns", "ScriptedCaseSummary", "ScriptedElementRanking"):
+    for name in ("ScriptedCases", "ScriptedCaseComparison", "ScriptedCalculationRuns",
+                 "ScriptedCaseCounts", "ScriptedAppendixLine", "ScriptedTopLinesByCase"):
         assert name in tables
     # The two-case outputs of earlier contracts and the LODF ranking are gone.
     for removed in ("ScriptedPlannedOutages", "ScriptedLoadingRanking",
@@ -332,11 +332,11 @@ def test_table_contract_is_single_versioned_contract_seven():
     assert "coverage_statement" in dict(tables["ScriptedReportMeta"])
     assert "generated_by" in dict(tables["ScriptedReportMeta"])
     assert "run_mode" in dict(tables["ScriptedReportMeta"])
-    # The cover shows no Study ID; the page header carries the run ID.
-    assert "study_id" not in dict(tables["ScriptedReportMeta"]) and "run_id" in dict(tables["ScriptedPageHeader"])
+    # The cover shows no Study ID; both reports carry the run ID.
+    assert "study_id" not in dict(tables["ScriptedReportMeta"]) and "run_id" in dict(tables["ScriptedReportMeta"])
     # Only what a template prints is declared and written; the script's own figures stay unpublished.
     assert "ScriptedClassificationCounts" not in tables and "new_events" not in dict(tables["ScriptedCaseStatistics"])
-    assert "case_f_text" in dict(tables["ScriptedCriticalLines"]) and "run_id" not in dict(tables["ScriptedReportMeta"])
+    assert "case_d_text" not in dict(tables["ScriptedDetailLines"]) and "case_f_text" in dict(tables["ScriptedCriticalLines"])
 
 
 def test_reference_runs_without_and_every_outage_runs_as_its_own_case(monkeypatch):
@@ -374,7 +374,7 @@ def test_reference_runs_without_and_every_outage_runs_as_its_own_case(monkeypatc
     assert values[0, "run_mode"] == "REFERENCE + PLANNING CASES"
     assert any("PowerFactory is calculating REF (quasi-dynamic simulation); this can take a while." in line
                for line in app.messages)
-    # The ComStatsim settings as one block of names and values.
+    # The ComStatsim settings as one block of names and values (Hadi, 20 Nov 2026).
     found = [gl.re.match(r"^\[OA [^\]]+\]\s+(.+?) \.{3,} (.*)$", line) for line in app.messages]
     fields = {match.group(1): match.group(2) for match in found if match}
     assert fields["Kind of time period [calcPeriod]"] == "4"
@@ -735,8 +735,8 @@ def test_payload_validation_rejects_unknown_fields_and_booleans():
         "run_id": "R", "study_name": "S", "model_name": "M",
         "model_version": "PowerFactory 2026", "generation_date": "now",
         "generated_by": "user", "run_mode": "test",
-        "template_name": gl.MASTER_TEMPLATE_NAME,
-        "template_version": gl.MASTER_TEMPLATE_VERSION,
+        "template_name": gl.TEMPLATE_NAME,
+        "template_version": gl.TEMPLATE_VERSION,
         "data_contract_version": gl.DATA_CONTRACT_VERSION,
         "result_name": "R", "assessment_scope": "test",
         "assessment_status": "test", "voltage_limits": "x",
@@ -849,6 +849,7 @@ class EpochTimeElmRes(ElmRes):
             [0.96 for _ in range(points)],
             [0.0 for _ in range(points)],
         )
+        self._record_convergence()
 
     def clone(self):
         return EpochTimeElmRes(self.points)
@@ -859,7 +860,7 @@ class EpochTimeElmRes(ElmRes):
     def GetValue(self, row, column):
         if column == -1:
             return self.scale[row]
-        return self._recorded()[3][column][row]
+        return self.columns[column][row]
 
     def GetUnit(self, column):
         return "s" if column == -1 else super().GetUnit(column)
@@ -1147,7 +1148,7 @@ def test_publication_validation_failure_does_not_reset_or_claim_validated():
         gl.publish_report(report, payload, log=messages.append)
 
     assert report.reset_calls == 0
-    assert messages == ["Validating the report tables written."]
+    assert messages == ["Validating report tables before publication."]
 
 
 def test_publication_write_failure_keeps_cell_context_and_clears_partial_data():
@@ -1168,28 +1169,20 @@ def test_publication_write_failure_keeps_cell_context_and_clears_partial_data():
 
 
 def _check_emitted_report_against_mrt(report):
-    """Replay recorded IntReport writes into SQLite, not the TABLES constant; the report, from its pages.
+    """Replay recorded IntReport writes into SQLite, not the TABLES constant; both reports, from their pages.
 
-    MASTER_GRIDLENS knows every published table plus its own sources on published tables (DESIGNER_SOURCES), which
-    read the rows of their table.
     The host's single Scripted prefix and field type mapping are modeled here;
     this does not exercise PowerFactory's export/merge or Stimulsoft compiler.
     """
-    every_table = {name for name, _ in gl.TABLES}
-    assert {"Scripted" + name for name in report.tables} == every_table
-    _check_emitted_report_against_template(report, report_tree(gl.MASTER_TEMPLATE_NAME),
-                                           every_table | set(gl.DESIGNER_SOURCES))
+    for name in REPORTS:
+        _check_emitted_report_against_template(report, report_tree(name))
 
 
-def _check_emitted_report_against_template(report, root, expected_sources):
+def _check_emitted_report_against_template(report, root):
     sources = list(root.find("./Dictionary/DataSources"))
     emitted = {"Scripted" + name: table
                for name, table in report.tables.items()}
-    source_tables = {name: gl.DESIGNER_SOURCES.get(name, (name, None, None))[0] for name in expected_sources}
-    assert len(sources) == len(expected_sources)
-    assert {source.findtext("Name") for source in sources} == expected_sources
-    assert set(source_tables.values()) <= set(emitted)
-    assert set(emitted).isdisjoint(gl.DESIGNER_SOURCES)
+    assert set(emitted) == {source.findtext("Name") for source in sources}
     sql_types = {0: "TEXT", 1: "INTEGER", 2: "REAL"}
     mrt_types = {"System.String": "TEXT", "System.Int32": "INTEGER",
                  "System.Double": "REAL"}
@@ -1218,7 +1211,7 @@ def _check_emitted_report_against_template(report, root, expected_sources):
                 field, kind = column.text.split(",", 1)
                 expected.append((field, mrt_types[kind]))
             actual = [(row[1], row[2]) for row in
-                      db.execute("PRAGMA table_info({})".format(quote(source_tables[name])))]
+                      db.execute("PRAGMA table_info({})".format(quote(name)))]
             assert actual == expected, "Emitted fields do not match MRT: " + name
             cursor = db.execute(source.findtext("SqlCommand"))
             assert [column[0] for column in cursor.description] == [
@@ -1232,18 +1225,18 @@ def _check_emitted_report_against_template(report, root, expected_sources):
                 r"_x([0-9A-Fa-f]{4})_",
                 lambda match: chr(int(match[1], 16)), element.text or "")
             for table, field in re.findall(r"\b(Scripted\w+)\.(\w+)\b", decoded):
-                assert table in source_tables, "Unknown expression source: " + table
-                assert field in emitted[source_tables[table]]["fields"], (
+                assert table in emitted, "Unknown expression table: " + table
+                assert field in emitted[table]["fields"], (
                     "Unknown expression field: {}.{}".format(table, field))
             if element.tag == "DataSourceName" and decoded:
-                assert decoded in source_tables, "Unknown data band source: " + decoded
+                assert decoded in emitted, "Unknown data band source: " + decoded
 
         sources_by_ref = {source.attrib["Ref"]: source.findtext("Name")
                           for source in sources}
         for relation in root.findall("./Dictionary/Relations/*"):
             for side in ("Parent", "Child"):
                 reference = relation.find(side + "Source").attrib["isRef"]
-                fields = emitted[source_tables[sources_by_ref[reference]]]["fields"]
+                fields = emitted[sources_by_ref[reference]]["fields"]
                 for column in relation.findall("./" + side + "Columns/value"):
                     assert column.text in fields
     finally:
@@ -1260,14 +1253,11 @@ def test_executed_publisher_output_matches_mrt_and_all_sql_queries(
     gl.execute_outage_assessment(app)
 
     _check_emitted_report_against_mrt(app.report)
-    assert "ScopeTotals" in app.report.tables
-    if reference:
-        assert app.report.tables["ScopeTotals"]["values"]
 
     # Empty tables must still expose the full schema during rendering.
     if not reference and not enabled:
-        assert app.report.tables["CriticalLines"]["values"] == {}
-        assert app.report.tables["CriticalLines"]["fields"]["block"] == 1
+        assert app.report.tables["CaseComparison"]["values"] == {}
+        assert app.report.tables["CaseComparison"]["fields"]["block"] == 1
     outage = app.report.tables["Cases"]
     assert outage["fields"]["priority"] == 1
     assert outage["fields"]["violation"] == 1
@@ -1283,11 +1273,9 @@ def test_executed_publisher_output_matches_mrt_and_all_sql_queries(
     ("Cases", "assessment"),
     ("Cases", "assessment_detail"),
     ("Cases", None),
-    ("CriticalLines", None),
+    ("CaseComparison", None),
     ("CalculationRuns", "result_object"),
-    ("ElementRanking", None),
-    ("ScopeTotals", None),
-    ("CriterionTotals", "criterion_group"),
+    ("AppendixVoltage", None),
 ])
 def test_emitted_schema_check_catches_missing_tables_and_fields_from_export_log(
         monkeypatch, table, field):
@@ -1369,6 +1357,7 @@ class ScopedElmRes(ElmRes):
         self.objects = (self.time, self.own, self.foreign, self.bus)
         self.units = ("h", "%", "%", "p.u.")
         self.columns = ([0.0, 1.0], [90.0, 95.0], [383.4, 383.4], [0.99, 1.0])
+        self._record_convergence()
         self.reads = []
 
     def clone(self):
@@ -1495,7 +1484,7 @@ def test_report_states_which_elements_were_assessed(monkeypatch):
 
 def test_log_text_is_shortened_with_an_ellipsis_but_report_text_never():
     assert gl.clip_text('x' * 90, 80) == 'x' * 79 + '…'
-    # Names and texts of the report are published complete.
+    # Hadi, 17 Nov 2026: names and texts of the report are published complete.
     long_name = 'Leitung ' + 'x' * 300
     assert gl.coerce_value(long_name, 'string', 'test', 'element_name') == long_name
 
@@ -1523,6 +1512,7 @@ class VoltageElmRes(ElmRes):
         self.objects = (self.time, self.ac, self.dead, self.dc)
         self.units = ("h", "p.u.", "p.u.", "p.u.")
         self.columns = ([0.0, 1.0], [1.01, 0.0], [0.0, 0.0], [-1.01, -1.0])
+        self._record_convergence()
 
 
 def test_zero_and_dc_voltages_are_not_counted_as_violations():
@@ -1550,10 +1540,11 @@ class InternalNodeElmRes(ElmRes):
         self.objects = (self.time, self.busbar, self.junction, self.internal)
         self.units = ("h", "p.u.", "p.u.", "p.u.")
         self.columns = ([0.0, 1.0], [0.93, 0.94], [0.93, 0.94], [0.93, 0.94])
+        self._record_convergence()
 
 
 def test_internal_station_nodes_are_not_assessed_on_their_own():
-    # The *_CN nodes repeated their busbar's voltage violations.
+    # Hadi, 16 Nov 2026: the *_CN nodes repeated their busbar's voltage violations.
     counters = {}
 
     series = gl.collect_series(InternalNodeElmRes(), counters=counters)[0]
@@ -1605,6 +1596,7 @@ class NanVoltageElmRes(VoltageElmRes):
     def __init__(self):
         super().__init__()
         self.columns = ([0.0, 1.0], [1.01, float("nan")], [0.0, 0.0], [-1.01, -1.0])
+        self._record_convergence()
 
 
 def test_nan_voltage_is_a_de_energised_node_and_does_not_stop_the_case():
@@ -1630,6 +1622,7 @@ class StagedElmRes(ElmRes):
         self.objects = (self.time, self.line, self.line_b, self.term)
         self.units = ("h", "%", "%", "p.u.")
         self.columns = ([0.0, 1.0, 2.0, 3.0], list(line_a), list(line_b), [1.0, 1.0, 1.0, 1.0])
+        self._record_convergence()
 
     def GetNumberOfRows(self):
         return len(self.columns[0])
@@ -1656,32 +1649,14 @@ def test_a_loading_never_valued_is_left_out_and_counted():
     assert counters["unvalued_branches"] == 1
 
 
-def test_a_converged_step_without_any_loading_value_is_no_non_convergence_but_counted():
-    # Convergence comes from the b:noconv flag only: a converged step without any branch value is a data problem.
+def test_a_time_step_without_any_loading_value_is_left_out_as_not_converged():
+    # Hadi, 20 Nov 2026: steps without a converged load flow are filtered out, the run goes on.
     counters = {}
     series = gl.collect_series(StagedElmRes(line_a=(90.0, NAN, 110.0, 80.0), line_b=(NAN, NAN, 60.0, 70.0)),
                                counters=counters)[0]
-    assert counters["nonconverged_rows"] == [] and counters["nonconverged_flag"] is True
-    assert counters["unvalued_rows"] == [1] and counters["convergence_unknown_rows"] == []
+    assert counters["nonconverged_rows"] == [1] and counters["nonconverged_flag"] is False
     bus = next(item for item in series if item["category"] == "voltage")
-    assert gl.array_value(bus["values"], 1) is not None, "the voltage read at that step stays a value"
-
-
-def test_without_the_convergence_flag_no_step_counts_as_converged():
-    class Unflagged(StagedElmRes):
-        records_noconv = False
-    counters = {}
-    with pytest.raises(RuntimeError, match="no usable result"):
-        gl.collect_series(Unflagged(), counters=counters)
-    assert counters["nonconverged_flag"] is False and counters["convergence_unknown_rows"] == [0, 1, 2, 3]
-
-
-def test_a_step_without_a_flag_value_has_an_unknown_convergence():
-    counters = {}
-    series = gl.collect_series(FlaggedElmRes(flags=(0, NAN, 0, 0)), counters=counters)[0]
-    assert counters["convergence_unknown_rows"] == [1] and counters["nonconverged_rows"] == []
-    line_a = next(item for item in series if item["element_name"] == "Line A")
-    assert gl.array_value(line_a["values"], 1) is None, "a value of a step with unknown convergence is not used"
+    assert gl.array_value(bus["values"], 1) is None, "no element has a value at a step that did not converge"
 
 
 class FlaggedElmRes(StagedElmRes):
@@ -1689,11 +1664,7 @@ class FlaggedElmRes(StagedElmRes):
 
     def __init__(self, flags=(0, 0, 1, 0), line_a=(90.0, 95.0, 300.0, 80.0)):
         super().__init__(line_a=line_a)
-        self.calc = PFObject("Quasi-Dynamic Simulation", "ComStatsim")
-        self.variables = self.variables + ("b:noconv",)
-        self.objects = self.objects + (self.calc,)
-        self.units = self.units + ("",)
-        self.columns = self.columns + (list(flags),)
+        self.columns = self.columns[:-1] + (list(flags),)
 
 
 def test_steps_flagged_as_not_converged_are_no_value_of_any_element():
@@ -1737,7 +1708,7 @@ def test_steps_without_convergence_are_named_in_the_log_and_on_the_quality_page(
     gl.execute_outage_assessment(app)
 
     text = "\n".join(app.messages)
-    assert "PowerFactory flags the load flow as not converged (b:noconv) at 1 of 4 time step(s) of REF" in text
+    assert "The load flow did not converge at 1 of 4 time step(s) of REF" in text
     quality = app.report.tables["ModelQuality"]["values"]
     names = [value for (_row, field), value in quality.items() if field == "check_name"]
     assert "Load flow not converged" in names
@@ -1765,6 +1736,10 @@ def test_a_branch_without_value_only_in_the_case_is_de_energised_and_never_impro
     new = gl.compare_element(item, gl.value_array([None, 130.0, None]), gl.value_array([None, None, None]),
                              [0, 1, 2], [1.0] * 3, ["a", "b", "c"])
     assert new["status"] == gl.STATUS_EXCEEDED, "an overloaded element without REF value is never overlooked"
+
+
+def test_outage_checks_read_a_missing_value_as_no_load():
+    assert gl._magnitude(gl.MISSING) == 0.0 and gl._magnitude(None) == 0.0 and gl._magnitude(-5.0) == 5.0
 
 
 def _n1_data(values, absent=()):
@@ -1832,10 +1807,8 @@ def test_a_run_without_publication_says_that_the_report_cannot_be_generated(monk
 
     assert gl.main() is False
 
-    # The stage line "FAILED  ..." (the outcome block below it says "Outcome ... FAILED: ...").
-    failed = [line for line in app.messages if "FAILED  " in line]
+    failed = [line for line in app.messages if "FAILED" in line]
     assert failed and "No report tables were published" in failed[-1] and "ReportsNet.log" in failed[-1]
-    assert any("Outcome" in line and "FAILED: stopped by an error" in line for line in app.messages)
     assert app.report.tables == {}, "nothing was published"
     # The failure report says what, where, why, which state PowerFactory holds and what to do.
     text = "\n".join(app.messages)
@@ -1874,9 +1847,9 @@ def test_cancel_says_that_the_report_is_not_generated(monkeypatch):
         raise gl.OutageAssessmentCancelled("Cancelled in the case manager. Nothing was calculated and nothing was changed.")
     monkeypatch.setattr(gl, "execute_outage_assessment", cancelled)
 
-    # A cancel ends the script quietly (main() returns False); the log says no report is made.
+    # Hadi, 16 Nov 2026: a cancel ends the script quietly (main() returns False); the log says no report is made.
     assert gl.main() is False
-    line = [message for message in app.messages if "CANCELLED  " in message][-1]
+    line = [message for message in app.messages if "CANCELLED" in message][-1]
     assert "Report generation cancelled" in line
     assert app.report.tables == {}
 
@@ -1909,7 +1882,7 @@ def test_every_run_ends_with_the_time_per_service_and_the_number_of_calculations
     gl.execute_outage_assessment(app)
 
     text = "\n".join(app.messages)
-    # The summary reads at working level, without script or PowerFactory internals.
+    # Hadi, 17 Nov 2026: the summary reads at working level, without script or PowerFactory internals.
     assert "RUN SUMMARY · where the run time went" in text and "Share of the run time" in text
     for work in ("Read the planned outages", "Quasi-dynamic simulation (QDS)", "Read the simulation results",
                  "Build the report tables", "Hand the tables over to the report", "Total run time"):
@@ -1922,7 +1895,7 @@ def test_every_run_ends_with_the_time_per_service_and_the_number_of_calculations
 
 
 def test_every_restore_write_is_timed_on_its_own():
-    # Restoring the PowerFactory state once took hours; the summary must say which write took the time.
+    # Hadi, 17 Nov 2026: "restore PowerFactory state" took hours; the summary must say which write took the time.
     app = App((PlannedOutage("FS1"),))
 
     gl.execute_outage_assessment(app)
@@ -1955,7 +1928,7 @@ def test_results_are_read_a_whole_column_per_call_and_the_buffer_is_deleted_afte
 
     gl.execute_outage_assessment(app)
 
-    # The script may lie in a folder without write access; the study case takes the buffer.
+    # Hadi, 17 Nov 2026: the script may lie in a folder without write access; the study case takes the buffer.
     buffers = app.study.buffers
     assert len(buffers) == 1 and buffers[0].deleted and gl.COLUMN_BUFFER is None
     assert not [item for item in app.script.created if item.kind == "IntVec"]
@@ -2009,34 +1982,6 @@ def test_a_kept_run_is_re_evaluated_without_any_calculation(monkeypatch):
     assert "Report published successfully" in text
 
 
-def test_named_study_is_in_result_objects_and_report_and_can_be_re_evaluated(monkeypatch):
-    app = App((PlannedOutage("FS1"),))
-    original = gl.obtain_case_request
-
-    def named_request(*args, **kwargs):
-        request = original(*args, **kwargs)
-        request["study_name"] = "Winter Study"
-        return request
-
-    monkeypatch.setattr(gl, "obtain_case_request", named_request)
-    gl.execute_outage_assessment(app)
-    stamp = gl.kept_stamps(app.study)[0]
-    assert [obj.loc_name for obj in app.study.copies] == [
-        "OA_{}_Winter Study_REF".format(stamp), "OA_{}_Winter Study_OUT01".format(stamp)]
-    assert app.report.tables["ReportMeta"]["values"][0, "study_name"] == "Winter Study"
-    calculations = app.qds.execute_calls
-
-    def re_evaluate(*args, **kwargs):
-        request = named_request(*args, **kwargs)
-        request["evaluate_stamp"] = stamp
-        return request
-
-    monkeypatch.setattr(gl, "obtain_case_request", re_evaluate)
-    gl.execute_outage_assessment(app)
-    assert app.qds.execute_calls == calculations
-    assert app.report.tables["ReportMeta"]["values"][0, "study_name"] == "Winter Study"
-
-
 def test_a_case_that_changed_since_the_kept_run_is_not_evaluated(monkeypatch):
     app = App((PlannedOutage("FS1"),))
     gl.execute_outage_assessment(app)
@@ -2087,9 +2032,8 @@ def test_an_unusable_result_object_is_named_in_the_run_error():
     assert "REF was calculated, but its kept result object 'OA_" in str(error)
     assert "records none of the variables Outage Assessment assesses" in str(error)
     assert app.qds.execute_calls == 1
-    # The angle and the convergence flag of the ComStatsim, which every QDS result records.
-    assert any(line.startswith("Recorded in the kept result object: 3 column(s): ") and "m:phiu x1" in line
-               and "b:noconv x1" in line for line in error.details)
+    assert any(line.startswith("Recorded in the kept result object: 2 column(s): ") and "m:phiu x1" in line
+               for line in error.details)
     assert any(line.startswith("Its variable selection: ") for line in error.details)
     # PowerFactory's own result object records the loading, the copy made after the run does not.
     assert any(line.startswith("Recorded there: ") and "c:loading" in line for line in error.details)
@@ -2224,12 +2168,8 @@ def test_cancel_returns_false_and_changes_nothing(monkeypatch, previous_report):
     assert app.qds.results is app.original_result
     assert app.qds.iopt_maint == 0 and app.outages[0].outserv == 0
     assert (app.study_time.cDate, app.study_time.cTime) == original_clock
-    # The cancel line, then only the outcome block of the run (with the folder of its log files).
-    cancelled = [index for index, line in enumerate(app.messages) if "CANCELLED  " in line]
-    assert cancelled and "Report generation cancelled" in app.messages[cancelled[-1]]
-    assert "ReportsNet.log" not in app.messages[cancelled[-1]]
-    assert "Run outcome:" in "\n".join(app.messages[cancelled[-1]:])
-    assert "CANCELLED: cancelled before the calculation" in "\n".join(app.messages[cancelled[-1]:])
+    assert "CANCELLED" in app.messages[-1] and "Report generation cancelled" in app.messages[-1]
+    assert "ReportsNet.log" not in app.messages[-1]
     assert not any("FAILED" in line for line in app.messages)
 
 
@@ -2353,7 +2293,7 @@ class MonitoredResult(ElmRes):
 
 
 def test_without_assessed_variables_the_default_variables_are_added_for_the_run_and_removed_afterwards():
-    # The script adds PowerFactory's default variables itself; the engineer does nothing.
+    # Hadi, 17 Nov 2026: the script adds PowerFactory's default variables itself; the engineer does nothing.
     app = App((PlannedOutage("FS1"),))
     result = app.original_result = app.qds.results = MonitoredResult([])
     selections = []
@@ -2389,7 +2329,7 @@ def test_default_variables_that_cannot_be_added_stop_before_any_calculation():
 
 
 def test_only_the_default_variables_not_selected_yet_are_added_in_every_run():
-    # The default variables are created in every run, not only without loading or voltage.
+    # Hadi, 20 Nov 2026: the default variables are created in every run, not only without loading or voltage.
     app = App((PlannedOutage("FS1"),))
     lines = Monitor("Lines", classnm="ElmLne", vars=["c:loading", "m:P:bus1"])
     one_line = Monitor("One transformer", obj_id=PFObject("T1", "ElmTr2"), classnm="ElmTr2", vars=["c:loading"])
@@ -2423,7 +2363,7 @@ def test_missing_default_variables_that_cannot_be_added_warn_when_loading_is_rec
 
 
 def test_parallel_computation_is_switched_on_for_the_run_and_put_back():
-    # 'Parallel computation' (iEnableParal) is off by default.
+    # Hadi, 20 Nov 2026: 'Parallel computation' (iEnableParal) is off by default.
     app = App((PlannedOutage("FS1"),))
     seen = []
     execute = app.qds.Execute
@@ -2453,7 +2393,7 @@ def test_an_unreadable_variable_selection_is_left_to_the_check_after_the_first_r
 
 
 def test_a_run_too_large_for_the_free_memory_stops_before_any_calculation(monkeypatch):
-    # A fixed cell limit once stopped a run only after its QDS had run for 40 minutes.
+    # Hadi, 17 Nov 2026: a run failed on a fixed cell limit only after its QDS had run for 40 minutes.
     app = App((PlannedOutage("FS1"), PlannedOutage("FS2")))
     app.relevant = {"ElmLne": [PFObject("L{}".format(n), "ElmLne") for n in range(100)],
                     "ElmTerm": [PFObject("B", "ElmTerm", systype=0, iUsage=0),
@@ -2519,8 +2459,10 @@ def test_every_case_is_judged_once_and_all_pages_show_that_verdict(monkeypatch):
 
     assert sorted(calls) == ["OUT01", "OUT02"]
     cases = app.report.tables["Cases"]["values"]
-    summary = app.report.tables["CaseSummary"]["values"]
-    assert [summary[1, "assessment"], summary[2, "assessment"]] == [cases[1, "assessment"], cases[2, "assessment"]]
+    comparison = app.report.tables["CaseComparison"]["values"]
+    last = max(row for row, field in comparison if field == "element_name")
+    assert comparison[last, "element_name"] == "Assessment"
+    assert [comparison[last, "case_a_text"], comparison[last, "case_b_text"]] == [cases[1, "assessment"], cases[2, "assessment"]]
 
 
 def test_windows_off_the_time_axis_are_compared_in_full_and_said_so(monkeypatch):

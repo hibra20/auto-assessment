@@ -1,4 +1,4 @@
-# Outage Assessment quality check: Ruff, the build checks and the test suite, for main.py (tk) and main_qt.py (qt).
+# Outage Assessment quality check: Ruff, and the test suite for main_qt.py.
 # Nothing is kept in the repository; only the test results are shown in the run.
 trigger:
   branches:
@@ -24,12 +24,6 @@ variables:
 jobs:
   - job: Tests
     timeoutInMinutes: 20
-    strategy:
-      matrix:
-        tk:
-          runtime: tk
-        qt:
-          runtime: qt
     steps:
       - checkout: self
         persistCredentials: false
@@ -45,19 +39,12 @@ jobs:
       - script: python -m ruff check . --output-format=azure
         displayName: Ruff
 
-      - script: python -m py_compile outage-assessment/main.py outage-assessment/main_qt.py
-        displayName: Syntax of the delivered scripts
-
-      - script: python ui/build_runtime.py --check
-        displayName: main_qt.py is in line with main.py
-
-      - script: python ui/build_master_gridlens.py --check && python ui/build_compatibility_report.py --check && python ui/inventory_designer_pages.py --check
-        displayName: Designer files and inventory are what their builds write
+      - script: python -m py_compile outage-assessment/main_qt.py
+        displayName: Syntax of the delivered script
 
       - script: python -m pytest -v -ra -m "not gui" --gui-timeout=60 --junitxml="$(Agent.TempDirectory)/pytest.xml"
-        displayName: Unattended tests ($(runtime), no native GUI)
+        displayName: Unattended tests (no native GUI)
         env:
-          OUTAGE_ASSESSMENT_TEST_RUNTIME: $(runtime)
           PYTHONUTF8: '1'
 
       - task: PublishTestResults@2
@@ -65,5 +52,5 @@ jobs:
         condition: succeededOrFailed()
         inputs:
           testResultsFiles: '$(Agent.TempDirectory)/pytest.xml'
-          testRunTitle: Outage Assessment $(runtime)
+          testRunTitle: Outage Assessment
           failTaskOnMissingResultsFile: true

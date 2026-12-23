@@ -228,11 +228,3 @@ def test_the_version_names_the_script_file_and_its_fingerprint():
     digest = gl.hashlib.sha256(path.read_bytes()).hexdigest()[:8]
     assert gl.SCRIPT_IDENTITY == "{} · sha256 {}".format(path.name, digest)
     assert gl.VERSION_TEXT == "{} ({} · sha256 {})".format(gl.PUBLISHER_VERSION, path.name, digest)
-
-
-def test_both_scripts_carry_the_same_version():
-    versions = {}
-    for runtime in ("tk", "qt"):
-        text = delivered("main.py", runtime=runtime).read_text(encoding="utf-8")
-        versions[runtime] = gl.re.search(r"^PUBLISHER_VERSION = '([^']+)'$", text, gl.re.M).group(1)
-    assert versions["tk"] == versions["qt"] == gl.PUBLISHER_VERSION

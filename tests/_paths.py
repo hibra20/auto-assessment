@@ -1,35 +1,15 @@
-"""Where the delivered files are, so that the tests need nothing else.
-
-At the end of the project only the tests, the scripts in outage-assessment/
-(main.py, main_qt.py) and the report as pages remain:
-designer-pages/MASTER_GRIDLENS (and the engine check designer-pages/OA_COMPATIBILITY_TEST),
-each one .dct dictionary and one .pg file per page (Stimulsoft "Save Page"). The
-report itself is assembled in the Stimulsoft designer: dictionary first, then
-Open Page in file order. The scripts are looked up in outage-assessment/ and
-the reports in designer-pages/; if they are not there, directly next to
-tests/. Development tools and probes (ui/) are optional: their tests skip
-without them.
-"""
+"""Where the script, the report pages and the probes are."""
 
 import re
-import os
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-RUNTIME = os.environ.get("OUTAGE_ASSESSMENT_TEST_RUNTIME", "tk")
-if RUNTIME not in ("tk", "qt"):
-    raise ValueError("OUTAGE_ASSESSMENT_TEST_RUNTIME must be tk or qt")
-
-
-def delivered(name, *, runtime=None):
-    selected_runtime = RUNTIME if runtime is None else runtime
-    if name == "main.py" and selected_runtime == "qt":
-        name = "main_qt.py"
-    for folder in (ROOT / "outage-assessment", ROOT):
-        if (folder / name).is_file():
-            return folder / name
-    return ROOT / "outage-assessment" / name
+# The reports the script is checked against.
+REPORTS = ("MASTER_OUTAGE_ASSESSMENT_TABLES",)
+def delivered(name):
+    """The delivered script; the tests still call it main.py."""
+    return ROOT / "outage-assessment" / ("main_qt.py" if name == "main.py" else name)
 
 
 def report_folder(name):
