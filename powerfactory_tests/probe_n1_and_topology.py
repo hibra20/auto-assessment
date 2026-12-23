@@ -357,8 +357,8 @@ def topology_fingerprint(project):
         for label, value in moments:
             moment = datetime.fromtimestamp(float(value))
             label = "{} ({})".format(label, moment.strftime("%Y-%m-%d %H:%M"))
-            moved = write(study_time, "cDate", int(moment.strftime("%Y%m%d")), label)
-            moved = write(study_time, "cTime", int(moment.strftime("%H%M%S")), label) and moved
+            moved = write(study_time, "cDate", moment.strftime("%Y%m%d"), label)
+            moved = write(study_time, "cTime", moment.strftime("%H%M%S"), label) and moved
             if not moved:
                 report("SKIPPED", "fingerprint " + label, "the study time was not set")
                 continue
