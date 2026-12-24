@@ -66,7 +66,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.8.1'
+PUBLISHER_VERSION = '8.10.0'
 
 
 def script_identity():
@@ -1090,6 +1090,8 @@ def collect_series(elmres, counters=None):
                                NONCONVERGED_VARIABLE, len(unknown), rows, len(flagged), NONCONVERGED_VARIABLE))
     if not series:
         raise RuntimeError(missing_series_message(recorded, dark_series))
+    if not voltages_assessed():
+        series = [item for item in series if item['category'] != 'voltage']
     return (series, labels, plot_times, time_unit, absolute, origin)
 
 
@@ -1603,6 +1605,9 @@ SETTINGS = (
              applies="n-1, (n-1)'"),
     _setting('n1_limit_global', 'Thermal limits', "Global assessment limit for n-1 and (n-1)'", '%', LOADING_MAX, 'limit',
              applies="n-1, (n-1)'", note='only used with a global assessment limit'),
+    _setting('assess_voltage', 'Voltage limits', 'Assess voltages', '', True, 'choice', applies="n-0, n-1, (n-1)'",
+             choices=ON_OFF_CHOICES,
+             note='off: only loadings are assessed; voltages are still recorded, so a re-evaluation can include them'),
     _setting('voltage_min_pu', 'Voltage limits', 'Minimum voltage, every voltage level', 'p.u.', VOLTAGE_MIN, 'pu',
              note='Outage Assessment proposal, to be confirmed by the engineer'),
     _setting('voltage_max_pu', 'Voltage limits', 'Maximum voltage, every voltage level', 'p.u.', VOLTAGE_MAX, 'pu',
@@ -2223,7 +2228,7 @@ def read_n1_results(source, in_scope=element_in_scope, recording_limits=None):
     from_command = class_name(source) == N1_COMMAND_CLASS
     result = safe_attr(source, N1_RESULT_ATTRIBUTE) if from_command else source
     subs = [item for item in (_contents(result, '*.ElmRes') if result is not None else []) if class_name(item) == 'ElmRes']
-    wanted = {variable: quantity for quantity, variables in N1_VARIABLES.items() for variable in variables}
+    wanted = n1_wanted_variables()
     for sub in subs:
         moment = finite_number(safe_attr(sub, 'cnttime'))
         if moment is None or moment in found['times']:
@@ -2237,6 +2242,12 @@ def read_n1_results(source, in_scope=element_in_scope, recording_limits=None):
 
 
 _ABSENT = object()
+
+
+def n1_wanted_variables():
+    """{result variable: quantity} of the n-1 quantities that are assessed."""
+    return {variable: quantity for quantity, variables in N1_VARIABLES.items()
+            if quantity != 'voltage' or voltages_assessed() for variable in variables}
 
 
 def _read_n1_sub(sub, wanted, in_scope, meta, keep_unrecorded=False):
@@ -2353,7 +2364,7 @@ class SweepReader:
         self.meta = {'elements': {}, 'contingencies': {}, 'categories': {}, 'nominal_kv': {}, 'grids': {}}
         self.recording_limits = recording_limits or {}
         self._in_scope = in_scope
-        self._wanted = {variable: quantity for quantity, variables in N1_VARIABLES.items() for variable in variables}
+        self._wanted = n1_wanted_variables()
 
     def read(self, moment):
         return _read_n1_sub(self._subs[moment], self._wanted, self._in_scope, self.meta)
@@ -4042,7 +4053,16 @@ CATEGORY_LABELS = (('line', 'Line loading', 'line', 'lines'), ('transformer', 'T
 REFERENCE_NAME = 'Reference'
 
 
+def voltages_assessed():
+    return current_setting('assess_voltage')
+
+
+VOLTAGES_OFF_TEXT = "Voltages not assessed ('Assess voltages' is off)."
+
+
 def voltage_limits_text():
+    if not voltages_assessed():
+        return VOLTAGES_OFF_TEXT
     lower, upper = default_voltage_limits()
     return ('Permitted voltage band: {} to {} p.u. of the nominal voltage, for every voltage level. Values on the band '
             'limit are no violation.'.format(format_limit(lower), format_limit(upper)))
@@ -6478,6 +6498,19 @@ def coverage_statement(results, request):
             'violation does not prove the network permissible over the whole period.'.format(start_end))
 
 
+def _mark_voltages_off(payload):
+    """Say on every page that shows voltages that none were assessed; an empty table would read as 'all within'."""
+    for row in payload['ScriptedCaseSummary']:
+        row['nodes_text'] = row['voltage_range_text'] = 'not assessed'
+        row['assessment_reason'] = ' '.join(filter(None, (row['assessment_reason'], VOLTAGES_OFF_TEXT)))
+    for row in payload['ScriptedN1Summary']:
+        row['basis_text'] = '{}. {}'.format(row['basis_text'], VOLTAGES_OFF_TEXT)
+    empty = {field: '-' for field, kind in dict(TABLES)['ScriptedChangeVoltage'] if kind == 'string'}
+    empty.update(case_order=0, row_order=1, element_name=VOLTAGES_OFF_TEXT, status=ASSESSMENT_NOT_EVALUATED,
+                 violation=2)
+    payload['ScriptedChangeVoltage'] = [empty]
+
+
 def build_cases_payload(study_case, results, project_name, result_name, request, generated_by, run_mode):
     payload = empty_payload()
     request = request or {}
@@ -6541,6 +6574,8 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
     _case_summary(payload, results, request)
     _n0_episodes(payload, results)
     _n1_tables(payload, results, request)
+    if not voltages_assessed():
+        _mark_voltages_off(payload)
     meta = payload['ScriptedReportMeta'][0]
     meta.update(overall_text=overall_text(payload), critical_note=critical_note(notes), events_note=events_note(notes))
     meta['empty_tables'] = empty_tables(payload)
@@ -8391,6 +8426,9 @@ SETTING_HELP = {
                      "rating, a model parameter or the load flow.",
     'n1_limit_global': "Assessment limit for n-1 and (n-1)' when 'global assessment limit' is chosen. It is an "
                        "assessment limit only: ratings and thermal data in PowerFactory stay unchanged.",
+    'assess_voltage': "Off: only the loading of lines and transformers is assessed. No node is checked against the "
+                      "voltage band and de-energised nodes are not reported; the report says 'not assessed'. The "
+                      "calculation records the voltages all the same, so 'Re-evaluate' can include them later.",
     'voltage_min_pu': "Lower permitted voltage in p.u. of the nominal voltage, the same for every voltage level. "
                       "Voltages below it are assessed as a limit violation. Outage Assessment proposal, to be confirmed.",
     'voltage_max_pu': "Upper permitted voltage in p.u. of the nominal voltage, the same for every voltage level. "
@@ -11186,6 +11224,11 @@ class CaseManagerDialog:
             card.addWidget(check)
         method_row = widgets.QHBoxLayout()
         method_row.addWidget(self.label('n-1/(n-1)\' method', 'caption'))
+        self.voltage_check = widgets.QCheckBox('Assess voltages')
+        self.voltage_check.setChecked(self.editor.settings_overrides().get('assess_voltage', True))
+        self.voltage_check.stateChanged.connect(lambda *_args: self.safe(self.apply_voltages)())
+        self.tip(self.voltage_check, HELP_TEXTS['assess_voltage'])
+        card.addWidget(self.voltage_check)
         self.method_box = widgets.QComboBox()
         self.method_box.addItems([label for _value, label in N1_METHOD_CHOICES])
         self.method_box.setCurrentIndex([value for value, _label in N1_METHOD_CHOICES].index(
@@ -11625,6 +11668,10 @@ class CaseManagerDialog:
 
     def fill_setting(self, key):
         widget, text = self.setting_inputs[key], self.setting_entry_text(key)
+        if key == 'assess_voltage':
+            self.voltage_check.blockSignals(True)
+            self.voltage_check.setChecked(self.editor.settings_overrides().get(key, True))
+            self.voltage_check.blockSignals(False)
         widget.blockSignals(True)
         if SETTINGS_BY_KEY[key]['kind'] == 'choice':
             index = widget.findText(text)
@@ -12077,6 +12124,13 @@ class CaseManagerDialog:
         self.editor.set_settings({'n1_method': value})
         if 'n1_method' in self.setting_inputs:
             self.fill_setting('n1_method')
+        self.refresh_overview()
+
+    def apply_voltages(self):
+        """The check box next to the assessments is the setting 'assess_voltage'."""
+        self.editor.set_settings({'assess_voltage': self.voltage_check.isChecked()})
+        if 'assess_voltage' in self.setting_inputs:
+            self.fill_setting('assess_voltage')
         self.refresh_overview()
 
     def apply_assessments(self, changed=None):

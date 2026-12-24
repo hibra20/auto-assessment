@@ -67,3 +67,8 @@ Stand 24.12.2026, `main_qt.py` 8.6.2.
 - Testnetz: Ein Drittel der Ausfall-Lastflüsse konvergiert in der Ausfallanalyse nicht (Woche: 2862 von 8904),
   11 Ausfälle nie. Siehe B6.
 - n-1-Ergebnisse werden Zelle für Zelle gelesen (langsam), siehe Stufe 4 in [aktuell.md](aktuell.md).
+
+## Offen 24.12.2026: REF bricht in qds.Execute() ab ("method call failed", 8.8.1)
+
+Warnung davor: ComStatsim.results war leer. Ursache unbekannt; `todos/probe_qds_execute.py` in PowerFactory
+ausführen und das ganze Ausgabefenster auswerten.

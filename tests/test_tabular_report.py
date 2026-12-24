@@ -297,3 +297,22 @@ def test_time_share_counts_lines_and_transformers_by_the_share_of_the_period_ove
 def test_retired_appendix_settings_in_a_saved_file_are_ignored():
     assert gl.validate_settings({"loading_appendix_delta": 2.0, "voltage_appendix_delta": 0.01}) == []
     assert "loading_appendix_delta" not in gl.effective_settings({"loading_appendix_delta": 2.0})
+
+
+def test_voltages_switched_off_are_named_as_not_assessed_and_never_as_within_limits():
+    payload = {name: [] for name, _fields in gl.TABLES}
+    row = gl._summary_row(1, "A", "Case A", gl.ASSESSMENT_OK)
+    row.update(nodes_text="none", voltage_range_text="0.98-1.02 p.u.")
+    payload["ScriptedCaseSummary"] = [row]
+    try:
+        gl.activate_settings({"assess_voltage": False})
+        assert "voltage" not in gl.n1_wanted_variables().values()
+        assert gl.voltage_limits_text() == gl.VOLTAGES_OFF_TEXT
+        gl._mark_voltages_off(payload)
+    finally:
+        gl.reset_settings()
+    assert (row["nodes_text"], row["voltage_range_text"]) == ("not assessed", "not assessed")
+    assert row["assessment_reason"] == gl.VOLTAGES_OFF_TEXT
+    assert [item["element_name"] for item in payload["ScriptedChangeVoltage"]] == [gl.VOLTAGES_OFF_TEXT]
+    assert "voltage" in gl.n1_wanted_variables().values()
+

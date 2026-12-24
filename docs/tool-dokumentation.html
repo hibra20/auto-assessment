@@ -105,7 +105,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <body class="full">
 <header>
   <h1>Outage Assessment: von den Fällen bis zum Bericht</h1>
-  <p class="sub">main_qt.py 8.8.1 · PowerFactory 2026 SP3 · Stand 24.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
+  <p class="sub">main_qt.py 8.10.0 · PowerFactory 2026 SP3 · Stand 24.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
   <div class="bar" id="views"></div>
   <div class="bar">
     <button id="full" aria-pressed="true">Details auf den Karten</button><span class="sep"></span>
@@ -269,6 +269,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 </tbody></table></div>
 <h3>Seite Case Manager: was gerechnet wird</h3>
 <div class="tbl"><table><thead><tr><th>Im Fenster</th><th>Was es tut</th></tr></thead><tbody>
+<tr><td><b>Assess voltages</b></td><td>Haken weg: nur Auslastungen werden bewertet. Keine Spannungsgrenzen, keine Meldung spannungsloser Knoten; der Bericht schreibt „not assessed“. Aufgezeichnet werden die Spannungen trotzdem, „Neu bewerten“ kann sie später dazunehmen.</td></tr>
 <tr><td><b>n-0/(n-0)' - quasi-dynamic simulation (reference and one run per case)</b></td><td>QDS für REF und jeden Fall</td></tr>
 <tr><td><b>n-1 - reference contingency analysis</b></td><td>n-1 ohne Freischaltungen</td></tr>
 <tr><td><b>(n-1)' - contingency analysis with planned-outage scenarios</b></td><td>zusätzlich mit den Freischaltungen; braucht n-1</td></tr>
