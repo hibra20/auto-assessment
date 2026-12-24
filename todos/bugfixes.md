@@ -2,7 +2,7 @@
 
 Bekannte Fehler, ungeprüfte Korrekturen und Reste. Neue Befunde kommen hier dazu, mit Datum. Erledigtes wird gelöscht.
 
-Stand 24.12.2026, `main_qt.py` 8.13.0. Geprüft wird am IEEE39.
+Stand 24.12.2026, `main_qt.py` 8.14.0. Geprüft wird am IEEE39.
 
 ## Beobachtungen am IEEE39 (24.12., Lauf mit 8.10.2)
 
@@ -28,6 +28,11 @@ Stand 24.12.2026, `main_qt.py` 8.13.0. Geprüft wird am IEEE39.
       einmal mit und einmal ohne Haken rechnen (Full AC): NEW, WORSENED, PRE_EXISTING und IMPROVED müssen gleich
       sein, kein FAILED; Laufzeit vergleichen. n-1 läuft weiter in Stücken zu `N1_SCREEN_CHUNK` = 24 Zeitschritten
       (fester Wert im Code, nicht gemessen): Sind je Stück viele Ausfälle kritisch, spart der Haken wenig. (24.12.)
+- [ ] **B16** 8.14.0, „Parallel computation of the n-1 time sweep“ (Vorgabe aus). Probe am IEEE39 (24.12., 7
+      Prozesse): langsamer, 24 h 7,4 s statt 0,8 s, 168 h 14,9 s statt 5,1 s, Auslastungen gleich. In PowerFactory noch
+      ungeprüft: ein Jahr, Lauf mit Freischaltungen ((n-1)′: kommen die vorübergehend gesetzten „Ignored“ und „Not
+      analysed“ in den Prozessen an?), Spannungen und Konvergenzflags. Mit und ohne Haken rechnen, Zahlen müssen
+      gleich sein. (24.12.)
 - [ ] **B10** Die n-1-Auswertung schweigt minutenlang (IEEE39, Fall mit 480 Zeitpunkten: je Schritt über 2 min), es
       sieht wie ein Hänger aus. Fortschritt je Zeitschritt melden. (24.12.)
 - [ ] **B11** Laufzeit am IEEE39 mit 8.11.2 ohne Spannungen 12:35 min: n-1 lesen 3:31, DC screening 2:51,

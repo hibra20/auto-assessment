@@ -1,9 +1,13 @@
-# Übergabe: Stand 24.12.2026, `main_qt.py` 8.12.0
+# Übergabe: Stand 24.12.2026, `main_qt.py` 8.14.0
 
 ## Stand
 
-- 8.12.0 ist nicht committet und in PowerFactory noch nicht gelaufen.
-- Lokal: 881 Tests bestanden, 4 übersprungen, ruff sauber (`.venv/bin/python -m pytest -q`, `.venv/bin/python -m ruff check .`).
+- 8.13.0 ist committet (f1d8c5f), 8.14.0 noch nicht. Hadi hat am 24.12. ein Jahr gerechnet; Version, Einstellungen und
+  Log liegen noch nicht vor.
+- Lokal: 895 Tests bestanden, 4 übersprungen, ruff sauber (`.venv/bin/python -m pytest -q`, `.venv/bin/python -m ruff check .`).
+- Neu in 8.14.0: Haken „Parallel computation of the n-1 time sweep“ (`n1_parallel_sweep`, Vorgabe aus). Am IEEE39
+  langsamer (168 h: 14,9 s statt 5,1 s), siehe B16.
+- Neu in 8.13.0: Haken „n-1 only where (n-1)' is critical“ (`n1_only_critical`, Vorgabe aus), siehe B15.
 - Neu in 8.12.0: „DC screening“ ist das Screening von PowerFactory (`iopt_Linear = 3`, `maxLoadAbs`, `maxLoad`,
   `stepLoad`). Was nur bei n-1 oder nur bei (n-1)′ kritisch ist, wird auf der anderen Seite in AC nachgerechnet
   (Ergebnisobjekte `…_N1A`, `…_N1PA`). Die eigene DC-Vorauswahl ist entfernt.
@@ -13,6 +17,7 @@
 
 ## Als Nächstes
 
+0. Log des Jahreslaufs auswerten (Laufzeit, Speicher, ob der parallele Sweep dabei lohnt).
 1. 8.12.0 am IEEE39 ohne Spannungen mit „DC screening“ und einmal mit „Full AC“ laufen lassen. NEW und WORSENED
    müssen gleich sein. Beide Läufe in `docs/best-practices.html` eintragen (Liste `RUNS`). Siehe B14.
 2. Danach B13 (Flow estimate ohne Stückelung, wenn alles ausgewählt ist).

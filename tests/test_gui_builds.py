@@ -41,5 +41,15 @@ def test_the_window_is_built_and_the_voltage_check_box_follows_the_setting(tmp_p
         assert dialog.setting_value("n1_only_critical") is True
         dialog.restore_default_settings()
         assert not dialog.only_critical_check.isChecked()
+        # The parallel time sweep is the user's choice too, available with n-1.
+        assert not dialog.parallel_sweep_check.isChecked() and dialog.parallel_sweep_check.isEnabled()
+        dialog.parallel_sweep_check.setChecked(True)
+        assert editor.settings_overrides()["n1_parallel_sweep"] is True
+        assert dialog.setting_value("n1_parallel_sweep") is True
+        dialog.n1_prime_check.setChecked(False)
+        dialog.n1_check.setChecked(False)
+        assert not dialog.parallel_sweep_check.isEnabled()
+        dialog.restore_default_settings()
+        assert not dialog.parallel_sweep_check.isChecked()
     finally:
         dialog.window.deleteLater()

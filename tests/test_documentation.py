@@ -84,7 +84,7 @@ def test_every_verdict_and_status_is_explained():
 def test_every_value_written_and_object_created_in_the_project_is_explained():
     """The attributes the script sets on PowerFactory objects and the classes it creates there."""
     attributes = {gl.PLANNED_OUTAGE_OPTION, gl.PARALLEL_OPTION, gl.N1_SWEEP_OPTION, gl.N1_PLANNED_OPTION,
-                  "outserv", "cDate", "cTime", "stepUnit", "stepSize", "stepNumber", "calcPeriod", "startTime", "endTime"}
+                  "outserv", gl.N1_PARALLEL_SWEEP_OPTION, "cDate", "cTime", "stepUnit", "stepSize", "stepNumber", "calcPeriod", "startTime", "endTime"}
     attributes |= {name for name, _value in gl.N1_RETRY_SETTINGS}
     script = Path(delivered("main_qt.py")).read_text(encoding="utf-8")
     classes = set(re.findall(r"CreateObject\('(\w+)'", script)) | {gl.N1_COMMAND_CLASS}

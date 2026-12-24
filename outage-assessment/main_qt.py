@@ -70,7 +70,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.13.0'
+PUBLISHER_VERSION = '8.14.0'
 
 
 def timed(service):
@@ -1664,6 +1664,10 @@ SETTINGS = (
              applies="(n-1)'", choices=ON_OFF_CHOICES,
              note="on: (n-1)' is calculated first and n-1 only for the contingencies and study times at which it shows a "
                   'violation or does not converge; RESOLVED, OK and the n-1 figures then cover only those'),
+    _setting('n1_parallel_sweep', 'Run', 'Parallel computation of the n-1 time sweep', '', False, 'choice',
+             CATEGORY_CALCULATION, applies="n-1, (n-1)'", choices=ON_OFF_CHOICES,
+             note='on: PowerFactory splits the study times of every n-1/(n-1)\' time sweep over several processes; '
+                  'faster only if a sweep takes much longer than starting them'),
     _setting('n1_step_hours', 'Run', "n-1/(n-1)' time step without n-0/(n-0)'", 'h', N1_STEP_HOURS, 'count',
              CATEGORY_CALCULATION, applies="n-1, (n-1)'",
              note="only when n-0/(n-0)' is not ticked: the n-1/(n-1)' time sweep samples the outage windows with this step; "
@@ -8549,6 +8553,11 @@ SETTING_HELP = {
                         "has no result. NEW, WORSENED, PRE_EXISTING and IMPROVED are the same as with everything "
                         "calculated; OK, RESOLVED and the figures of n-1 on its own cover only what was calculated. It "
                         "saves time only when few contingencies are critical.",
+    'n1_parallel_sweep': "Off (default). On: 'Parallel Computation of Time Sweep' of the contingency analysis is "
+                         "switched on for every n-1/(n-1)' run and put back. Starting the processes costs several "
+                         "seconds in every run: on the IEEE39 test grid (46 contingencies) a week took about three "
+                         "times as long with it. It can pay off on large grids (not measured); many short runs "
+                         "(Flow estimate, n-1 only where critical) lose the most.",
     'run_reference': "On: Outage Assessment calculates the reference REF (R0 or Rfix) and compares every case with it. Off: "
                      "no reference; violations cannot be split into new and pre-existing.",
     'qds_step_hours': "Time step of the run in whole hours, for example 1 or 4; 0 keeps the step set in ComStatsim. A "
@@ -11360,6 +11369,12 @@ class CaseManagerDialog:
         self.only_critical_check.stateChanged.connect(lambda *_args: self.safe(self.apply_only_critical)())
         self.tip(self.only_critical_check, setting_help('n1_only_critical'))
         card.addWidget(self.only_critical_check)
+        self.parallel_sweep_check = widgets.QCheckBox('Parallel computation of the n-1 time sweep')
+        self.parallel_sweep_check.setChecked(self.editor.settings_overrides().get('n1_parallel_sweep', False))
+        self.parallel_sweep_check.setEnabled(self.n1_check.isChecked())
+        self.parallel_sweep_check.stateChanged.connect(lambda *_args: self.safe(self.apply_parallel_sweep)())
+        self.tip(self.parallel_sweep_check, setting_help('n1_parallel_sweep'))
+        card.addWidget(self.parallel_sweep_check)
         note = self.label("n-1 and (n-1)': results in the log and reports", 'hint')
         self.tip(note, N1_NOTE)
         note.setContentsMargins(26, 0, 0, 0)
@@ -11801,6 +11816,11 @@ class CaseManagerDialog:
             self.only_critical_check.setChecked(self.editor.settings_overrides().get(key, False))
             self.only_critical_check.setEnabled(self.n1_prime_check.isChecked())
             self.only_critical_check.blockSignals(False)
+        if key == 'n1_parallel_sweep':
+            self.parallel_sweep_check.blockSignals(True)
+            self.parallel_sweep_check.setChecked(self.editor.settings_overrides().get(key, False))
+            self.parallel_sweep_check.setEnabled(self.n1_check.isChecked())
+            self.parallel_sweep_check.blockSignals(False)
         if key == 'assess_voltage':
             self.voltage_check.blockSignals(True)
             self.voltage_check.setChecked(self.editor.settings_overrides().get(key, True))
@@ -12272,6 +12292,13 @@ class CaseManagerDialog:
             self.fill_setting('n1_only_critical')
         self.refresh_overview()
 
+    def apply_parallel_sweep(self):
+        """The check box below the method is the setting 'n1_parallel_sweep'."""
+        self.editor.set_settings({'n1_parallel_sweep': self.parallel_sweep_check.isChecked()})
+        if 'n1_parallel_sweep' in self.setting_inputs:
+            self.fill_setting('n1_parallel_sweep')
+        self.refresh_overview()
+
     def apply_assessments(self, changed=None):
         """(n-1)' is compared with n-1: ticking (n-1)' ticks n-1, unticking n-1 unticks (n-1)'."""
         n1, prime = self.n1_check.isChecked(), self.n1_prime_check.isChecked()
@@ -12287,6 +12314,7 @@ class CaseManagerDialog:
             self.n0_check.blockSignals(False)
         self.editor.set_assessments(self.n0_check.isChecked(), self.n1_check.isChecked(), self.n1_prime_check.isChecked())
         self.only_critical_check.setEnabled(self.n1_prime_check.isChecked())
+        self.parallel_sweep_check.setEnabled(self.n1_check.isChecked())
         self.refresh_overview()
 
     def _settings_ready(self, title):
@@ -13846,6 +13874,8 @@ N1_CONTINGENCY_CLASSES = ('ElmLne', 'ElmBranch', 'ElmZpu', 'ElmTr2', 'ElmTr3', '
                           'ElmShnt', 'ElmSvs', 'ElmVsc', 'ElmVscmono', 'ElmSym', 'ElmAsm', 'ElmGenstat', 'ElmPvsys',
                           'ElmLod')
 N1_SWEEP_OPTION = 'iEnableTS'
+# 'Parallel Computation of Time Sweep' (probe 24 December 2026: same loadings, slower on IEEE39).
+N1_PARALLEL_SWEEP_OPTION = 'iEnableParalTS'
 
 
 def contingency_candidates(app, grids):
@@ -14285,6 +14315,12 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
             if not guard.set(command, attribute, value, "[{}] of the contingency analysis".format(attribute)):
                 raise OutageAssessmentError("The contingency analysis did not take [{}] = {} for {}.".format(
                     attribute, value, label))
+        parallel = bool(current_setting('n1_parallel_sweep'))
+        taken = _read_setting(command, N1_PARALLEL_SWEEP_OPTION)[0] and guard.set(
+            command, N1_PARALLEL_SWEEP_OPTION, int(parallel), 'parallel time sweep of the contingency analysis')
+        if parallel and not taken:
+            notes.append('WARNING: parallel computation of the time sweep [{}] could not be switched on; {} is '
+                         'calculated without it.'.format(N1_PARALLEL_SWEEP_OPTION, label))
         period = _write_sweep_period(guard, command, times, step, label)
         applied = applied_text(command, records, N1_PLANNED_OPTION)
         settings = sweep_settings_text(command)
@@ -15874,6 +15910,9 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
     logger.write("CALCULATION", "{} with contingency analysis '{}': {} contingencies, {} set to 'Not analysed' for the "
                  "run by the {}.".format(N1_PRIME + " against n-1" if prime else N1_REFERENCE, object_name(command),
                                          len(equipment), len(excluded), n1_filter_text()), 4)
+    if current_setting('n1_parallel_sweep'):
+        logger.write("CALCULATION", "Parallel computation of the time sweep [{}] is on for the n-1/(n-1)' runs, as "
+                     "chosen; put back after each run.".format(N1_PARALLEL_SWEEP_OPTION), 4)
     if excluded:
         logger.detail("Not analysed for the run: {}.".format(clip_text(", ".join(
             "{} ({})".format(object_name(outage), filtered[object_key(outage)]) for outage in excluded), 600)), verbosity=LOG_DETAILED)

@@ -207,6 +207,7 @@ class Analysis(Obj):
         self.methods, self.screen_seen = [], []
         # loading(contingency name, outages active) in %; `analysed` names the contingencies of every run.
         self.loading, self.analysed = None, []
+        self.iEnableParalTS, self.parallel_seen = 0, []
         self._outages, self._planned, self._lines, self._fail, self.runs = outages, planned, lines, fail, []
         self.p_rescnt = Folder([])
 
@@ -223,6 +224,7 @@ class Analysis(Obj):
         times = self.study_times()
         self.runs.append((self.isPlannedOutages, tuple(times)))
         self.methods.append(self.iopt_Linear)
+        self.parallel_seen.append(getattr(self, "iEnableParalTS", None))
         self.analysed.append(tuple(outage.loc_name for outage in self._outages if outage.outserv == 0))
         screening = self.iopt_Linear == 3
         if screening:
@@ -1173,6 +1175,40 @@ def test_the_report_says_that_n1_covers_only_what_n1_prime_made_critical():
     gl._case_statistics(payload, [dict(results[1], status="FAILED", message="no QDS")], {"run_id": "r"})
     reference_row = next(row for row in payload["ScriptedCaseStatistics"] if row["level"] == "n-1")
     assert ONLY_NOTE in str(reference_row)
+
+
+# --- parallel computation of the time sweep --------------------------------------------------
+def _sweeps(parallel, found=0, missing=False):
+    analysis, records, plan, *_ = _scenario()
+    if missing:
+        del analysis.iEnableParalTS
+    else:
+        analysis.iEnableParalTS = found
+    messages = []
+    gl.activate_settings({"n1_method": "full", "n1_parallel_sweep": parallel})
+    try:
+        gl.calculate_n1_case(analysis, plan, {"background": [], "assessments": ["n-1", "(n-1)'"]}, records, GRID, [], True,
+                             {}, notify=messages.append)
+    finally:
+        gl.reset_settings()
+    return analysis, messages
+
+
+@pytest.mark.parametrize("parallel, found", [(True, 0), (False, 0), (False, 1)])
+def test_the_time_sweep_runs_parallel_only_when_the_user_chooses_it(parallel, found):
+    assert gl.default_settings()["n1_parallel_sweep"] is False
+    analysis, messages = _sweeps(parallel, found)
+    assert analysis.parallel_seen == [int(parallel)] * 2, "n-1 and (n-1)'"
+    assert analysis.iEnableParalTS == found, "put back"
+    assert not any("parallel" in message for message in messages)
+
+
+def test_a_contingency_analysis_without_the_parallel_option_is_calculated_and_says_so():
+    analysis, messages = _sweeps(True, missing=True)
+    assert len(analysis.runs) == 2
+    assert any(message.startswith("WARNING: parallel computation of the time sweep") for message in messages)
+    _analysis, silent = _sweeps(False, missing=True)
+    assert not any("parallel" in message for message in silent)
 
 
 def test_lodf_estimate_adds_the_flow_of_the_outaged_branch_to_the_parallel_one():
