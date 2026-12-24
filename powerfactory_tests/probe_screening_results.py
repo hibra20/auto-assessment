@@ -4,9 +4,10 @@ Activate the project and study case, then run this whole file as a separate ComP
 dialog. Send back the output window, or the log file named in the first and last lines.
 
 It runs one small time sweep (3 hours from the start time of the ComStatsim, one contingency per line and two-winding
-transformer): once full AC, then DC screening with three pairs of limits (the first above every loading of the base
-case, the last below the highest one), because the screening failed with limits far below the base case. For every run
-it lists the result objects, and for every row the flags b:inoconv and b:bbfail and how many values it holds.
+transformer): once full AC, then DC screening with several limits. PowerFactory recalculates a contingency in AC when a
+loading reaches maxLoadAbs, or reaches maxLoad and has changed by stepLoad against the base case. stepLoad is what
+keeps a network with a highly loaded base case from selecting every contingency. The screening failed with limits far
+below the base case, so the limits are varied. For every run it lists the result objects, and for every row the flags b:inoconv and b:bbfail and how many values it holds.
 The temporary contingency analysis (OA_probe*) is deleted and the study time is put back.
 """
 
@@ -18,10 +19,11 @@ APP = None
 LOG_PATH = None
 PREFIX = "OA_probe"
 HOURS = 3
-SCREEN_LIMITS = ((100.0, 80.0), (85.0, 70.0), (75.0, 60.0))  # (maxLoadAbs, maxLoad) in % loading
+# (maxLoadAbs, maxLoad, stepLoad) in % loading
+SCREEN_LIMITS = ((100.0, 80.0, 0.0), (100.0, 80.0, 5.0), (100.0, 80.0, 20.0), (120.0, 80.0, 5.0), (75.0, 60.0, 5.0))
 FLAGS = ("b:inoconv", "b:bbfail", "b:iterTotal", "b:isLinear", "b:number")
 RESULT_ATTRIBUTES = ("p_rescnt", "p_rescntDC", "p_rescntAC", "p_resnk", "p_resvar", "p_recnt")
-SETTINGS = ("iopt_Linear", "screeningMeth", "maxLoad", "maxLoadAbs", "vmin", "vmax", "maxVolt", "loadmax",
+SETTINGS = ("iopt_Linear", "screeningMeth", "maxLoad", "maxLoadAbs", "stepLoad", "vmin", "vmax", "maxVolt", "loadmax",
             "loadmax_nk", "isPlannedOutages", "iEnableTS")
 
 
@@ -110,7 +112,8 @@ def run(study_case, branches, label, method, limits, start):
                 return
         wanted = [("isPlannedOutages", 0), ("iopt_Linear", method)]
         if method == 3:
-            wanted += [("screeningMeth", 0), ("maxLoadAbs", limits[0]), ("maxLoad", limits[1])]
+            wanted += [("screeningMeth", 0), ("maxLoadAbs", limits[0]), ("maxLoad", limits[1]),
+                       ("stepLoad", limits[2])]
         wanted += [("loadmax", 0.0), ("loadmax_nk", 0.0), ("iEnableTS", 1), ("calcPeriod", 4), ("stepUnit", 2),
                    ("stepSize", 1)]
         times = [("startTime", start), ("endTime", start + HOURS * 3600)]
@@ -168,7 +171,7 @@ def main():
     try:
         run(study_case, branches, "full AC", 0, None, int(start))
         for limits in SCREEN_LIMITS:
-            run(study_case, branches, "DC screening, maxLoadAbs {:g}, maxLoad {:g}".format(*limits), 3, limits,
+            run(study_case, branches, "DC screening, maxLoadAbs {:g}, maxLoad {:g}, stepLoad {:g}".format(*limits), 3, limits,
                 int(start))
     finally:
         lost = [name for name, value in before if value is not None and get(clock, name) != value
