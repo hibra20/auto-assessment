@@ -19,6 +19,7 @@ from datetime import datetime
 APP = None
 LOG_PATH = None
 PREFIX = "OA_probe"
+SAME = 1.0  # loadings closer than this in %-points count as the same
 CHANGES = ((), (("forceStd", 1),), (("iopt_init", 0),), (("iopt_method", 0),), (("forceStd", 1), ("iopt_init", 0)))
 
 
@@ -146,20 +147,32 @@ def rows_of(result, names, positions):
 
 def compare(label, elements, flows, analysis, seconds):
     failed = [number for number, (converged, _) in sorted(analysis.items()) if not converged]
-    worst, where = 0.0, "-"
-    for number, (converged, values) in analysis.items():
+    worst, where, differing = 0.0, "-", []
+    for number, (converged, values) in sorted(analysis.items()):
         reference = flows.get(number)
         if not converged or reference is None:
             continue
-        for element, value in values.items():
-            if element != number and element in reference and abs(value - reference[element]) > worst:
-                worst = abs(value - reference[element])
-                where = "outage {}, element {}".format(name_of(elements[number]), name_of(elements[element]))
+        apart = sorted(((abs(value - reference[element]), element, reference[element], value)
+                        for element, value in values.items() if element != number and element in reference),
+                       reverse=True)
+        if not apart:
+            continue
+        if apart[0][0] > worst:
+            worst = apart[0][0]
+            where = "outage {}, element {}".format(name_of(elements[number]), name_of(elements[apart[0][1]]))
+        if apart[0][0] > SAME:
+            differing.append("    {:<20} {:>2} element(s) differ; {}".format(
+                name_of(elements[number]), sum(1 for item in apart if item[0] > SAME), "; ".join(
+                    "{} load flow {:.1f} %, analysis {:.1f} %".format(name_of(elements[element]), flow, value)
+                    for difference, element, flow, value in apart[:3] if difference > SAME)))
     emit("")
     emit("--- {}".format(label))
     emit("  {} of {} rows converge, {:.1f} s; largest difference from the load flow {:.1f} %-points ({})".format(
         len(analysis) - len(failed), len(analysis), seconds, worst, where))
     emit("  not converged: {}".format(", ".join(name_of(elements[number]) for number in failed) or "none"))
+    emit("  outages with a difference above {:.0f} %-point: {}".format(SAME, len(differing)))
+    for line in differing:
+        emit(line)
 
 
 def probe(study_case, ldf, start):
