@@ -2,7 +2,7 @@
 
 Bekannte Fehler, ungeprüfte Korrekturen und Reste. Neue Befunde kommen hier dazu, mit Datum. Erledigtes wird gelöscht.
 
-Stand 24.12.2026, `main_qt.py` 8.11.2. Geprüft wird am IEEE39.
+Stand 24.12.2026, `main_qt.py` 8.11.3. Geprüft wird am IEEE39.
 
 ## Beobachtungen am IEEE39 (24.12., Lauf mit 8.10.2)
 
@@ -16,17 +16,16 @@ Stand 24.12.2026, `main_qt.py` 8.11.2. Geprüft wird am IEEE39.
 
 - [ ] **B8** REF bricht in `qds.Execute()` ab („method call failed“, 8.8.1); Warnung davor: `ComStatsim.results` war
       leer. Am IEEE39 mit 8.10.2 nicht aufgetreten. Wo er auftrat: `probe_qds_execute.py` ausführen. (24.12.)
-- [ ] **B9** 8.11.2: DC screening scheiterte in allen drei Fällen („no result at …“) und kostete rund 1:20 je Lauf. Die
-      Probe zeigt: zweimal ausführen allein geht. Jetzt legt das Skript für jede DC-Rechnung eine neue Ausfallanalyse an;
-      in PowerFactory noch ungeprüft. Scheitert es weiter, nennt die Warnung, welche Zeitpunkte das Ergebnis hält.
-      Läuft es, ändern sich die n-1-Zahlen (nur ausgewählte Kontingenzen in AC): gegen „Full AC“ vergleichen. (24.12.)
+- [ ] **B9** 8.11.3, in PowerFactory ungeprüft: Am IEEE39 wählt das DC screening alle 75 Kontingenzen (Grundfall
+      schon bis 99,1 %). Jetzt endet es, wenn die ersten 24 Zeitschritte alles auswählen, und es wird Full AC
+      gerechnet (erwartet rund 2:40 weniger). Prüfen: Logzeile „the screening stops“, Statuszahlen wie bei 8.11.2.
+      Grenze: Sind nur die ersten 24 Zeitschritte hoch belastet, entfällt die Auswahl auch für die späteren. (24.12.)
 - [ ] **B10** Die n-1-Auswertung schweigt minutenlang (IEEE39, Fall mit 480 Zeitpunkten: je Schritt über 2 min), es
       sieht wie ein Hänger aus. Fortschritt je Zeitschritt melden. (24.12.)
-- [ ] **B11** Laufzeit am IEEE39 mit 8.11.0 ohne Spannungen 11:08 min (8.10.2: 17:00, gleiche Daten, gleiche
-  Statuszahlen). Größte Posten: n-1 lesen 3:31 (5,29 Mio. Werte einzeln mit `GetValue`), nicht einzeln gemessen 2:19
-  (darin rund 1:20 gescheitertes Screening, B9), Bericht übergeben 1:38 (darin 39 s Tabellen prüfen), Ausfallanalyse
-  1:20. Aufschlüsselung kommt mit 8.11.1 (P19). Vermutlich 480 Mal derselbe Netzzustand (keine Zeitprofile): jeden
-  Zustand nur einmal rechnen wäre der größte Hebel (Entscheidung offen). (24.12.)
+- [ ] **B11** Laufzeit am IEEE39 mit 8.11.2 ohne Spannungen 12:35 min: n-1 lesen 3:31, DC screening 2:51,
+      Ausfallanalyse 1:22, Bericht übergeben 0:58, Beschreibungstext 0:57, Tabellen prüfen 0:39, n-1 zusammenfügen
+      0:32, Nichtkonvergenz suchen 0:31, QDS 0:27, Tabellen aufbauen 0:14, n-1-Filter 0:11. 8.11.3 kürzt Screening,
+      Beschreibungstext und Filter; Lauf in PowerFactory messen. (24.12.)
 - [ ] **B7** Netzvariationen, Verdacht: n-1 legt die Ausfallliste einmal zum Studienzeitpunkt des Study Case an. Ein
       Betriebsmittel, das erst eine spätere Ausbaustufe in Betrieb nimmt, hätte dann keinen Ausfall. Auch: Der Bericht
       nennt die aktiven Variationen und Stufen nicht. In IEEE39 haben alle Stufen das Datum 1970 (immer wirksam), dort
@@ -48,9 +47,6 @@ Grundlauf mit 8.10.2 am 24.12. durchgelaufen, Bericht veröffentlicht (47 Tabell
 
 Ein Lauf mit n-0 und n-1 und Freischaltungen deckt diese Punkte zusammen ab.
 
-- [ ] **P19** 8.11.1: Jede Arbeit hat in der Übersicht eine eigene Zeile, je Schritt bleibt ein „Rest of STEP n“; die
-  Zeit für das Screening fehlte bisher ganz. Im nächsten Lauf die RUN SUMMARY schicken: große Reste weiter aufteilen.
-  Auch prüfen: kein doppeltes „WARNING WARNING“ mehr. (24.12.)
 - [ ] **P4** 8.3.25: Der QDS-Zeitraum folgt immer den Freischaltungen und steht danach wieder wie vorher.
 - [ ] **P13** 8.10.2: Die n-1-Berichtstabellen heißen jetzt `ScriptedNminusSummary`, `ScriptedNminusElement` und
   `ScriptedNminusHours`, das Feld der Fallübersicht `nminus_text` (Namen mit Ziffern fehlten früher in der

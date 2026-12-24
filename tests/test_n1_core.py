@@ -923,7 +923,8 @@ class Screening(Analysis):
         self.executed = True
         lines = self._lines
         rows = [outage for outage in self._outages if outage.outserv == 0]
-        cells = {(row, column): (0, 40.0 if outage.element is lines[0] else 95.0)
+        far = None if getattr(self, "near_everywhere", False) else lines[0]
+        cells = {(row, column): (0, 40.0 if outage.element is far else 95.0)
                  for row, outage in enumerate(rows) for column in range(len(lines))}
         columns = [(line, "c:loading") for line in lines]
         self.p_rescnt = Folder([Sub(moment, rows, columns, cells) for moment in self.study_times()])
@@ -960,6 +961,33 @@ def test_p_selects_the_contingencies_near_a_limit_with_an_analysis_of_its_own():
     del made[:]
     both = gl.screen_n1_p(Cases([]), analysis, times, H, [set(), set()], records, [])
     assert both == selection and len(made) == 2 and all(item.deleted for item in made)
+
+
+def test_p_stops_screening_when_the_first_study_times_already_select_every_contingency():
+    analysis, records, _plan, _outages, planned = _scenario()
+    made = []
+
+    class Cases(Study):
+        def CreateObject(self, kind, name):
+            screening = Screening([], list(planned), analysis._lines[1:] + analysis._lines[:1])
+            screening._lines, screening.loc_name, screening.iEnableTS = analysis._lines, name, 0
+            screening.near_everywhere = True
+
+            def create(kind, name):
+                outage = NewOutage(name, kind, outserv=0)
+                screening._outages.append(outage)
+                return outage
+            screening.CreateObject = create
+            made.append(screening)
+            return screening
+
+    messages = []
+    times = [START + hour * H for hour in range(gl.N1_SCREEN_CHUNK + 6)]
+    selection = gl.screen_n1_p(Cases([]), analysis, times, H, [set(), set()], records, [], messages.append)
+
+    # Nothing can be saved, so neither the rest of the period nor the second side is screened.
+    assert selection is None and len(made) == 1 and made[0].deleted
+    assert any('full AC' in message for message in messages)
 
 
 def test_lodf_estimate_adds_the_flow_of_the_outaged_branch_to_the_parallel_one():

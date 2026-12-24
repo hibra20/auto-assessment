@@ -28,6 +28,7 @@ import heapq
 import itertools
 import json
 import math
+import operator
 import os
 import pickle
 import re
@@ -69,7 +70,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.11.2'
+PUBLISHER_VERSION = '8.11.3'
 
 
 def timed(service):
@@ -14379,6 +14380,8 @@ def cut_off_contingencies(equipment, switched_off):
 def drop_contingencies(data, keys):
     """The n-1 data without the contingencies `keys`; (data, names of those actually dropped)."""
     keys = set(keys)
+    if not keys:
+        return data, []
     present = {key[0] for values in data['times'].values() for key in values}
     present.update(key for found in (data.get('present') or {}).values() for key in found)
     present.update(key[0] for found in (data.get('absent') or {}).values() for key in found)
@@ -14447,12 +14450,18 @@ def n1_data_text(kind, found, data, qds_steps=None, reference=None):
     """What a kept n-1 result holds: study times, contingencies x equipment per time, values and code 3."""
     parts = sweep_parts(found)
     kept = parts[0].get('kept')
-    per_time = []
+    # Built-in set, map and count throughout: the Python inside PowerFactory runs own loops over millions of values slowly.
+    first_of, second_of = operator.itemgetter(0), operator.itemgetter(1)
+    per_time, length = [], 0
     for moment in sorted(data['times']):
+        if length > 302:  # the joined text is clipped at 300 characters
+            break
         values = data['times'][moment]
-        per_time.append("{} {} x {}".format(_format_pf_time(moment), len({key[0] for key in values}),
-                                            len({key[1] for key in values})))
-    cells = [value for values in data['times'].values() for value in values.values()]
+        per_time.append("{} {} x {}".format(_format_pf_time(moment), len(set(map(first_of, values))),
+                                            len(set(map(second_of, values)))))
+        length += len(per_time[-1]) + 2
+    cells = sum(map(len, data['times'].values()))
+    in_limits = sum(list(values.values()).count(None) for values in data['times'].values())
     text = ("{} result '{}': {} study time(s) assessed ({} calculated{}); contingencies x equipment with a value per "
             "study time: {}; {} value(s), {} inside the recording limits (code 3).".format(
                 kind, (object_name(kept) if kept is not None else 'read at once')
@@ -14461,7 +14470,7 @@ def n1_data_text(kind, found, data, qds_steps=None, reference=None):
                 data.get('calculated_count', len(data['times'])),
                 ", of {} {} in the period; the others are not calculated".format(qds_steps, n1_steps_label())
                 if qds_steps else "",
-                clip_text("; ".join(per_time), 300) or "none", len(cells), sum(1 for value in cells if value is None)))
+                clip_text("; ".join(per_time), 300) or "none", cells, in_limits))
     failed = [(moment, key) for moment, keys in (data.get('nonconverged') or {}).items() if moment in data['times']
               for key in keys]
     if failed:
@@ -14470,8 +14479,8 @@ def n1_data_text(kind, found, data, qds_steps=None, reference=None):
             len(failed), clip_text(", ".join(names), 600))
     if reference is not None:
         # A contingency that did not converge has a row but no value; it is not a missing one.
-        mine, theirs = ({key[0] for values in found['times'].values() for key in values}
-                        .union(*(found.get('present') or {}).values()) for found in (data, reference))
+        mine, theirs = (set().union(*(map(first_of, values) for values in found['times'].values()),
+                                    *(found.get('present') or {}).values()) for found in (data, reference))
         missing = sorted(reference['contingencies'].get(key, key) for key in theirs - mine)
         text += " Contingencies of n-1 missing here: {}.".format(
             clip_text(", ".join(missing), 200) + " (their equipment is switched off by the case)" if missing else "none")
@@ -14529,7 +14538,8 @@ def screen_n1_p(study_case, command, times, step, sides, records, excluded, noti
     """P: PowerFactory calculates every contingency with a DC load flow; {study time: keys to calculate in AC}.
 
     A contingency analysis of its own is used for this and deleted afterwards, so that its results cannot be mixed
-    up with the AC results of the kept analysis.
+    up with the AC results of the kept analysis. The first N1_SCREEN_CHUNK study times are screened on their own:
+    when every contingency is near a limit there already, the screening stops and gives None (full AC).
     """
     skipped = {object_key(outage) for outage in excluded}
     defined = [(outage, elements) for outage, elements in contingency_equipment(command)
@@ -14538,8 +14548,12 @@ def screen_n1_p(study_case, command, times, step, sides, records, excluded, noti
     keys = set(by_elements.values())
     selection = {moment: set() for moment in times}
     limits = [_loading_limit_of(category) for category in ('line', 'transformer')]
-    for active_keys in sides:
-        for block in sweep_blocks(times, step):
+    for side, active_keys in enumerate(sides):
+        blocks = sweep_blocks(times, step)
+        if not side:
+            head = blocks[0]
+            blocks[:1] = [part for part in (head[:N1_SCREEN_CHUNK], head[N1_SCREEN_CHUNK:]) if part]
+        for number, block in enumerate(blocks):
             if notify:
                 notify('DC screening: DC load flow of {} contingencies at {} study time(s).'.format(
                     len(keys), len(block)))
@@ -14588,6 +14602,11 @@ def screen_n1_p(study_case, command, times, step, sides, records, excluded, noti
                             {(translate(c), e, q) for c, e, q in absent}, found, keys, _p_threshold)
             finally:
                 dc.Delete()
+            if not side and not number and keys and all(selection[moment] >= keys for moment in block):
+                if notify:
+                    notify('DC screening: every contingency is near a limit at the first {} study time(s); the '
+                           'screening stops and full AC is calculated.'.format(len(block)))
+                return None
     return selection
 
 
@@ -15640,8 +15659,9 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
                 else:
                     found = screen_n1_e(app, study_case, qds, command, times, grid[2], sides, own_records,
                                         plan['windows'], excluded, say)
-            say('{} took {:.1f}s: {} contingency x time pairs to calculate in AC.'.format(
-                N1_METHOD_NAMES[method], time.monotonic() - began, sum(len(keys) for keys in found.values())))
+            say('{} took {:.1f}s: {}.'.format(N1_METHOD_NAMES[method], time.monotonic() - began, 'nothing to leave out'
+                if found is None else '{} contingency x time pairs to calculate in AC'.format(
+                    sum(len(keys) for keys in found.values()))))
             return found
 
         def say(message):

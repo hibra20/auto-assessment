@@ -4,6 +4,7 @@ Alle offenen Aufgaben stehen in diesem Ordner. Neue Punkte kommen hierher, nicht
 
 | Datei | Inhalt |
 |---|---|
+| [uebergabe.md](uebergabe.md) | Aktueller Stand und nächste Schritte |
 | [aktuell.md](aktuell.md) | Woran jetzt gearbeitet wird, in fünf Stufen: n-1, PDF, modulare Version, Optimierungen, Methodenwahl |
 | [bugfixes.md](bugfixes.md) | Bekannte Fehler, in PowerFactory noch ungeprüfte Korrekturen, Reste |
 | [offen-aus-8.9.md](offen-aus-8.9.md) | Offene Punkte O1–O14 und Ideen W1–W5 aus dem Stand 8.9 |

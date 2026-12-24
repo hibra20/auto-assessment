@@ -46,6 +46,11 @@ i.old{background:#9aa0a8}i.new{background:var(--acc)}.step{margin:1rem 0}.step h
 .step em{font-style:normal;font-weight:400;opacity:.7}.step em.good{color:#1a7f37;font-weight:700;opacity:1}.step em.bad{color:#b35900;opacity:1}
 .ba{display:flex;align-items:center;gap:.6rem;margin:2px 0}.ba>span:first-child{width:5rem;flex:none;font-size:.85rem}
 .ba .track{flex:1;display:flex;align-items:center;gap:.5rem}.ba .track i{display:block;height:.85rem;border-radius:0 4px 4px 0;background-clip:border-box}.ba b{font-weight:500;font-size:.9rem;white-space:nowrap}
+.grp{display:flex;justify-content:space-between;border-bottom:2px solid var(--acc);margin:1.2rem 0 .3rem;padding-bottom:.2rem}
+.proc{display:grid;grid-template-columns:minmax(0,3fr) 4rem minmax(0,2fr) 5rem 3rem;gap:.5rem;align-items:center;padding:2px 0;font-size:.9rem}
+.proc.sub{opacity:.65}.proc.sub .name{padding-left:1.2rem}.proc .n,.proc .t,.proc .p{text-align:right;white-space:nowrap}.proc .n,.proc .p{opacity:.65}
+.proc .track i{display:block;height:.7rem;border-radius:0 4px 4px 0;background:var(--acc)}
+@media(max-width:700px){.proc{grid-template-columns:minmax(0,1fr) 5rem}.proc .n,.proc .track,.proc .p{display:none}}
 </style></head><body><header><h1>Outage Assessment: Was wir gemessen und verbessert haben</h1><p class="sub">Best Practices für schnelle und verlässliche Berechnungen mit PowerFactory und Python · Version 8.11.0 · PowerFactory 2026 SP3 · Stand 24.12.2026</p></header><details id="easy" open><summary>Auf einen Blick</summary><div class="tiles"><div class="tile"><b>150×</b><span>schneller: Matrix-Rechnung im eigenen Prozess (gemessen)</span></div><div class="tile"><b>1,8 Mio.</b><span>bewertete n-1-Ergebnisse in einem Lauf am IEEE39</span></div><div class="tile"><b>93.771</b><span>Lastflüsse in diesem Lauf</span></div><div class="tile"><b>872</b><span>automatische Tests bestanden (4 übersprungen)</span></div></div></details><main><div class="tools"><input type="search" id="search" placeholder="Suchen, z. B. Prozess, QDS, konvergiert" aria-label="Suchen"><button id="all" aria-pressed="false">Alle aufklappen</button><span id="found"></span></div><details class="sec" id="verlauf" open><summary>Entwicklung der Rechenzeit, Schritt für Schritt</summary>
 <div id="runs"></div>
 <p class="foot">Den Verlauf vor 8.10.2 gibt es nicht als vergleichbare Messung: Frühere Läufe rechneten andere Netze oder ohne n-1.</p>
@@ -53,11 +58,13 @@ i.old{background:#9aa0a8}i.new{background:var(--acc)}.step{margin:1rem 0}.step h
 // One entry per measured run, oldest first. Times in seconds from the run summary of the log.
 const RUNS = [
  {name:'8.10.2', change:'Ausgangsstand', volt:false, results:1800750, values:5285049,
-  parts:{qds:27, contingency:81, read:211, calc:368, build:14, publish:97, other:222}},
+  parts:{qds:27, contingency:81, read:211, calc:368, screen:80, build:14, publish:97, other:142}},
  {name:'8.11.0', own:true, change:'Vergleichen und Zusammenfassen in eigenem Prozess', volt:true, results:3503100, values:8654790,
-  parts:{qds:32, contingency:81, read:360, calc:22, build:16, publish:108, other:306}},
+  parts:{qds:32, contingency:81, read:360, calc:22, screen:80, build:16, publish:108, other:226}},
  {name:'8.11.0', own:true, change:'Gleiche Datenmenge wie 8.10.2: direkter Vergleich, 17:00 auf 11:08 min bei gleichen Statuszahlen', volt:false,
-  results:1800750, values:5285049, parts:{qds:32, contingency:80, read:211, calc:12, build:14, publish:98, other:221}}
+  results:1800750, values:5285049, parts:{qds:32, contingency:80, read:211, calc:12, screen:80, build:14, publish:98, other:141}},
+ {name:'8.11.2', own:true, change:'DC screening läuft, wählt am IEEE39 aber alle Kontingenzen', volt:false, results:1800750, values:7449953,
+  parts:{qds:27, contingency:82, read:211, calc:12, screen:171, build:14, publish:97, other:141}}
 ];
 (function(){
  // The overview compares the first and the latest run without voltages (same amount of data).
@@ -65,7 +72,7 @@ const RUNS = [
  const clock = s => s < 60 ? Math.round(s) + ' s' : Math.floor(Math.round(s)/60) + ':' + String(Math.round(s)%60).padStart(2,'0') + ' min';
  const total = r => Object.values(r.parts).reduce((a,b) => a+b, 0);
  const STEPS = [['calc','Vergleichen und Zusammenfassen'], ['read','n-1-Ergebnisse lesen'], ['publish','Bericht übergeben'],
-   ['contingency','Ausfallanalyse'], ['qds','QDS'], ['build','Tabellen aufbauen'], ['other','Übriges']];
+   ['screen','DC screening'], ['contingency','Ausfallanalyse'], ['qds','QDS'], ['build','Tabellen aufbauen'], ['other','Übriges']];
  const bar = (css, label, seconds, top) => '<div class="ba"><span>' + label + '</span><span class="track"><i class="' + css
    + '" style="width:' + Math.max(.5, 80*seconds/top).toFixed(1) + '%"></i><b>' + clock(seconds) + '</b></span></div>';
  const change = (a, b) => Math.abs(a-b) <= 5 ? '<em>gleich</em>' : '<em class="' + (b < a ? 'good' : 'bad') + '">'
@@ -73,7 +80,7 @@ const RUNS = [
  const top = Math.max(...STEPS.map(x => Math.max(before.parts[x[0]], after.parts[x[0]])));
  // Which process does the work: [label, seconds of a run]
  const WHO = [['PowerFactory rechnet (QDS und Ausfallanalyse)', r => r.parts.qds + r.parts.contingency],
-   ['Skript im Python von PowerFactory', r => r.parts.read + r.parts.build + r.parts.other + (r.own ? 0 : r.parts.calc)],
+   ['Skript im Python von PowerFactory', r => r.parts.read + r.parts.screen + r.parts.build + r.parts.other + (r.own ? 0 : r.parts.calc)],
    ['Eigener Python-Prozess', r => r.own ? r.parts.calc : 0],
    ['Übergabe an den Bericht', r => r.parts.publish]];
  const longest = Math.max(...WHO.map(x => Math.max(x[1](before), x[1](after))));
@@ -84,7 +91,7 @@ const RUNS = [
    + STEPS.map(x => { const a = before.parts[x[0]], b = after.parts[x[0]];
        return '<div class="step"><h4>' + x[1] + ' ' + change(a, b) + '</h4>' + bar('old', 'Vorher', a, top) + bar('new', 'Nachher', b, top) + '</div>';
      }).join('')
-   + '<p class="foot">Übriges enthält rund 1:20 min für ein DC screening, das scheitert. Das ist der nächste Punkt.</p>'
+   + '<p class="foot">DC screening: Bis 8.11.0 scheiterte es (Zeit aus den Uhrzeiten im Log). Seit 8.11.2 läuft es, wählt am IEEE39 aber jede Kontingenz aus, weil schon ohne Ausfall Leitungen nahe an der Grenze sind. Es spart hier nichts und kostet 2:51 min.</p>'
    + '<details class="qa"><summary>Aufteilung nach Prozessen</summary>' + WHO.map(x => { const a = x[1](before), b = x[1](after);
        return '<div class="step"><h4>' + x[0] + '</h4>' + bar('old', 'Vorher', a, longest) + bar('new', 'Nachher', b, longest) + '</div>';
      }).join('') + '</details>'
@@ -96,7 +103,30 @@ const RUNS = [
    + '</tbody></table></div><p>Mit Spannungen entstehen fast doppelt so viele Ergebnisse, diese Zeiten sind deshalb nicht direkt mit den anderen vergleichbar.</p></details>';
  document.getElementById('runs').innerHTML = out;
 })();
-</script></details><details class="sec" id="messen"><summary>1. Erst messen, dann umbauen</summary><p class="badges"><span class="badge b-m">Gemessen</span></p>
+</script>
+<h3>Jeder einzelne Arbeitsschritt (Version 8.11.2, 12:35 min)</h3>
+<p>Alle Zeilen der Laufzeitübersicht am Ende des Protokolls. Jede Zeit zählt nur einmal; „davon“ ist Teil der Zeile darüber.</p>
+<div id="steps"></div>
+<script>
+// Every line of the run summary of the 8.11.2 run: [group, [[work, times done, seconds, is part of the line above]]].
+const PROCESSES = [["Vorbereitung",[["Study Case und QDS-Einstellungen lesen und beschreiben",3,0.0],["Freischaltungen lesen",1,0.1],["Netze und Kontingenzen lesen",2,0.0],["Einstellungen und Planungsfälle vorbereiten (ohne Wartezeit im Fenster)",2,0.0],["Status der Freischaltungen nachführen",1,0.0],["QDS einrichten (Ergebnisgrößen, Parallelrechnung, Zeitschritt, Zeitraum)",5,0.0],["Prüfen, ob der Lauf in den Speicher passt",1,0.0],["Schalterstellungen lesen",8,0.0],["n-1: Betriebsmittel für die Kontingenzen sammeln",1,0.0],["n-1: lesen, was jede Kontingenz abschaltet",15,0.0],["n-1: Ausfallanalyse suchen oder anlegen",1,0.0],["n-1: Filter auf die Kontingenzliste anwenden",10,0.2]]],["Rechnung in PowerFactory",[["Quasi-dynamische Simulation (QDS)",4,27],["Kopie jedes Simulationsergebnisses sichern",4,0.0],["Studienzeit nach jedem Lauf zurücksetzen",7,0.0],["Jeden QDS-Lauf vorbereiten und prüfen (Freischaltungen schalten)",4,0.1],["n-1: DC screening",3,171],["n-1: Ausfallanalyse rechnen",104,82],["n-1: prüfen, welche Zeitpunkte gerechnet wurden",104,0.1],["n-1: Kopie jedes Ergebnisses sichern",104,2.8],["n-1: Einstellungen je Lauf schreiben, prüfen, zurückstellen",104,1.0],["n-1: Zeitpunkte auf Läufe verteilen",12,0.5],["n-1: nicht konvergierte Lastflüsse suchen",6,31],["n-1: übrige Arbeit der Rechnung",1,0.1],["PowerFactory-Einstellungen zurückstellen",1,0.0],["davon: Studienzeit zurücksetzen",1,0.0,1],["davon: zusätzliche Ergebnisgrößen entfernen",1,0.0,1],["davon: Option „Planned Outages“ zurücksetzen",1,0.0,1],["davon: QDS-Zeitraum und Parallelrechnung zurücksetzen",1,0.0,1]]],["Ergebnisse lesen",[["Simulationsergebnisse (QDS) lesen",4,0.4],["davon: PowerFactory liefert ganze Kurven",348,0.0,1],["davon: Skript übernimmt die Werte",348,0.0,1],["davon: PowerFactory listet den Inhalt des Ergebnisses",460,0.0,1],["davon: Skript prüft die Werte",4,0.1,1],["Gelesene Simulationsergebnisse aufbereiten",4,0.1],["n-1-Ergebnisse lesen",104,211],["n-1: gelesene Ergebnisse zusammenfügen und Zeitpunkte prüfen",12,32]]],["Bewertung",[["Prüfen, ob jede Freischaltung gewirkt hat",3,0.3],["Jeden Fall mit der Referenz vergleichen",3,1.7],["Kritische Zeitschritte suchen",4,0.0],["Arbeitsspeicher verglichener Ergebnisse freigeben",7,0.0],["Übrige Arbeit je Fall",3,0.0],["Übrige Arbeit beim Auswerten der Läufe",1,0.0],["n-1: Filter auf die Ergebnisse anwenden",6,11],["n-1: beschreiben, was jedes Ergebnis enthält (Logtext)",6,57],["n-1: Zustand je Zeitpunkt bestimmen",6,1.9],["n-1: Ergebnisse zusammenfassen (eigener Prozess)",3,3.5],["(n-1)′ mit n-1 vergleichen (eigener Prozess)",3,5.1],["Werte an den eigenen Prozess übergeben und zurückholen",3,3.1],["n-1: übrige Arbeit der Auswertung",1,0.3],["Referenz zusammenfassen",1,0.0],["Urteil je Fall",1,0.0]]],["Bericht",[["Meldungen ins Ausgabefenster schreiben",947,0.0],["Ergebnisse ins Ausgabefenster schreiben",1,0.0],["Berichtstabellen aufbauen",1,14],["Befunde für das Ausgabefenster sammeln",1,0.0],["Berichtstabellen prüfen",1,39],["Berichtsdatenbank leeren",1,0.0],["Tabellen und Felder im Bericht anlegen",47,0.1],["Tabellen an den Bericht übergeben (Zellen schreiben)",1,58]]]];
+(function(){
+ const all = 755;
+ const rows = PROCESSES.flatMap(g => g[1]);
+ const top = Math.max(...rows.map(x => x[2]));
+ const time = s => s === 0 ? '0,0 s' : s < 10 ? s.toFixed(1).replace('.', ',') + ' s' : s < 60 ? Math.round(s) + ' s'
+   : Math.floor(Math.round(s)/60) + ':' + String(Math.round(s)%60).padStart(2,'0') + ' min';
+ const share = s => s === 0 ? '' : s/all < .005 ? '&lt;1 %' : Math.round(100*s/all) + ' %';
+ document.getElementById('steps').innerHTML = PROCESSES.map(g => {
+   const sum = g[1].filter(x => !x[3]).reduce((a,x) => a + x[2], 0);
+   return '<h4 class="grp">' + g[0] + '<span>' + time(sum) + ' · ' + share(sum) + '</span></h4>' + g[1].map(x =>
+     '<div class="proc' + (x[3] ? ' sub' : '') + '"><span class="name">' + x[0] + '</span><span class="n">' + x[1] + ' ×</span>'
+     + '<span class="track"><i style="width:' + (100*x[2]/top).toFixed(1) + '%"></i></span><span class="t">' + time(x[2])
+     + '</span><span class="p">' + share(x[2]) + '</span></div>').join('');
+ }).join('');
+})();
+</script>
+</details><details class="sec" id="messen"><summary>1. Erst messen, dann umbauen</summary><p class="badges"><span class="badge b-m">Gemessen</span></p>
 <p>Ein kleines Netz (IEEE39) brauchte 17 Minuten. Statt zu raten, woran es liegt, gibt es zu jeder offenen Frage ein kleines Prüfskript, das in PowerFactory läuft, eine Zahl ausgibt und am Netz nichts ändert.</p>
 <p><b>Ergebnis:</b> Die Simulation selbst war nicht das Problem. Die meiste Zeit entsteht in der Auswertung in Python.</p>
 <h3>Wohin die 17:00 Minuten gehen (IEEE39, Version 8.10.2)</h3><div class="chart" role="img" aria-label="(n-1)′ gegen n-1 vergleichen: 3:48; n-1-Ergebnisse lesen: 3:31; Ergebnisse zusammenfassen: 2:20; nicht einzeln gemessen: 2:19; Tabellen an den Bericht übergeben: 1:37; übrige Schritte: 1:23; Ausfallanalyse (62 Läufe): 1:21; QDS (4 Läufe): 0:27; Tabellen aufbauen: 0:14"><div class="row" title="(n-1)′ gegen n-1 vergleichen: 3:48"><span class="lab">(n-1)′ gegen n-1 vergleichen</span><span class="track"><span class="bar s1" style="width:82.00%"></span><span class="val">3:48</span></span></div><div class="row" title="n-1-Ergebnisse lesen: 3:31"><span class="lab">n-1-Ergebnisse lesen</span><span class="track"><span class="bar mute" style="width:75.89%"></span><span class="val">3:31</span></span></div><div class="row" title="Ergebnisse zusammenfassen: 2:20"><span class="lab">Ergebnisse zusammenfassen</span><span class="track"><span class="bar s1" style="width:50.35%"></span><span class="val">2:20</span></span></div><div class="row" title="nicht einzeln gemessen: 2:19"><span class="lab">nicht einzeln gemessen</span><span class="track"><span class="bar mute" style="width:49.99%"></span><span class="val">2:19</span></span></div><div class="row" title="Tabellen an den Bericht übergeben: 1:37"><span class="lab">Tabellen an den Bericht übergeben</span><span class="track"><span class="bar mute" style="width:34.89%"></span><span class="val">1:37</span></span></div><div class="row" title="übrige Schritte: 1:23"><span class="lab">übrige Schritte</span><span class="track"><span class="bar mute" style="width:29.85%"></span><span class="val">1:23</span></span></div><div class="row" title="Ausfallanalyse (62 Läufe): 1:21"><span class="lab">Ausfallanalyse (62 Läufe)</span><span class="track"><span class="bar mute" style="width:29.13%"></span><span class="val">1:21</span></span></div><div class="row" title="QDS (4 Läufe): 0:27"><span class="lab">QDS (4 Läufe)</span><span class="track"><span class="bar mute" style="width:9.71%"></span><span class="val">0:27</span></span></div><div class="row" title="Tabellen aufbauen: 0:14"><span class="lab">Tabellen aufbauen</span><span class="track"><span class="bar mute" style="width:5.04%"></span><span class="val">0:14</span></span></div></div><p class="foot">Minuten:Sekunden. Blau: die beiden Schritte, die seit 8.11.0 in einem eigenen Prozess rechnen. Die neueren Werte stehen oben unter „Entwicklung der Rechenzeit“.</p>
