@@ -677,7 +677,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
   <Outages_HeaderBand Ref="14" type="HeaderBand" isKey="true">
    <Brush>Transparent</Brush>
    <ClientRectangle>0,5.25,27,0.62</ClientRectangle>
-   <Components isList="true" count="7">
+   <Components isList="true" count="6">
     <Text116 Ref="15" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>[120:120:120]</Brush>
@@ -700,7 +700,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>[120:120:120]</Brush>
      <CanGrow>True</CanGrow>
-     <ClientRectangle>4,0,4.4,0.62</ClientRectangle>
+     <ClientRectangle>4,0,7.6,0.62</ClientRectangle>
      <Conditions isList="true" count="0" />
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,8.5,Bold</Font>
@@ -714,29 +714,11 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
     </Text117>
-    <Text118 Ref="17" type="Text" isKey="true">
-     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
-     <Brush>[120:120:120]</Brush>
-     <CanGrow>True</CanGrow>
-     <ClientRectangle>8.4,0,6.4,0.62</ClientRectangle>
-     <Conditions isList="true" count="0" />
-     <Expressions isList="true" count="0" />
-     <Font>Segoe UI,8.5,Bold</Font>
-     <GrowToHeight>True</GrowToHeight>
-     <Margins>0.12,0.12,0,0</Margins>
-     <Name>Text118</Name>
-     <Page isRef="0" />
-     <Parent isRef="14" />
-     <Text>PowerFactory object</Text>
-     <TextBrush>White</TextBrush>
-     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
-     <VertAlignment>Center</VertAlignment>
-    </Text118>
     <Text119 Ref="18" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>[120:120:120]</Brush>
      <CanGrow>True</CanGrow>
-     <ClientRectangle>14.8,0,5,0.62</ClientRectangle>
+     <ClientRectangle>11.6,0,8.2,0.62</ClientRectangle>
      <Conditions isList="true" count="0" />
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,8.5,Bold</Font>
@@ -819,7 +801,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
    <BusinessObjectGuid isNull="true" />
    <CanBreak>True</CanBreak>
    <ClientRectangle>0,6.67,27,0.55</ClientRectangle>
-   <Components isList="true" count="7">
+   <Components isList="true" count="6">
     <Text123 Ref="23" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>Transparent</Brush>
@@ -842,7 +824,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>Transparent</Brush>
      <CanGrow>True</CanGrow>
-     <ClientRectangle>4,0,4.4,0.55</ClientRectangle>
+     <ClientRectangle>4,0,7.6,0.55</ClientRectangle>
      <Conditions isList="true" count="0" />
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,8.5</Font>
@@ -856,29 +838,11 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
     </Text124>
-    <Text125 Ref="25" type="Text" isKey="true">
-     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
-     <Brush>Transparent</Brush>
-     <CanGrow>True</CanGrow>
-     <ClientRectangle>8.4,0,6.4,0.55</ClientRectangle>
-     <Conditions isList="true" count="0" />
-     <Expressions isList="true" count="0" />
-     <Font>Segoe UI,8.5</Font>
-     <GrowToHeight>True</GrowToHeight>
-     <Margins>0.12,0.12,0,0</Margins>
-     <Name>Text125</Name>
-     <Page isRef="0" />
-     <Parent isRef="22" />
-     <Text>{ScriptedOutageWindows.outage_path}</Text>
-     <TextBrush>[55:55:55]</TextBrush>
-     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
-     <VertAlignment>Center</VertAlignment>
-    </Text125>
     <Text126 Ref="26" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>Transparent</Brush>
      <CanGrow>True</CanGrow>
-     <ClientRectangle>14.8,0,5,0.55</ClientRectangle>
+     <ClientRectangle>11.6,0,8.2,0.55</ClientRectangle>
      <Conditions isList="true" count="0" />
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,8.5</Font>
