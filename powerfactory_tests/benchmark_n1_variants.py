@@ -1,9 +1,13 @@
-"""Standalone ComPython test: n-1 with ranked hours (variants A, B, C) against full AC for every hour.
+"""Standalone ComPython test: n-1 methods P and E and ranked hours (A, B, C) against full AC for every hour.
 
 Activate the project and study case, then run this whole file as a separate ComPython. Nothing has to be set in a
 dialog. Send back the output window, or the log file named in the first and last lines.
 
   REF  full AC load flow for every contingency and hour: the reference.
+  P    DC load flow for every contingency and hour (PowerFactory); AC where a DC loading reaches 80 % of the limit.
+  E    AC where the estimate (below) reaches limit - MARGIN, and every hour for contingencies without an estimate.
+       P and E are calculated as the main script does it: in pieces of PIECE hours with all contingencies selected
+       in one of them.
   A    one hour for all contingencies (highest estimated loading anywhere).
   B    one hour per contingency (highest estimated loading of any element).
   C    per contingency the worst hour of every element whose estimate reaches limit - MARGIN.
@@ -12,8 +16,12 @@ The estimate is a DC model (LODF) on the n-0 flows of one quasi-dynamic simulati
 network has no estimate; its hours are ranked by the flow on the outaged element, one hour per contingency. When the
 load flow of a contingency does not converge, the next hour of its ranking is tried, at most ATTEMPTS hours.
 
-The variants are first evaluated on the values of REF. B and C are then calculated again in PowerFactory with only the
+The variants are first evaluated on the values of REF. P, E, B and C are then calculated again in PowerFactory with only the
 selected hours and contingencies, to measure the time and to see that the values are the same.
+
+SCAN repeats variant B with other numbers of hours, on the values of REF only (no further calculation): more hours
+for contingencies that split the network, more attempts without convergence, and their hours chosen additionally at
+the n-0 peaks of the elements. "below worst" is how far the found value stays under the worst value of REF.
 
 Not covered: voltage, generator and load contingencies, planned outages, more than one topology. Needs numpy and
 scipy. Temporary objects (name OA_var*) are deleted; changed ComStatsim settings are restored and read back.
@@ -25,6 +33,10 @@ FALLBACK_LIMIT = 80.0     # used when REF finds nothing at LIMIT, so that there 
 MARGIN = 10.0             # variant C: elements with an estimate of at least limit - MARGIN
 ATTEMPTS = 3              # hours tried for a contingency that does not converge
 PARALLEL_FROM = 200
+SCAN_SPLIT_HOURS = (1, 3, 5, 10)   # SCAN: hours per splitting contingency
+SCAN_ATTEMPTS = (3, 10, 24)        # SCAN: hours without convergence before a contingency is given up
+SCAN_PEAK_FROM = 60.0              # SCAN peaks: elements whose n-0 loading reaches this add their peak hour
+PIECE = 24                # P and E: hours calculated with one common selection, as in the main script
 STORE_FROM = 70.0         # reference loadings kept
 
 import math
@@ -364,14 +376,15 @@ def screen(P, Q, loading, unusable, lodf, rating, threshold):
 
 # ----------------------------------------------------------------- reading a sweep
 
-def read_sweep(command, vector, first, last, keep_from, known):
+def read_sweep(command, vector, first, last, keep_from, known, attributes=("p_rescnt",)):
     """({(time, contingency, element): loading >= keep_from}, {(time, contingency)} converged, study times read).
 
     Converged means: a row of the contingency has the flag b:inoconv written and equal to 0. A value counts only when
     GetValue confirms it.
     """
     found, converged, moments, without_flag = {}, set(), set(), 0
-    result = get(command, "p_rescnt")
+    result = next((found for found in (get(command, attribute) for attribute in attributes)
+                   if found is not None and found.GetContents("*.ElmRes")), None)
     if result is None:
         return found, converged, moments
     for sub in list(result.GetContents("*.ElmRes") or []):
@@ -474,16 +487,100 @@ def score(used, reference, limit):
     return truth, missed
 
 
+def first_converged(order, converged, contingency, want, attempts):
+    """(calculated, used) pairs: along `order` until `want` hours converged or `attempts` hours did not."""
+    calculated, used, failed = set(), set(), 0
+    for hour in order:
+        calculated.add((hour, contingency))
+        if converged(hour, contingency):
+            used.add((hour, contingency))
+        else:
+            failed += 1
+        if len(used) == want or failed == attempts:
+            break
+    return calculated, used
+
+
+def shortfall(used, reference, truth):
+    """Largest distance in %-points of a found violation below the worst value of REF."""
+    mine = {}
+    for (hour, contingency, element), value in reference.items():
+        if (hour, contingency) in used:
+            pair = (contingency, element)
+            mine[pair] = max(value, mine.get(pair, 0.0))
+    return max((value - mine[pair] for pair, value in truth.items() if pair in mine), default=0.0)
+
+
+def scan(severity, flows, loading_n0, usable, converged, reference, limit, ever):
+    """[(label, AC cases, missed, of them splitting, not assessed, of them converging elsewhere, below worst)].
+
+    ever: the contingencies that converged in at least one hour of REF.
+    """
+    single = {j: ranking([max(row) for row in table], usable) for j, table in severity.items()}
+    split = {j: ranking(series, usable) for j, series in flows.items()}
+    peaks = [ranking(series, usable) for series in (list(column) for column in zip(*loading_n0))
+             if max(series) >= SCAN_PEAK_FROM]
+    everyone = set(single) | set(split)
+    rows = []
+
+    def row(label, calculated, used):
+        truth, missed = score(used, reference, limit)
+        lost = everyone - {j for _, j in used}
+        rows.append((label, len(calculated), len(missed), sum(1 for item in missed if item[0] in split), len(lost),
+                     len(lost & ever), shortfall(used, reference, truth)))
+
+    for attempts in SCAN_ATTEMPTS:
+        for want in SCAN_SPLIT_HOURS:
+            calculated, used = set(), set()
+            for j in sorted(everyone):
+                found = first_converged(split[j] if j in split else single[j], converged, j,
+                                        want if j in split else 1, attempts)
+                calculated |= found[0]
+                used |= found[1]
+            row("split hours {:>2}, attempts {:>2}".format(want, attempts), calculated, used)
+        requests = [(j, order) for j, order in sorted(single.items())]
+        for j in sorted(split):
+            requests.extend((j, order) for order in [split[j]] + peaks)
+        calculated, used, _ = pick(requests, converged, attempts)
+        row("split peaks,    attempts {:>2}".format(attempts), calculated, used)
+    return rows
+
+
 # ----------------------------------------------------------------- PowerFactory runs
 
-def blocks_of(pairs, names):
-    """[first hour, length, contingencies] of consecutive selected hours."""
+def pieces(pairs, steps, size):
+    """The pairs calculated when every piece of `size` hours takes all contingencies selected in it."""
+    calculated = set()
+    for first in range(0, steps, size):
+        hours = range(first, min(first + size, steps))
+        chosen = {j for hour, j in pairs if hour in hours}
+        calculated.update((hour, j) for hour in hours for j in chosen)
+    return calculated
+
+
+def screen_dc(study_case, branches, vector, start, steps, limit):
+    """P: (hour, contingency name) with a DC loading from 80 % of the limit on, or without a converged DC row."""
+    with Analysis(study_case, branches, 1, 0, limit) as analysis:
+        analysis.sweep(start, steps)
+        found, good, moments = read_sweep(analysis.command, vector, start, start + steps * 3600 - 1, 0.8 * limit,
+                                          analysis.outages, ("p_rescnt", "p_rescntDC"))
+        names = list(analysis.outages)
+    if len(moments) != steps:
+        raise RuntimeError("the DC sweep wrote {} of {} hours".format(len(moments), steps))
+    selected = {((moment - start) // 3600, name) for moment, name, _element in found}
+    selected.update(((moment - start) // 3600, name) for moment in moments for name in names
+                    if (moment, name) not in good)
+    return selected
+
+
+def blocks_of(pairs, names, size=None):
+    """[first hour, length, contingencies] of consecutive selected hours, at most `size` long."""
     selected = {}
     for hour, j in pairs:
         selected.setdefault(hour, set()).add(names[j])
     blocks = []
     for hour in sorted(selected):
-        if blocks and hour == blocks[-1][0] + blocks[-1][1]:
+        if blocks and hour == blocks[-1][0] + blocks[-1][1] and (size is None or hour // size == blocks[-1][0] // size):
             blocks[-1][1] += 1
             blocks[-1][2] |= selected[hour]
         else:
@@ -491,10 +588,10 @@ def blocks_of(pairs, names):
     return blocks
 
 
-def recalculate(label, study_case, branches, vector, start, pairs, names, limit, reference):
+def recalculate(label, study_case, branches, vector, start, pairs, names, limit, reference, size=None):
     """Calculate only the selected hours in PowerFactory; time it and compare the values with REF."""
     found, began = {}, time.monotonic()
-    blocks = blocks_of(pairs, names)
+    blocks = blocks_of(pairs, names, size)
     with Analysis(study_case, branches, 0, 0, limit) as analysis:
         for first, length, contingencies in blocks:
             analysis.only(contingencies)
@@ -554,12 +651,20 @@ def stage(label, steps, study_case, branches, vector, start, model):
         return (start + hour * 3600, names[j]) in good
 
     keys = {key_of(branch): name_of(branch) for branch in branches}
-    chosen = {}
-    for variant in ("A", "B", "C"):
-        requests = requests_for(variant, severity, flows, usable, limit - MARGIN)
-        calculated, used, lost = pick(requests, converged, ATTEMPTS)
+    chosen, extra = {}, {"E": estimate_seconds, "B": estimate_seconds, "C": estimate_seconds}
+    selections = {"E": {(hour, j) for hour in range(steps) for j in splitting} | {
+        (hour, j) for j, table in severity.items() for hour in range(steps)
+        if not usable[hour] or max(table[hour]) >= limit - MARGIN}}
+    try:
+        began = time.monotonic()
+        selections["P"] = {(hour, index[name]) for hour, name in
+                           screen_dc(study_case, branches, vector, start, steps, limit)}
+        extra["P"] = time.monotonic() - began
+    except Exception as exc:
+        report("FAILED", label + " P screening", "{}: {}".format(type(exc).__name__, exc))
+
+    def line(variant, calculated, used, lost):
         truth, missed = score(used, reference, limit)
-        chosen[variant] = calculated
         emit("  RESULT {}  AC cases {:>6} of {} ({:.1f} %)  hours {:>4} of {}  violations of REF {}  missed {} "
              "(of them splitting contingencies {})  not assessed {}".format(
                  variant, len(calculated), steps * len(names), 100.0 * len(calculated) / (steps * len(names)),
@@ -567,15 +672,36 @@ def stage(label, steps, study_case, branches, vector, start, model):
                  sum(1 for item in missed if item[0] in splitting), len(lost)))
         for j, element, worst, found in missed[:20]:
             emit("      missed: contingency {} element {}: REF {:.1f} %, found {}".format(
-                names[j], keys.get(element, element), worst, "below {:.0f} % or not calculated".format(STORE_FROM) if found is None else "{:.1f} %".format(found)))
+                names[j], keys.get(element, element), worst,
+                "below {:.0f} % or not calculated".format(STORE_FROM) if found is None else "{:.1f} %".format(found)))
         if len(missed) > 20:
             emit("      ... {} more missed".format(len(missed) - 20))
-    for variant in ("B", "C"):
+
+    for variant in ("P", "E"):
+        if variant in selections:
+            chosen[variant] = pieces(selections[variant], steps, PIECE)
+            used = {pair for pair in chosen[variant] if converged(*pair)}
+            emit("  {} selected {} contingency x hour pairs, {} with the pieces of {} h".format(
+                variant, len(selections[variant]), len(chosen[variant]), PIECE))
+            line(variant, chosen[variant], used, set(range(len(branches))) - {j for _, j in used})
+    for variant in ("A", "B", "C"):
+        requests = requests_for(variant, severity, flows, usable, limit - MARGIN)
+        calculated, used, lost = pick(requests, converged, ATTEMPTS)
+        chosen[variant] = calculated
+        line(variant, calculated, used, lost)
+    ever = {j for j, name in names.items() if any(other == name for _, other in good)}
+    for row in scan(severity, flows, loading.tolist(), usable, converged, reference, limit, ever):
+        emit("  SCAN  {}  AC cases {:>5}  missed {:>3} (splitting {:>3})  not assessed {:>3} (converging in another "
+             "hour {:>3})  below worst {:.1f}".format(*row))
+    for variant in ("P", "E", "B", "C"):
+        if variant not in chosen:
+            continue
         try:
             seconds, blocks = recalculate("{} {}".format(label, variant), study_case, branches, vector, start,
-                                          chosen[variant], names, limit, values)
-            emit("  TIME {}  {:.1f} s AC in {} block(s) + {:.1f} s estimate = {:.1f} s; REF {:.1f} s".format(
-                variant, seconds, blocks, estimate_seconds, seconds + estimate_seconds, ref_seconds))
+                                          chosen[variant], names, limit, values,
+                                          PIECE if variant in ("P", "E") else None)
+            emit("  TIME {}  {:.1f} s AC in {} block(s) + {:.1f} s screening = {:.1f} s; REF {:.1f} s".format(
+                variant, seconds, blocks, extra[variant], seconds + extra[variant], ref_seconds))
         except Exception as exc:
             report("FAILED", "{} {} recalculation".format(label, variant), "{}: {}".format(type(exc).__name__, exc))
 
