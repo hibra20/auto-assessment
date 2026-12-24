@@ -71,6 +71,12 @@ const RUNS = [
  const change = (a, b) => Math.abs(a-b) <= 5 ? '<em>gleich</em>' : '<em class="' + (b < a ? 'good' : 'bad') + '">'
    + clock(Math.abs(a-b)) + (b < a ? ' schneller' : ' langsamer') + '</em>';
  const top = Math.max(...STEPS.map(x => Math.max(before.parts[x[0]], after.parts[x[0]])));
+ // Which process does the work: [label, seconds of a run]
+ const WHO = [['PowerFactory rechnet (QDS und Ausfallanalyse)', r => r.parts.qds + r.parts.contingency],
+   ['Skript im Python von PowerFactory', r => r.parts.read + r.parts.build + r.parts.other + (r.own ? 0 : r.parts.calc)],
+   ['Eigener Python-Prozess', r => r.own ? r.parts.calc : 0],
+   ['Übergabe an den Bericht', r => r.parts.publish]];
+ const longest = Math.max(...WHO.map(x => Math.max(x[1](before), x[1](after))));
  const faster = Math.round(100 * (1 - total(after)/total(before)));
  let out = '<p class="hero">' + clock(total(before)) + ' &rarr; <b>' + clock(total(after)) + '</b></p>'
    + '<p class="herosub">' + faster + ' % schneller, bei gleichen Daten und gleichen Ergebnissen (IEEE39, ohne Spannungen)</p>'
@@ -79,6 +85,9 @@ const RUNS = [
        return '<div class="step"><h4>' + x[1] + ' ' + change(a, b) + '</h4>' + bar('old', 'Vorher', a, top) + bar('new', 'Nachher', b, top) + '</div>';
      }).join('')
    + '<p class="foot">Übriges enthält rund 1:20 min für ein DC screening, das scheitert. Das ist der nächste Punkt.</p>'
+   + '<details class="qa"><summary>Aufteilung nach Prozessen</summary>' + WHO.map(x => { const a = x[1](before), b = x[1](after);
+       return '<div class="step"><h4>' + x[0] + '</h4>' + bar('old', 'Vorher', a, longest) + bar('new', 'Nachher', b, longest) + '</div>';
+     }).join('') + '</details>'
    + '<details class="qa"><summary>Alle gemessenen Läufe als Tabelle</summary><div class="tbl"><table><thead><tr><th>Arbeitsschritt</th>'
    + RUNS.map(r => '<th>' + r.name + '<br>' + (r.volt ? 'mit Spannungen' : 'ohne Spannungen') + '</th>').join('') + '</tr></thead><tbody>'
    + STEPS.map(x => '<tr><td>' + x[1] + '</td>' + RUNS.map(r => '<td>' + clock(r.parts[x[0]]) + '</td>').join('') + '</tr>').join('')

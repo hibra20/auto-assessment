@@ -30,7 +30,8 @@ Stand 24.12.2026, `main_qt.py` 8.11.1. Geprüft wird am IEEE39.
       Betriebsmittel, das erst eine spätere Ausbaustufe in Betrieb nimmt, hätte dann keinen Ausfall. Auch: Der Bericht
       nennt die aktiven Variationen und Stufen nicht. In IEEE39 haben alle Stufen das Datum 1970 (immer wirksam), dort
       tritt der Fall so nicht auf: In einer Projektkopie eine Stufe mit neuem Betriebsmittel in den Berichtszeitraum
-      datieren, dann `probe_network_variations.py` ausführen. (24.12.)
+      datieren, dann `probe_network_variations.py` ausführen. Die Probe setzt das Studiendatum als Zahl, `cDate` ist bei SP3 aber ein
+      Text: vor dem Lauf anpassen, Format kommt aus der Ausgabe von `probe_dc_screening.py`. (24.12.)
 - [ ] **B1** Ein Zeitschritt nach dem Freischaltfenster weicht von REF ab. Am IEEE39 bei jeder Freischaltung genau
       der Schritt zur Endzeit: PowerFactory schaltet dort noch ab und erst einen Schritt später zu. Zu entscheiden:
       Fensterende als eingeschlossen werten oder nur die Warnung verständlicher formulieren. (24.12.)

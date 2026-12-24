@@ -66,7 +66,9 @@ def main():
         say('no active study case or no line')
         return
     date, saved_clock = study_time.cDate, study_time.cTime
-    first = int(time.mktime((date // 10000, date // 100 % 100, date % 100, 0, 0, 0, 0, 0, -1)))
+    say('study time: cDate = {!r}, cTime = {!r}'.format(date, saved_clock))
+    # Any hours will do: the question is only whether a second execution writes results.
+    first = int(time.mktime((2014, 1, 2, 0, 0, 0, 0, 0, -1)))
     made = []
     try:
         command = create(study_case, 'OA_probe_DC', lines)
