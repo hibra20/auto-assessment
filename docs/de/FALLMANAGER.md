@@ -142,8 +142,12 @@ Unter macOS wirkt Command wie Ctrl.
 | `'per_outage'` | je Planned Outage ein Fall, ohne Fenster, ohne Fallgrenze |
 
 Konfigurationsdatei: `~/OutageAssessment/cases/<Projekt>_<Hash>.v2.json` (Ordner `CASE_CONFIG_DIR`). Sie enthält Fälle,
-feste Außerbetriebnahmen, Regeln, gewählte Berechnungen, Log-Stufe und die geänderten Einstellungen, mit Revision,
+feste Außerbetriebnahmen, Regeln, gewählte Berechnungen, Log-Stufe, HTML-Bericht und die geänderten Einstellungen, mit Revision,
 Benutzer und Zeit.
+
+Ist die Datei beschädigt, öffnet das Fenster ohne Fälle und nennt Datei und Grund. Die Datei bleibt, wie sie ist, bis
+gespeichert wird; vorher entsteht daneben die Kopie `….damaged-Datum-Uhrzeit`. Mit `'saved'` oder ohne Fenster endet der
+Lauf mit dieser Meldung, statt andere Fälle zu rechnen.
 
 ## Das Fenster ausprobieren, ohne zu rechnen
 

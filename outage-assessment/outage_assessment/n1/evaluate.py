@@ -207,7 +207,13 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
                                                                                              else N1_PRIME]}}, notify)
     texts = {'alone': alone, 'compared': scenario is not None, 'screened': screened, 'partial': partial, 'method': method}
     pending = PendingCase(calculation, result, texts, step)
-    return pending.result() if wait else pending
+    return pending.result() if wait or not calculation.running() else pending
+
+
+# While one case is compared and the next is read: the values of the next here, and both in their second processes.
+CASES_IN_MEMORY = 3
+# Bytes of the values in memory per byte handed over (measured: 6.3).
+VALUES_PER_PICKLED_BYTE = 8
 
 
 class PendingCase:
@@ -218,6 +224,10 @@ class PendingCase:
 
     def stop(self):
         self.calculation.stop()
+
+    def memory(self):
+        """About how many bytes it takes to read a further case of this size beside the comparison."""
+        return CASES_IN_MEMORY * VALUES_PER_PICKLED_BYTE * self.calculation.size
 
     def result(self):
         found, seconds = self.calculation.result()

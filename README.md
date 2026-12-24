@@ -39,7 +39,8 @@ weitgehend, Versionsangaben und einzelne Regeln nicht.
 2. Den Ordner `outage-assessment` vollständig kopieren, zum Beispiel nach `C:\Tools\outage-assessment`.
    `start_outage_assessment.py` daraus als Skriptdatei eines `ComPython` unter dem zugehörigen `IntReport` eintragen und
    ausführen. PyQt6 oder PyQt5 muss in der Python-Umgebung von PowerFactory installiert sein;
-   `setup_outage_assessment.py` prüft das und ändert nichts daran.
+   `setup_outage_assessment.py` prüft das und installiert es auf Wunsch dort (`install_packages = PyQt6` in
+   `~/OutageAssessment/setup.ini`, Vorlage `setup_outage_assessment.ini`).
 3. Im Fallmanager Planungsfälle, Referenz, Berechnungsarten und Netzfilter prüfen und starten.
 4. Vorlage laden. Am schnellsten als eine Datei: `.venv/bin/python ui/pack_report.py` packt Dictionary und alle Seiten
    nach `output/report/MASTER_OUTAGE_ASSESSMENT_TABLES.mrt`; im Stimulsoft-Designer diese Datei öffnen. Das ersetzt die

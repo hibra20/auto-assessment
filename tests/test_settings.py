@@ -127,7 +127,7 @@ def test_snapshot_is_fixed_once_and_names_versions_and_sources():
 
     assert snapshot["values"]["line_limit"] == 110.0, "a later change does not reach the snapshot"
     assert snapshot["sources"]["line_limit"] == settings.SOURCE_USER and snapshot["sources"]["line_warning"] == settings.SOURCE_OUTAGE_ASSESSMENT
-    assert snapshot["settings_version"] == settings.SETTINGS_VERSION and snapshot["classification_version"] == "1.0"
+    assert snapshot["settings_version"] == settings.SETTINGS_VERSION and snapshot["classification_version"] == "1.1"
     parameters = snapshot["calculation_parameters"]
     assert parameters.pop("contingency_grids") == settings.SAME_AS_ASSESSMENT
     assert parameters.pop("n1_step_hours") == "1 h"

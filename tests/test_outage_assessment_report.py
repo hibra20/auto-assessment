@@ -409,7 +409,7 @@ def test_reference_runs_without_and_every_outage_runs_as_its_own_case(monkeypatc
     assert values[0, "run_mode"] == "REFERENCE + PLANNING CASES"
     assert any("PowerFactory is calculating REF (quasi-dynamic simulation); this can take a while." in line
                for line in app.messages)
-    # The ComStatsim settings as one block of names and values (Hadi, 20 Nov 2026).
+    # The ComStatsim settings as one block of names and values.
     found = [re.match(r"^\[OA [^\]]+\]\s+(.+?) \.{3,} (.*)$", line) for line in app.messages]
     fields = {match.group(1): match.group(2) for match in found if match}
     assert fields["Kind of time period [calcPeriod]"] == "4"
@@ -1639,9 +1639,9 @@ def test_report_states_which_elements_were_assessed(monkeypatch):
 
 def test_log_text_is_shortened_with_an_ellipsis_but_report_text_never():
     assert oa_values.clip_text('x' * 90, 80) == 'x' * 79 + '…'
-    # Hadi, 17 Nov 2026: names and texts of the report are published complete.
+    # names and texts of the report are published complete.
     long_name = 'Leitung ' + 'x' * 300
-    assert report_publish.coerce_value(long_name, 'string', 'test', 'element_name') == long_name
+    assert report_publish.coerce_value(long_name, 'string', ('test', 0, 'element_name')) == long_name
 
 
 
@@ -1699,7 +1699,7 @@ class InternalNodeElmRes(ElmRes):
 
 
 def test_internal_station_nodes_are_not_assessed_on_their_own():
-    # Hadi, 16 Nov 2026: the *_CN nodes repeated their busbar's voltage violations.
+    # the *_CN nodes repeated their busbar's voltage violations.
     counters = {}
 
     series = qds_extract.collect_series(InternalNodeElmRes(), counters=counters)[0]
@@ -2025,7 +2025,7 @@ def test_cancel_says_that_the_report_is_not_generated(monkeypatch):
         raise runtime_errors.OutageAssessmentCancelled("Cancelled in the case manager. Nothing was calculated and nothing was changed.")
     monkeypatch.setattr(app_run, "execute_outage_assessment", cancelled)
 
-    # Hadi, 16 Nov 2026: a cancel ends the script quietly (main() returns False); the log says no report is made.
+    # a cancel ends the script quietly (main() returns False); the log says no report is made.
     assert app_main.main() is False
     line = [message for message in app.messages if "CANCELLED" in message][-1]
     assert "Report generation cancelled" in line
@@ -2060,7 +2060,7 @@ def test_every_run_ends_with_the_time_per_service_and_the_number_of_calculations
     app_run.execute_outage_assessment(app)
 
     text = "\n".join(app.messages)
-    # Hadi, 17 Nov 2026: the summary reads at working level, without script or PowerFactory internals.
+    # the summary reads at working level, without script or PowerFactory internals.
     assert "RUN SUMMARY · where the run time went" in text and "Share of the run time" in text
     for work in ("Read the planned outages", "Quasi-dynamic simulation (QDS)", "Read the simulation results",
                  "Build the report tables", "Hand the tables over to the report", "Total run time"):
@@ -2073,7 +2073,7 @@ def test_every_run_ends_with_the_time_per_service_and_the_number_of_calculations
 
 
 def test_every_restore_write_is_timed_on_its_own():
-    # Hadi, 17 Nov 2026: "restore PowerFactory state" took hours; the summary must say which write took the time.
+    # "restore PowerFactory state" took hours; the summary must say which write took the time.
     app = App((PlannedOutage("FS1"),))
 
     app_run.execute_outage_assessment(app)
@@ -2106,7 +2106,7 @@ def test_results_are_read_a_whole_column_per_call_and_the_buffer_is_deleted_afte
 
     app_run.execute_outage_assessment(app)
 
-    # Hadi, 17 Nov 2026: the script may lie in a folder without write access; the study case takes the buffer.
+    # the script may lie in a folder without write access; the study case takes the buffer.
     buffers = app.study.buffers
     assert len(buffers) == 1 and buffers[0].deleted and pf_columns.COLUMN_BUFFER is None
     assert not [item for item in app.script.created if item.kind == "IntVec"]
@@ -2523,7 +2523,7 @@ class MonitoredResult(ElmRes):
 
 
 def test_without_assessed_variables_the_default_variables_are_added_for_the_run_and_removed_afterwards():
-    # Hadi, 17 Nov 2026: the script adds PowerFactory's default variables itself; the engineer does nothing.
+    # the script adds PowerFactory's default variables itself; the engineer does nothing.
     app = App((PlannedOutage("FS1"),))
     result = app.original_result = app.qds.results = MonitoredResult([])
     selections = []
@@ -2614,7 +2614,7 @@ def test_an_unreadable_result_binding_is_not_taken_for_an_empty_one():
 
 
 def test_only_the_default_variables_not_selected_yet_are_added_in_every_run():
-    # Hadi, 20 Nov 2026: the default variables are created in every run, not only without loading or voltage.
+    # the default variables are created in every run, not only without loading or voltage.
     app = App((PlannedOutage("FS1"),))
     lines = Monitor("Lines", classnm="ElmLne", vars=["c:loading", "m:P:bus1"])
     one_line = Monitor("One transformer", obj_id=PFObject("T1", "ElmTr2"), classnm="ElmTr2", vars=["c:loading"])
@@ -2648,7 +2648,7 @@ def test_missing_default_variables_that_cannot_be_added_warn_when_loading_is_rec
 
 
 def test_parallel_computation_is_switched_on_for_the_run_and_put_back():
-    # Hadi, 20 Nov 2026: 'Parallel computation' (iEnableParal) is off by default.
+    # 'Parallel computation' (iEnableParal) is off by default.
     app = App((PlannedOutage("FS1"),))
     seen = []
     execute = app.qds.Execute
@@ -2679,7 +2679,7 @@ def test_an_unreadable_variable_selection_is_left_to_the_check_after_the_first_r
 
 
 def test_a_run_too_large_for_the_free_memory_stops_before_any_calculation(monkeypatch):
-    # Hadi, 17 Nov 2026: a run failed on a fixed cell limit only after its QDS had run for 40 minutes.
+    # a run failed on a fixed cell limit only after its QDS had run for 40 minutes.
     app = App((PlannedOutage("FS1"), PlannedOutage("FS2")))
     app.relevant = {"ElmLne": [PFObject("L{}".format(n), "ElmLne") for n in range(100)],
                     "ElmTerm": [PFObject("B", "ElmTerm", systype=0, iUsage=0),

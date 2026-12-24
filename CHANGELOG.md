@@ -1,7 +1,26 @@
 # Changelog
 
-Versions of the publisher script (`PUBLISHER_VERSION` in `outage-assessment/main.py`). Template and data contract
-versions are named where they change.
+Versions of the publisher (`PUBLISHER_VERSION` in `outage-assessment/outage_assessment/version.py`). Template and data
+contract versions are named where they change.
+
+## 9.0.0
+
+- The script is now the package `outage-assessment/outage_assessment`, started by `start_outage_assessment.py`.
+  `main_qt.py` stays as the archive of 8.15.0 and keeps the errors corrected below. `setup_outage_assessment.py` checks
+  the installation and, when `setup.ini` says so, installs missing packages and fetches the code.
+- Case manager in four steps (cases, calculation, evaluation and report, check and start); every setting appears once.
+- Interactive HTML report, off by default (step 3): one file in the look of the PowerFactory report, written after the run
+  by a program of its own with its own environment `report_env`. The Python of PowerFactory needs nothing for it.
+- n-1: a result of screening no longer reports a false FAILED; the raised screening limit of one case does not reach the
+  next; a kept result with another or no fingerprint is NOT EVALUATED; a screened result judged with a stricter limit is
+  marked incomplete (also every kept screened result of 8.15.0 and older); outages count only in their own window.
+- After an error or a stop the project is put back completely; what cannot be put back is named as an error.
+- Rules 1.1: a voltage that changes from below to above the band, or the other way round, is NEW. A line or transformer a
+  case cuts off is DE-ENERGISED. Runs of n-1 alone no longer report a failed simulation.
+- `case_order` is the place in the list of cases in every table. The PowerFactory report does not print it.
+- A damaged case file no longer stops the start; the window opens without cases and saving keeps a copy of the file.
+- Speed: the second process compares one case while PowerFactory reads the next; the check of the report tables no longer
+  writes out the place of every cell (2.5 times faster outside PowerFactory).
 
 ## 8.9.2
 

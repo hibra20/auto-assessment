@@ -2,7 +2,7 @@
 
 Bekannte Fehler, ungeprüfte Korrekturen und Reste. Neue Befunde kommen hier dazu, mit Datum. Erledigtes wird gelöscht.
 
-Stand 24.12.2026, `main_qt.py` 8.14.0. Geprüft wird am IEEE39.
+Stand 25.12.2026, Package 9.0.0. Geprüft wird am IEEE39. Das Archiv `main_qt.py` (8.15.0) behält die in 9.0.0 behobenen Fehler.
 
 ## Beobachtungen am IEEE39 (24.12., Lauf mit 8.10.2)
 
@@ -14,6 +14,18 @@ Stand 24.12.2026, `main_qt.py` 8.14.0. Geprüft wird am IEEE39.
 
 ## Offene Fehler
 
+- [ ] **B20** 9.0.0, Rückstellung in PowerFactory ungeprüft. Zuerst: Liefert `Delete()` bei Erfolg 0 oder None? Sonst endet
+      jeder Lauf mit „could not fully restore“. Dann: kommt der Break-Knopf als `KeyboardInterrupt` an, und bindet
+      PowerFactory bei leerem `ComStatsim.results` selbst ein Objekt? (25.12.)
+- [ ] **B21** 9.0.0, Bewertung in PowerFactory ungeprüft: Liefern abgetrennte Leitungen dort keinen Wert (dann werden mehr
+      Fälle gelb)? Rechnet eine Kontingenz genau zum Fensterende? Beginnt der zweite Fall beim DC screening mit seiner
+      eigenen Grenze? (25.12.)
+- [ ] **B22** Laufzeit 9.0.0 messen: Vergleich neben dem Lesen (IEEE39 vorher rund 12 s Wartezeit), Tabellenprüfung (vorher
+      39 s). Danach entscheiden, ob auch „gelesene Ergebnisse zusammenfügen“ (32 s) in den zweiten Prozess soll. (25.12.)
+- [ ] **B23** Zu entscheiden: Eine Leitung, an deren Ende nur noch Verbraucher hängen, gilt als vom Netz abgetrennt
+      (`_dead_end`). (25.12.)
+- [ ] **B24** Reste: Lehnt PowerFactory ein Betriebsmittel als Kontingenz ab, wird die Ausfallanalyse in jedem Lauf neu
+      angelegt. In Läufen nur mit n-1 stehen auf der Qualitätsseite WARNING-Zeilen wie „No line evaluated“. (25.12.)
 - [ ] **B18** HTML-Bericht (Schritt 3, *Interactive HTML report*), unter Windows und in PowerFactory ungeprüft. Einmal mit
       beiden Haken rechnen: Das Log nennt die HTML-Datei, `report_env` entsteht neben dem Package, der Browser öffnet die
       Datei, es erscheint kein Konsolenfenster, PowerFactory wartet nicht. Danach PowerFactory während des Schreibens

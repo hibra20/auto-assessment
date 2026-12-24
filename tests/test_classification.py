@@ -1,4 +1,4 @@
-"""classify_comparison: n-1 against (n-1)' with CLASSIFICATION_VERSION 1.0, without PowerFactory."""
+"""classify_comparison: n-1 against (n-1)' with CLASSIFICATION_VERSION 1.1, without PowerFactory."""
 
 from __future__ import annotations
 
@@ -36,7 +36,7 @@ def defaults():
 
 
 def test_codes_are_the_ten_outage_assessment_codes():
-    assert oa_config.CLASSIFICATION_VERSION == "1.0"
+    assert oa_config.CLASSIFICATION_VERSION == "1.1"
     assert dict(core_classification.CLASSIFICATION_STATUSES) == {0: "OK", 1: "NEW", 2: "WORSENED", 3: "PRE_EXISTING", 4: "IMPROVED",
                                                 5: "RESOLVED", 90: "FAILED", 91: "NOT_EVALUATED", 92: "NOT_APPLICABLE",
                                                 93: "NOT_COMPARABLE"}
@@ -55,7 +55,7 @@ def test_the_master_prompt_examples(reference, scenario, status, code):
 
     assert (result["status"], result["code"]) == (status, code)
     assert result["delta"] == pytest.approx(scenario - reference), "coincident delta in %-points"
-    assert result["classification_version"] == "1.0"
+    assert result["classification_version"] == "1.1"
     assert result["identity"]["time"] == 7200.0 and result["identity"]["contingency"] == "Line L3"
 
 

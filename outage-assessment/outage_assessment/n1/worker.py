@@ -129,6 +129,10 @@ class N1Calculation:
             self.error = exc
         self.elapsed = time.monotonic() - began
 
+    def running(self):
+        """Whether a second process works on it; otherwise result() calculates here."""
+        return self.thread is not None and self.error is None
+
     def stop(self):
         """End the process when nobody needs its result any more."""
         if self.process is not None and self.process.poll() is None:

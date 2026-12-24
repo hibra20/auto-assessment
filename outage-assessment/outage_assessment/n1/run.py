@@ -18,6 +18,7 @@ from ..pf.objects import _contents, class_name, object_key, object_name, safe_at
 from ..pf.restore import StateRestoreError, _restore_study_time_after_run
 from ..core.operation import analysed_contingencies
 from ..qds.period import qds_grid
+from ..qds.run_size import memory_problem
 from ..qds.outages import case_outages
 from .results import N1_COMMAND_CLASS
 from .contingencies import (
@@ -25,7 +26,7 @@ from .contingencies import (
     create_contingency_analysis, defined_elements, excluded_contingencies, n1_filter_text,
     own_contingency_analyses)
 from .calculate import calculate_n1_case
-from .evaluate import evaluate_n1_case
+from .evaluate import PendingCase, evaluate_n1_case
 
 
 UNEXPECTED = "the n-1/(n-1)' {} of the case stopped: {}"
@@ -169,42 +170,75 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
     return entries
 
 
+def _attempt(entry, work):
+    """What `work` returns; a failure becomes the entry of this case, the others are not affected."""
+    try:
+        return work()
+    except OutageAssessmentError as exc:
+        reason = str(exc)
+    except Exception as exc:  # PowerFactory refused a read
+        reason = UNEXPECTED.format('evaluation', _friendly_exception(exc))
+    return {'status': 'NOT EVALUATED', 'reason': reason, 'times': 0, 'kind': entry.get('kind')}
+
+
+def _log_evaluation(entry, evaluated, logger):
+    for line in evaluated.get('details') or ():
+        logger.detail(line)
+    if evaluated['status'] == 'EVALUATED':
+        logger.detail("{} at {} study time(s).".format(evaluated['summary'], evaluated['times']))
+    elif entry.get('status') == 'CALCULATED':
+        logger.detail("n-1/(n-1)' not evaluated: {}".format(evaluated['reason']), "WARNING")
+
+
 @timed("n-1: other work of the evaluation")
 def evaluate_n1(entries, request, ready, results, logger):
-    """Phase 2 of n-1: read every kept n-1 result and classify; the entry goes to result['n1']."""
+    """Phase 2 of n-1: read every kept n-1 result and classify; the entry goes to result['n1'].
+
+    A second process compares one case while PowerFactory reads the next, if the memory holds both.
+    """
     by_id = {result['id']: result for result in results}
-    done, cases, waiting = {}, [], None     # waiting: (entry, plan, what evaluate_n1_case returned) not reported yet
+    done, waiting = {}, None
 
     def notify(message):
         logger.write("EXTRACTION", message, 6, "WARNING" if message.startswith('WARNING') else "INFO")
 
-    def finish():
+    def finish(heading=False):
+        """Complete the case whose comparison still runs."""
         nonlocal waiting
         if waiting is None:
             return
-        entry, plan, evaluated = waiting
-        if isinstance(evaluated, PendingCase):
-            evaluated = done[id(entry)] = _attempt(entry, evaluated.result)
+        entry, title, pending = waiting
+        evaluated = done[id(entry)] = _attempt(entry, pending.result)
         waiting = None
-        _log_evaluation(entry, plan, evaluated, logger)
+        if heading:
+            logger.case(title + ' · result')
+        _log_evaluation(entry, evaluated, logger)
 
     try:
-        _evaluate_in_turn()
-    finally:
-        pass
-    for plan in ready:
-        entry = entries.get(plan['id'])
-        result = by_id.get(plan['id'])
-        if entry is None or result is None:
-            continue
-        if id(entry) not in done:
-            if entry.get('status') == 'CALCULATED':
-                logger.case("n-1/(n-1)' evaluation · Case {} · {}".format(plan['id'], plan['name']))
-            read = _attempt(entry, lambda: evaluate_n1_case(
-                entry, plan, entry.get('elements_of') or {}, request.get('run_id') or '', notify=notify, wait=False))
-            finish()    # one case at a time beside the reading, so that no more than two are in the memory
-            done[id(entry)] = read
-            waiting = (entry, plan, read)
-            if not isinstance(read, PendingCase):
+        for plan in ready:
+            entry = entries.get(plan['id'])
+            if entry is None or plan['id'] not in by_id or id(entry) in done:
+                continue
+            title = "n-1/(n-1)' evaluation · Case {} · {}".format(plan['id'], plan['name'])
+            if waiting is not None and memory_problem(waiting[2].memory()):
                 finish()
-        cases.append((result, entry))
+            if entry.get('status') == 'CALCULATED':
+                logger.case(title)
+            found = _attempt(entry, lambda entry=entry, plan=plan: evaluate_n1_case(
+                entry, plan, entry.get('elements_of') or {}, request.get('run_id') or '', notify=notify, wait=False))
+            if waiting is not None:
+                finish(heading=True)
+                logger.case(title)
+            done[id(entry)] = found
+            if isinstance(found, PendingCase):
+                waiting = (entry, title, found)
+            else:
+                _log_evaluation(entry, found, logger)
+        finish()
+    finally:
+        if waiting is not None:
+            waiting[2].stop()
+    for plan in ready:
+        entry, result = entries.get(plan['id']), by_id.get(plan['id'])
+        if entry is not None and result is not None:
+            result['n1'] = dict(done[id(entry)])

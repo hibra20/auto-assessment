@@ -464,7 +464,7 @@ def test_report_names_the_settings_and_the_rules_version(default_settings_afterw
 
     quality = {row["check_id"]: row for row in payload["ScriptedModelQuality"]}
     assert quality["settings"]["status"] == "INFO"
-    assert "classification rules 1.0" in quality["settings"]["message"]
+    assert "classification rules 1.1" in quality["settings"]["message"]
     assert "Outage Assessment defaults" in quality["settings"]["message"]
     assert "provisionally" in quality["settings"]["message"]
 

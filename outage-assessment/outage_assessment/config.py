@@ -105,7 +105,7 @@ NONCONVERGED_VARIABLE = 'b:noconv'
 # The flag of one contingency in a sub-result of the contingency analysis; 0 means converged.
 N1_NONCONVERGED_VARIABLE = 'b:inoconv'
 
-CLASSIFICATION_VERSION = '1.0'
+CLASSIFICATION_VERSION = '1.1'
 
 # ComStatsim stepUnit: 0 seconds, 1 minutes, 2 hours, 3 days.
 STEP_UNIT_SECONDS = {0: 1.0, 1: 60.0, 2: 3600.0, 3: 86400.0}

@@ -9,6 +9,8 @@ import pytest
 
 from outage_assessment import settings
 from outage_assessment.core import operation as core_operation
+from outage_assessment.n1 import evaluate as n1_evaluate
+from outage_assessment.n1 import run as n1_run
 from outage_assessment.n1 import worker as n1_worker
 
 
@@ -76,3 +78,83 @@ def test_only_the_python_inside_powerfactory_hands_the_work_over(monkeypatch):
     monkeypatch.setattr(sys, "executable", r"C:/Program Files/DIgSILENT/PowerFactory 2026 SP3/PowerFactory.exe")
     monkeypatch.setattr(sys, "base_prefix", "C:/Python312")
     assert n1_worker.n1_worker_program().replace("\\", "/") == "C:/Python312/python.exe"
+
+
+def _cases(monkeypatch, program, count=3):
+    """`count` cases evaluated by evaluate_n1 with stubbed reading; (results, log, events in order)."""
+    events, lines = [], []
+    if program:
+        monkeypatch.setattr(n1_worker, "n1_worker_program", lambda: program)
+
+    class Log:
+        def case(self, title):
+            lines.append(title)
+
+        def detail(self, message, level="INFO", **_options):
+            lines.append(level + ": " + message)
+
+        def write(self, _category, message, *_rest, **_options):
+            lines.append(message)
+
+    def read(entry, plan, elements_of, run_id="", notify=None, wait=True):
+        events.append("read " + plan["id"])
+        calculation = n1_worker.N1Calculation(dict(job(), case_id=plan["id"]), notify)
+        texts = {"alone": False, "compared": True, "screened": False, "partial": False, "method": "x"}
+        pending = n1_evaluate.PendingCase(calculation, {"status": "EVALUATED", "times": 2, "kind": "x"}, texts, lambda text: None)
+        original = pending.result
+        pending.result = lambda: events.append("result " + plan["id"]) or original()
+        return pending if calculation.running() else pending.result()
+    monkeypatch.setattr(n1_run, "evaluate_n1_case", read)
+    ready = [{"id": "C{}".format(number), "name": "Case"} for number in range(1, count + 1)]
+    entries = {plan["id"]: {"status": "CALCULATED"} for plan in ready}
+    results = [{"id": plan["id"]} for plan in ready]
+    n1_run.evaluate_n1(entries, {}, ready, results, Log())
+    return results, lines, events
+
+
+def test_the_next_case_is_read_while_the_previous_one_is_compared(monkeypatch):
+    here, _lines, events = _cases(monkeypatch, None)
+    assert events == ["read C1", "result C1", "read C2", "result C2", "read C3", "result C3"]
+    monkeypatch.setattr(n1_run, "memory_problem", lambda needed: "")
+    there, lines, events = _cases(monkeypatch, sys.executable)
+    assert events == ["read C1", "read C2", "result C1", "read C3", "result C2", "result C3"]
+    assert there == here, "the same results whichever process compares and in whatever order"
+    # Each result stands below a heading of its own case.
+    summaries = [index for index, line in enumerate(lines) if "against n-1" in line]
+    headings = [next(line for line in reversed(lines[:index]) if "evaluation" in line) for index in summaries]
+    assert ["C1" in headings[0], "C2" in headings[1], "C3" in headings[2]] == [True] * 3
+
+
+def test_cases_wait_for_each_other_when_the_memory_does_not_hold_two(monkeypatch):
+    asked = []
+    monkeypatch.setattr(n1_run, "memory_problem", lambda needed: asked.append(needed) or "too little")
+    _results, _lines, events = _cases(monkeypatch, sys.executable)
+    assert events == ["read C1", "result C1", "read C2", "result C2", "read C3", "result C3"]
+    assert all(needed > 0 for needed in asked)
+
+
+def test_a_comparison_process_that_fails_leaves_the_other_cases(monkeypatch, tmp_path):
+    here, _lines, _events = _cases(monkeypatch, None)
+    monkeypatch.setattr(n1_worker, "N1_WORKER_CODE", "raise SystemExit(3)")
+    there, lines, _events = _cases(monkeypatch, sys.executable)
+    assert there == here
+    assert sum(line.startswith("WARNING: the second Python process") for line in lines) == 3
+
+
+def test_a_stop_while_reading_ends_the_comparison_process(monkeypatch):
+    started = []
+    monkeypatch.setattr(n1_worker, "n1_worker_program", lambda: sys.executable)
+    monkeypatch.setattr(n1_worker, "N1_WORKER_CODE", "import time; time.sleep(60)")
+    monkeypatch.setattr(n1_run, "memory_problem", lambda needed: "")
+
+    def read(_entry, plan, *_arguments, **_options):
+        if started:
+            raise KeyboardInterrupt
+        started.append(n1_worker.N1Calculation(job()))
+        return n1_evaluate.PendingCase(started[0], {}, {}, lambda text: None)
+    monkeypatch.setattr(n1_run, "evaluate_n1_case", read)
+    ready = [{"id": "C1", "name": "a"}, {"id": "C2", "name": "b"}]
+    with pytest.raises(KeyboardInterrupt):
+        n1_run.evaluate_n1({plan["id"]: {} for plan in ready}, {}, ready, [dict(plan) for plan in ready],
+                           type("Log", (), {"case": lambda *_: None, "detail": lambda *_a, **_k: None})())
+    assert started[0].process.wait(10) != 0

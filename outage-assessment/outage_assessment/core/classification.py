@@ -105,7 +105,7 @@ def classify_comparison(reference, scenario, parameters=None):
     found, the coincident delta (scenario - reference, same time step) and
     both violation sizes.
 
-    Decision order (CLASSIFICATION_VERSION 1.0):
+    Decision order (CLASSIFICATION_VERSION 1.1):
     1. a failed calculation on either side       -> FAILED
     2. the contingency is not applicable          -> NOT_APPLICABLE
     3. identity or limit definition differs       -> NOT_COMPARABLE
