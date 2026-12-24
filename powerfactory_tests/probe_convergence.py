@@ -204,7 +204,7 @@ def main():
         LOG_PATH = os.path.join(folder, "convergence_{}.log".format(datetime.now().strftime("%y%m%d-%H%M%S")))
     except OSError:
         LOG_PATH = None
-    emit("[convergence] BEGIN")
+    emit("[convergence v3] BEGIN")
     emit("Log file: {}".format(LOG_PATH or "could not be written"))
     study_case = APP.GetActiveStudyCase()
     ldf, qds, clock = (APP.GetFromStudyCase(kind) if study_case is not None else None
