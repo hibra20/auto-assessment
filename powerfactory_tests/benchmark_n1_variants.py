@@ -8,6 +8,8 @@ dialog. Send back the output window, or the log file named in the first and last
   E    AC where the estimate (below) reaches limit - MARGIN, and every hour for contingencies without an estimate.
        P and E are calculated as the main script does it: in pieces of PIECE hours with all contingencies selected
        in one of them.
+  F    as E, but an element only counts when the outage raises its estimated loading by RISE over n-0; an element
+       that is loaded anyway then does not select every outage.
   A    one hour for all contingencies (highest estimated loading anywhere).
   B    one hour per contingency (highest estimated loading of any element).
   C    per contingency the worst hour of every element whose estimate reaches limit - MARGIN.
@@ -34,6 +36,7 @@ STAGES = (("1 day", 24), ("1 week", 168))
 LIMIT = 100.0
 FALLBACK_LIMIT = 80.0     # used when REF finds nothing at LIMIT, so that there is something to compare
 MARGIN = 10.0             # variant C: elements with an estimate of at least limit - MARGIN
+RISE = 5.0                # variant F: rise over the n-0 loading in %-points
 ATTEMPTS = 3              # hours tried for a contingency that does not converge
 PARALLEL_FROM = 200
 SCAN_SPLIT_HOURS = (1, 3, 5, 10)   # SCAN: hours per splitting contingency
@@ -688,6 +691,15 @@ def stage(label, steps, study_case, branches, vector, start, model):
     selections = {"E": {(hour, j) for hour in range(steps) for j in splitting} | {
         (hour, j) for j, table in severity.items() for hour in range(steps)
         if not usable[hour] or max(table[hour]) >= limit - MARGIN}}
+    high = loading >= limit - MARGIN
+    emit("  n-0: {} of {} hours have an element from {:.0f} % on without any outage (most in one hour: {})".format(
+        int(high.any(axis=1).sum()), steps, limit - MARGIN, int(high.sum(axis=1).max())))
+    selections["F"] = {(hour, j) for hour in range(steps) for j in splitting}
+    for j in severity:
+        after = predicted(j)
+        rising = ((after >= limit - MARGIN) & (after - loading >= RISE)).any(axis=1)
+        selections["F"] |= {(hour, j) for hour in range(steps) if not usable[hour] or rising[hour]}
+    extra["F"] = estimate_seconds
     try:
         began = time.monotonic()
         selections["P"] = {(hour, index[name]) for hour, name in
@@ -717,6 +729,14 @@ def stage(label, steps, study_case, branches, vector, start, model):
             emit("  {} selected {} contingency x hour pairs, {} with the pieces of {} h".format(
                 variant, len(selections[variant]), len(chosen[variant]), PIECE))
             line(variant, chosen[variant], used, set(range(len(branches))) - {j for _, j in used})
+    chosen["F"] = selections["F"]
+    used = {pair for pair in chosen["F"] if converged(*pair)}
+    line("F", chosen["F"], used, set(range(len(branches))) - {j for _, j in used})
+    truth, missed = score(used, reference, limit)
+    anyway = sum(1 for _, element, _, _ in missed
+                 for k, branch in enumerate(branches) if key_of(branch) == element and loading[:, k].max() >= limit - MARGIN)
+    emit("    of the {} missed by F, {} are elements that are loaded from {:.0f} % on already in n-0".format(
+        len(missed), anyway, limit - MARGIN))
     for variant in ("A", "B", "C"):
         requests = requests_for(variant, severity, flows, usable, limit - MARGIN)
         calculated, used, lost = pick(requests, converged, ATTEMPTS)
@@ -732,7 +752,7 @@ def stage(label, steps, study_case, branches, vector, start, model):
     for row in scan(severity, flows, loading.tolist(), usable, converged, reference, limit, ever):
         emit("  SCAN  {}  AC cases {:>5}  missed {:>3} (splitting {:>3})  not assessed {:>3} (converging in another "
              "hour {:>3})  below worst {:.1f}".format(*row))
-    for variant in ("P", "E", "B", "C", "D"):
+    for variant in ("P", "E", "F", "B", "C", "D"):
         if variant not in chosen:
             continue
         try:

@@ -1,23 +1,25 @@
-"""Standalone ComPython probe: does an outage converge in the load flow but not in the contingency analysis?
+"""Standalone ComPython probe: which setting makes the contingency analysis converge like the load flow?
 
 Activate the project and study case, then run this whole file as a separate ComPython. Nothing has to be set in a
 dialog. Send back the output window, or the log file named in the first and last lines.
 
-At the start time of the ComStatsim and 12 hours later it calculates every line and two-winding transformer outage
-twice for the same hour: with the load flow command (element switched out by outserv) and with a contingency analysis
-of its own. It lists the outages that fail in one of them, and all settings of the contingency analysis.
+For every line and two-winding transformer outage at the start time of the ComStatsim it runs one load flow (element
+switched out by outserv). Then it calculates the same hour with a contingency analysis of its own, first with the
+default settings and then with one setting changed at a time. For each run it prints how many outages converge, the
+time, and the largest difference of the loadings from the load flow.
 
 The study time is set for the load flows and put back; every outserv is put back and read back; the temporary
-contingency analysis (OA_probe*) is deleted.
+contingency analyses (OA_probe*) are deleted.
 """
 
 import os
+import time
 from datetime import datetime
 
 APP = None
 LOG_PATH = None
 PREFIX = "OA_probe"
-HOURS_AFTER_START = (0, 12)
+CHANGES = ((), (("forceStd", 1),), (("iopt_init", 0),), (("iopt_method", 0),), (("forceStd", 1), ("iopt_init", 0)))
 
 
 def emit(message):
@@ -57,33 +59,13 @@ def relevant(kind):
     return list(APP.GetCalcRelevantObjects("*." + kind) or [])
 
 
-def settings_of(command):
-    """Every attribute of the command with value and description, as far as PowerFactory lists them."""
-    emit("")
-    emit("=== settings of the contingency analysis")
-    listed = 0
-    for name in dir(command):
-        if name.startswith("_") or name[:1].isupper():
-            continue
-        value = get(command, name)
-        if value is None:
-            continue
-        try:
-            text = command.GetAttributeDescription(name)
-        except Exception:
-            text = ""
-        listed += 1
-        emit("  {:<20} = {:<28} {}".format(name, repr(value)[:28], text))
-    if not listed:
-        emit("  PowerFactory lists no attributes through dir()")
+def loadings(elements):
+    return {number: value for number, value in ((n, get(e, "c:loading")) for n, e in enumerate(elements))
+            if value is not None}
 
 
-def load_flows(command, elements, reference):
-    """{element number: converged} with the element switched out by outserv."""
-    code = command.Execute()
-    power = get(reference, "m:P:bus1") if reference is not None else None
-    emit("  base case: code {}, {} {}".format(code, name_of(reference),
-                                              "{:.0f} MW".format(power) if power is not None else "no value"))
+def load_flows(command, elements):
+    """{element number: loadings of all elements, None without convergence} with the element switched out."""
     results = {}
     for number, element in enumerate(elements):
         before = get(element, "outserv")
@@ -91,15 +73,15 @@ def load_flows(command, elements, reference):
             emit("  {}: outserv could not be set".format(name_of(element)))
             continue
         try:
-            results[number] = command.Execute() == 0
+            results[number] = loadings(elements) if command.Execute() == 0 else None
         finally:
             if not write(element, "outserv", before):
                 emit("FAILED  switch {} back: outserv should be {!r}".format(name_of(element), before))
     return results
 
 
-def analyse(study_case, elements, moment, show_settings):
-    """{element number: (converged, iterations)} of a one-hour contingency sweep at `moment`."""
+def analyse(study_case, elements, moment, changes):
+    """({element number: (converged, {element number: loading})}, seconds) of a one-hour contingency sweep."""
     command = study_case.CreateObject("ComSimoutage", PREFIX + "_N1")
     try:
         names = {}
@@ -110,78 +92,92 @@ def analyse(study_case, elements, moment, show_settings):
                 emit("  contingency for {} refused".format(name_of(element)))
             names[name] = number
         wanted = [("isPlannedOutages", 0), ("iopt_Linear", 0), ("iEnableTS", 1), ("calcPeriod", 4), ("stepUnit", 2),
-                  ("stepSize", 1)]
+                  ("stepSize", 1), ("loadmax", 0.0), ("loadmax_nk", 0.0)] + list(changes)
         times = [("startTime", moment), ("endTime", moment + 3600)]
         if moment > (get(command, "endTime") or 0):
             times.reverse()
         refused = [attribute for attribute, value in wanted + times if not write(command, attribute, value)]
         if refused:
             emit("  settings not taken: {}".format(", ".join(refused)))
-        if show_settings:
-            settings_of(command)
+        began = time.monotonic()
         code = command.Execute()
-        emit("  contingency analysis: code {}".format(code))
-        return rows_of(get(command, "p_rescnt"), names)
+        seconds = time.monotonic() - began
+        if code != 0:
+            emit("  contingency analysis returned {!r}".format(code))
+        positions = {element.GetFullName(): number for number, element in enumerate(elements)}
+        return rows_of(get(command, "p_rescnt"), names, positions), seconds
     finally:
         command.Delete()
 
 
-def rows_of(result, names):
+def rows_of(result, names, positions):
     found = {}
     for sub in list(result.GetContents("*.ElmRes") or []) if result is not None else []:
         sub.Load()
         try:
-            columns = {}
+            flag_column, loading_columns = None, []
             for index in range(sub.GetNumberOfColumns()):
-                columns.setdefault(sub.GetVariable(index), index)
+                variable = sub.GetVariable(index)
+                if variable == "b:inoconv":
+                    flag_column = index
+                elif variable == "c:loading":
+                    element = sub.GetObject(index)
+                    number = positions.get(element.GetFullName()) if element is not None else None
+                    if number is not None:
+                        loading_columns.append((number, index))
             for row in range(sub.GetNumberOfRows()):
                 code, outage = sub.GetObjectValue(row)[:2]
                 number = names.get(name_of(outage)) if code == 0 and outage is not None else None
-                if number is None or "b:inoconv" not in columns:
+                if number is None or flag_column is None:
                     continue
-                flag = sub.GetValue(row, columns["b:inoconv"])
+                flag = sub.GetValue(row, flag_column)
                 if flag[0] != 0:
                     continue
-                iterations = sub.GetValue(row, columns["b:iterTotal"]) if "b:iterTotal" in columns else (1, None)
-                found[number] = (flag[1] == 0, iterations[1] if iterations[0] == 0 else None)
+                values = {}
+                for element_number, index in loading_columns:
+                    cell = sub.GetValue(row, index)
+                    if cell[0] == 0:
+                        values[element_number] = cell[1]
+                found[number] = (flag[1] == 0, values)
         finally:
             sub.Release()
     return found
 
 
-def compare(elements, flows, analysis):
-    both = 0
-    for number, element in enumerate(elements):
-        flow = flows.get(number)
-        converged, iterations = analysis.get(number, (None, None))
-        if flow and converged:
-            both += 1
+def compare(label, elements, flows, analysis, seconds):
+    failed = [number for number, (converged, _) in sorted(analysis.items()) if not converged]
+    worst, where = 0.0, "-"
+    for number, (converged, values) in analysis.items():
+        reference = flows.get(number)
+        if not converged or reference is None:
             continue
-        words = {True: "converged", False: "NOT converged", None: "no result"}
-        emit("    {:<24} load flow {:<14} contingency analysis {:<14} iterations {}".format(
-            name_of(element), words[flow], words[converged], iterations))
-    emit("  {} of {} outages converge in both".format(both, len(elements)))
-    emit("  not converged: load flow {}, contingency analysis {}".format(
-        sum(1 for value in flows.values() if not value), sum(1 for value in analysis.values() if not value[0])))
+        for element, value in values.items():
+            if element != number and element in reference and abs(value - reference[element]) > worst:
+                worst = abs(value - reference[element])
+                where = "outage {}, element {}".format(name_of(elements[number]), name_of(elements[element]))
+    emit("")
+    emit("--- {}".format(label))
+    emit("  {} of {} rows converge, {:.1f} s; largest difference from the load flow {:.1f} %-points ({})".format(
+        len(analysis) - len(failed), len(analysis), seconds, worst, where))
+    emit("  not converged: {}".format(", ".join(name_of(elements[number]) for number in failed) or "none"))
 
 
-def probe(study_case, ldf, start, clock):
+def probe(study_case, ldf, start):
     elements = [item for kind in ("ElmLne", "ElmTr2") for item in relevant(kind) if get(item, "outserv", 0) == 0]
-    machines = [item for item in relevant("ElmSym") if get(item, "ip_ctrl") == 1]
-    reference = machines[0] if machines else None
-    for position, hours in enumerate(HOURS_AFTER_START):
-        moment = start + hours * 3600
-        emit("")
-        emit("=== sweep start + {} h ({} outages)".format(hours, len(elements)))
-        try:
-            study_case.SetStudyTime(moment)
-        except Exception as exc:
-            emit("FAILED  set the study time: {}: {}".format(type(exc).__name__, exc))
-            return
-        emit("  study time now {} {}".format(get(clock, "cDate"), get(clock, "cTime")))
-        flows = load_flows(ldf, elements, reference)
-        analysis = analyse(study_case, elements, moment, position == 0)
-        compare(elements, flows, analysis)
+    try:
+        study_case.SetStudyTime(start)
+    except Exception as exc:
+        emit("FAILED  set the study time: {}: {}".format(type(exc).__name__, exc))
+        return
+    flows = load_flows(ldf, elements)
+    emit("")
+    emit("=== load flow: {} of {} outages converge; not converged: {}".format(
+        sum(1 for value in flows.values() if value is not None), len(elements),
+        ", ".join(name_of(elements[number]) for number, value in flows.items() if value is None) or "none"))
+    for changes in CHANGES:
+        label = ", ".join("{} = {!r}".format(*change) for change in changes) or "default settings"
+        analysis, seconds = analyse(study_case, elements, start, changes)
+        compare(label, elements, flows, analysis, seconds)
 
 
 def main():
@@ -207,7 +203,7 @@ def main():
     date, hour = get(clock, "cDate"), get(clock, "cTime")
     emit("  study case {}, study time {} {}, sweep start {}".format(name_of(study_case), date, hour, start))
     try:
-        probe(study_case, ldf, int(start), clock)
+        probe(study_case, ldf, int(start))
     finally:
         emit("")
         restored = write(clock, "cDate", date) and write(clock, "cTime", hour)
