@@ -24,7 +24,8 @@ Stand 24.12.2026, `main_qt.py` 8.10.3. Geprüft wird am IEEE39.
 - [ ] **B11** Laufzeit am IEEE39 17 min, davon QDS 27 s und Ausfallanalyse 1 min 21 s. Der Rest ist unser Skript: n-1 lesen
       3,5 min (5,3 Mio. Werte einzeln mit `GetValue`), zusammenfassen 2,3 min, (n-1)′ gegen n-1 vergleichen 3,8 min,
       Bericht übergeben 1,6 min. Python läuft dort viel langsamer als auf dem Entwicklungsrechner:
-      `probe_python_speed.py`. Außerdem vermutlich 480 Mal derselbe Netzzustand (keine Zeitprofile): jeden Zustand nur
+      Gemessen: 5,81 s in PowerFactory (Python 3.12.10) gegen 0,28 s hier, ohne Tracing, Profiler oder GC-Einfluss.
+      `probe_python_speed.py` noch außerhalb von PowerFactory auf demselben PC ausführen. Außerdem vermutlich 480 Mal derselbe Netzzustand (keine Zeitprofile): jeden Zustand nur
       einmal rechnen wäre der größte Hebel (Entscheidung offen). (24.12.)
 - [ ] **B7** Netzvariationen, Verdacht: n-1 legt die Ausfallliste einmal zum Studienzeitpunkt des Study Case an. Ein
       Betriebsmittel, das erst eine spätere Ausbaustufe in Betrieb nimmt, hätte dann keinen Ausfall. Auch: Der Bericht
