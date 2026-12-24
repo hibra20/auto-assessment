@@ -815,12 +815,14 @@ def test_gui_14_and_16_n1_rules_and_no_time_optimisation_remains(editor):
     edit, _ = editor
 
     assert edit.set_assessments(False, False) == "Select at least one assessment."
-    assert "Select n-0/(n-0)'" in edit.set_assessments(False, False, True), "(n-1)' alone has nothing to compare with"
+    assert edit.set_assessments(False, False, True) is None and edit.config["assessments"] == ["(n-1)'"]
+    assert not gl.validate_case_config(edit.config), "(n-1)' alone: calculated, but compared with nothing"
     # n-1 only: no quasi-dynamic simulation, the n-1 time sweep runs alone.
     assert edit.set_assessments(False, True) is None and edit.config["assessments"] == ["n-1"]
     assert not gl.validate_case_config(edit.config)
     assert edit.set_assessments(False, True, True) is None and edit.config["assessments"] == ["n-1", "(n-1)'"]
-    assert "needs n-1" in edit.set_assessments(True, False, True)
+    assert edit.set_assessments(True, False, True) is None and edit.config["assessments"] == ["n-0", "(n-1)'"]
+    assert not gl.validate_case_config(edit.config)
     assert edit.set_assessments(True, True, True) is None
     assert edit.config["assessments"] == ["n-0", "n-1", "(n-1)'"]
     assert not gl.validate_case_config(edit.config)
@@ -1145,8 +1147,6 @@ def test_gui_the_editor_never_changes_the_configuration_it_was_given(editor):
 @pytest.mark.parametrize("change, message", [
     (lambda data: data.update(assessments=[]), "assessments must name"),
     (lambda data: data.update(assessments=["n-2"]), "assessments must name"),
-    (lambda data: data.update(assessments=["(n-1)'"]), "choose n-0/(n-0)' (quasi-dynamic simulation), n-1 or both"),
-    (lambda data: data.update(assessments=["n-0", "(n-1)'"]), "needs n-1"),
     (lambda data: data["cases"].append({"id": "E", "outages": [], "enabled": "yes"}), "enabled must be"),
 ])
 def test_assessments_and_enabled_flags_are_validated(change, message):

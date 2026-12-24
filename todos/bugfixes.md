@@ -33,6 +33,10 @@ Stand 24.12.2026, `main_qt.py` 8.14.0. Geprüft wird am IEEE39.
       ungeprüft: ein Jahr, Lauf mit Freischaltungen ((n-1)′: kommen die vorübergehend gesetzten „Ignored“ und „Not
       analysed“ in den Prozessen an?), Spannungen und Konvergenzflags. Mit und ohne Haken rechnen, Zahlen müssen
       gleich sein. (24.12.)
+- [ ] **B17** 8.15.0, in PowerFactory ungeprüft: (n-1)′ ohne n-1. Am IEEE39 einmal nur (n-1)′ und einmal n-1 mit
+      (n-1)′ rechnen (gleiches Verfahren): Jede Verletzung mit Status NEW, WORSENED, PRE_EXISTING oder IMPROVED im
+      zweiten Lauf muss im ersten als EXCEEDED mit demselben Wert stehen, kein FAILED für die vom Fall abgeschalteten
+      Betriebsmittel. Dazu das PDF ansehen: Spalten „n-1“ zeigen „n-1 not calculated“ bzw. „-“. (24.12.)
 - [ ] **B10** Die n-1-Auswertung schweigt minutenlang (IEEE39, Fall mit 480 Zeitpunkten: je Schritt über 2 min), es
       sieht wie ein Hänger aus. Fortschritt je Zeitschritt melden. (24.12.)
 - [ ] **B11** Laufzeit am IEEE39 mit 8.11.2 ohne Spannungen 12:35 min: n-1 lesen 3:31, DC screening 2:51,

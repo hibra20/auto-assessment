@@ -70,7 +70,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.14.0'
+PUBLISHER_VERSION = '8.15.0'
 
 
 def timed(service):
@@ -121,9 +121,29 @@ CONFIG_FOLDER, PREVIOUS_CONFIG_FOLDER = 'OutageAssessment', 'GridLens'
 MAX_CASES = 5
 CASE_CONFIG_SCHEMA = 'outage_assessment.cases'
 CASE_CONFIG_SCHEMA_VERSION = 2
-# Available assessments; (n-1)' requires the n-1 reference.
+# Available assessments. (n-1)' is compared with n-1 when both are chosen; alone it is calculated and compared with
+# nothing, and its results carry the level N1_PRIME_ALONE.
 N1_REFERENCE, N1_PRIME = 'n-1', "(n-1)'"
 ASSESSMENTS = ('n-0', N1_REFERENCE, N1_PRIME)
+N1_PRIME_ALONE = "(n-1)' only"
+# A violation that is not split into new and pre-existing, and the n-1 side of a report without n-1.
+N1_EXCEEDED, N1_NOT_CALCULATED = 'EXCEEDED', 'n-1 not calculated'
+
+
+def n1_wanted(assessments):
+    """Whether a contingency analysis is asked for: n-1, (n-1)' or both."""
+    return bool({N1_REFERENCE, N1_PRIME} & set(assessments or ()))
+
+
+def n1_prime_alone(assessments):
+    """(n-1)' without n-1."""
+    assessments = set(assessments or ())
+    return N1_PRIME in assessments and N1_REFERENCE not in assessments
+
+
+def n1_status_text(status, level):
+    """A status as the report names it: without n-1, a violation is neither new nor pre-existing."""
+    return N1_EXCEEDED if level == N1_PRIME_ALONE and status == 'PRE_EXISTING' else status_text(status)
 # The time base is the active ComStatsim: every run covers its complete period
 # with its own time step. Outage Assessment shortens no window, adds no time step and
 # never changes the time step (there is no time optimisation).
@@ -4496,7 +4516,8 @@ def _model_quality(payload, results, request=None):
                  'N-0 assessment of the planned network states and {} with the contingency analysis Outage Assessment '
                  'defines, at the {} inside the outage windows (rows n-1 below). This is no proof of n-1 security; '
                  'security of supply, protection coordination and safe isolation are not assessed.'.format(
-                     "(n-1)' against n-1" if N1_PRIME in n1_kinds else 'the n-1 reference', n1_steps_label()))
+                     "(n-1)' against n-1" if N1_PRIME in n1_kinds else
+                     "(n-1)' without n-1" if N1_PRIME_ALONE in n1_kinds else 'the n-1 reference', n1_steps_label()))
     else:
         _quality(payload, 'security_scope', 'Assessment scope', 'WARNING',
                  'N-0 assessment of the planned network states. N-1 security, security of supply, protection coordination and safe isolation are not assessed.')
@@ -5035,6 +5056,8 @@ def _case_statistics(payload, results, request):
     partial = False
     for order, case, entry in _n1_cases(results):
         level = entry['reference_statistics']
+        if level is None:        # (n-1)' without n-1: there is no n-1 row
+            continue
         union['critical'] |= level['critical_set']
         union['contingencies'] |= level['contingency_set']
         union['times'] |= level['time_set']
@@ -5052,6 +5075,8 @@ def _case_statistics(payload, results, request):
                                      'BASELINE'))
     for order, case, entry in _n1_cases(results):
         stats = entry['statistics']
+        if stats['level'] == N1_PRIME_ALONE:
+            table.append(_alone_statistics_row(order, case['name'], stats))
         if stats['level'] != N1_PRIME:
             continue
         coverage = stats['coverage']
@@ -5068,6 +5093,18 @@ def _case_statistics(payload, results, request):
     for order, case, entry in _n1_failed(results):
         table.append(_statistics_row(order, case['name'], entry.get('kind') or N1_REFERENCE, {'line': 0, 'transformer': 0, 'node': 0},
                                      0, 0, None, None, None, entry.get('reason') or 'not evaluated', ASSESSMENT_NOT_EVALUATED))
+
+
+def _alone_statistics_row(order, name, stats):
+    """The row of a case with (n-1)' and no n-1: what is critical, not what the planned outages add."""
+    events = dict(stats['events'], PRE_EXISTING=0)
+    quality = sum(events[status] for status in QUALITY_STATUSES) - events['NOT_APPLICABLE']
+    verdict = ('INCOMPLETE COVERAGE' if quality > 0 else
+               'VIOLATIONS, NOT COMPARED' if any(stats['critical'].values()) else 'NO LIMIT EXCEEDED')
+    row = _statistics_row(order, name, N1_PRIME_ALONE, stats['critical'], 0, 0, events, stats['critical_contingencies'],
+                          stats['critical_times'], _pair_coverage_text(stats['coverage']), verdict)
+    row.update(episodes=stats['episodes'], events_text='not compared with n-1')
+    return row
 
 
 def _statistics_row(order, name, level, critical, new, worsened, events, contingencies, times, completeness, verdict):
@@ -5252,6 +5289,7 @@ def _element_view(results):
         stats = entry['statistics']
         meta = _names(entry)
         prime = stats['level'] == N1_PRIME
+        alone = stats['level'] == N1_PRIME_ALONE
         switched = set(stats.get('switched_off_keys') or ())
         elements = set(stats['element_extremes']) | set(stats['element_status'])
         elements |= {element for element, _criterion in stats.get('implicit_unassessed', ())}
@@ -5272,28 +5310,32 @@ def _element_view(results):
                     'cases': {},
                     'statuses': set(),
                     'quality': False,
+                    'no_reference': alone,
                 })
                 extremes = stats['element_extremes'].get(element, {})
                 found = extremes.get((criterion, 'reference'))
-                if found is not None and (record['reference'] is None or found[0] > record['reference'][0]):
+                if not alone and found is not None and (
+                        record['reference'] is None or found[0] > record['reference'][0]):
                     record['reference'] = found
                 explicit = {status: count for status, count in element_counters(stats, element, criterion).items()
                             if count and status not in ('OK', 'NOT_APPLICABLE')}
+                if alone and explicit.get('PRE_EXISTING'):
+                    record['statuses'].add('PRE_EXISTING')      # for colour and rank; never shown as a counter
                 if not prime:
                     explicit = {status: count for status, count in explicit.items() if status in QUALITY_STATUSES}
                 record['statuses'] |= {status for status, count in explicit.items() if count}
                 record['quality'] |= any(explicit.get(status) for status in QUALITY_STATUSES)
-                if prime:
+                if prime or alone:
                     record['cases'][case['id']] = {'extreme': extremes.get((criterion, 'scenario')), 'counts': explicit,
                                                    'switched_off': element in switched}
         for element in switched:
             for criterion in CRITERIA:
                 record = view.get((element, criterion))
-                if record is not None and prime:
+                if record is not None and (prime or alone):
                     record['cases'][case['id']] = {'extreme': None, 'counts': {}, 'switched_off': True}
     # An element without a value beyond the recording limits in an examined scenario lies inside them there.
     examined = [case['id'] for _order, case, entry in _n1_cases(results)
-                if entry['statistics']['level'] == N1_PRIME and entry['statistics']['coverage']['pairs_examined']]
+                if entry['statistics']['level'] != N1_REFERENCE and entry['statistics']['coverage']['pairs_examined']]
     for record in view.values():
         for case_id in examined:
             record['cases'].setdefault(case_id, {'extreme': None, 'counts': {}, 'switched_off': False})
@@ -5340,6 +5382,13 @@ def _extreme_text(criterion, found, with_key=False):
     return text
 
 
+def _reference_extreme_text(criterion, record, with_key=False):
+    """The n-1 side of an element; without n-1 in the run it says so instead of 'inside recording limits'."""
+    if record is not None and record['no_reference']:
+        return N1_NOT_CALCULATED
+    return _extreme_text(criterion, record['reference'] if record else None, with_key)
+
+
 def _case_cell(record, case_id, with_key=False, counters=True):
     entry = record['cases'].get(case_id)
     if entry is None:
@@ -5359,7 +5408,8 @@ def _record_violation(record):
 
 
 def _prime_columns(results):
-    return [(case['id'], case['name']) for _order, case, entry in _n1_cases(results) if entry['statistics']['level'] == N1_PRIME]
+    return [(case['id'], case['name']) for _order, case, entry in _n1_cases(results)
+            if entry['statistics']['level'] != N1_REFERENCE]
 
 
 def _block_rows(payload, table, columns, entries, slots, priority=None):
@@ -5397,12 +5447,14 @@ def _critical_elements(payload, results, view, notes):
         for record in records:
             if group == 'node':
                 low, high = record['low'], record['high']
-                ref_text = '{} / {}'.format(_extreme_text('voltage_low', low['reference'] if low else None).split(' p.u.')[0],
-                                            _extreme_text('voltage_high', high['reference'] if high else None))
+                ref_text = N1_NOT_CALCULATED if (low or high)['no_reference'] else '{} / {}'.format(
+                    _reference_extreme_text('voltage_low', low).split(' p.u.')[0],
+                    _reference_extreme_text('voltage_high', high))
                 texts = {case_id: _node_cell(low, high, case_id) for case_id, _ in columns}
             else:
-                ref_text = '{} ({})'.format(_extreme_text(record['criterion'], record['reference']),
-                                            criterion_limit_text(record['criterion'], record['threshold']))
+                ref_text = N1_NOT_CALCULATED if record['no_reference'] else '{} ({})'.format(
+                    _reference_extreme_text(record['criterion'], record),
+                    criterion_limit_text(record['criterion'], record['threshold']))
                 texts = {case_id: _case_cell(record, case_id) for case_id, _ in columns}
             entries.append((record['name'], ref_text, texts, _record_violation(record)))
         _block_rows(payload, tables[group], columns, entries, CASE_SLOTS)
@@ -5458,7 +5510,7 @@ def _detail_matrices(payload, results, view):
             name = '{}\n{}'.format(record['name'], ' · '.join(part for part in (
                 record['grid'], record['voltage_level'], criterion_limit_text(criterion, record['threshold'])) if part and part != '-'))
             texts = {case_id: _case_cell(record, case_id, with_key=True, counters=False) for case_id, _ in columns}
-            entries.append((name, _extreme_text(criterion, record['reference'], with_key=True), texts,
+            entries.append((name, _reference_extreme_text(criterion, record, with_key=True), texts,
                             _record_violation(record)))
         _block_rows(payload, table, columns, entries, DETAIL_SLOTS, [_rank(record) for record in records])
 
@@ -5483,6 +5535,12 @@ def _classification(payload, results, view):
                 texts[case_id] = 'switched off by the case'
                 continue
             counters = element_counters(entry['statistics'], record['element'], record['criterion'])
+            if entry['statistics']['level'] == N1_PRIME_ALONE:
+                exceeded = counters.get('PRE_EXISTING') or 0
+                rest = _counter_text(dict(counters, PRE_EXISTING=0))
+                texts[case_id] = ' · '.join(part for part in (
+                    'exceeded {}'.format(exceeded) if exceeded else '', rest) if part) or 'OK only'
+                continue
             texts[case_id] = _counter_text(counters) or 'OK only'
         entries.append((record['name'], '{} ({})'.format(CRITERION_LABELS[record['criterion']], CRITERION_UNIT[record['criterion']]),
                         texts, _record_violation(record)))
@@ -5596,7 +5654,7 @@ def _contingency_register(payload, results):
             worst_text = '-'
             if worst is not None:
                 _finding, status, element, criterion, moment, violation = worst
-                worst_text = '{} {} {} {} at {}'.format(status_text(status), meta['elements'].get(element, element),
+                worst_text = '{} {} {} {} at {}'.format(n1_status_text(status, stats['level']), meta['elements'].get(element, element),
                                                         CRITERION_LABELS[criterion].lower(),
                                                         violation_amount_text(criterion, violation), _time_text(moment))
             rows.append((-events, name.casefold(), {
@@ -5617,7 +5675,7 @@ def _contingency_register(payload, results):
                 'worst_text': worst_text,
                 'violation': 1 if register['events']['NEW'] + register['events']['WORSENED'] else 2 if events or register['failed'] else 0,
             }))
-            if stats['level'] == N1_PRIME or not _prime_columns(results):
+            if stats['level'] != N1_REFERENCE or not _prime_columns(results):
                 totals[name] = totals.get(name, 0) + events
         for row_order, (_events, _name, row) in enumerate(sorted(rows, key=lambda item: item[:2]), 1):
             row['row_order'] = row_order
@@ -5634,7 +5692,7 @@ def _contingency_events(payload, results, notes):
     for order, case, entry in _n1_cases(results):
         stats = entry['statistics']
         meta = _names(entry)
-        source = _source_text(entry, stats['level'] if stats['level'] == N1_PRIME else N1_REFERENCE)
+        source = _source_text(entry, N1_REFERENCE if stats['level'] == N1_REFERENCE else N1_PRIME)
         listed += len(stats['events_top'])
         total += stats['events_listed']
         for row_order, event in enumerate(stats['events_top'], 1):
@@ -5652,12 +5710,13 @@ def _contingency_events(payload, results, notes):
                 'criterion': CRITERION_LABELS[criterion],
                 'criterion_order': CRITERIA.index(criterion),
                 'unit': event['unit'],
-                'reference_text': criterion_value_text(criterion, event['reference_value']) if event['reference_value'] is not None else 'inside recording limits',
+                'reference_text': N1_NOT_CALCULATED if stats['level'] == N1_PRIME_ALONE else
+                criterion_value_text(criterion, event['reference_value']) if event['reference_value'] is not None else 'inside recording limits',
                 'scenario_text': criterion_value_text(criterion, event['scenario_value']) if event['scenario_value'] is not None else 'inside recording limits',
                 'limit_text': criterion_limit_text(criterion, event['threshold']),
                 'violation_text': violation_amount_text(criterion, event['violation']),
                 'change_text': change_amount_text(criterion, event['change']),
-                'status': status_text(event['status']),
+                'status': n1_status_text(event['status'], stats['level']),
                 'source_text': source,
                 'main_rank': 0,
                 'violation': status_violation(event['status']),
@@ -5665,7 +5724,7 @@ def _contingency_events(payload, results, notes):
             payload['ScriptedContingencyEvents'].append(row)
             main.append(row)
     ranks = {}
-    for row in sorted(main, key=lambda row: (row['criterion_order'], STATUS_RANK[row['status'].replace('-', '_')],
+    for row in sorted(main, key=lambda row: (row['criterion_order'], STATUS_RANK.get(row['status'].replace('-', '_'), STATUS_RANK['PRE_EXISTING']),
                                              -(_amount(row['violation_text'])), row['case_order'], row['row_order'])):
         ranks[row['criterion_order']] = ranks.get(row['criterion_order'], 0) + 1
         if ranks[row['criterion_order']] <= MAIN_EVENTS_PER_CRITERION:
@@ -5685,7 +5744,7 @@ def _episodes(payload, results):
     for order, case, entry in _n1_cases(results):
         stats = entry['statistics']
         meta = _names(entry)
-        source = _source_text(entry, N1_PRIME if stats['level'] == N1_PRIME else N1_REFERENCE)
+        source = _source_text(entry, N1_REFERENCE if stats['level'] == N1_REFERENCE else N1_PRIME)
         for row_order, episode in enumerate(stats['episode_list'], 1):
             criterion = episode['criterion']
             payload['ScriptedContingencyEpisodes'].append({
@@ -5698,7 +5757,7 @@ def _episodes(payload, results):
                 'element_type': _element_type(meta, episode['element']),
                 'criterion': CRITERION_LABELS[criterion],
                 'phase': episode['phase'],
-                'status': status_text(episode['status']),
+                'status': n1_status_text(episode['status'], stats['level']),
                 'first_text': _time_text(episode['first']),
                 'last_text': _time_text(episode['last']),
                 'points': episode['points'],
@@ -5777,14 +5836,17 @@ def _time_criticality(payload, results, notes):
 
 def _n1_time_criticality(payload, results, notes):
     columns = _prime_columns(results)
+    compared = any(entry['statistics']['level'] != N1_PRIME_ALONE for _order, _case, entry in _n1_cases(results))
     per_time = {}
     for order, case, entry in _n1_cases(results):
         stats = entry['statistics']
         prime = stats['level'] == N1_PRIME
+        alone = stats['level'] == N1_PRIME_ALONE
         for row in stats['time_criticality']:
             found = per_time.setdefault(row['time'], {'reference': set(), 'scenario': set(), 'caused': set(), 'cases': {}})
-            found['reference'] |= row['reference_set'] if prime else row['critical_set']
-            if prime:
+            if not alone:
+                found['reference'] |= row['reference_set'] if prime else row['critical_set']
+            if prime or alone:
                 found['scenario'] |= row['critical_set']
                 found['caused'] |= row['caused_set']
                 found['cases'][case['id']] = row
@@ -5793,14 +5855,15 @@ def _n1_time_criticality(payload, results, notes):
         found = per_time[moment]
         payload['ScriptedTimeCriticality'].append({
             'time_label': _time_text(moment), 'timestamp': float(moment), 'chart_title': 'Distinct critical elements per study time',
-            'unit': 'elements', series_name_field(0): 'n-1 reference', series_value_field(0): float(len(found['reference'])),
+            'unit': 'elements', series_name_field(0): 'n-1 reference',
+            series_value_field(0): float(len(found['reference'])) if compared else None,
             series_name_field(1): "(n-1)' all scenarios", series_value_field(1): float(len(found['scenario']))})
         texts = {}
         for case_id, _name in columns:
             row = found['cases'].get(case_id)
             texts[case_id] = ('E {} · C {}'.format(row['critical_elements'], row['critical_contingencies'])
                               if row is not None else 'not assessed')
-        entries.append((_time_text(moment), str(len(found['reference'])), texts,
+        entries.append((_time_text(moment), str(len(found['reference'])) if compared else N1_NOT_CALCULATED, texts,
                         1 if found['caused'] else 2 if found['scenario'] or found['reference'] else 0))
     _block_rows(payload, 'ScriptedTimeMatrix', columns, entries, CASE_SLOTS)
     notes['times'] = len(per_time)
@@ -5852,7 +5915,7 @@ def _assessment_settings(payload, request=None):
     are one row instead of one row each.
     """
     snapshot = settings_snapshot(active_overrides())
-    n1 = N1_REFERENCE in ((request or {}).get('assessments') or ())
+    n1 = n1_wanted((request or {}).get('assessments'))
     order = 0
     skipped = False
     for setting in SETTINGS:
@@ -6198,7 +6261,7 @@ def _n1_hint(entry, requested):
     if open_elements:
         parts.append('{} not assessable'.format(open_elements))
     colour = 1 if counts['NEW'] or counts['WORSENED'] else 2 if parts else 0
-    label = 'n-1' if entry['kind'] == N1_PRIME else 'n-1 reference only'
+    label = {N1_PRIME: 'n-1', N1_PRIME_ALONE: "(n-1)' without n-1"}.get(entry['kind'], 'n-1 reference only')
     return '{}: {}'.format(label, ', '.join(parts) or 'no violation found'), colour
 
 
@@ -6318,14 +6381,16 @@ def _n1_tables(payload, results, request):
             continue
         counts, open_elements = _n1_counts(entry)
         prime = entry['kind'] == N1_PRIME
+        alone = entry['kind'] == N1_PRIME_ALONE
         method = entry.get('method')
         row.update(
-            level_text="(n-1)' against n-1" if prime else 'n-1 reference only',
-            preexisting_count=str(counts['PRE_EXISTING']), open_count=str(open_elements),
+            level_text="(n-1)' against n-1" if prime else "(n-1)' without n-1" if alone else 'n-1 reference only',
+            preexisting_count='-' if alone else str(counts['PRE_EXISTING']), open_count=str(open_elements),
             basis_text='{} contingencies, {} study time(s){}'.format(
                 entry['contingencies'], entry['times'],
                 '' if method in (None, N1_METHOD_FULL) else ', screened ({})'.format(N1_METHOD_NAMES.get(method, method)))
-            + ('; ' + N1_ONLY_TEXT if entry.get('only_critical') else ''),
+            + ('; ' + N1_ONLY_TEXT if entry.get('only_critical') else '')
+            + ('; {} element(s) exceeded, not compared with n-1'.format(counts['PRE_EXISTING']) if alone else ''),
             violation=1 if counts['NEW'] or counts['WORSENED'] else 2 if open_elements or counts['PRE_EXISTING'] else 0)
         if prime:       # without (n-1)' there is nothing a case could have changed
             row.update(new_count=str(counts['NEW']), worsened_count=str(counts['WORSENED']),
@@ -6344,10 +6409,10 @@ def _n1_tables(payload, results, request):
             payload['ScriptedNminusElement'].append({
                 'case_order': order, 'row_order': row_order, 'case_name': case['name'], 'element_name': item['name'],
                 'element_type': CATEGORY_TYPES.get(item.get('category'), 'Element'), 'criterion': criterion,
-                'status': status_text(finding['status']) if prime else 'EXCEEDED',
+                'status': status_text(finding['status']) if prime else N1_EXCEEDED,
                 'contingency_name': finding['contingency_name'],
                 'time_label': _time_text(finding['identity']['time']),
-                'reference_text': texts[0], 'case_text': texts[1] if prime else '-',
+                'reference_text': '-' if alone else texts[0], 'case_text': texts[1] if prime or alone else '-',
                 'limit_text': limit_text, 'change_text': change,
                 'violation': status_violation(finding['status'])})
 
@@ -6483,6 +6548,8 @@ def events_note(notes):
 def overall_text(payload):
     """H02: what the statistics say, without a security release."""
     rows = [row for row in payload['ScriptedCaseStatistics'] if row['level'] == N1_PRIME and row['assessment'] != ASSESSMENT_NOT_EVALUATED]
+    alone = [row for row in payload['ScriptedCaseStatistics']
+             if row['level'] == N1_PRIME_ALONE and row['assessment'] != ASSESSMENT_NOT_EVALUATED]
     failed = [row['case_name'] for row in payload['ScriptedCaseStatistics']
               if row['assessment'] == ASSESSMENT_NOT_EVALUATED and row['level'] != LEVEL_N0]
     failed_n0 = [row['case_name'] for row in payload['ScriptedCaseStatistics']
@@ -6493,6 +6560,17 @@ def overall_text(payload):
     if failed:
         missing += 'The contingency analysis of {} case(s) was requested but could not be evaluated: {}. '.format(
             len(failed), ', '.join(failed))
+    if alone and not rows:
+        violated = [row['case_name'] for row in alone
+                    if row['critical_lines'] or row['critical_transformers'] or row['critical_nodes']]
+        incomplete = [row['case_name'] for row in alone if row['assessment'] == 'INCOMPLETE COVERAGE']
+        text = ("{} scenario(s) calculated as (n-1)' without n-1: violations are not split into new and pre-existing. "
+                .format(len(alone)))
+        text += ('Violations in: {}. '.format(', '.join(violated)) if violated
+                 else 'No limit is exceeded in the assessed study times. ')
+        if incomplete:
+            text += 'Incomplete evaluation in: {}; their results are no clearance. '.format(', '.join(incomplete))
+        return text + missing + 'This pre-assessment is no release and no proof of n-1 security.'
     if not rows:
         return (missing + ('No (n-1)\' scenario could be assessed; there is no n-1 result to rely on. ' if failed else
                            'No (n-1)\' scenario was assessed in this run; the n-0 chapters compare the planning cases with Reference. ')
@@ -6524,6 +6602,8 @@ def n1_meta_text(results):
                  "each case's outage windows. ".format(n1_steps_label())
                  + ("(n-1)' (with the case's planned outages) is classified against n-1 (without them) per study time, "
                     "contingency and element; an element counts with its worst result. " if N1_PRIME in kinds else
+                    "(n-1)' was calculated without n-1: its violations are shown as EXCEEDED and are not split into "
+                    "new and pre-existing. " if N1_PRIME_ALONE in kinds else
                     "Only the n-1 reference was calculated: its violations are shown as PRE-EXISTING. ")
                  + n1_filter_text() + '.' + (' ' + N1_ONLY_DETAIL if partial else ''))
 
@@ -8100,10 +8180,6 @@ def validate_case_config(config, max_cases=MAX_CASES):
     assessments = config.get('assessments', ['n-0'])
     if not _is_text_list(assessments) or not assessments or set(assessments) - set(ASSESSMENTS):
         problems.append('assessments must name at least one of {}'.format(', '.join(ASSESSMENTS)))
-    elif 'n-0' not in assessments and N1_REFERENCE not in assessments:
-        problems.append("choose n-0/(n-0)' (quasi-dynamic simulation), n-1 or both")
-    elif N1_PRIME in assessments and N1_REFERENCE not in assessments:
-        problems.append("(n-1)' is compared with n-1, so it needs n-1")
     if config.get('log_level', LOG_STANDARD) not in LOG_LEVELS:
         problems.append('log_level must be one of {}'.format(', '.join(LOG_LEVELS)))
     if not _is_text_list(config.get('background', [])):
@@ -8498,7 +8574,8 @@ HELP_TEXTS = {
           "Every defined unplanned single contingency is assessed at the chosen points in time.\n" + N1_NOTE,
     'n1_prime': "(n-1)' - contingency analysis with planned-outage scenarios\nAssesses a planned-outage scenario with "
                 "the planned outages valid at each point in time and one additional unplanned contingency. The results "
-                "are compared with n-1. Needs n-1.\n" + N1_NOTE,
+                "are compared with n-1. Without n-1 ticked nothing is compared: violations are shown as EXCEEDED and "
+                "not split into new and pre-existing.\n" + N1_NOTE,
     'planned_outages': "Planned outages from the PowerFactory Outage Management library. Their validity in time and "
                        "their switching effect are taken into account in the assigned scenarios.",
     'qds': "The time step is taken from PowerFactory. With a QDS time step of two hours, n-1 and (n-1)' are assessed "
@@ -9198,10 +9275,6 @@ class CaseEditor:
         """The requested assessments; a problem as text, else None."""
         if not n0 and not n1 and not n1_prime:
             return 'Select at least one assessment.'
-        if not n0 and not n1:
-            return "Select n-0/(n-0)' (quasi-dynamic simulation), n-1 or both."
-        if n1_prime and not n1:
-            return "(n-1)' is compared with n-1, so it needs n-1."
         self.config['assessments'] = (['n-0'] if n0 else []) + ([N1_REFERENCE] if n1 else []) + (
             [N1_PRIME] if n1_prime else [])
         return None
@@ -9583,7 +9656,8 @@ GUIDE_STEPS = (
      "planned outages (one run), (n-0)' the grid with the planned outages (one run per case).\n\n"
      'n-1: on top of that, what if one more piece of equipment fails? Every single one in the chosen grids is tried, '
      'here without the planned outages.\n\n'
-     "(n-1)': the same with the planned outages of the case. Comparing the two shows what the outages add.\n\n"
+     "(n-1)': the same with the planned outages of the case. Comparing the two shows what the outages add; "
+     "ticked without n-1 it is calculated alone and nothing is compared.\n\n"
      'How n-1/(n-1)\' is calculated is chosen in "n-1/(n-1)\' method", explained on the next page.'),
     ('calculation', 0, 'The n-1/(n-1)\' method',
      'n-1/(n-1)\' means very many load flows: every failure at every time step. "AC" is the exact load flow.\n\n'
@@ -11345,7 +11419,7 @@ class CaseManagerDialog:
         for check, key, assessment in ((self.n0_check, 'n0', 'n-0'), (self.n1_check, 'n1', N1_REFERENCE),
                                        (self.n1_prime_check, 'n1_prime', N1_PRIME)):
             check.setChecked(assessment in self.editor.config['assessments'])
-            check.toggled.connect(lambda _checked, which=key: self.safe(lambda: self.apply_assessments(which))())
+            check.toggled.connect(lambda *_args: self.safe(self.apply_assessments)())
             self.tip(check, HELP_TEXTS[key])
             card.addWidget(check)
         method_row = widgets.QHBoxLayout()
@@ -11365,13 +11439,12 @@ class CaseManagerDialog:
         card.addLayout(method_row)
         self.only_critical_check = widgets.QCheckBox("n-1 only where (n-1)' is critical")
         self.only_critical_check.setChecked(self.editor.settings_overrides().get('n1_only_critical', False))
-        self.only_critical_check.setEnabled(self.n1_prime_check.isChecked())
         self.only_critical_check.stateChanged.connect(lambda *_args: self.safe(self.apply_only_critical)())
         self.tip(self.only_critical_check, setting_help('n1_only_critical'))
         card.addWidget(self.only_critical_check)
         self.parallel_sweep_check = widgets.QCheckBox('Parallel computation of the n-1 time sweep')
         self.parallel_sweep_check.setChecked(self.editor.settings_overrides().get('n1_parallel_sweep', False))
-        self.parallel_sweep_check.setEnabled(self.n1_check.isChecked())
+        self.enable_n1_options()
         self.parallel_sweep_check.stateChanged.connect(lambda *_args: self.safe(self.apply_parallel_sweep)())
         self.tip(self.parallel_sweep_check, setting_help('n1_parallel_sweep'))
         card.addWidget(self.parallel_sweep_check)
@@ -12299,23 +12372,22 @@ class CaseManagerDialog:
             self.fill_setting('n1_parallel_sweep')
         self.refresh_overview()
 
-    def apply_assessments(self, changed=None):
-        """(n-1)' is compared with n-1: ticking (n-1)' ticks n-1, unticking n-1 unticks (n-1)'."""
-        n1, prime = self.n1_check.isChecked(), self.n1_prime_check.isChecked()
-        if prime and not n1:
-            target = self.n1_prime_check if changed == 'n1' else self.n1_check
-            target.blockSignals(True)
-            target.setChecked(changed != 'n1')
-            target.blockSignals(False)
-        if not self.n0_check.isChecked() and not self.n1_check.isChecked():
-            # Something must be calculated: without n-1, n-0 stays ticked.
+    def apply_assessments(self):
+        """Every assessment is ticked on its own; something must be calculated."""
+        if not self.n0_check.isChecked() and not self.n1_check.isChecked() and not self.n1_prime_check.isChecked():
+            # Without any contingency analysis, n-0 stays ticked.
             self.n0_check.blockSignals(True)
             self.n0_check.setChecked(True)
             self.n0_check.blockSignals(False)
         self.editor.set_assessments(self.n0_check.isChecked(), self.n1_check.isChecked(), self.n1_prime_check.isChecked())
-        self.only_critical_check.setEnabled(self.n1_prime_check.isChecked())
-        self.parallel_sweep_check.setEnabled(self.n1_check.isChecked())
+        self.enable_n1_options()
         self.refresh_overview()
+
+    def enable_n1_options(self):
+        """Each n-1 option only where it does something."""
+        n1, prime = self.n1_check.isChecked(), self.n1_prime_check.isChecked()
+        self.only_critical_check.setEnabled(n1 and prime)
+        self.parallel_sweep_check.setEnabled(n1 or prime)
 
     def _settings_ready(self, title):
         """Apply edited settings first; False (with the reason shown) when one is invalid."""
@@ -15084,6 +15156,7 @@ def n1_method_of(obj):
 def calculate_n1_case(command, plan, request, records, grid, excluded, prime, references, keep=None, label=None,
                       notify=None, screen=None):
     """Phase 1 for one planning case: n-1 (fixed outages only) and, when `prime`, (n-1)' (with the case's outages).
+    With (n-1)' ticked and n-1 not, only (n-1)' is calculated.
 
     Both use the QDS steps inside the case's outage windows. `references`
     caches the n-1 sweep per set of study times, so cases with the same times
@@ -15098,9 +15171,11 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
             n1_steps_label()[:-1]), 'times': 0}
     mark = 'Outage Assessment {}; case {} {{}}; fingerprint {}'.format(PUBLISHER_VERSION, plan['id'], plan['fingerprint'])
     background = {record['key'] for record in request['background']}
+    alone = prime and n1_prime_alone(request.get('assessments'))
     method, selection = current_setting('n1_method'), None
     if method == N1_METHOD_E and screen is not None:
-        sides = [background] + ([background | {record['key'] for record in plan['members']}] if prime else [])
+        sides = [] if alone else [background]
+        sides += [background | {record['key'] for record in plan['members']}] if prime else []
         try:
             selection = screen(method, times, sides, plan)
         except StateRestoreError:
@@ -15117,7 +15192,7 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
         notify('DC screening by PowerFactory: a contingency is calculated in AC when a loading reaches the absolute '
                'limit, or {:g} % of the limit and changes by {:g} against the base case.'.format(
                    100 * N1_SCREEN_SHARE_P, N1_SCREEN_STEP))
-    only = prime and bool(current_setting('n1_only_critical'))
+    only = prime and not alone and bool(current_setting('n1_only_critical'))
     active = background | {record['key'] for record in plan['members']}
     windows = plan.get('windows') or {}
     off = {level: [(set(record.get('component_keys') or ()),
@@ -15146,6 +15221,11 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
                               named, notify, method, selection)
         return retry_nonconverged(command, first, grid[2], active, records, excluded,
                                   "the (n-1)' scenario of " + label, named, notify, method)
+
+    if alone:
+        return {'status': 'CALCULATED', 'times': len(times), 'reference': None, 'scenario': scenario_sweep(),
+                'kind': N1_PRIME_ALONE, 'only_critical': False, 'method': method, 'off': off,
+                'qds_steps': int(round((grid[1] - grid[0]) / grid[2])) if grid[1] is not None else None}
 
     scenario, targets = None, None
     if only:
@@ -15225,16 +15305,19 @@ def n1_calculations(job):
 
     reference, scenario = job['reference'], job['scenario']
     run_id, requested, elements_of = job['run_id'], job['requested'], job['elements_of']
+    alone = job.get('level') == N1_PRIME_ALONE
     reference_source = LoadedSweep(reference)
     reference_source.screened = job['screened']
     reference_source.targets = job['targets']
-    found = {'reference_statistics': timed('n-1 statistics', level_statistics, run_id, N1_REFERENCE, reference_source,
-                                           requested)}
+    found = {'reference_statistics': None if alone else timed(
+        'n-1 statistics', level_statistics, run_id, N1_REFERENCE, reference_source, requested)}
     if scenario is None:
-        found['comparison'] = compare_n1(reference, reference)
+        # One sweep, compared with itself: n-1 alone, or (n-1)' alone with what its case switches off.
+        off = job['switched_off'] if alone else ()
+        found['comparison'] = compare_n1(reference, reference, off, elements_of if alone else None)
         found['statistics'] = dict(timed('n-1 statistics', compare_scenario, run_id, job['case_id'], reference_source,
-                                         reference_source, requested, contingency_elements=elements_of),
-                                   level=N1_REFERENCE)
+                                         reference_source, requested, off, elements_of),
+                                   level=N1_PRIME_ALONE if alone else N1_REFERENCE)
     else:
         found['comparison'] = timed("classify (n-1)' against n-1", compare_n1, reference, scenario, job['switched_off'],
                                     elements_of)
@@ -15307,8 +15390,11 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
             notify('n-1 evaluation, {} ({:.0f} s since the step before).'.format(text, now - mark[0]))
             mark[0] = now
 
-    step('reading the n-1 reference')
-    reference, dropped = drop_contingencies(load_n1(entry['reference']), entry.get('filtered_out') or {})
+    # Without n-1 the (n-1)' sweep is the only one: it is read and summarised on its own.
+    alone = entry['kind'] == N1_PRIME_ALONE
+    side, sweep = (N1_PRIME, entry['scenario']) if alone else (N1_REFERENCE, entry['reference'])
+    step('reading the {} {}'.format(side, 'results' if alone else 'reference'))
+    reference, dropped = drop_contingencies(load_n1(sweep), entry.get('filtered_out') or {})
     notes = []
     if entry.get('calculated_with'):
         notes.append("Kept n-1 result calculated with the {}; now: the {}.".format(
@@ -15320,11 +15406,11 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
                          len(dropped), 'y' if len(dropped) == 1 else 'ies', clip_text(', '.join(dropped), 300)))
     result = {'status': 'EVALUATED', 'times': len(reference['times']), 'contingencies': len(reference['contingencies']),
               'kind': entry['kind'],
-              'details': notes + [n1_data_text(N1_REFERENCE, entry['reference'], reference, entry.get('qds_steps'))]}
-    if retry_text(N1_REFERENCE, reference):
-        result['details'].append(retry_text(N1_REFERENCE, reference))
+              'details': notes + [n1_data_text(side, sweep, reference, entry.get('qds_steps'))]}
+    if retry_text(side, reference):
+        result['details'].append(retry_text(side, reference))
     method = entry.get('method') or next(
-        (n1_method_of(part['kept']) for part in sweep_parts(entry['reference']) if part.get('kept') is not None),
+        (n1_method_of(part['kept']) for part in sweep_parts(sweep) if part.get('kept') is not None),
         N1_METHOD_FULL)
     if method != N1_METHOD_FULL:
         result['details'].insert(0, screening_text(method))
@@ -15332,7 +15418,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
     screened = method != N1_METHOD_FULL
     partial = entry.get('only_critical') or any(
         N1_ONLY_MARK in object_description(part['kept'])
-        for part in sweep_parts(entry['reference']) if part.get('kept') is not None)
+        for part in sweep_parts(sweep) if part.get('kept') is not None)
     result['only_critical'] = bool(partial)
     if partial:
         result['details'].insert(0, N1_ONLY_DETAIL)
@@ -15364,13 +15450,15 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
             result['details'].append("{} critical (n-1)' case(s) have no n-1 result (other limits than at the "
                                      'calculation, or n-1 gave none): they are not compared. Calculate '
                                      'again.'.format(missing))
-    result['hours'] = n1_hour_states(N1_REFERENCE, reference, defined, screened or partial, gone(N1_REFERENCE))
+    result['hours'] = n1_hour_states(side, reference, defined, screened or partial, gone(side))
     if partial and screened and scenario is not None:
         # The screening of (n-1)' left these out; a pair on one side only says nothing.
         reference = _matched_rows(reference, scenario)
-    requested = sorted(entry['reference'].get('window_times') or reference['times'])
+    requested = sorted(sweep.get('window_times') or reference['times'])
     result['requested_times'] = requested
-    result['result_objects'] = [(N1_REFERENCE, part.get('kept')) for part in _all_parts(entry['reference'])]
+    result['result_objects'] = [(side, part.get('kept')) for part in _all_parts(sweep)]
+    if alone:
+        switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
     if scenario is not None:
         if partial:
             result['contingencies'] = len(set(reference['contingencies']) | set(scenario['contingencies']))
@@ -15380,19 +15468,20 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
         switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
         result['hours'] += n1_hour_states(N1_PRIME, scenario, defined, screened, gone(N1_PRIME))
         result['result_objects'] += [(N1_PRIME, part.get('kept')) for part in _all_parts(entry['scenario'])]
-    else:
+    elif not alone:
         result['kind'] = N1_REFERENCE
     step('comparing and summarising the results')
     found, seconds = run_n1_calculations({'reference': reference, 'scenario': scenario, 'run_id': run_id,
                                           'case_id': plan['id'], 'requested': requested,
                                           'screened': screened or bool(partial and scenario is None),
-                                          'targets': targets,
+                                          'targets': targets, 'level': result['kind'],
                                           'switched_off': switched_off, 'elements_of': elements_of}, notify)
     for name, spent in seconds.items():
         RUN_STATS.add(name, spent)
     result.update(found)
     if scenario is None:
-        result['summary'] = 'n-1 reference: ' + _n1_reference_text(result['comparison'])
+        result['summary'] = ("(n-1)' without n-1: " if alone else 'n-1 reference: ') + _n1_reference_text(
+            result['comparison'])
     else:
         RUN_STATS.count("n1_classified", sum(result['comparison']['counts'].values()))
         result['summary'] = "(n-1)' against n-1: " + n1_summary(result['comparison'])
@@ -15612,7 +15701,7 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
     log_saved_cases(logger, saved, path, records, period)
     if callable(contingencies):
         # Reading every element takes long in a large model and only the n-1 preview shows it.
-        wanted = N1_REFERENCE in ((saved or {}).get("assessments") or ())
+        wanted = n1_wanted((saved or {}).get("assessments"))
         started = time.monotonic()
         contingencies = contingencies() if wanted else CONTINGENCIES_NOT_READ
         if wanted:
@@ -15896,19 +15985,21 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
     calculation.
     """
     prime = N1_PRIME in (request.get('assessments') or ())
+    alone = n1_prime_alone(request.get('assessments'))
     # With n-0 the n-1 study times are the QDS steps; without it (n-1 only) the caller passes the n-1 time grid.
     grid = qds_grid(qds) if grid == 'qds' else grid
     command, reason = _n1_command(app, study_case, grid, logger)
     if reason:
         logger.write("CALCULATION", "n-1/(n-1)' is not evaluated: {}.".format(reason), 4, "WARNING")
-        return {plan['id']: {'status': 'NOT EVALUATED', 'reason': reason, 'times': 0} for plan in ready}
+        return {plan['id']: dict({'status': 'NOT EVALUATED', 'reason': reason, 'times': 0},
+                                 **({'kind': N1_PRIME_ALONE} if alone else {})) for plan in ready}
     equipment = contingency_equipment(command)
     filtered = excluded_contingencies(equipment)
     excluded = [outage for outage, _ in equipment
                 if object_key(outage) in filtered and safe_attr(outage, 'outserv', 0) in (0, False)]
     elements_of = {object_key(outage): {object_key(element) for element in elements} for outage, elements in equipment}
     logger.write("CALCULATION", "{} with contingency analysis '{}': {} contingencies, {} set to 'Not analysed' for the "
-                 "run by the {}.".format(N1_PRIME + " against n-1" if prime else N1_REFERENCE, object_name(command),
+                 "run by the {}.".format(N1_PRIME + (" without n-1" if alone else " against n-1") if prime else N1_REFERENCE, object_name(command),
                                          len(equipment), len(excluded), n1_filter_text()), 4)
     if current_setting('n1_parallel_sweep'):
         logger.write("CALCULATION", "Parallel computation of the time sweep [{}] is on for the n-1/(n-1)' runs, as "
@@ -15948,6 +16039,8 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
         if clock_errors:
             raise OutageAssessmentError("The initial Study Case time could not be restored after the n-1/(n-1)' run of {}: {}.".format(
                 plan['id'], "; ".join(clock_errors)))
+        if alone and entry['status'] != 'CALCULATED':
+            entry['kind'] = N1_PRIME_ALONE
         if entry['status'] == 'CALCULATED':
             switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
             cut = cut_off_contingencies(equipment, switched_off) if prime else {}
@@ -16131,19 +16224,22 @@ def kept_runs(study_case, stamp, request, ready, logger, grid=None, n0=True):
             found_by_fingerprint[plan['fingerprint']] = plan['id']
             runs.append(dict(info, snapshot=obj, elapsed=0.0, result_object=object_name(obj),
                              run_note='evaluated from the kept result object of the run {}'.format(stamp)))
-        if N1_REFERENCE in (request.get('assessments') or ()):
+        if n1_wanted(request.get('assessments')):
+            alone = n1_prime_alone(request.get('assessments'))
             reference, scenario = objects.get(prefix + plan['id'] + '_N1'), objects.get(prefix + plan['id'] + '_N1P')
-            if reference is None or (prime and scenario is None):
-                n1[plan['id']] = {'status': 'NOT EVALUATED', 'times': 0,
-                                  'reason': "the run {} kept no {} result for this case".format(
-                                      stamp, N1_REFERENCE if reference is None else N1_PRIME)}
+            kind = N1_PRIME_ALONE if alone else N1_PRIME if prime else N1_REFERENCE
+            missing = N1_REFERENCE if reference is None and not alone else N1_PRIME if prime and scenario is None else None
+            if missing:
+                n1[plan['id']] = {'status': 'NOT EVALUATED', 'times': 0, 'kind': kind,
+                                  'reason': "the run {} kept no {} result for this case".format(stamp, missing)}
             else:
                 window_times = n1_study_times([plan['windows'][record['key']] for record in plan['members']],
                                               grid) if grid else None
                 n1[plan['id']] = {'status': 'CALCULATED', 'times': 0, 'elements_of': elements_of,
-                                  'filtered_out': filtered, 'calculated_with': n1_filter_of(reference),
-                                  'kind': N1_PRIME if prime else N1_REFERENCE,
-                                  'reference': _kept_sweep(objects, prefix + plan['id'] + '_N1', window_times),
+                                  'filtered_out': filtered,
+                                  'calculated_with': n1_filter_of(scenario if alone else reference), 'kind': kind,
+                                  'reference': None if alone else
+                                  _kept_sweep(objects, prefix + plan['id'] + '_N1', window_times),
                                   'scenario': _kept_sweep(objects, prefix + plan['id'] + '_N1P', window_times)
                                   if prime else None}
     return runs, n1
@@ -16315,7 +16411,7 @@ def execute_outage_assessment(app):
     request["settings_snapshot"] = activate_settings(request.get("settings"))
     request["contingency_scope"] = contingency_scope_text(
         contingencies(), current_setting("contingency_grids"), current_setting("monitoring_grids")) \
-        if N1_REFERENCE in (request.get("assessments") or ()) else "not read: n-1/(n-1)' is not selected"
+        if n1_wanted(request.get("assessments")) else "not read: n-1/(n-1)' is not selected"
     logger.fields("Settings of this run", [
         ("Assessments", assessments_text(request.get("assessments"))),
         ("Reference", _reference_text(request)),
@@ -16324,7 +16420,7 @@ def execute_outage_assessment(app):
                                                overrides_text(request["settings_snapshot"]["overrides"]))),
         ("Assessed equipment", grid_scope_text()),
         ("Contingencies (n-1)", "{} {}".format(request["contingency_scope"], n1_filter_text())
-         if N1_REFERENCE in (request.get("assessments") or ()) else "not calculated"),
+         if n1_wanted(request.get("assessments")) else "not calculated"),
         ("Log", request.get("log_level") or LOG_LEVEL)])
     follow_outage_statuses(records)
     _log_plan(logger, request)
@@ -16352,7 +16448,7 @@ def execute_outage_assessment(app):
                          "planned outages every {} h ({}).".format(
                              setting_value('n1_step_hours'), 'grid {} to {}'.format(_format_pf_time(n1_grid[0]), _format_pf_time(
                                  n1_grid[1])) if n1_grid else 'no outage window is known'), 4, verbosity=LOG_COMPACT)
-            if N1_REFERENCE not in (request.get("assessments") or ()):
+            if not n1_wanted(request.get("assessments")):
                 logger.write("CALCULATION", "n-1/(n-1)' is not calculated: it is not ticked.", 4, "WARNING")
             elif not ready:
                 logger.write("CALCULATION", "n-1/(n-1)' is not calculated: no planning case can be calculated.", 4, "WARNING")
@@ -16401,7 +16497,7 @@ def execute_outage_assessment(app):
                 logger.write(
                     "CALCULATION",
                     "No planning case can be calculated; the case runs were skipped.", 4, "WARNING")
-            if N1_REFERENCE not in (request.get("assessments") or ()):
+            if not n1_wanted(request.get("assessments")):
                 logger.write("CALCULATION", "n-1/(n-1)' is not calculated: it is not ticked in the case manager "
                              "(Assessments: n-1, (n-1)').", 4, verbosity=LOG_DETAILED)
             elif not ready:
@@ -16464,6 +16560,7 @@ def execute_outage_assessment(app):
         project = None
     if not n0:
         run_mode = "{} ONLY - NO QUASI-DYNAMIC SIMULATION".format(
+            "(n-1)'" if n1_prime_alone(request.get("assessments")) else
             "n-1/(n-1)'" if N1_PRIME in (request.get("assessments") or ()) else "n-1")
     elif ready and setting_value('run_reference'):
         run_mode = "REFERENCE + PLANNING CASES"

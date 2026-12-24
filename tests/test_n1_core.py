@@ -1177,6 +1177,97 @@ def test_the_report_says_that_n1_covers_only_what_n1_prime_made_critical():
     assert ONLY_NOTE in str(reference_row)
 
 
+# --- (n-1)' without n-1 ----------------------------------------------------------------------
+ALONE = "(n-1)' only"
+
+
+def _alone(method="full", loading=_c1_critical):
+    return _only(loading, method=method, only=False, assessments=("(n-1)'",))
+
+
+@pytest.mark.parametrize("method", ["full", "P"])
+def test_n1_prime_without_n1_calculates_only_the_scenario_and_compares_with_nothing(method):
+    analysis, entry, result, _messages = _alone(method)
+    assert [planned for planned, _ in analysis.runs] == [1], "no run without the planned outages"
+    assert entry["reference"] is None and entry["kind"] == result["kind"] == ALONE
+    counts = result["comparison"]["counts"]
+    assert counts["PRE_EXISTING"] and not set(counts) & {"NEW", "WORSENED", "FAILED", "NOT_EVALUATED"}
+    assert result["summary"].startswith("(n-1)' without n-1: ") and "1 element(s)" not in result["summary"]
+    assert "element(s) with a post-fault violation" in result["summary"]
+    assert result["statistics"]["level"] == ALONE and result["reference_statistics"] is None
+    assert result["statistics"]["events"]["FAILED"] == 0, "the outage that the case switches off is not applicable"
+    assert [kind for kind, _ in result["result_objects"]] == ["(n-1)'"]
+    assert {row[0] for row in result["hours"]} == {"(n-1)'"}
+
+
+def test_the_only_critical_option_needs_n1_and_does_nothing_without_it():
+    analysis, _entry, result, _messages = _only(_c1_critical, assessments=("(n-1)'",))
+    assert analysis.analysed == [("C1", "C2", "C3")] and ONLY_NOTE not in result["summary"]
+
+
+def _alone_payload():
+    _analysis, _entry, result, _messages = _alone()
+    results = [{"id": "C1", "name": "Case 1", "status": "FAILED", "message": "no QDS", "n1": result, "planning": True}]
+    payload = gl.empty_payload()
+    gl._reporting_tables(payload, results, {"run_id": "r", "assessments": ["(n-1)'"]})
+    return payload, results
+
+
+def test_the_report_of_n1_prime_without_n1_never_calls_a_violation_pre_existing_or_n1():
+    payload, results = _alone_payload()
+    for name in ("ScriptedContingencyEvents", "ScriptedContingencyEpisodes", "ScriptedContingencyRegister"):
+        assert payload[name], name
+        assert {row["level"] for row in payload[name]} == {ALONE}
+        assert "PRE-EXISTING" not in str(payload[name]), name
+    assert {row["status"] for row in payload["ScriptedContingencyEvents"]} == {"EXCEEDED"}
+    assert not [row for row in payload["ScriptedReferenceFindings"] if row["level"] == "n-1"]
+    assert [row["level"] for row in payload["ScriptedCaseStatistics"] if row["level"] != "n-0"] == [ALONE]
+    assert payload["ScriptedContingencyRanking"]
+    lines = payload["ScriptedCriticalLines"]
+    assert lines and {row["ref_text"] for row in lines} == {"n-1 not calculated"} and lines[0]["violation"] == 2
+    assert {row[gl.series_value_field(0)] for row in payload["ScriptedTimeCriticality"]} == {None}
+    meta = gl.n1_meta_text([dict(results[0], status=gl.CONVERGED)])[1]
+    assert "without n-1" in meta and "PRE-EXISTING" not in meta
+    assert "not split into new and pre-existing" in gl.overall_text(payload)
+
+
+def test_the_n1_tables_of_n1_prime_without_n1_show_the_value_on_the_case_side():
+    _analysis, _entry, result, _messages = _alone()
+    results = [{"id": "C1", "name": "Case 1", "status": gl.CONVERGED, "n1": result, "planning": True}]
+    payload = gl.empty_payload()
+    gl._n1_tables(payload, results, {})
+    summary, = payload["ScriptedNminusSummary"]
+    assert summary["level_text"] == "(n-1)' without n-1" and summary["preexisting_count"] == "-"
+    assert "element(s) exceeded" in summary["basis_text"]
+    element = payload["ScriptedNminusElement"][0]
+    assert element["status"] == "EXCEEDED" and element["reference_text"] == "-" and element["case_text"] != "-"
+    hint, colour = gl._n1_hint(result, True)
+    assert hint.startswith("(n-1)' without n-1: ") and "exceeded" in hint and colour == 2
+
+
+def test_a_run_of_n1_prime_alone_is_kept_and_evaluated_again_later():
+    analysis, records, plan, *_ = _scenario()
+    analysis.loading = _c1_critical
+    study = Keeping([analysis])
+    qds = Obj("QDS", "ComStatsim", startTime=START, endTime=START + 23 * H, stepSize=1, stepUnit=2)
+    clock = {"object": Obj("time", "SetTime", cDate=1, cTime=2), "date": 1, "time": 2}
+    request = {"background": [], "assessments": ["n-0", "(n-1)'"]}
+    results, logger = [{"id": "C1"}], Logger()
+    gl.activate_settings({"n1_method": "full"})
+    try:
+        _run_n1(_kept(analysis), study, qds, request, records, [plan], results, logger, clock)
+        gl.activate_settings({"run_reference": False})
+        _runs, n1 = gl.kept_runs(study, "261023-120000", request, [plan], Logger())
+        again = [{"id": "C1"}]
+        gl.evaluate_n1(n1, request, [plan], again, Logger())
+    finally:
+        gl.reset_settings()
+    kept = [child.loc_name for child in study._children if child.loc_name.startswith("OA_261023-120000_C1")]
+    assert kept == ["OA_261023-120000_C1_N1P"]
+    assert again[0]["n1"]["summary"] == results[0]["n1"]["summary"] and again[0]["n1"]["kind"] == ALONE
+    assert any("(n-1)' without n-1" in message for _, message in logger.lines)
+
+
 # --- parallel computation of the time sweep --------------------------------------------------
 def _sweeps(parallel, found=0, missing=False):
     analysis, records, plan, *_ = _scenario()

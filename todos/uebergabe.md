@@ -1,10 +1,12 @@
-# Übergabe: Stand 24.12.2026, `main_qt.py` 8.14.0
+# Übergabe: Stand 24.12.2026, `main_qt.py` 8.15.0
 
 ## Stand
 
-- 8.13.0 ist committet (f1d8c5f), 8.14.0 noch nicht. Hadi hat am 24.12. ein Jahr gerechnet; Version, Einstellungen und
+- 8.14.0 ist committet (c1a8cda), 8.15.0 noch nicht. Hadi hat am 24.12. ein Jahr gerechnet; Version, Einstellungen und
   Log liegen noch nicht vor.
-- Lokal: 895 Tests bestanden, 4 übersprungen, ruff sauber (`.venv/bin/python -m pytest -q`, `.venv/bin/python -m ruff check .`).
+- Lokal: 899 Tests bestanden, 4 übersprungen, ruff sauber (`.venv/bin/python -m pytest -q`, `.venv/bin/python -m ruff check .`).
+- Neu in 8.15.0: (n-1)′ ist ohne n-1 wählbar. Dann rechnet nur (n-1)′, verglichen wird nichts: Verletzungen heißen
+  EXCEEDED, die n-1-Seite „n-1 not calculated“, Kennung der Ebene „(n-1)' only“. Siehe B17.
 - Neu in 8.14.0: Haken „Parallel computation of the n-1 time sweep“ (`n1_parallel_sweep`, Vorgabe aus). Am IEEE39
   langsamer (168 h: 14,9 s statt 5,1 s), siehe B16.
 - Neu in 8.13.0: Haken „n-1 only where (n-1)' is critical“ (`n1_only_critical`, Vorgabe aus), siehe B15.
