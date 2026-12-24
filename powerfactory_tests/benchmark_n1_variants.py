@@ -11,12 +11,15 @@ dialog. Send back the output window, or the log file named in the first and last
   A    one hour for all contingencies (highest estimated loading anywhere).
   B    one hour per contingency (highest estimated loading of any element).
   C    per contingency the worst hour of every element whose estimate reaches limit - MARGIN.
+  D    B, and for a contingency that splits the network also the n-0 peak hour of every element whose n-0 loading
+       reaches SCAN_PEAK_FROM; up to the largest of SCAN_ATTEMPTS hours without convergence.
 
 The estimate is a DC model (LODF) on the n-0 flows of one quasi-dynamic simulation. A contingency that splits the
 network has no estimate; its hours are ranked by the flow on the outaged element, one hour per contingency. When the
 load flow of a contingency does not converge, the next hour of its ranking is tried, at most ATTEMPTS hours.
+Values from load flows that PowerFactory flags as not converged are not counted, also not for REF.
 
-The variants are first evaluated on the values of REF. P, E, B and C are then calculated again in PowerFactory with only the
+The variants are first evaluated on the values of REF. P, E, B, C and D are then calculated again in PowerFactory with only the
 selected hours and contingencies, to measure the time and to see that the values are the same.
 
 SCAN repeats variant B with other numbers of hours, on the values of REF only (no further calculation): more hours
@@ -288,13 +291,27 @@ def base_flows(study_case, branches, vector, start, steps):
     monitors = []
     saved = [(name, get(qds, name)) for name in ("results", "calcPeriod", "stepSize", "stepUnit", "startTime",
                                                  "endTime", "iopt_maint", "iEnableParal")]
-    try:
+
+    def record_in(target):
+        while monitors:
+            monitors.pop().Delete()
         for number, branch in enumerate(branches):
             side = "bus1" if branch.GetClassName() == "ElmLne" else "bushv"
-            monitor = result.CreateObject("IntMon", "{}_m{:05d}".format(PREFIX, number))
+            monitor = target.CreateObject("IntMon", "{}_m{:05d}".format(PREFIX, number))
             monitors.append(monitor)
             monitor.SetAttribute("obj_id", branch)
             monitor.SetAttribute("vars", ["m:P:" + side, "m:Q:" + side, "c:loading"])
+
+    def simulate(target):
+        code = qds.Execute()
+        if code != 0:
+            raise RuntimeError("the quasi-dynamic simulation returned {!r}".format(code))
+        written = get(qds, "results") or target
+        emit("      QDS result object: monitors on {}, written into {}".format(name_of(target), name_of(written)))
+        return written
+
+    try:
+        record_in(result)
         if own is not None:
             require(qds, "results", own)
         for name, value in (("calcPeriod", 4), ("stepSize", 1), ("stepUnit", 2), ("iopt_maint", 0)):
@@ -306,11 +323,10 @@ def base_flows(study_case, branches, vector, start, steps):
         for name, value in order:
             require(qds, name, value)
         write(qds, "iEnableParal", 1 if steps >= PARALLEL_FROM else 0)
-        code = qds.Execute()
-        if code != 0:
-            raise RuntimeError("the quasi-dynamic simulation returned {!r}".format(code))
-        written = get(qds, "results") or result
-        emit("      QDS result object: bound before {}, after the run {}".format(name_of(result), name_of(written)))
+        written = simulate(result)
+        if key_of(written) != key_of(result):
+            record_in(written)
+            written = simulate(written)
         written.Load()
         rows = written.GetNumberOfRows()
         if rows != steps:
@@ -335,8 +351,10 @@ def base_flows(study_case, branches, vector, start, steps):
             data[name][:, number] = [value if value is not None else 0.0 for value in values]
             filled.add((name, number))
         written.Release()
-        check(len(filled) == 3 * len(branches), "read the n-0 flows", "{} of {} columns, {} hours without convergence"
-              .format(len(filled), 3 * len(branches), int(unusable.sum())))
+        evidence = "{} of {} columns, {} hours without convergence".format(len(filled), 3 * len(branches),
+                                                                          int(unusable.sum()))
+        if not check(len(filled) == 3 * len(branches), "read the n-0 flows", evidence):
+            raise RuntimeError("n-0 flows incomplete ({}); no estimate from zeros".format(evidence))
     finally:
         lost = []
         for name, value in saved:
@@ -511,6 +529,22 @@ def shortfall(used, reference, truth):
     return max((value - mine[pair] for pair, value in truth.items() if pair in mine), default=0.0)
 
 
+def peak_requests(severity, flows, loading_n0, usable):
+    """D: the worst estimated hour per contingency; a splitting one also at the n-0 peak of every loaded element."""
+    peaks = [ranking(series, usable) for series in (list(column) for column in zip(*loading_n0))
+             if max(series) >= SCAN_PEAK_FROM]
+    requests = [(j, ranking([max(row) for row in table], usable)) for j, table in sorted(severity.items())]
+    for j, series in sorted(flows.items()):
+        requests.extend((j, order) for order in [ranking(series, usable)] + peaks)
+    return requests
+
+
+def rounds(requests, converged, attempts):
+    """How many runs one after the other the fallbacks need: the longest ranking that had to be walked."""
+    return max((next((n + 1 for n, hour in enumerate(order[:attempts]) if converged(hour, j)),
+                     len(order[:attempts])) for j, order in requests), default=0)
+
+
 def scan(severity, flows, loading_n0, usable, converged, reference, limit, ever):
     """[(label, AC cases, missed, of them splitting, not assessed, of them converging elsewhere, below worst)].
 
@@ -518,8 +552,6 @@ def scan(severity, flows, loading_n0, usable, converged, reference, limit, ever)
     """
     single = {j: ranking([max(row) for row in table], usable) for j, table in severity.items()}
     split = {j: ranking(series, usable) for j, series in flows.items()}
-    peaks = [ranking(series, usable) for series in (list(column) for column in zip(*loading_n0))
-             if max(series) >= SCAN_PEAK_FROM]
     everyone = set(single) | set(split)
     rows = []
 
@@ -538,10 +570,7 @@ def scan(severity, flows, loading_n0, usable, converged, reference, limit, ever)
                 calculated |= found[0]
                 used |= found[1]
             row("split hours {:>2}, attempts {:>2}".format(want, attempts), calculated, used)
-        requests = [(j, order) for j, order in sorted(single.items())]
-        for j in sorted(split):
-            requests.extend((j, order) for order in [split[j]] + peaks)
-        calculated, used, _ = pick(requests, converged, attempts)
+        calculated, used, _ = pick(peak_requests(severity, flows, loading_n0, usable), converged, attempts)
         row("split peaks,    attempts {:>2}".format(attempts), calculated, used)
     return rows
 
@@ -630,10 +659,14 @@ def stage(label, steps, study_case, branches, vector, start, model):
     never = sorted(name for name in names.values() if not any(c == name for _, c in good))
     emit("  REF {:.1f} s; {} of {} load flows not converged; never converged: {}".format(
         ref_seconds, steps * len(names) - len(good), steps * len(names), ", ".join(never) or "none"))
-    limit = LIMIT if any(value >= LIMIT for value in values.values()) else FALLBACK_LIMIT
+    valid = {key: value for key, value in values.items() if key[:2] in good}
+    limit = LIMIT if any(value >= LIMIT for value in valid.values()) else FALLBACK_LIMIT
     emit("  limit used: {:.0f} %".format(limit))
     reference = {((moment - start) // 3600, index[name], element): value
-                 for (moment, name, element), value in values.items()}
+                 for (moment, name, element), value in valid.items()}
+    flagged = {key[1:] for key, value in values.items() if value >= limit} - {
+        key[1:] for key, value in valid.items() if value >= limit}
+    emit("  not counted: {} violation(s) that exist only in load flows flagged as not converged".format(len(flagged)))
 
     began = time.monotonic()
     lodf, bridges, rating = model
@@ -689,11 +722,17 @@ def stage(label, steps, study_case, branches, vector, start, model):
         calculated, used, lost = pick(requests, converged, ATTEMPTS)
         chosen[variant] = calculated
         line(variant, calculated, used, lost)
+    requests = peak_requests(severity, flows, loading.tolist(), usable)
+    calculated, used, lost = pick(requests, converged, max(SCAN_ATTEMPTS))
+    chosen["D"], extra["D"] = calculated, estimate_seconds
+    line("D", calculated, used, lost)
+    emit("  D needs {} run(s) one after the other for its fallbacks; TIME D below calculates all hours at once".format(
+        rounds(requests, converged, max(SCAN_ATTEMPTS))))
     ever = {j for j, name in names.items() if any(other == name for _, other in good)}
     for row in scan(severity, flows, loading.tolist(), usable, converged, reference, limit, ever):
         emit("  SCAN  {}  AC cases {:>5}  missed {:>3} (splitting {:>3})  not assessed {:>3} (converging in another "
              "hour {:>3})  below worst {:.1f}".format(*row))
-    for variant in ("P", "E", "B", "C"):
+    for variant in ("P", "E", "B", "C", "D"):
         if variant not in chosen:
             continue
         try:

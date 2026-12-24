@@ -64,7 +64,7 @@ N1_STEP_HOURS = 1
 N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 N1_METHOD_CHOICES = ((N1_METHOD_FULL, 'Full AC'), (N1_METHOD_P, 'P - PowerFactory DC screening'),
                      (N1_METHOD_E, 'E - own LODF screening'))
-PUBLISHER_VERSION = '8.4.0'
+PUBLISHER_VERSION = '8.4.1'
 
 
 def script_identity():
@@ -13962,13 +13962,24 @@ def _n0_flows(study_case, qds, branches, times, step, active_keys, records):
     own, monitors = None, []
     if result is None:
         result = own = study_case.CreateObject('ElmRes', SNAPSHOT_PREFIX + 'screening')
-    try:
+
+    def record_in(target):
+        while monitors:
+            monitors.pop().Delete()
         for number, branch in enumerate(branches):
             side = 'bus1' if class_name(branch) == 'ElmLne' else 'bushv'
-            monitor = result.CreateObject('IntMon', '{}screen_{:05d}'.format(SNAPSHOT_PREFIX, number))
+            monitor = target.CreateObject('IntMon', '{}screen_{:05d}'.format(SNAPSHOT_PREFIX, number))
             monitors.append(monitor)
             monitor.SetAttribute('obj_id', branch)
             monitor.SetAttribute('vars', ['m:P:' + side, 'm:Q:' + side, 'c:loading'])
+
+    def simulate(target):
+        if finite_number(qds.Execute()) != 0:
+            raise OutageAssessmentError('the screening simulation (ComStatsim) ended with an error code')
+        return safe_attr(qds, 'results') or target
+
+    try:
+        record_in(result)
         with StateGuard() as guard:
             if own is not None and not guard.set(qds, 'results', own, 'result object of the screening simulation'):
                 raise OutageAssessmentError('ComStatsim did not take a result object for the screening')
@@ -13982,9 +13993,11 @@ def _n0_flows(study_case, qds, branches, times, step, active_keys, records):
             refused = _write_qds_period(guard, qds, int(round(period[0])), int(round(period[-1] + step)))
             if refused:
                 raise OutageAssessmentError('ComStatsim did not take [{}] for the screening'.format(refused))
-            if finite_number(qds.Execute()) != 0:
-                raise OutageAssessmentError('the screening simulation (ComStatsim) ended with an error code')
-            written = safe_attr(qds, 'results') or result
+            written = simulate(result)
+            if object_key(written) != object_key(result):
+                # PowerFactory wrote into a result object of its own, which lacks the n-0 variables.
+                record_in(written)
+                written = simulate(written)
             written.Load()
             try:
                 rows = int(written.GetNumberOfRows())
