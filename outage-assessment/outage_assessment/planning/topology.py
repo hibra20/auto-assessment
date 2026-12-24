@@ -1,0 +1,101 @@
+"""Network states over the period, from the plan data only."""
+
+from __future__ import annotations
+
+import math
+
+from ..values import _format_pf_time, finite_number
+from ..pf.objects import object_key, object_name, safe_attr
+
+
+# ---------------------------------------------------------------------------
+# Topology over the period, from the plan data only (no calculation): planned
+# outage windows and the activation times of expansion stages. Switching by
+# characteristics, scripts or events is not in these data.
+# ---------------------------------------------------------------------------
+TOPOLOGY_ALL = 'All planned outages'
+
+
+def read_topology_stages(app):
+    """[{name, variation, time, active}] of the expansion stages of the project; read only.
+
+    `active` says whether the variation of the stage is active in the study case; None when that is not readable.
+    """
+    try:
+        project = app.GetActiveProject()
+        found = list(project.GetContents('*.IntSstage', 1) or [])
+    except Exception:
+        return []
+    try:
+        active = {object_key(item) for item in app.GetActiveNetworkVariations() or []}
+    except Exception:
+        active = None
+    stages = []
+    for stage in found:
+        moment = finite_number(safe_attr(stage, 'tAcTime'))
+        if moment is None:
+            continue
+        try:
+            variation = stage.GetParent()
+        except Exception:
+            variation = None
+        stages.append({'name': object_name(stage), 'time': moment,
+                       'variation': object_name(variation) if variation is not None else '',
+                       'active': None if active is None or variation is None else object_key(variation) in active})
+    return sorted(stages, key=lambda item: (item['time'], item['name']))
+
+
+def topology_timeline(records, stages=()):
+    """The planned states of the network one after the other, from the windows of `records` and the `stages`.
+
+    {'segments': [{start, end, state, outages, stages}], 'changes': n, 'states': n}. A state is the set of
+    equipment switched off plus the stages in force; equal states carry the same letter. Stages of a variation
+    that is not active are left out. A margin before and after shows the state without the outages.
+    """
+    windows = []
+    for record in records:
+        start, end = record.get('window') or (None, None)
+        if start is not None and end is not None and end > start:
+            windows.append((start, end, record))
+    if not windows:
+        return {'segments': [], 'changes': 0, 'states': 0}
+    first, last = min(item[0] for item in windows), max(item[1] for item in windows)
+    margin = max((last - first) * 0.05, 3600.0)
+    begin, finish = math.floor((first - margin) / 3600) * 3600, math.ceil((last + margin) / 3600) * 3600
+    stages = [stage for stage in stages if stage.get('active') is not False]
+    cuts = {begin, finish} | {moment for start, end, _ in windows for moment in (start, end)}
+    cuts |= {stage['time'] for stage in stages if begin < stage['time'] < finish}
+    cuts = sorted(cuts)
+    letters, segments = {}, []
+    for start, end in zip(cuts, cuts[1:]):
+        outages = [record for low, high, record in windows if low <= start and high >= end]
+        in_force = [stage['name'] for stage in stages if stage['time'] <= start]
+        equipment = frozenset(part for record in outages for part in (record.get('component_keys') or [record['key']]))
+        key = (equipment, tuple(in_force))
+        if key not in letters:
+            number = len(letters)
+            letters[key] = chr(65 + number) if number < 26 else chr(64 + number // 26) + chr(65 + number % 26)
+        if segments and segments[-1]['state'] == letters[key]:
+            segments[-1]['end'] = end
+            continue
+        segments.append({'start': start, 'end': end, 'state': letters[key], 'stages': in_force,
+                         'outages': ['{} ({})'.format(record.get('name') or record['key'],
+                                                      record.get('equipment_name') or '-') for record in outages]})
+    return {'segments': segments, 'changes': len(segments) - 1, 'states': len(letters)}
+
+
+def topology_segment_text(segments, index):
+    """What is switched off in a segment and what differs from the one before."""
+    segment = segments[index]
+    before = set(segments[index - 1]['outages']) if index else set()
+    now = set(segment['outages'])
+    lines = ['State {}'.format(segment['state']),
+             '{} to {}'.format(_format_pf_time(segment['start']), _format_pf_time(segment['end'])),
+             '', 'Switched off:'] + ([' - ' + item for item in segment['outages']] or [' - nothing'])
+    if index:
+        changes = ([' - out of service: ' + item for item in sorted(now - before)]
+                   + [' - back in service: ' + item for item in sorted(before - now)]
+                   + [' - expansion stage now in force: ' + name for name in segment['stages']
+                      if name not in segments[index - 1]['stages']])
+        lines += ['', 'Change from the state before:'] + (changes or [' - none'])
+    return '\n'.join(lines)

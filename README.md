@@ -49,6 +49,7 @@ Berechnete `ElmRes`-Kopien bleiben im Studienfall (Präfix `OA_<Zeitstempel>_`).
 .venv/bin/python -m pytest -q        # Tests; native GUI-Tests nur mit --run-gui
 .venv/bin/python -m ruff check .
 .venv/bin/python ui/render_demo.py   # Seiten mit erfundenen Daten rendern (braucht gültige Stimulsoft-Lizenz für ein lesbares PDF)
+.venv/bin/python ui/build_callflow.py  # docs/callflow.html (Aufrufablauf, Ein- und Ausgaben) aus dem Code neu erzeugen
 ```
 
 `pack_report.py` und `render_demo.py` brauchen .NET und das lokale `ui/stimulsoft_harness` (nicht in Git).

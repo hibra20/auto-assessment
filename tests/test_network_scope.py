@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
-import importlib.util
 
 import pytest
 
-from _paths import delivered
+from _paths import package_defines
+from outage_assessment import config as oa_config
+from outage_assessment import settings
+from outage_assessment.gui import editor as gui_editor
+from outage_assessment.n1 import contingencies as n1_contingencies
+from outage_assessment.pf import objects as pf_objects
+from outage_assessment.planning import case_config as planning_case_config
+from outage_assessment.planning import scope as planning_scope
+from outage_assessment.report import payload as report_payload
+from outage_assessment.report import quality as report_quality
 
-SPEC = importlib.util.spec_from_file_location("outage_assessment_scope", delivered("main.py"))
-gl = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(gl)
 
 PERIOD = (0.0, 30 * 24 * 3600.0)
 
@@ -54,29 +59,29 @@ def line(name, grid):
 
 @pytest.fixture(autouse=True)
 def defaults():
-    gl.reset_settings()
+    settings.reset_settings()
     yield
-    gl.reset_settings()
+    settings.reset_settings()
 
 
 def test_grid_selection_is_parsed_sorted_and_checked():
-    assert gl.parse_setting("monitoring_grids", ["Grid B", "Grid A"]) == (("Grid A", "Grid B"), None)
-    assert gl.parse_setting("contingency_grids", None) == (None, None)
-    assert "twice" in gl.parse_setting("monitoring_grids", ["GA", "GA"])[1]
-    assert "list of grid names" in gl.parse_setting("monitoring_grids", "Grid A")[1]
-    assert "list of grid names" in gl.parse_setting("monitoring_grids", ["", "x"])[1]
-    assert gl.parse_setting("monitoring_grids", None)[1], "only the contingencies may follow the assessment"
-    assert gl.setting_text("monitoring_grids", ()) == "every grid"
-    assert gl.setting_text("contingency_grids", None) == gl.SAME_AS_ASSESSMENT
+    assert settings.parse_setting("monitoring_grids", ["Grid B", "Grid A"]) == (("Grid A", "Grid B"), None)
+    assert settings.parse_setting("contingency_grids", None) == (None, None)
+    assert "twice" in settings.parse_setting("monitoring_grids", ["GA", "GA"])[1]
+    assert "list of grid names" in settings.parse_setting("monitoring_grids", "Grid A")[1]
+    assert "list of grid names" in settings.parse_setting("monitoring_grids", ["", "x"])[1]
+    assert settings.parse_setting("monitoring_grids", None)[1], "only the contingencies may follow the assessment"
+    assert settings.setting_text("monitoring_grids", ()) == "every grid"
+    assert settings.setting_text("contingency_grids", None) == settings.SAME_AS_ASSESSMENT
 
 
 def test_selected_grids_decide_the_assessed_equipment():
-    gl.activate_settings({"monitoring_grids": ["Grid A"]})
-    assert gl.element_in_scope(line("L2", GA)) and not gl.element_in_scope(line("L1", GB))
-    assert gl.grid_scope_text() == "elements in the grid Grid A"
-    gl.reset_settings()
-    assert gl.element_in_scope(line("L1", GB)) and gl.grid_scope_text() == "all elements"
-    assert not hasattr(gl, "GRID_NAME_FILTER"), "the network scope is chosen in the case manager only"
+    settings.activate_settings({"monitoring_grids": ["Grid A"]})
+    assert pf_objects.element_in_scope(line("L2", GA)) and not pf_objects.element_in_scope(line("L1", GB))
+    assert pf_objects.grid_scope_text() == "elements in the grid Grid A"
+    settings.reset_settings()
+    assert pf_objects.element_in_scope(line("L1", GB)) and pf_objects.grid_scope_text() == "all elements"
+    assert not package_defines("GRID_NAME_FILTER"), "the network scope is chosen in the case manager only"
 
 
 def test_project_grids_lists_every_grid_of_the_model_and_marks_inactive_ones():
@@ -87,13 +92,13 @@ def test_project_grids_lists_every_grid_of_the_model_and_marks_inactive_ones():
         def GetProjectFolder(self, key):
             return Obj("Network Data", "IntPrjfolder", children=[GA, GB, GC]) if key == "netdat" else None
 
-    assert gl.project_grids(App()) == [("Grid A", True), ("Grid B", True), ("Grid C", False)]
+    assert planning_scope.project_grids(App()) == [("Grid A", True), ("Grid B", True), ("Grid C", False)]
 
     class Broken:
         def GetCalcRelevantObjects(self, pattern):
             raise RuntimeError("no project")
 
-    assert gl.project_grids(Broken()) == []
+    assert planning_scope.project_grids(Broken()) == []
 
 
 def _study_case():
@@ -107,34 +112,34 @@ def _study_case():
 
 
 def test_contingencies_are_read_with_their_equipment_and_grids():
-    info = gl.read_contingencies(_study_case())
+    info = planning_scope.read_contingencies(_study_case())
 
     assert info["command"] == "Contingency Analysis"
     by_name = {item["name"]: item for item in info["contingencies"]}
     assert by_name["Tie A-B"]["grids"] == ["Grid A", "Grid B"]
     assert by_name["Skipped"]["analysed"] is False and by_name["Empty"]["elements"] == []
-    assert gl.read_contingencies(Obj("Other study", "IntCase")) is None
+    assert planning_scope.read_contingencies(Obj("Other study", "IntCase")) is None
 
 
 def test_contingency_scope_keeps_contingencies_whose_equipment_lies_in_the_grids():
-    info = gl.read_contingencies(_study_case())
+    info = planning_scope.read_contingencies(_study_case())
 
-    scope = gl.contingency_scope(info, ("Grid A",))
+    scope = planning_scope.contingency_scope(info, ("Grid A",))
     assert scope["in"] == ["Line A1"] and scope["partly"] == ["Tie A-B"] and scope["outside"] == ["Line B1"]
     assert scope["unknown"] == ["Empty"] and scope["not_analysed"] == ["Skipped"]
     # The n-1 grid filter is independent of the report filter: None means every grid.
-    assert gl.contingency_scope(info, None, ("Grid B",))["in"] == gl.contingency_scope(info, ())["in"]
-    assert len(gl.contingency_scope(info, ())["in"]) == 3, "no grid: every readable contingency"
-    text = gl.contingency_scope_text(info, ("Grid A",))
+    assert planning_scope.contingency_scope(info, None, ("Grid B",))["in"] == planning_scope.contingency_scope(info, ())["in"]
+    assert len(planning_scope.contingency_scope(info, ())["in"]) == 3, "no grid: every readable contingency"
+    text = planning_scope.contingency_scope_text(info, ("Grid A",))
     assert text.startswith("1 of 5 contingencies of 'Contingency Analysis' in scope (Grid A)")
     assert "1 partly outside" in text and text.endswith("Applied to the n-1/(n-1)' run: the contingencies outside are 'Not analysed' for the run.")
-    assert gl.contingency_scope_text(None, None).startswith("no contingency analysis")
+    assert planning_scope.contingency_scope_text(None, None).startswith("no contingency analysis")
 
 
 def test_editor_selects_grids_at_once_and_warns_about_missing_or_inactive_ones():
-    config = gl.empty_case_config()
-    edit = gl.CaseEditor([], config, PERIOD, grids=[("Grid A", True), ("Grid C", False)],
-                         contingencies=gl.read_contingencies(_study_case()))
+    config = planning_case_config.empty_case_config()
+    edit = gui_editor.CaseEditor([], config, PERIOD, grids=[("Grid A", True), ("Grid C", False)],
+                         contingencies=planning_scope.read_contingencies(_study_case()))
 
     assert edit.set_grids("monitoring_grids", ["Grid A", "Grid C", "Gone"]) is None
     assert edit.selected_grids("monitoring_grids") == ("Gone", "Grid A", "Grid C")
@@ -155,9 +160,9 @@ def test_editor_selects_grids_at_once_and_warns_about_missing_or_inactive_ones()
 
 
 def test_the_report_names_the_network_scope():
-    gl.activate_settings({"monitoring_grids": ["Grid A"]})
-    payload = gl.empty_payload()
-    gl._model_quality(payload, [], {"contingency_scope": "1 of 5 contingencies ... Applied to the n-1 run."})
+    settings.activate_settings({"monitoring_grids": ["Grid A"]})
+    payload = report_payload.empty_payload()
+    report_quality._model_quality(payload, [], {"contingency_scope": "1 of 5 contingencies ... Applied to the n-1 run."})
 
     rows = {row["check_id"]: row for row in payload["ScriptedModelQuality"]}
     assert "Assessed equipment: elements in the grid Grid A" in rows["network_scope"]["message"]
@@ -179,8 +184,8 @@ def test_the_summary_grid_of_a_study_case_is_not_offered():
             return Obj("Network Data", "IntPrjfolder", children=[GA, GB]) if key == "netdat" else None
 
     try:
-        assert gl.project_grids(App()) == [("Grid A", True), ("Grid B", False)]
-        assert gl.is_summary_grid(summary) and not gl.is_summary_grid(GA)
+        assert planning_scope.project_grids(App()) == [("Grid A", True), ("Grid B", False)]
+        assert planning_scope.is_summary_grid(summary) and not planning_scope.is_summary_grid(GA)
     finally:
         del GA.GetParent, GB.GetParent
 
@@ -191,19 +196,19 @@ def test_the_summary_grid_of_a_study_case_is_not_offered():
 def _equipment():
     study = _study_case()
     command = study.GetContents("*.ComSimoutage")[0]
-    return gl.contingency_equipment(command)
+    return n1_contingencies.contingency_equipment(command)
 
 
 def test_the_n1_grid_filter_leaves_out_contingencies_outside_its_grids():
     equipment = _equipment()
-    keys = {gl.object_name(outage): gl.object_key(outage) for outage, _ in equipment}
-    found = gl.excluded_contingencies(equipment, grids=("Grid A",))
+    keys = {pf_objects.object_name(outage): pf_objects.object_key(outage) for outage, _ in equipment}
+    found = n1_contingencies.excluded_contingencies(equipment, grids=("Grid A",))
     assert found == {keys["Line B1"]: "outside the n-1/(n-1)' grids", keys["Skipped"]: "outside the n-1/(n-1)' grids"}
-    assert gl.excluded_contingencies(equipment, grids=()) == {}
+    assert n1_contingencies.excluded_contingencies(equipment, grids=()) == {}
 
 
 def test_the_filter_note_names_what_a_re_evaluation_can_still_do():
-    edit = gl.CaseEditor([], gl.empty_case_config(), PERIOD, contingencies=gl.read_contingencies(_study_case()),
+    edit = gui_editor.CaseEditor([], planning_case_config.empty_case_config(), PERIOD, contingencies=planning_scope.read_contingencies(_study_case()),
                          kept=["261024-122303"])
     assert edit.set_evaluate_stamp("261024-122303") is None
     assert edit.filter_note().startswith("Re-evaluate the kept run of ")
@@ -214,10 +219,10 @@ def test_the_preview_of_a_large_model_stays_fast():
     # 16 Nov 2026: the case manager of a European model with a contingency per element no longer opened.
     import time
 
-    info = {"command": gl.DEFINED_CONTINGENCIES, "defined": True, "contingencies": [
+    info = {"command": oa_config.DEFINED_CONTINGENCIES, "defined": True, "contingencies": [
         {"name": "L{}".format(index), "number": None, "analysed": True, "elements": ["L{}".format(index)],
          "element_items": [], "grids": ["G{}".format(index % 40)]} for index in range(50000)]}
-    editor = gl.CaseEditor([], gl.empty_case_config(), PERIOD, grids=["G{}".format(index) for index in range(40)],
+    editor = gui_editor.CaseEditor([], planning_case_config.empty_case_config(), PERIOD, grids=["G{}".format(index) for index in range(40)],
                            contingencies=info)
     started = time.monotonic()
     for _ in range(20):

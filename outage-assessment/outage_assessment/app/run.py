@@ -1,0 +1,353 @@
+"""One complete run from the request to the published report."""
+
+from __future__ import annotations
+
+import time
+
+from .. import config as script_config
+from .. import state as run_state
+from ..report import payload as report_payload
+from . import request as app_request
+from ..config import (
+    CLASSIFICATION_VERSION, N1_PRIME, PLANNED_OUTAGE_OPTION, PLAN_READY, SNAPSHOT_PREFIX, n1_prime_alone, n1_wanted)
+from ..contract import TABLES
+from ..version import VERSION_TEXT
+from ..values import _format_pf_time
+from ..runtime.stats import RunStats
+from ..state import RUN_CONTEXT, reset_run_context
+from ..runtime.errors import OutageAssessmentError
+from ..settings import SETTINGS_VERSION, activate_settings, current_setting, overrides_text, setting_value
+from ..runtime.logger import LOG_COMPACT, LOG_DETAILED, LOG_STANDARD, RunLogger, log_run_summary, set_log_level
+from ..pf.objects import (
+    _read_setting, _set_scalar_attribute, class_name, grid_scope_text, object_key, object_name, safe_attr)
+from ..pf.columns import close_column_buffer, open_column_buffer
+from ..pf.restore import (
+    RESTORE_OPTION, RESTORE_PERIOD, RESTORE_SERVICE, RESTORE_STUDY_TIME, RESTORE_VARIABLES, StateGuard,
+    _capture_study_time, _log_kept_results, _log_results_binding, _restore_part, _restore_study_time)
+from ..pf.outages import classify_planned_outages
+from ..core.cases import apply_reference, n0_skipped_case
+from ..core.judgement import judge_cases
+from ..planning.topology import read_topology_stages
+from ..planning.scope import contingency_scope_text, project_grids
+from ..planning.case_config import assessments_text
+from ..planning.requests import assign_definitions
+from ..qds.period import (
+    _restore_planned_outage_option, _restore_qds_span, follow_outage_statuses, qds_period, qds_period_source,
+    qds_period_text, qds_time_info, set_qds_span, set_qds_step, span_grid)
+from ..qds.store import ResultStore, kept_stamps
+from ..qds.recording import enable_parallel_computation, ensure_default_variables, restore_default_variables
+from ..qds.run_size import check_run_size
+from ..qds.run import _calculate_case, _calculate_reference, _case_info, _log_qds_settings
+from ..qds.effects import release_values
+from ..qds.evaluate import evaluate_runs
+from ..n1.contingencies import defined_contingencies, n1_filter_text
+from ..n1.describe import n1_only_grid
+from ..n1.run import calculate_n1, evaluate_n1
+from ..report.cases import _reference_text
+from ..report.publish import publish_report, validate_payload
+from .request import _generated_by, read_once, saved_log_level
+from .log_results import _log_context, _log_findings, _log_plan, _log_results
+from .kept_runs import kept_runs
+
+
+def execute_outage_assessment(app):
+    """Execute one assessment in the active PowerFactory study case.
+
+    Resolve and validate the request before calculation. Keep native results,
+    restore written settings, then evaluate and publish the report tables.
+    Return table row counts; a standalone run returns the built counts without
+    publication. Cancellation and runtime failures propagate to the entry point.
+    """
+    run_state.RUN_STATS = RunStats()
+    reset_run_context()
+    set_log_level(saved_log_level(app))
+    logger = RunLogger(app)
+    logger.step(1, "Startup and context")
+    logger.write(
+        "STARTUP", "Outage Assessment publisher {} started.".format(VERSION_TEXT), 1, verbosity=LOG_COMPACT)
+    script = app.GetCurrentScript()
+    study_case = app.GetActiveStudyCase()
+    if script is None:
+        raise OutageAssessmentError("No active ComPython script was found.")
+    if study_case is None:
+        raise OutageAssessmentError(
+            "No active study case was found. Activate a study case and retry.")
+    # Calculation and publication are separate: without an IntReport above the
+    # script Outage Assessment calculates, builds and checks every report table and logs
+    # the results, but publishes nothing.
+    report = script.GetParent()
+    if report is None or class_name(report) != "IntReport":
+        report = None
+        logger.write("CONTEXT", "This ComPython is not below an IntReport: Outage Assessment calculates and builds the report "
+                     "tables but does not publish them (standalone run). Place it below the IntReport to publish.", 1)
+    try:
+        qds = app.GetFromStudyCase("ComStatsim")
+    except Exception:
+        qds = None
+    original_result = safe_attr(qds, "results") if qds is not None else None
+    if qds is None:
+        # n-0 needs the quasi-dynamic simulation; n-1 only does not (checked once the assessments are chosen).
+        logger.write("CONTEXT", "No ComStatsim was found in the active study case: only n-1/(n-1)' can be calculated "
+                     "(untick n-0/(n-0)' in the case manager).", 1, "WARNING")
+    elif original_result is None:
+        logger.write("CONTEXT", "ComStatsim.results is empty. The first run (REF) lets PowerFactory bind its own result "
+                     "object; if it binds none, Outage Assessment creates an empty one in the study case. Nothing to do.",
+                     1, "WARNING")
+    elif object_name(original_result).startswith(SNAPSHOT_PREFIX):
+        # The QDS writes into the bound result object; a kept run would be overwritten.
+        raise OutageAssessmentError(
+            "ComStatsim.results is bound to '{}', a kept result object of an earlier Outage Assessment run; the QDS would "
+            "overwrite it. No calculation was started.".format(object_name(original_result)),
+            details=["Bound result object: " + object_key(original_result)],
+            hint="Bind ComStatsim.results to another result object, or run the quasi-dynamic simulation once by hand "
+                 "so that PowerFactory binds its own, then run Outage Assessment again.")
+    option_found, original_option = _read_setting(qds, PLANNED_OUTAGE_OPTION) if qds is not None else (True, None)
+    if not option_found:
+        raise OutageAssessmentError(
+            "The active ComStatsim does not expose the 'Planned Outages' "
+            "option [{}]. Outage Assessment cannot control whether PowerFactory applies "
+            "planned outages, so no calculation was started.".format(
+                PLANNED_OUTAGE_OPTION))
+    study_time_state = _capture_study_time(app)
+    _log_context(app, study_case, qds, original_result, logger)
+    logger.step(2, "ComStatsim settings")
+    if qds is not None:
+        _log_qds_settings(qds, original_result, study_time_state, logger)
+    period = qds_period(qds) if qds is not None else (None, None)
+    results = []
+    result_objects = ResultStore(study_case=study_case)
+    state_errors = []
+    logger.step(3, "Planned outages and planning cases")
+    started = time.monotonic()
+    with run_state.RUN_STATS.measure("read planned outages"):
+        records, candidates = classify_planned_outages(app, logger, period)
+    assign_definitions(records)
+    outages_read = time.monotonic()
+
+    def read_contingency_preview():
+        with run_state.RUN_STATS.measure("read grids and contingencies"):
+            return defined_contingencies(app)
+    # Read only, for the network scope of the case manager.
+    with run_state.RUN_STATS.measure("read grids and contingencies"):
+        grids = project_grids(app)
+        elements = []
+        kept = kept_stamps(study_case)
+        stages = read_topology_stages(app)
+    logger.write("CASES", "Read {} planned outage(s) in {:.1f}s and {} grid(s) in {:.1f}s.".format(
+        len(records), outages_read - started, len(grids), time.monotonic() - outages_read), 3)
+    # n-1 always defines its own contingencies from the n-1 filter (_n1_command); the preview shows those.
+    contingencies = read_once(read_contingency_preview)
+    request = app_request.obtain_case_request(app, records, candidates, period, logger, qds_time_info(qds, period), grids,
+                                  contingencies, kept, elements, stages)
+    # n-0 is the quasi-dynamic simulation (ComStatsim), n-1 the contingency analysis with its own time sweep
+    # (ComSimoutage). Without n-0 no QDS runs: the n-1 study times then come from the outage windows.
+    n0 = 'n-0' in (request.get("assessments") or ['n-0'])
+    if n0 and qds is None:
+        raise OutageAssessmentError(
+            "No ComStatsim was found in the active study case, so n-0/(n-0)' (the quasi-dynamic simulation) cannot be "
+            "calculated.", hint="Configure the quasi-dynamic simulation, or untick n-0/(n-0)' in the case manager to "
+                                "calculate n-1/(n-1)' only.")
+    if not n0:
+        RUN_CONTEXT['n1_steps'] = 'n-1/(n-1)\' time steps'
+    set_log_level(request.get("log_level"))
+    # The settings are fixed here, after the case manager has closed, and apply to the whole run.
+    request["settings_snapshot"] = activate_settings(request.get("settings"))
+    request["contingency_scope"] = contingency_scope_text(
+        contingencies(), current_setting("contingency_grids"), current_setting("monitoring_grids")) \
+        if n1_wanted(request.get("assessments")) else "not read: n-1/(n-1)' is not selected"
+    logger.fields("Settings of this run", [
+        ("Assessments", assessments_text(request.get("assessments"))),
+        ("Reference", _reference_text(request)),
+        ("Planning cases from", request["source_text"]),
+        ("Settings", "{} (rules {}): {}".format(SETTINGS_VERSION, CLASSIFICATION_VERSION,
+                                               overrides_text(request["settings_snapshot"]["overrides"]))),
+        ("Assessed equipment", grid_scope_text()),
+        ("Contingencies (n-1)", "{} {}".format(request["contingency_scope"], n1_filter_text())
+         if n1_wanted(request.get("assessments")) else "not calculated"),
+        ("Log", request.get("log_level") or script_config.LOG_LEVEL)])
+    follow_outage_statuses(records)
+    _log_plan(logger, request)
+    ready = [plan for plan in request["cases"] if plan["status"] == PLAN_READY]
+    logger.step(4, "Calculation (phase 1): every run into its kept result object")
+    qds_guard = StateGuard()
+    default_monitors = []
+    span = None
+    runs = []
+    n1_runs = {}
+    evaluate_stamp = request.get("evaluate_stamp")
+    # The run ID of both reports: the stamp of the result objects the run keeps (or re-evaluates).
+    request["run_id"] = evaluate_stamp or result_objects.stamp
+    n1_grid = None if n0 else n1_only_grid(ready)
+    try:
+        if evaluate_stamp:
+            runs, n1_runs = kept_runs(study_case, evaluate_stamp, request, ready, logger,
+                                      span_grid(qds, ready) if n0 else n1_grid, n0)
+        elif not n0:
+            request["qds_run_period"] = ("No quasi-dynamic simulation in this run: n-0/(n-0)' is not ticked, n-1/(n-1)' only. The n-1/(n-1)' "
+                                         "time sweep samples the outage windows every {} h.".format(
+                                             setting_value('n1_step_hours')))
+            logger.write("CALCULATION", "n-0/(n-0)' is not ticked: no quasi-dynamic simulation (ComStatsim) runs. n-1/(n-1)' is "
+                         "calculated with the contingency analysis alone; its time sweep samples the windows of the "
+                         "planned outages every {} h ({}).".format(
+                             setting_value('n1_step_hours'), 'grid {} to {}'.format(_format_pf_time(n1_grid[0]), _format_pf_time(
+                                 n1_grid[1])) if n1_grid else 'no outage window is known'), 4, verbosity=LOG_COMPACT)
+            if not n1_wanted(request.get("assessments")):
+                logger.write("CALCULATION", "n-1/(n-1)' is not calculated: it is not ticked.", 4, "WARNING")
+            elif not ready:
+                logger.write("CALCULATION", "n-1/(n-1)' is not calculated: no planning case can be calculated.", 4, "WARNING")
+            else:
+                n1_runs = calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state,
+                                       result_objects, grid=n1_grid)
+        else:
+            default_monitors = ensure_default_variables(original_result, logger)
+            enable_parallel_computation(qds_guard, qds, logger)
+            period_as_set = "{} [{}]".format(qds_period_text(qds_period(qds)), qds_period_source(qds))
+            set_qds_step(qds_guard, qds, logger)
+            check_run_size(app, span_grid(qds, ready), len({plan["fingerprint"] for plan in ready}), logger)
+            span = set_qds_span(qds_guard, qds, ready, logger, period_as_set)
+            request["qds_run_period"] = (
+                "QDS period {}, set for the run from the first planned outage of the calculated cases to one QDS "
+                "step after the last (as set in ComStatsim: {}).".format(qds_period_text(span["span"]), span["before"])
+                if span else "QDS period as set in ComStatsim: {}.".format(period_as_set))
+            if setting_value('run_reference'):
+                runs.append(_calculate_reference(app, study_case, qds, request, records, original_result, logger,
+                                                 result_objects, study_time_state))
+            if ready:
+                if not _set_scalar_attribute(qds, PLANNED_OUTAGE_OPTION, 1):
+                    raise OutageAssessmentError(
+                        "The 'Planned Outages' option [{}] could not be switched "
+                        "on, so no case run was started.".format(
+                            PLANNED_OUTAGE_OPTION))
+                logger.write(
+                    "CALCULATION",
+                    "Switched the 'Planned Outages' option [{}] on; every planning "
+                    "case is calculated with exactly its own planned outages, one "
+                    "after the other.".format(PLANNED_OUTAGE_OPTION), 4, verbosity=LOG_DETAILED)
+                calculated = {}
+                for plan in ready:
+                    source = calculated.get(plan["fingerprint"])
+                    if source is not None and not source.get("failed"):
+                        logger.case("Case {} · {}".format(plan["id"], plan["name"]))
+                        logger.detail("Same outages and windows as {}; its result is reused, no QDS run.".format(source["id"]))
+                        runs.append({"id": plan["id"], "plan": plan, "reuse_of": source["id"]})
+                        run_state.RUN_STATS.count("reused_cases")
+                        continue
+                    run = _calculate_case(app, study_case, qds, plan, request, records, original_result, logger,
+                                          result_objects, study_time_state)
+                    calculated.setdefault(plan["fingerprint"], run)
+                    runs.append(run)
+            else:
+                logger.write(
+                    "CALCULATION",
+                    "No planning case can be calculated; the case runs were skipped.", 4, "WARNING")
+            if not n1_wanted(request.get("assessments")):
+                logger.write("CALCULATION", "n-1/(n-1)' is not calculated: it is not ticked in the case manager "
+                             "(Assessments: n-1, (n-1)').", 4, verbosity=LOG_DETAILED)
+            elif not ready:
+                logger.write("CALCULATION", "n-1/(n-1)' is not calculated: no planning case can be calculated.", 4, "WARNING")
+            else:
+                n1_runs = calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state,
+                                       result_objects)
+    except BaseException:
+        # The restore step follows; the failure report names where the run was when it failed.
+        RUN_CONTEXT['failed_at'] = (RUN_CONTEXT.get('step'), RUN_CONTEXT.get('case'))
+        raise
+    finally:
+        logger.step(5, "Restore and clean-up")
+        restoring = time.monotonic()
+        # Each write is timed on its own: PowerFactory may take long or wait for a dialog on one of them.
+        logger.write("RESTORE", "Restoring the original PowerFactory state.", 5)
+        state_errors.extend(_restore_part(RESTORE_STUDY_TIME, lambda: _restore_study_time(study_time_state, logger)))
+        if default_monitors:
+            state_errors.extend(_restore_part(RESTORE_VARIABLES, lambda: restore_default_variables(default_monitors,
+                                                                                                    logger)))
+        if qds is not None:
+            state_errors.extend(_restore_part(RESTORE_OPTION, lambda: _restore_planned_outage_option(
+                qds, original_option, logger)))
+            state_errors.extend(_restore_part(RESTORE_PERIOD, lambda: _restore_qds_span(qds_guard, qds, span, logger)))
+            _log_results_binding(qds, original_result, logger)
+        _log_kept_results(result_objects, logger)
+        RUN_CONTEXT['restore'] = ("NOT fully restored: " + "; ".join(state_errors)) if state_errors else (
+            "restored and verified (Study Case time, 'Planned Outages' option, QDS period, every value Outage Assessment wrote)")
+        run_state.RUN_STATS.add(RESTORE_SERVICE, time.monotonic() - restoring)
+    if state_errors:
+        raise OutageAssessmentError(
+            "Outage Assessment could not fully restore PowerFactory state: {}. Stop and "
+            "verify the study case manually before continuing.".format(
+                "; ".join(state_errors)))
+    logger.write("RESTORE", "Original PowerFactory state restored and verified.", 5, verbosity=LOG_COMPACT)
+    logger.step(6, "Evaluation (phase 2): reading and comparing the kept result objects")
+    if open_column_buffer(app) is None:
+        logger.write("EXTRACTION", "No IntVec could be created in the study case or in this ComPython, so results are "
+                     "read value by value (slow). The run summary counts these reads.", 6, "WARNING")
+    try:
+        results = evaluate_runs(runs, request, logger)
+        if not n0:
+            # n-1 only: one result per calculated case without QDS data; its n-1 entry follows.
+            results = [n0_skipped_case(_case_info(plan)) for plan in ready]
+        if n1_runs:
+            evaluate_n1(n1_runs, request, ready, results, logger)
+    finally:
+        close_column_buffer()
+    for result in results:
+        release_values(result)
+    with run_state.RUN_STATS.measure("judge the cases"):
+        apply_reference(results)
+        judge_cases(results)
+    logger.step(7, "Results and report publication")
+    with run_state.RUN_STATS.measure("log the results"):
+        _log_results(logger, results, request)
+    try:
+        project = app.GetActiveProject()
+    except Exception:
+        project = None
+    if not n0:
+        run_mode = "{} ONLY - NO QUASI-DYNAMIC SIMULATION".format(
+            "(n-1)'" if n1_prime_alone(request.get("assessments")) else
+            "n-1/(n-1)'" if N1_PRIME in (request.get("assessments") or ()) else "n-1")
+    elif ready and setting_value('run_reference'):
+        run_mode = "REFERENCE + PLANNING CASES"
+    elif ready:
+        run_mode = "PLANNING CASES ONLY"
+    elif setting_value('run_reference'):
+        run_mode = "REFERENCE ONLY - NO PLANNING CASE TO CALCULATE"
+    else:
+        run_mode = "NO CALCULATION - NO PLANNING CASE TO CALCULATE"
+    with run_state.RUN_STATS.measure("build report tables"):
+        payload = report_payload.build_cases_payload(
+            study_case, results,
+            object_name(project) if project else "Active PowerFactory model",
+            "{} result object(s) kept in study case '{}': {}".format(
+                len(result_objects), object_name(study_case), result_objects.name_for("*"))
+            if result_objects else "No calculation executed",
+            request, _generated_by(), run_mode)
+        # publish_report() validates before it writes; without a report the tables are checked here.
+        if report is None:
+            validate_payload(payload)
+    run_state.RUN_STATS.count("report_rows", sum(len(payload.get(name) or []) for name, _ in TABLES))
+    _log_findings(logger, payload)
+    if report is None:
+        counts = {name: len(payload.get(name) or []) for name, _ in TABLES}
+        logger.write(
+            "COMPLETE",
+            "Standalone run finished: {} report table(s) built, none published; {} planning case(s), {} calculated "
+            "case(s).".format(len(counts), len(request["cases"]), len(results)), 7, verbosity=LOG_COMPACT)
+        logger.table(("Table", "Rows (built, not published)"), [(name, count) for name, count in counts.items() if count], verbosity=LOG_DETAILED)
+        log_run_summary(logger)
+        return counts
+    logger.write(
+        "REPORT", "Preparing publication of {} report tables.".format(len(TABLES)), 7, verbosity=LOG_DETAILED)
+    with run_state.RUN_STATS.measure("publish report tables"):
+        counts = publish_report(report, payload, log=lambda message: logger.write(
+            "REPORT", message, 7, verbosity=LOG_STANDARD if message.startswith('Publication finished') else LOG_DETAILED))
+    logger.write(
+        "COMPLETE",
+        "Report published successfully: {} table(s), {} planning case(s), "
+        "{} calculated case(s). Generate the report now from the IntReport "
+        "'{}' that contains this script.".format(
+            len(counts), len(request["cases"]), len(results), object_name(report)), 7, verbosity=LOG_COMPACT)
+    logger.table(
+        ("Table", "Rows"),
+        [(name, count) for name, count in counts.items() if count], verbosity=LOG_DETAILED)
+    log_run_summary(logger)
+    return counts

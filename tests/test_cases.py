@@ -2,17 +2,30 @@
 
 from __future__ import annotations
 
-import importlib.util
 
 import pytest
 
 
-from _paths import delivered
-SCRIPT = delivered("main.py")
-SPEC = importlib.util.spec_from_file_location("outage_assessment_cases", SCRIPT)
-gl = importlib.util.module_from_spec(SPEC)
-assert SPEC.loader is not None
-SPEC.loader.exec_module(gl)
+from outage_assessment import config as oa_config
+from outage_assessment import contract
+from outage_assessment import settings
+from outage_assessment import values as oa_values
+from outage_assessment.core import cases as core_cases
+from outage_assessment.core import compare as core_compare
+from outage_assessment.core import judgement as core_judgement
+from outage_assessment.core import series as core_series
+from outage_assessment.pf import outages as pf_outages
+from outage_assessment.pf import restore as pf_restore
+from outage_assessment.planning import case_config as planning_case_config
+from outage_assessment.planning import requests as planning_requests
+from outage_assessment.qds import effects as qds_effects
+from outage_assessment.qds import outages as qds_outages
+from outage_assessment.qds import recording as qds_recording
+from outage_assessment.report import overview as report_overview
+from outage_assessment.report import payload as report_payload
+from outage_assessment.report import publish as report_publish
+from outage_assessment.report import quality as report_quality
+from outage_assessment.report import registers as report_registers
 
 
 class Obj:
@@ -51,7 +64,7 @@ class Logger:
 # ---------------------------------------------------------------------------
 def test_state_guard_restores_in_reverse_order_and_verifies():
     flag = Obj("Outage", "IntPlannedout", outserv=0)
-    with gl.StateGuard() as guard:
+    with pf_restore.StateGuard() as guard:
         assert guard.set(flag, "outserv", 1, "flag")
         assert flag.outserv == 1
     assert flag.outserv == 0
@@ -60,7 +73,7 @@ def test_state_guard_restores_in_reverse_order_and_verifies():
 def test_state_guard_restores_after_a_failure_in_the_block():
     flag = Obj("Outage", "IntPlannedout", outserv=0)
     with pytest.raises(RuntimeError, match="boom"):
-        with gl.StateGuard() as guard:
+        with pf_restore.StateGuard() as guard:
             guard.set(flag, "outserv", 1, "flag")
             raise RuntimeError("boom")
     assert flag.outserv == 0
@@ -74,14 +87,14 @@ def test_state_guard_names_the_value_it_could_not_put_back():
             super().__setattr__(name, value)
 
     flag = Locked("Outage", "IntPlannedout", outserv=0)
-    with pytest.raises(gl.StateRestoreError, match=r"flag: expected 0, read back 1"):
-        with gl.StateGuard() as guard:
+    with pytest.raises(pf_restore.StateRestoreError, match=r"flag: expected 0, read back 1"):
+        with pf_restore.StateGuard() as guard:
             guard.set(flag, "outserv", 1, "flag")
             flag.locked = True
 
 
 def test_state_guard_refuses_an_attribute_it_cannot_read():
-    with gl.StateGuard() as guard:
+    with pf_restore.StateGuard() as guard:
         assert guard.set(Obj("x", "IntPlannedout"), "outserv", 1, "flag") is False
 
 
@@ -103,41 +116,41 @@ def _item(category, name, values):
     obj = Obj(name, {"line": "ElmLne", "transformer": "ElmTr2", "voltage": "ElmTerm"}[category])
     points = [(LABELS[i], TIMES[i], value) for i, value in enumerate(values)]
     item = {"category": category, "object": obj, "key": obj.GetFullName(), "element_id": name, "element_name": name,
-            "voltage_level": "220 kV", "nominal_kv": 220.0, "limits": gl.voltage_band(220.0) if category == "voltage" else None,
+            "voltage_level": "220 kV", "nominal_kv": 220.0, "limits": settings.voltage_band(220.0) if category == "voltage" else None,
             "variable_id": "x", "variable": "Loading", "unit": "p.u." if category == "voltage" else "%", "points": points}
-    item["statistics"] = gl.statistics(item)
-    item["values"] = gl.value_array(values)
+    item["statistics"] = core_series.statistics(item)
+    item["values"] = core_series.value_array(values)
     return item
 
 
 def _record(index, name, rows=None, component_keys=()):
     lo, hi = rows or WINDOWS[index % len(WINDOWS)]
     return {"key": "Project\\Outages\\{}.IntPlannedout".format(name), "id": name, "name": name, "source_class": "IntPlannedout",
-            "status": gl.OUTAGE_CONSIDERED, "skip_reason": "", "equipment_name": "Equipment " + name, "equipment_type": "",
+            "status": oa_config.OUTAGE_CONSIDERED, "skip_reason": "", "equipment_name": "Equipment " + name, "equipment_type": "",
             "switching_actions": "", "start_time": LABELS[lo], "end_time": LABELS[hi - 1], "priority": index + 1,
             "window": (BASE + lo * 3600.0, BASE + hi * 3600.0), "component_keys": list(component_keys), "equipment_keys": [],
             "originally_ignored": False}
 
 
 def _request(records, cases=None, background=()):
-    config = gl.empty_case_config()
+    config = planning_case_config.empty_case_config()
     config["background"] = [record["key"] for record in background]
     config["cases"] = cases or [{"id": "OUT{:02d}".format(i + 1), "name": record["name"], "outages": [record["key"]]}
                                 for i, record in enumerate(records)]
-    return gl.resolve_request(config, records + list(background), (BASE, BASE + 6 * 3600.0), "per_outage", "test cases")
+    return planning_requests.resolve_request(config, records + list(background), (BASE, BASE + 6 * 3600.0), "per_outage", "test cases")
 
 
 def _result(case_id, name, shift=None, plan=None, ref=None, drop=()):
     shift = shift or {}
-    rows = set(gl.window_rows(HOURS, plan["windows"].values())) if plan else set()
+    rows = set(core_series.window_rows(HOURS, plan["windows"].values())) if plan else set()
     series = [_item("line", n, [v + (shift.get(n, 0) if i in rows else 0) for i, v in enumerate(vals)])
               for n, vals in LINES.items() if n not in drop]
     series += [_item("transformer", n, [v + (shift.get(n, 0) if i in rows else 0) for i, v in enumerate(vals)]) for n, vals in TRAFOS.items()]
     series += [_item("voltage", n, [v + (shift.get(n, 0) if i in rows else 0) for i, v in enumerate(vals)]) for n, vals in NODES.items()]
-    result = gl.case_result({"id": case_id, "name": name, "plan": plan, "hours": HOURS, "absolute": True}, series, LABELS, TIMES, "h")
+    result = core_cases.case_result({"id": case_id, "name": name, "plan": plan, "hours": HOURS, "absolute": True}, series, LABELS, TIMES, "h")
     if plan is not None:
         keys = {key for record in plan["members"] for key in record["component_keys"]}
-        gl.compare_case(result, ref, list(plan["windows"].values()), keys)
+        core_compare.compare_case(result, ref, list(plan["windows"].values()), keys)
     return result
 
 
@@ -148,9 +161,9 @@ def _payload(cases=3, shifts=None):
     reference = _result("REF", "Reference")
     results = [reference] + [_result(plan["id"], plan["name"], shifts[index], plan, reference)
                              for index, plan in enumerate(request["cases"])]
-    gl.apply_reference(results)
-    payload = gl.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", request, "operator", "REFERENCE + PLANNING CASES")
-    gl.validate_payload(payload)
+    core_cases.apply_reference(results)
+    payload = report_payload.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", request, "operator", "REFERENCE + PLANNING CASES")
+    report_publish.validate_payload(payload)
     return payload, results, request
 
 
@@ -159,11 +172,11 @@ def test_every_case_is_compared_with_reference_inside_its_own_window():
 
     cases = {row["case_name"]: row for row in payload["ScriptedCases"]}
     assert cases["Reference"]["assessment"] == "BASELINE"
-    assert cases["Outage 2"]["assessment"] == gl.ASSESSMENT_LOADING
+    assert cases["Outage 2"]["assessment"] == oa_config.ASSESSMENT_LOADING
     assert cases["Outage 2"]["violation"] == 1
     assert "L-220 West 1" in cases["Outage 2"]["assessment_detail"]
     assert "coincident increase +30.0 pp" in cases["Outage 2"]["assessment_detail"]
-    assert cases["Outage 2"]["period_text"] == gl.period_text(gl._format_pf_time(BASE + 2 * 3600), gl._format_pf_time(BASE + 5 * 3600))
+    assert cases["Outage 2"]["period_text"] == oa_values.period_text(oa_values._format_pf_time(BASE + 2 * 3600), oa_values._format_pf_time(BASE + 5 * 3600))
     assert cases["Outage 2"]["coverage_text"] == "100 %"
     assert cases["Outage 2"]["reference_text"] == "R0: no planned outage"
 
@@ -171,7 +184,7 @@ def test_every_case_is_compared_with_reference_inside_its_own_window():
 def test_case_counts_follow_the_whole_period_of_each_case():
     _payload_rows, results, _request = _payload()
 
-    counts = {result["name"]: gl._violation_counts(result) for result in results}
+    counts = {result["name"]: report_overview._violation_counts(result) for result in results}
     assert counts["Reference"] == (0, 1, 0)
     assert counts["Outage 2"][0] == 2
 
@@ -193,13 +206,13 @@ def test_without_outage_cases_only_the_reference_is_summarised():
 def test_an_element_without_a_series_in_a_case_has_no_value_there_not_zero():
     _, results, request = _payload()
     results[1] = _result("OUT01", "Outage 1", {"L-110 Hafen": 11}, request["cases"][0], results[0], drop=("L-380 Rhein",))
-    gl.apply_reference(results)
+    core_cases.apply_reference(results)
 
-    gl.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", request, "operator", "RUN")
+    report_payload.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", request, "operator", "RUN")
 
     # Outage 1 has no series of L-380 Rhein: its pairs carry no value there, never a zero.
     def rhein(windowed):
-        return [record for record in gl.paired(results, "line", results[1], windowed)
+        return [record for record in core_compare.paired(results, "line", results[1], windowed)
                 if record["item"]["element_name"] == "L-380 Rhein"]
 
     assert [(record["ref"] is None, record["outage"]) for record in rhein(False)] == [(False, None)]
@@ -214,7 +227,7 @@ def test_switched_equipment_is_reported_out_of_service_not_resolved():
     case = _result("OUT01", "Outage 1", {"L-110 Hafen": -60}, request["cases"][0], reference)
 
     statuses = {record["item"]["element_name"]: record["status"] for record in case["comparison"]["line"]}
-    assert statuses["L-110 Hafen"] == gl.STATUS_OUT_OF_SERVICE
+    assert statuses["L-110 Hafen"] == core_compare.STATUS_OUT_OF_SERVICE
 
 
 def test_contract_seven_has_no_radar_and_no_multi_line_trend_tables():
@@ -223,7 +236,7 @@ def test_contract_seven_has_no_radar_and_no_multi_line_trend_tables():
 
     assert not {"ScriptedRadar", "ScriptedTrendMostLoaded", "ScriptedTrendLargestDelta"} & set(payload)
     assert "chart_cases" not in payload["ScriptedReportMeta"][0] and "radar_note" not in payload["ScriptedReportMeta"][0]
-    assert [field for field, _ in dict(gl.TABLES)["ScriptedTimeCriticality"]] == [
+    assert [field for field, _ in dict(contract.TABLES)["ScriptedTimeCriticality"]] == [
         "time_label", "timestamp", "series_ref_name", "series_a_name", "value_ref", "value_a"]
 
 
@@ -252,7 +265,7 @@ def test_calculation_evidence_lists_every_run_and_its_result_object():
     payload, results, _ = _payload()
     results[1]["result_object"] = "OA_261015-000000_OUT01"
 
-    payload = gl.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", _payload()[2], "operator", "RUN")
+    payload = report_payload.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", _payload()[2], "operator", "RUN")
 
     runs = payload["ScriptedCalculationRuns"]
     assert [row["run_kind"] for row in runs] == ["REFERENCE", "CASE", "CASE", "CASE"]
@@ -286,9 +299,9 @@ def test_report_text_never_calls_the_data_synthetic():
 
 
 def test_period_text_shortens_a_same_day_window():
-    assert gl.period_text("2026-10-15 00:00", "2026-10-15 05:00") == "2026-10-15 00:00 - 05:00"
-    assert gl.period_text("2026-10-15 22:00", "2026-10-16 05:00") == "2026-10-15 22:00 - 2026-10-16 05:00"
-    assert gl.period_text("", "") == ""
+    assert oa_values.period_text("2026-10-15 00:00", "2026-10-15 05:00") == "2026-10-15 00:00 - 05:00"
+    assert oa_values.period_text("2026-10-15 22:00", "2026-10-16 05:00") == "2026-10-15 22:00 - 2026-10-16 05:00"
+    assert oa_values.period_text("", "") == ""
 
 
 # ---------------------------------------------------------------------------
@@ -305,29 +318,29 @@ def _comparable(payload):
 
 @pytest.fixture
 def default_settings_afterwards():
-    gl.reset_settings()
+    settings.reset_settings()
     yield
-    gl.reset_settings()
+    settings.reset_settings()
 
 
 def test_default_settings_reproduce_the_n0_report_exactly(default_settings_afterwards):
     before, *_ = _payload()
-    snapshot = gl.activate_settings({})
+    snapshot = settings.activate_settings({})
     after, *_ = _payload()
 
-    assert snapshot["overrides"] == {} and snapshot["values"] == gl.default_settings()
+    assert snapshot["overrides"] == {} and snapshot["values"] == settings.default_settings()
     assert _comparable(after) == _comparable(before)
 
 
 def test_changed_assessment_limits_change_only_the_assessment_and_restore_cleanly(default_settings_afterwards):
     original, *_ = _payload()
-    gl.activate_settings({"line_limit": 150.0, "line_warning": 120.0, "loading_change_tolerance": 50.0})
+    settings.activate_settings({"line_limit": 150.0, "line_warning": 120.0, "loading_change_tolerance": 50.0})
     changed, results, _ = _payload()
-    gl.reset_settings()
+    settings.reset_settings()
     restored, *_ = _payload()
 
     cases = {row["case_name"]: row["assessment"] for row in changed["ScriptedCases"]}
-    assert cases["Outage 2"] != gl.ASSESSMENT_LOADING, "no line exceeds 150 %"
+    assert cases["Outage 2"] != oa_config.ASSESSMENT_LOADING, "no line exceeds 150 %"
     quality = {row["check_id"]: row for row in changed["ScriptedModelQuality"]}
     assert "lines" in quality["limit_loading"]["message"] and "150" in quality["limit_loading"]["message"]
     assert quality["settings"]["status"] == "WARNING" and "Outage Assessment default 100 %" in quality["settings"]["message"]
@@ -356,7 +369,7 @@ LINE_KEY = "Project\\ElmLne\\L-220 Nordring.ElmLne"
 def _effect_result(case_id, values=None):
     """All lines of LINES; `values` replaces whole series by element name."""
     series = [_item("line", name, (values or {}).get(name, vals)) for name, vals in LINES.items()]
-    return gl.case_result({"id": case_id, "name": case_id, "hours": HOURS, "absolute": True}, series, LABELS, TIMES, "h")
+    return core_cases.case_result({"id": case_id, "name": case_id, "hours": HOURS, "absolute": True}, series, LABELS, TIMES, "h")
 
 
 def _effect_plan(component_keys):
@@ -368,39 +381,39 @@ def test_an_outaged_line_without_load_in_its_window_is_applied():
     plan = _effect_plan([LINE_KEY])
     reference = _effect_result("REF")
     case = _effect_result("OUT01", {"L-220 Nordring": [76, 0, 0, 82, 88, 84], "L-380 Rhein": [71, 90, 91, 75, 78, 77]})
-    [(name, status, reason)] = gl.outage_effects(case, reference, plan)
-    assert (name, status) == ("Outage A", gl.OUTAGE_APPLIED)
+    [(name, status, reason)] = qds_effects.outage_effects(case, reference, plan)
+    assert (name, status) == ("Outage A", qds_effects.OUTAGE_APPLIED)
     assert "L-220 Nordring" in reason
 
 
 def test_an_unrecorded_component_counts_when_the_network_differs_in_the_window():
     plan = _effect_plan(["Project\\ElmCoup\\Switch 7.ElmCoup"])
     case = _effect_result("OUT01", {"L-380 Rhein": [71, 90, 91, 75, 78, 77]})
-    [(_, status, _)] = gl.outage_effects(case, _effect_result("REF"), plan)
-    assert status == gl.OUTAGE_EFFECT
+    [(_, status, _)] = qds_effects.outage_effects(case, _effect_result("REF"), plan)
+    assert status == qds_effects.OUTAGE_EFFECT
 
 
 def test_a_case_equal_to_ref_in_the_window_shows_no_effect():
     plan = _effect_plan([LINE_KEY])
     # A difference outside the window does not count.
     case = _effect_result("OUT01", {"L-380 Rhein": [71, 74, 76, 99, 78, 77]})
-    [(_, status, _)] = gl.outage_effects(case, _effect_result("REF"), plan)
-    assert status == gl.OUTAGE_NO_EFFECT
+    [(_, status, _)] = qds_effects.outage_effects(case, _effect_result("REF"), plan)
+    assert status == qds_effects.OUTAGE_NO_EFFECT
 
 
 def test_the_effect_is_not_checkable_without_reference_or_window_rows():
     plan = _effect_plan([LINE_KEY])
-    assert gl.outage_effects(_effect_result("OUT01"), None, plan)[0][1] == gl.OUTAGE_UNCHECKED
+    assert qds_effects.outage_effects(_effect_result("OUT01"), None, plan)[0][1] == qds_effects.OUTAGE_UNCHECKED
     late = _request([_record(0, "Outage A", rows=(1, 3), component_keys=[LINE_KEY])])["cases"][0]
     late["windows"] = {key: (BASE + 10 * 3600.0, BASE + 12 * 3600.0) for key in late["windows"]}
-    assert gl.outage_effects(_effect_result("OUT01"), _effect_result("REF"), late)[0][1] == gl.OUTAGE_UNCHECKED
+    assert qds_effects.outage_effects(_effect_result("OUT01"), _effect_result("REF"), late)[0][1] == qds_effects.OUTAGE_UNCHECKED
 
 
 def test_outage_quality_warns_about_an_outage_without_effect():
     payload = {"ScriptedModelQuality": []}
-    results = [{"id": "OUT01", "outage_checks": [("Outage A", gl.OUTAGE_APPLIED, ""), ("Outage B", gl.OUTAGE_NO_EFFECT, "")]},
-               {"id": "OUT02", "outage_checks": [("Outage C", gl.OUTAGE_EFFECT, "")]}, {"id": "REF"}]
-    gl.outage_quality(payload, results)
+    results = [{"id": "OUT01", "outage_checks": [("Outage A", qds_effects.OUTAGE_APPLIED, ""), ("Outage B", qds_effects.OUTAGE_NO_EFFECT, "")]},
+               {"id": "OUT02", "outage_checks": [("Outage C", qds_effects.OUTAGE_EFFECT, "")]}, {"id": "REF"}]
+    report_quality.outage_quality(payload, results)
     first, second = payload["ScriptedModelQuality"]
     assert (first["check_id"], first["status"]) == ("outages_OUT01", "WARNING")
     assert "1 APPLIED, 1 NO EFFECT" in first["message"] and "Outage B: NO EFFECT" in first["message"]
@@ -410,9 +423,9 @@ def test_outage_quality_warns_about_an_outage_without_effect():
 def test_applied_text_reads_the_option_and_the_flags_back():
     records = [{"name": "Outage A", "_object": Obj("Outage A", "IntPlannedout", outserv=0)},
                {"name": "Outage B", "_object": Obj("Outage B", "IntPlannedout", outserv=1)}]
-    text = gl.applied_text(Obj("QDS", "ComStatsim", iopt_maint=1), records)
+    text = qds_outages.applied_text(Obj("QDS", "ComStatsim", iopt_maint=1), records)
     assert "[iopt_maint] = 1" in text and "applied: Outage A." in text
-    assert "= unreadable" in gl.applied_text(Obj("QDS", "ComStatsim"), records[1:])
+    assert "= unreadable" in qds_outages.applied_text(Obj("QDS", "ComStatsim"), records[1:])
 
 
 # ---------------------------------------------------------------------------
@@ -433,15 +446,15 @@ def test_monitor_text_names_class_wide_and_object_monitors():
     line = Obj("L-220 Nordring")
     result = Folder("QDS AC", [Obj("Lines", "IntMon", obj_id=line, vars=["c:loading"]),
                                Obj("Nodes", "IntMon", obj_id=None, classnm="ElmTerm", vars=["m:u"])])
-    assert gl.monitor_text(result) == ("2 variable set(s) (IntMon): L-220 Nordring (ElmLne): c:loading; "
+    assert qds_recording.monitor_text(result) == ("2 variable set(s) (IntMon): L-220 Nordring (ElmLne): c:loading; "
                                        "ElmTerm: m:u")
-    assert gl.monitor_text(Folder("empty")) == "no variable selection (no IntMon inside)"
+    assert qds_recording.monitor_text(Folder("empty")) == "no variable selection (no IntMon inside)"
 
 
 def test_recorded_text_lists_the_assessed_variables_first():
-    assert gl.recorded_text({"b:noconv": 1, "b:number": 1}) == "2 column(s): b:noconv x1, b:number x1"
-    assert gl.recorded_text({"b:noconv": 1, "m:u": 3}) == "4 column(s): m:u x3, b:noconv x1"
-    assert gl.recorded_text(None).startswith("not readable")
+    assert qds_recording.recorded_text({"b:noconv": 1, "b:number": 1}) == "2 column(s): b:noconv x1, b:number x1"
+    assert qds_recording.recorded_text({"b:noconv": 1, "m:u": 3}) == "4 column(s): m:u x3, b:noconv x1"
+    assert qds_recording.recorded_text(None).startswith("not readable")
 
 
 # ---------------------------------------------------------------------------
@@ -451,18 +464,18 @@ def test_an_outage_that_stays_switched_off_after_its_window_is_found():
     plan = _effect_plan([LINE_KEY])  # window: rows 1 and 2
     reference = _effect_result("REF")
     lasting = _effect_result("OUT01", {"L-220 Nordring": [76, 0, 0, 0, 0, 84]})
-    [(name, stretch, total, until, back)] = gl.outage_persistence(lasting, reference, plan)
+    [(name, stretch, total, until, back)] = qds_effects.outage_persistence(lasting, reference, plan)
     assert (name, stretch, total, until, back) == ("Outage A", 2.0, 2.0, LABELS[4], LABELS[5])
     forever = _effect_result("OUT01", {"L-220 Nordring": [76, 0, 0, 0, 0, 0]})
-    assert gl.outage_persistence(forever, reference, plan)[0][1:] == (3.0, 3.0, LABELS[5], "")
+    assert qds_effects.outage_persistence(forever, reference, plan)[0][1:] == (3.0, 3.0, LABELS[5], "")
     back = _effect_result("OUT01", {"L-220 Nordring": [76, 0, 0, 82, 88, 84]})
-    assert gl.outage_persistence(back, reference, plan)[0][1:] == (0, 0, "", LABELS[3])
-    assert gl.outage_persistence(back, None, plan) == []
+    assert qds_effects.outage_persistence(back, reference, plan)[0][1:] == (0, 0, "", LABELS[3])
+    assert qds_effects.outage_persistence(back, None, plan) == []
 
 
 def test_persistence_quality_names_the_hours_after_the_window():
     payload = {"ScriptedModelQuality": []}
-    gl.persistence_quality(payload, [{"id": "OUT01", "outage_persistence": [("Outage A", 3.0, 3.0, "x", "")]},
+    report_quality.persistence_quality(payload, [{"id": "OUT01", "outage_persistence": [("Outage A", 3.0, 3.0, "x", "")]},
                                      {"id": "OUT02", "outage_persistence": [("Outage B", 0, 0, "", "y")]}])
     [row] = payload["ScriptedModelQuality"]
     assert (row["check_id"], row["status"]) == ("outages_after_OUT01", "WARNING")
@@ -472,16 +485,16 @@ def test_persistence_quality_names_the_hours_after_the_window():
 def test_switch_changes_name_each_switch_that_differs():
     before = {"a": ("CB1", 1.0), "b": ("IS.1", 1.0), "c": ("CB5", 0.0)}
     after = {"a": ("CB1", 0.0), "b": ("IS.1", 1.0), "c": ("CB5", 0.0)}
-    assert gl.switch_changes_text(before, after) == ["CB1 closed -> open"]
-    assert gl.switch_changes_text(before, before) == []
+    assert pf_outages.switch_changes_text(before, after) == ["CB1 closed -> open"]
+    assert pf_outages.switch_changes_text(before, before) == []
 
 
 def test_data_attributes_text_shows_values_objects_and_times():
     line = Obj("L-220 Nordring")
     outage = Obj("Outage A", "IntPlannedout", outserv=0, components=[line], starttime=BASE, priority=2)
-    text = gl.data_attributes_text(outage)
+    text = pf_outages.data_attributes_text(outage)
     assert "components=[L-220 Nordring]" in text and "outserv=0" in text and "priority=2" in text
-    assert "starttime=" + gl._format_pf_time(BASE) in text
+    assert "starttime=" + oa_values._format_pf_time(BASE) in text
 
 
 # ---------------------------------------------------------------------------
@@ -490,17 +503,17 @@ def test_data_attributes_text_shows_values_objects_and_times():
 def test_outage_component_lines_count_steps_without_load_inside_and_outside_the_window():
     plan = _effect_plan([LINE_KEY])  # window: rows 1 and 2
     case = _effect_result("OUT01", {"L-220 Nordring": [76, 0, 0, 0, 0, 84]})
-    [line] = gl.outage_component_lines(case, _effect_result("REF"), plan)
+    [line] = qds_effects.outage_component_lines(case, _effect_result("REF"), plan)
     assert line == ("Outage 'Outage A', component 'L-220 Nordring' (ElmLne, x): without load in 2 of 2 step(s) "
                     "inside its window and in 2 of 4 outside it; REF: without load in 0 of 6 step(s).")
-    [missing] = gl.outage_component_lines(case, None, _effect_plan(["Project\\ElmCoup\\CB1.ElmCoup"]))
+    [missing] = qds_effects.outage_component_lines(case, None, _effect_plan(["Project\\ElmCoup\\CB1.ElmCoup"]))
     assert missing == "Outage 'Outage A': none of its 1 component(s) is recorded as loading in the result object."
 
 
 def test_result_object_text_names_steps_period_classes_and_variables():
     counters = {"columns": 4, "columns_by_class": {"ElmTerm": 2, "ElmLne": 1, "ElmTr2": 1},
                 "columns_by_variable": {"m:u": 2, "c:loading": 2}}
-    text = gl.result_object_text(Obj("OA_x_REF", "ElmRes"), counters, LABELS, TIMES)
+    text = qds_effects.result_object_text(Obj("OA_x_REF", "ElmRes"), counters, LABELS, TIMES)
     assert text == ("Result object 'OA_x_REF': 6 time step(s) from {} to {} (step 1 h, span 5 h); 4 column(s) "
                     "by class: ElmTerm 2, ElmLne 1, ElmTr2 1; by variable: c:loading 2, m:u 2.".format(LABELS[0], LABELS[-1]))
 
@@ -510,13 +523,13 @@ def test_failed_cases_stay_in_every_contract_seven_table_with_their_reason():
     records = [_record(index, "Outage {}".format(index + 1)) for index in range(2)]
     request = _request(records)
     reference = _result("REF", "Reference")
-    results = [reference] + [gl.failed_case({"id": plan["id"], "name": plan["name"], "plan": plan}, "did not converge")
+    results = [reference] + [core_cases.failed_case({"id": plan["id"], "name": plan["name"], "plan": plan}, "did not converge")
                              for plan in request["cases"]]
     for case in results[1:]:
         case["n1"] = {"status": "NOT EVALUATED", "times": 0, "reason": "no result object"}
-    gl.apply_reference(results)
-    payload = gl.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", request, "operator", "RUN")
-    gl.validate_payload(payload)
+    core_cases.apply_reference(results)
+    payload = report_payload.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", request, "operator", "RUN")
+    report_publish.validate_payload(payload)
 
     rows = [(row["case_name"], row["level"], row["assessment"], row["completeness_text"], row["violation"])
             for row in payload["ScriptedCaseStatistics"] if row["case_name"] != "Reference"]
@@ -536,8 +549,8 @@ def test_without_n1_the_time_criticality_shows_the_qds_steps_of_reference_and_ev
     # n-0 with planned outages only: the Time page draws Reference against every case per QDS time step and lists
     # the steps where a case has other critical elements than Reference.
     payload, results, _request = _payload()
-    reference = gl.find_reference(results)
-    steps = gl.critical_steps(reference)
+    reference = core_cases.find_reference(results)
+    steps = core_judgement.critical_steps(reference)
 
     chart = payload["ScriptedTimeCriticality"]
     assert [row["time_label"] for row in chart] == LABELS
@@ -550,9 +563,9 @@ def test_without_n1_the_time_criticality_shows_the_qds_steps_of_reference_and_ev
     assert four["violation"] == 1 and four["case_b_text"].startswith("E ")
     # The same numbers after the value arrays were released (as in a PowerFactory run).
     for result in results:
-        gl.release_values(result)
-    again = gl.empty_payload()
-    gl._time_criticality(again, results, {})
+        qds_effects.release_values(result)
+    again = report_payload.empty_payload()
+    report_registers._time_criticality(again, results, {})
     assert again["ScriptedTimeCriticality"] == chart and again["ScriptedTimeMatrix"] == matrix
 
 
@@ -564,8 +577,8 @@ def test_the_window_chart_gets_the_duration_of_every_window():
 
 
 def test_without_n1_the_settings_table_says_so_once():
-    payload = {name: [] for name, _ in gl.TABLES}
-    gl._assessment_settings(payload, {"assessments": ["n-0"]})
+    payload = {name: [] for name, _ in contract.TABLES}
+    report_registers._assessment_settings(payload, {"assessments": ["n-0"]})
     rows = payload["ScriptedAssessmentSettings"]
     contingency = [row for row in rows if row["section"] == "Contingency analysis"]
     assert [row["value_text"] for row in contingency] == ["n-1 not calculated in this run"]
@@ -576,8 +589,8 @@ def test_without_n1_the_settings_table_says_so_once():
     assert {row["status"] for row in rows if row["setting_key"] == "line_limit"} == {"applied"}
     assert {row["origin"] for row in rows} <= {"default", "user", "PowerFactory"}, "no wrapping tool name"
 
-    payload = {name: [] for name, _ in gl.TABLES}
-    gl._assessment_settings(payload, {"assessments": ["n-0", gl.N1_REFERENCE]})
+    payload = {name: [] for name, _ in contract.TABLES}
+    report_registers._assessment_settings(payload, {"assessments": ["n-0", oa_config.N1_REFERENCE]})
     rows = payload["ScriptedAssessmentSettings"]
     assert len([row for row in rows if row["section"] == "Contingency analysis"]) > 1
     assert {row["status"] for row in rows if row["setting_key"] == "contingency_grids"} == {"applied to the n-1 run"}
@@ -585,4 +598,4 @@ def test_without_n1_the_settings_table_says_so_once():
 
 def test_a_network_state_without_case_outage_is_named_so():
     plan = {"members": [{"key": "A", "name": "SW_L4"}], "states": [(0.0, 3600.0, {"A"}), (3600.0, 7200.0, set())]}
-    assert gl.states_text(plan).endswith("no case outage active")
+    assert oa_values.states_text(plan).endswith("no case outage active")

@@ -7,7 +7,11 @@ import importlib.util
 import pytest
 
 
-from _paths import delivered, tool
+from _paths import tool
+from outage_assessment import config as oa_config
+from outage_assessment import settings
+from outage_assessment.pf import objects as pf_objects
+from outage_assessment.qds import extract as qds_extract
 
 PROBE = tool("inspect_network_scope.py")
 if PROBE is None:
@@ -21,7 +25,6 @@ def _load(name, path):
     return module
 
 
-gl = _load("outage_assessment_report_for_probe", delivered("main.py"))
 probe = _load("probe_grid_filter", PROBE)
 
 
@@ -55,21 +58,21 @@ CASES = [
 
 
 def test_probe_uses_the_report_filter_and_variables():
-    assert probe.VARIABLES == gl.VARIABLES
-    assert probe.CLASS_CATEGORIES == gl.CLASS_CATEGORIES
+    assert probe.VARIABLES == oa_config.VARIABLES
+    assert probe.CLASS_CATEGORIES == oa_config.CLASS_CATEGORIES
 
 
 @pytest.mark.parametrize("element", CASES, ids=lambda element: element.loc_name)
 def test_probe_decides_every_element_like_the_report(element):
-    assert probe.element_grid_name(element) == gl.element_grid_name(element)
-    assert probe.element_in_scope(element) == gl.element_in_scope(element)
+    assert probe.element_grid_name(element) == pf_objects.element_grid_name(element)
+    assert probe.element_in_scope(element) == pf_objects.element_in_scope(element)
 
 
 @pytest.mark.parametrize("variable", ["c:loading", "m:loading", "m:u", "m:phiu", "m:P:bus1"])
 @pytest.mark.parametrize("kind", ["ElmLne", "ElmTr2", "ElmTr3", "ElmTerm", "ElmSym"])
 def test_probe_recognises_the_same_result_variables(kind, variable):
     element = Obj("x", kind, "\\x")
-    assert probe.result_category(element, variable) == gl.result_category(element, variable)
+    assert probe.result_category(element, variable) == qds_extract.result_category(element, variable)
 
 
 def test_probe_needs_nothing_but_powerfactory():
@@ -83,8 +86,8 @@ def test_probe_needs_nothing_but_powerfactory():
 @pytest.mark.parametrize("element", CASES, ids=lambda element: element.loc_name)
 def test_probe_follows_a_grid_selection_like_the_report(monkeypatch, element, grids):
     monkeypatch.setattr(probe, "MONITORING_GRIDS", grids)
-    gl.activate_settings({"monitoring_grids": list(grids)})
+    settings.activate_settings({"monitoring_grids": list(grids)})
     try:
-        assert probe.element_in_scope(element) == gl.element_in_scope(element)
+        assert probe.element_in_scope(element) == pf_objects.element_in_scope(element)
     finally:
-        gl.reset_settings()
+        settings.reset_settings()

@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outage Assessment – Code-Callflow</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1d2733;--mut:#5f6b7a;--line:#8a97a6;--edge:#cfd6de;--acc:#0b63c5;--err:#b5123e;--if:#a86400;--ifbg:#fff4dd;--pf:#6d3fb0;--pfbg:#f1eafb;--ok:#1f7a48;--okbg:#e5f4ea;--errbg:#fdeaee;--loop:#0d7580;--loopbg:#e2f4f5}
+@media(prefers-color-scheme:dark){:root{--bg:#12171d;--card:#1c242d;--ink:#e6ebf0;--mut:#9aa7b5;--line:#75828f;--edge:#38434f;--acc:#6db0ff;--err:#ff7d97;--if:#f0b957;--ifbg:#332a17;--pf:#c0a0f2;--pfbg:#2a2238;--ok:#74cf98;--okbg:#17301f;--errbg:#371c24;--loop:#6cd0da;--loopbg:#143034}}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+header{padding:10px 16px;background:var(--card);border-bottom:1px solid var(--edge);display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
+h1{font-size:16px;margin:0 8px 0 0}header small{color:var(--mut)}
+button,input[type=search]{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--edge);border-radius:6px;padding:4px 10px}
+button{cursor:pointer}button:hover{border-color:var(--acc)}button:focus-visible,input:focus-visible{outline:2px solid var(--acc)}
+label{display:flex;gap:5px;align-items:center}
+#find{position:relative}#find input{width:260px}
+#hits{position:absolute;top:34px;left:0;width:440px;max-height:380px;overflow:auto;background:var(--card);border:1px solid var(--edge);border-radius:6px;z-index:5;display:none}
+#hits button{display:block;width:100%;text-align:left;border:0;border-radius:0;background:none}#hits button:hover,#hits button:focus{background:var(--bg)}
+main{flex:1;display:flex;min-height:0}
+#map{flex:1;min-width:0;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}#map.drag{cursor:grabbing}
+aside{width:430px;border-left:1px solid var(--edge);background:var(--card);overflow:auto;padding:14px 16px;display:none}
+aside.open{display:block}aside h2{font:600 15px Consolas,Menlo,monospace;margin:0 30px 4px 0;overflow-wrap:anywhere}aside h3{font-size:13px;margin:16px 0 4px}
+aside p{margin:6px 0;white-space:pre-wrap;overflow-wrap:anywhere}aside .mut{color:var(--mut)}
+aside pre{font:12px/1.5 Consolas,Menlo,monospace;background:var(--bg);padding:10px;border-radius:6px;overflow:auto;margin:4px 0;max-height:60vh}
+aside li button{border:0;background:none;padding:1px 0;color:var(--acc);font:12.5px Consolas,Menlo,monospace;text-align:left;overflow-wrap:anywhere}aside ul{margin:0;padding-left:16px}
+#close{float:right}
+.key{display:inline-flex;gap:5px;align-items:center;color:var(--mut);font-size:12.5px}.key i{width:13px;height:13px;border-radius:3px;border:1.5px solid;display:inline-block}
+svg text{fill:var(--ink)}.mono{font:600 13px Consolas,Menlo,monospace}.sub{font:11px "Segoe UI",system-ui,sans-serif;fill:var(--mut)!important}
+.box{fill:var(--card);stroke:var(--line);stroke-width:1.2}.n{cursor:pointer}.n:hover .box{stroke:var(--acc);stroke-width:2}
+.sel .box{stroke:var(--acc)!important;stroke-width:3!important}
+.k-if .box{fill:var(--ifbg);stroke:var(--if)}.k-loop .box{fill:var(--loopbg);stroke:var(--loop)}.k-pf .box{fill:var(--pfbg);stroke:var(--pf)}
+.k-raise .box,.k-except .box{fill:var(--errbg);stroke:var(--err)}.k-return .box{stroke-dasharray:4 3}.k-finally .box,.k-end .box{fill:var(--okbg);stroke:var(--ok)}
+.k-step .box{fill:var(--acc);stroke:var(--acc)}.k-step text{fill:var(--card)!important}
+.next{stroke:var(--line);stroke-width:1.6;fill:none;marker-end:url(#a)}.into{stroke:var(--acc);stroke-width:1.4;fill:none;marker-end:url(#b)}
+.lbl{font:600 11px "Segoe UI",system-ui,sans-serif;fill:var(--if)!important}
+.io{font:11.5px Consolas,Menlo,monospace}.io .h{fill:var(--acc);font-weight:700}
+aside table{border-collapse:collapse;width:100%;font-size:12.5px}aside td{border-top:1px solid var(--edge);padding:3px 8px 3px 0;vertical-align:top;overflow-wrap:anywhere}aside td:first-child{color:var(--mut);white-space:nowrap}code{font:12px Consolas,Menlo,monospace}
+.plus circle{fill:var(--acc)}.plus text{fill:var(--card);font:700 13px sans-serif}
+</style></head><body>
+<header><h1>Outage Assessment: Code-Callflow</h1>
+<div id="find"><input type="search" id="q" placeholder="Funktion suchen …" aria-label="Funktion suchen" autocomplete="off"><div id="hits"></div></div>
+<button id="out" aria-label="Verkleinern">−</button><button id="in" aria-label="Vergrößern">+</button><button id="fit">Ganzes Bild</button>
+<button id="more">Eine Ebene weiter aufklappen</button><button id="reset">Zurücksetzen</button>
+<label><input type="checkbox" id="helpers"> Hilfsfunktionen zeigen</label><label><input type="checkbox" id="ios" checked> Eingaben und Ausgaben zeigen</label>
+<span class="key"><i style="border-color:var(--line)"></i>Funktion</span><span class="key"><i style="border-color:var(--if);background:var(--ifbg)"></i>Bedingung</span><span class="key"><i style="border-color:var(--loop);background:var(--loopbg)"></i>Schleife</span><span class="key"><i style="border-color:var(--pf);background:var(--pfbg)"></i>PowerFactory-Aufruf</span><span class="key"><i style="border-color:var(--err);background:var(--errbg)"></i>Fehler</span>
+<small id="info"></small></header>
+<main><svg id="map"><defs>
+<marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--line)"/></marker>
+<marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--acc)"/></marker></defs><g id="view"></g></svg>
+<aside id="side"></aside></main>
+<script>
+const D = __DATA__;
+const F = D.functions, $ = id => document.getElementById(id), svg = $('map'), view = $('view');
+const LIMIT = 6000, GAPX = 56, GAPY = 20;
+let helpers = false, ios = true, root, selected = null, count = 0, T = {x: 40, y: 30, k: 1};
+const measure = document.createElement('canvas').getContext('2d'); measure.font = '600 13px Consolas,Menlo,monospace';
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const cut = (s, n) => s.length > n ? s.slice(0, n - 1) + '…' : s;
+const short = id => { const p = id.split('.'), q = F[id].m.split('.').length; return id.startsWith(F[id].m) ? p.slice(q).join('.') : id; };
+
+// An early return or a condition says nothing where every call beside it is hidden.
+function shown(s) {
+  if (s.k === 'call') return helpers || !F[s.f].h;
+  if ('y' in s) return s.y.some(shown) || (s.e || []).some(shown);
+  return true;
+}
+function make(s, parent) {
+  const n = {s, k: s.k, parent, open: 'y' in s};
+  if (s.k === 'call') {
+    n.title = (s.c ? '↪ ' : '') + short(s.f) + (F[s.f].cls ? '' : '()');
+    n.sub = F[s.f].m + '.py' + (s.c ? ' · als Funktion übergeben' : '');
+  } else { n.title = s.n; n.sub = s.sub || ({if: 'if', loop: 'Schleife', pf: 'PowerFactory', step: 'Schritt', 'raise': 'Abbruch oder Fehler', 'except': 'nur bei Fehler', 'return': 'Rücksprung'})[s.k] || ''; }
+  if (s.k === 'call' || s.k === 'pf') {
+    n.in = s.i && s.i.length ? s.i.map(([p, v]) => !p || p === v ? v : p + '=' + v).join(', ') : s.c ? 'erhält ihre Werte beim späteren Aufruf' : 'keine';
+    const io = s.k === 'call' && F[s.f].io;
+    n.out = s.o ? s.o + (io ? ' = ' + io[1] : '') : (s.k === 'pf' ? (s.w ? 'ändert oder rechnet in PowerFactory' : 'Wert wird direkt verwendet')
+      : result(s.f) + (writes(s.f) ? ' · ändert PowerFactory' : ''));
+    if (s.o && s.k === 'call' && writes(s.f)) n.out += ' · ändert PowerFactory';
+  }
+  return n;
+}
+function result(id) {        // what comes back when the caller does not name it
+  const f = F[id]; if (f.io) return f.io[1]; if (f.cls) return 'neues Objekt';
+  const r = f.r.filter(x => x !== 'None'); return r.length ? r[r.length - 1] : 'kein Rückgabewert';
+}
+const W = {};
+function writes(id) {        // does this function or one it calls change PowerFactory?
+  if (id in W) return W[id];
+  if (id === 'pf.objects._set_scalar_attribute' || id === 'pf.restore.StateGuard.set') return W[id] = true;
+  W[id] = false;
+  const walk = steps => steps.some(s => s.k === 'pf' ? s.w : (s.k === 'call' && !s.c && writes(s.f)) || walk(s.y || []) || walk(s.e || []));
+  return W[id] = F[id].w.length > 0 || walk(F[id].s);
+}
+function inner(n) {          // [[label, steps]] of what lies inside a card
+  if (n.k === 'call') return [['', F[n.s.f].s]];
+  if (n.k === 'if') return [['ja', n.s.y], ['nein', n.s.e || []]];
+  return n.s.y ? [['', n.s.y]] : [];
+}
+function kids(n) {
+  if (!n.groups) n.groups = inner(n).map(([label, steps]) => ({label, items: steps.filter(shown).map(s => make(s, n))})).filter(g => g.items.length);
+  return n.groups;
+}
+const has = n => kids(n).length > 0;
+
+function layout(n, x, y) {   // down: what comes next; to the right: what happens inside
+  count++;
+  n.x = x; n.y = y; n.label = cut(n.title, 62);
+  n.w = Math.max(120, Math.ceil(measure.measureText(n.label).width) + 28, n.sub.length * 6 + 28); n.h = 42;
+  n.io = ios && 'in' in n ? [['ein', cut(n.in, 58)], ['aus', cut(n.out, 58)]] : [];
+  if (n.io.length) { n.h = 76; n.w = Math.max(n.w, 62 + 6.9 * Math.max(...n.io.map(x => x[1].length))); }
+  let bottom = y + n.h;
+  if (n.open && has(n)) {
+    let cy = y;
+    for (const g of kids(n)) { cy = stack(g.items, x + n.w + GAPX, cy) + GAPY; }
+    bottom = Math.max(bottom, cy - GAPY);
+  }
+  return n.bottom = bottom;
+}
+function stack(items, x, y) { for (const n of items) y = layout(n, x, y) + GAPY; return y - GAPY; }
+
+function draw() {
+  count = 0;
+  stack(root, 0, 0);
+  const lines = [], cards = [], all = [];
+  const seq = items => items.forEach((n, i) => {
+    all.push(n);
+    if (i && !['raise', 'return'].includes(items[i - 1].k)) { const p = items[i - 1]; lines.push(`<path class="next" d="M${p.x + 16} ${p.y + p.h}V${n.y - 1}"/>`); }
+    const more = has(n);
+    cards.push(`<g class="n k-${n.k}${n === selected ? ' sel' : ''}" data-i="${all.length - 1}" transform="translate(${n.x} ${n.y})"><title>${esc(n.title)}${n.in ? '\nein: ' + esc(n.in) + '\naus: ' + esc(n.out) : ''}</title><rect class="box" width="${n.w}" height="${n.h}" rx="${n.k === 'if' ? 18 : 6}"/><text class="mono" x="14" y="18">${esc(n.label)}</text><text class="sub" x="14" y="33">${esc(n.sub)}</text>${n.io.map(([h, v], j) => `<text class="io" x="14" y="${51 + 16 * j}"><tspan class="h">${h}</tspan><tspan x="44">${esc(v)}</tspan></text>`).join('')}${more ? `<g class="plus" data-t="1" transform="translate(${n.w} 21)"><circle r="9"/><text text-anchor="middle" y="4.5">${n.open ? '−' : '+'}</text></g>` : ''}</g>`);
+    if (n.open && more) for (const g of kids(n)) {
+      const c = g.items[0], x = n.x + n.w + 9, m = x + 16;
+      lines.push(`<path class="into" d="M${x} ${n.y + 21}H${m}V${c.y + 21}H${c.x - 1}"/>`);
+      if (g.label) lines.push(`<text class="lbl" x="${m + 4}" y="${c.y + 16}">${g.label}</text>`);
+      seq(g.items);
+    }
+  });
+  seq(root);
+  view.innerHTML = lines.join('') + cards.join('');
+  view._all = all;
+  $('info').textContent = `${D.version} · ${count} Kästen sichtbar`;
+}
+const place = () => view.setAttribute('transform', `translate(${T.x} ${T.y}) scale(${T.k})`);
+function zoom(f, cx, cy) {
+  const k = Math.min(4, Math.max(.003, T.k * f)); f = k / T.k;
+  T = {x: cx - (cx - T.x) * f, y: cy - (cy - T.y) * f, k}; place();
+}
+function middle(f) { const r = svg.getBoundingClientRect(); zoom(f, r.width / 2, r.height / 2); }
+function fit() {
+  const b = view.getBBox(), r = svg.getBoundingClientRect();
+  T.k = Math.min(1.2, (r.width - 40) / b.width, (r.height - 40) / b.height); T.x = 20 - b.x * T.k; T.y = 20 - b.y * T.k; place();
+}
+function toggle(n) {
+  const px = n.x * T.k + T.x, py = n.y * T.k + T.y;      // the card stays under the mouse
+  n.open = !n.open; draw(); T.x = px - n.x * T.k; T.y = py - n.y * T.k; place();
+}
+function center(n) { const r = svg.getBoundingClientRect(); T.k = Math.max(T.k, .9); T.x = r.width * .3 - n.x * T.k; T.y = r.height * .35 - n.y * T.k; place(); }
+
+const refs = {};
+(function () { const walk = (id, steps) => steps.forEach(s => { if (s.k === 'call') (refs[s.f] = refs[s.f] || new Set()).add(id); walk(id, s.y || []); walk(id, s.e || []); }); for (const id in F) walk(id, F[id].s); })();
+function pathTo(target) {    // shortest chain of calls from start()
+  const from = {[D.start]: null}, queue = [D.start];
+  const walk = (id, steps) => steps.forEach(s => { if (s.k === 'call' && !(s.f in from)) { from[s.f] = id; queue.push(s.f); } walk(id, s.y || []); walk(id, s.e || []); });
+  while (queue.length && !(target in from)) { const id = queue.shift(); walk(id, F[id].s); }
+  if (!(target in from)) return null;
+  const chain = []; for (let id = target; id; id = from[id]) chain.unshift(id);
+  return chain;
+}
+function go(id) {
+  const chain = pathTo(id);
+  if (chain) {
+    if (!helpers && chain.some(f => F[f].h)) { helpers = $('helpers').checked = true; start(); }
+    let n = root.find(r => r.s.f === D.start);
+    const search = (node, f) => { for (const g of kids(node)) for (const c of g.items) { if (c.s.f === f) return c; if (c.k !== 'call') { const hit = search(c, f); if (hit) { c.open = true; return hit; } } } return null; };
+    for (const f of chain.slice(1)) { n.open = true; n = search(n, f); }
+    selected = n; draw(); center(n);
+  }
+  details(chain ? selected : {k: 'call', s: {f: id}}, !chain);
+}
+function link(id) { return `<li><button data-go="${esc(id)}">${esc(short(id))} · ${esc(F[id].m)}</button></li>`; }
+function details(n, loose) {
+  const side = $('side'), s = n.s; let h = '<button id="close" aria-label="Schließen">×</button>';
+  if (n.k === 'call') {
+    const f = F[s.f], calls = new Set(); (function walk(steps) { steps.forEach(x => { if (x.k === 'call') calls.add(x.f); walk(x.y || []); walk(x.e || []); }); })(f.s);
+    h += `<h2>${esc(short(s.f))}${f.cls ? '' : '(' + esc(f.a) + ')'}</h2><p class="mut">${esc(f.p)}:${f.l}</p>`;
+    if (loose) h += '<p class="mut">Kein direkter Aufrufweg vom Start gefunden, zum Beispiel weil ein Fensterereignis die Funktion auslöst.</p>';
+    if (f.io) h += `<table><tr><td>Eingabe</td><td>${esc(f.io[0])}</td></tr><tr><td>Ausgabe</td><td>${esc(f.io[1])}</td></tr>${f.io[2] ? `<tr><td>Wirkung</td><td>${esc(f.io[2])}</td></tr>` : ''}</table>`;
+    const pairs = s.i || [];
+    h += `<h3>Eingaben${s.i ? ' an dieser Stelle' : ''}</h3>` + (pairs.length ? `<table>${pairs.map(([p, v]) => `<tr><td><code>${esc(p || '–')}</code></td><td><code>${esc(v)}</code></td></tr>`).join('')}</table>` : `<p class="mut">${s.i ? 'keine' : esc(f.a || 'keine')}</p>`);
+    h += '<h3>Ausgabe</h3>' + (s.o ? `<p>Wird hier gespeichert als <code>${esc(s.o)}</code></p>` : '') + (f.cls ? '<p>neues Objekt</p>' : f.r.length ? `<ul>${f.r.map(x => `<li><code>${esc(x)}</code></li>`).join('')}</ul>` : '<p class="mut">kein Rückgabewert</p>');
+    const api = [[], []], stops = new Set(); (function walk(steps) { steps.forEach(x => { if (x.k === 'pf') api[x.w].push(x.n + (x.i.length ? ' · ' + x.i.map(p => p[1]).join(', ') : '')); if (x.k === 'raise') stops.add(x.t || x.n); walk(x.y || []); walk(x.e || []); }); })(f.s);
+    const list = a => `<ul>${[...new Set(a)].map(x => `<li><code>${esc(x)}</code></li>`).join('')}</ul>`;
+    if (api[0].length) h += '<h3>Fragt in PowerFactory ab</h3>' + list(api[0]);
+    if (api[1].length || f.w.length) h += '<h3>Ändert oder rechnet in PowerFactory</h3>' + list([...api[1], ...f.w]);
+    else if (writes(s.f)) h += '<p class="mut">Ändert PowerFactory über die Funktionen, die sie aufruft.</p>';
+    if (stops.size) h += '<h3>Kann abbrechen mit</h3>' + list(stops);
+    if (f.d) h += '<h3>Beschreibung im Code</h3>';
+    if (f.d) h += `<p>${esc(f.d.replace(/([^\n])\n(?!\n)/g, '$1 '))}</p>`;
+    if (refs[s.f]) h += `<h3>Aufgerufen von</h3><ul>${[...refs[s.f]].map(link).join('')}</ul>`;
+    if (calls.size) h += `<h3>Ruft auf</h3><ul>${[...calls].map(link).join('')}</ul>`;
+    h += `<h3>Quelltext</h3><pre>${esc(f.src)}</pre>`;
+  } else {
+    let p = n.parent; while (p && p.k !== 'call') p = p.parent;
+    h += `<h2>${esc(n.title)}</h2><p class="mut">${esc(n.sub)}${p ? ` · in ${esc(short(p.s.f))}(), ${esc(F[p.s.f].p)}:${s.l}` : ''}</p>${s.t ? `<pre>${esc(s.t)}</pre>` : ''}${n.in ? `<table><tr><td>Eingabe</td><td><code>${esc(n.in)}</code></td></tr><tr><td>Ausgabe</td><td><code>${esc(n.out)}</code></td></tr></table>` : ''}`;
+  }
+  side.innerHTML = h; side.classList.add('open'); side.scrollTop = 0;
+}
+function start() {
+  const fixed = (n, sub, k) => make({k, n, sub});
+  root = [fixed('Skript in PowerFactory starten', 'ComPython mit start_outage_assessment.py', 'end'), make({k: 'call', f: D.start}),
+    fixed('Bericht am IntReport erzeugen', 'Anwender, nach „Report published successfully“', 'end'),
+    fixed('Stimulsoft füllt die Vorlage', 'liest die veröffentlichten Tabellen', 'pf'), fixed('PDF', 'fertiger Bericht', 'end')];
+  selected = null;
+  const open = (n, chain) => { n.open = true; const walk = m => kids(m).forEach(g => g.items.forEach(c => { if (c.k === 'call') { if (c.s.f === chain[0]) open(c, chain.slice(1)); } else walk(c); })); if (chain.length) walk(n); };
+  open(root[1], ['app.main.main', 'app.run.execute_outage_assessment']);
+}
+let drag = null;
+svg.addEventListener('wheel', e => { e.preventDefault(); const r = svg.getBoundingClientRect(); zoom(Math.exp(-Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 20 : 1))) * (e.ctrlKey ? .01 : .004)), e.clientX - r.left, e.clientY - r.top); }, {passive: false});
+svg.addEventListener('pointerdown', e => { if (e.button) return; drag = {x: e.clientX, y: e.clientY, tx: T.x, ty: T.y, moved: false, target: e.target}; svg.setPointerCapture(e.pointerId); });
+svg.addEventListener('pointermove', e => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true; if (drag.moved) { svg.classList.add('drag'); T.x = drag.tx + dx; T.y = drag.ty + dy; place(); } });
+svg.addEventListener('pointercancel', () => { drag = null; svg.classList.remove('drag'); });
+svg.addEventListener('pointerup', () => {
+  svg.classList.remove('drag'); const d = drag; drag = null; if (!d || d.moved) return;
+  const g = d.target.closest('.n'); if (!g) return;
+  const n = view._all[g.dataset.i];
+  if (d.target.closest('.plus')) return toggle(n);
+  selected = n; view.querySelectorAll('.sel').forEach(x => x.classList.remove('sel')); g.classList.add('sel'); details(n);
+});
+svg.addEventListener('dblclick', e => { const g = document.elementFromPoint(e.clientX, e.clientY).closest('.n'); if (g && !e.target.closest('.plus')) { const n = view._all[g.dataset.i]; if (has(n)) toggle(n); } });
+$('in').onclick = () => middle(1.3); $('out').onclick = () => middle(1 / 1.3); $('fit').onclick = fit;
+$('reset').onclick = () => { start(); draw(); T = {x: 40, y: 30, k: 1}; place(); };
+$('helpers').onchange = e => { helpers = e.target.checked; start(); draw(); };
+$('ios').onchange = e => { ios = e.target.checked; draw(); };
+$('more').onclick = () => {
+  const closed = view._all.filter(n => !n.open && has(n));
+  for (const n of closed) {
+    count += kids(n).reduce((sum, g) => sum + g.items.length, 0);
+    if (count > LIMIT) { draw(); $('info').textContent += ' · mehr passt nicht flüssig ins Bild, weiter einzeln mit +'; return; }
+    n.open = true;
+  }
+  draw();
+};
+const ids = Object.keys(F);
+$('q').oninput = e => {
+  const q = e.target.value.trim().toLowerCase();
+  const hits = q ? ids.filter(id => id.toLowerCase().includes(q)).sort((a, b) => short(a).toLowerCase().indexOf(q) - short(b).toLowerCase().indexOf(q) || a.length - b.length).slice(0, 40) : [];
+  $('hits').innerHTML = hits.map(id => `<button data-go="${esc(id)}"><b>${esc(short(id))}</b> <small>${esc(F[id].m)}</small></button>`).join('') || (q ? '<button disabled>Keine Funktion gefunden</button>' : '');
+  $('hits').style.display = q ? 'block' : 'none';
+};
+$('q').onkeydown = e => { if (e.key === 'Enter') { const b = $('hits').querySelector('[data-go]'); if (b) b.click(); } if (e.key === 'Escape') $('hits').style.display = 'none'; };
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-go]');
+  if (b) { $('hits').style.display = 'none'; go(b.dataset.go); }
+  if (e.target.id === 'close') $('side').classList.remove('open');
+  if (!e.target.closest('#find')) $('hits').style.display = 'none';
+});
+start(); draw(); place();
+const wanted = decodeURIComponent(location.hash.slice(1)); if (F[wanted]) go(wanted); else if (wanted === 'fit') fit();
+</script></body></html>

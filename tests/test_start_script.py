@@ -1,0 +1,297 @@
+"""The start script of the ComPython: every start loads the package from its own folder, and says what is missing."""
+
+from __future__ import annotations
+
+import os
+import runpy
+import shutil
+import subprocess
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+DELIVERED = Path(__file__).resolve().parents[1] / "outage-assessment"
+START = DELIVERED / "start_outage_assessment.py"
+PACKAGE = "outage_assessment"
+
+# A package as small as possible: it says which version runs and what the exit code is.
+MAIN = '''from ..core import figures
+from ..core.figures import VERSION
+def main():
+    import powerfactory
+    powerfactory.seen.append((VERSION, __file__))
+    return figures.PUBLISHED
+def exit_code(published):
+    return 0 if published else 1
+'''
+
+
+def write_package(parent, version="first", published=True):
+    for name, text in (("__init__.py", ""), ("app/__init__.py", ""), ("app/main.py", MAIN), ("core/__init__.py", ""),
+                       ("core/figures.py", "VERSION = {!r}\nPUBLISHED = {!r}\n".format(version, published))):
+        path = parent / PACKAGE / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    return parent
+
+
+@pytest.fixture(autouse=True)
+def interpreter(monkeypatch):
+    """Starts without the package; afterwards its modules, the search path and what the start script keeps are as before."""
+    kept = {name: module for name, module in sys.modules.items() if name.split(".")[0] == PACKAGE}
+    for name in kept:
+        del sys.modules[name]
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setattr(sys, "dont_write_bytecode", True)
+    monkeypatch.setattr(sys, "outage_assessment_qt_application", None, raising=False)
+    yield
+    for name in [name for name in sys.modules if name.split(".")[0] == PACKAGE]:
+        del sys.modules[name]
+    sys.modules.update(kept)
+
+
+@pytest.fixture
+def powerfactory(monkeypatch):
+    """PowerFactory's module with an application that collects the lines of the output window."""
+    lines = []
+    module = types.SimpleNamespace(seen=[], lines=lines,
+                                   GetApplication=lambda: types.SimpleNamespace(PrintPlain=lines.append))
+    monkeypatch.setitem(sys.modules, "powerfactory", module)
+    return module
+
+
+@pytest.fixture
+def installed(tmp_path):
+    folder = tmp_path / "installed"
+    write_package(folder)
+    shutil.copy(START, folder)
+    return folder
+
+
+def start(folder):
+    """The exit code of the start script in this folder, run as PowerFactory runs a script file."""
+    try:
+        runpy.run_path(str(folder / START.name), run_name="__main__")
+    except SystemExit as stopped:
+        return stopped.code
+    return 0
+
+
+def test_the_package_runs_and_the_exit_code_is_the_one_of_the_run(installed, powerfactory):
+    assert start(installed) == 0
+    write_package(installed, "unpublished", published=False)
+    assert start(installed) == 1
+    assert [version for version, _ in powerfactory.seen] == ["first", "unpublished"]
+    assert powerfactory.lines == [], "the start script itself says nothing when all is well"
+
+
+def test_loading_the_file_without_running_it_starts_nothing(installed, powerfactory):
+    runpy.run_path(str(installed / START.name), run_name="start")
+    assert powerfactory.seen == []
+
+
+def test_the_second_start_runs_the_changed_files(installed, powerfactory):
+    start(installed)
+    stale = sys.modules[PACKAGE + ".core.figures"]
+    write_package(installed, "a later version")
+    start(installed)
+    assert [version for version, _ in powerfactory.seen] == ["first", "a later version"]
+    assert sys.modules[PACKAGE + ".core.figures"] is not stale
+
+
+def test_a_file_added_between_two_starts_is_found(installed, powerfactory):
+    figures = installed / PACKAGE / "core" / "figures.py"
+    text = figures.read_text(encoding="utf-8")
+    figures.unlink()
+    assert start(installed) == 1
+    figures.write_text(text, encoding="utf-8")
+    assert start(installed) == 0
+
+
+def test_another_package_of_the_same_name_on_the_path_or_loaded_does_not_win(installed, powerfactory, tmp_path):
+    other = write_package(tmp_path / "other", "another copy")
+    sys.path.insert(0, str(other))
+    before = list(sys.path)
+    __import__(PACKAGE + ".app.main")
+    assert sys.modules[PACKAGE].__file__.startswith(str(other))
+
+    assert start(installed) == 0
+    version, path = powerfactory.seen[-1]
+    assert version == "first" and Path(path).is_relative_to(installed)
+    assert sys.path == before, "the search path belongs to every script in PowerFactory"
+
+
+def test_the_qt_application_outlives_the_modules_that_held_it(installed, powerfactory):
+    import gc
+    import weakref
+
+    class Application:
+        pass
+
+    start(installed)
+    window_module = types.ModuleType(PACKAGE + ".gui.qt")
+    window_module._QT_APPLICATION = Application()
+    sys.modules[PACKAGE + ".gui.qt"] = window_module
+    alive = weakref.ref(window_module._QT_APPLICATION)
+    del window_module
+    for _ in range(2):
+        start(installed)
+        gc.collect()
+        assert PACKAGE + ".gui.qt" not in sys.modules
+        assert alive() is not None, "Qt ends with its application object"
+
+
+@pytest.mark.parametrize("missing, named", [
+    (PACKAGE, "outage_assessment"),
+    (PACKAGE + "/__init__.py", "__init__.py"),
+    (PACKAGE + "/app/main.py", "app/main.py"),
+    (PACKAGE + "/core/figures.py", "core/figures.py"),
+    (PACKAGE + "/core/__init__.py", "core/__init__.py"),
+    (PACKAGE + "/core", "core"),
+])
+def test_a_missing_file_is_named_with_what_to_do(installed, powerfactory, missing, named):
+    path = installed / missing
+    shutil.rmtree(path) if path.is_dir() else path.unlink()
+
+    assert start(installed) == 1
+    text = "\n".join(powerfactory.lines).replace("\\", "/")
+    assert named in text and str(installed) in text.replace("//", "/")
+    assert "Copy the complete folder" in text and "Traceback" not in text
+    assert powerfactory.seen == [], "nothing ran"
+
+
+@pytest.mark.parametrize("name, text, said", [
+    ("core/figures.py", "PUBLISHED = True\n", "different versions"),
+    ("core/figures.py", "VERSION = (\n", "figures.py"),
+    ("app/main.py", MAIN.split("def exit_code")[0], "exit_code"),
+])
+def test_an_incomplete_or_older_file_is_reported(installed, powerfactory, name, text, said):
+    (installed / PACKAGE / name).write_text(text, encoding="utf-8")
+    assert start(installed) == 1
+    assert said in "\n".join(powerfactory.lines) and "Traceback" not in "\n".join(powerfactory.lines)
+    assert powerfactory.seen == []
+
+
+@pytest.mark.parametrize("name", ["app/main.py", "core/figures.py", "core/__init__.py"])
+def test_a_file_with_null_bytes_stops_the_start_and_is_named(installed, powerfactory, name):
+    path = installed / PACKAGE / name
+    path.write_bytes(path.read_bytes() + b"\0\0\0\0")
+    assert start(installed) == 1
+    text = "\n".join(powerfactory.lines).replace("\\", "/")
+    assert name in text and "None" not in text and "Copy the complete folder" in text
+    assert powerfactory.seen == []
+
+
+def test_windows_line_ends_are_no_damage(installed, powerfactory):
+    for path in (installed / PACKAGE).rglob("*.py"):
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+    assert start(installed) == 0
+
+
+def pasted(folder=""):
+    """The text of the script, run without a file as after pasting it into the ComPython."""
+    text = START.read_text(encoding="utf-8")
+    assert text.count("PACKAGE_FOLDER = r''") == 1
+    space = {"__name__": "__main__"}
+    try:
+        exec(compile(text.replace("PACKAGE_FOLDER = r''", "PACKAGE_FOLDER = r'{}'".format(folder)), "<script>", "exec"), space)
+    except SystemExit as stopped:
+        return stopped.code
+    return 0
+
+
+def test_a_pasted_script_uses_the_folder_written_at_its_top(installed, powerfactory):
+    assert pasted(installed) == 0
+    assert len(powerfactory.seen) == 1
+
+
+def test_a_pasted_script_without_a_folder_says_where_to_write_it(powerfactory):
+    assert pasted() == 1
+    assert "PACKAGE_FOLDER" in "\n".join(powerfactory.lines)
+
+
+def test_without_powerfactory_the_message_is_printed(installed, monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "powerfactory", None)
+    shutil.rmtree(installed / PACKAGE)
+    assert start(installed) == 1
+    assert "Copy the complete folder" in capsys.readouterr().out
+
+
+def test_an_error_during_the_run_is_not_taken_for_a_missing_file(installed, powerfactory):
+    main = installed / PACKAGE / "app" / "main.py"
+    main.write_text(MAIN.replace("    return figures", "    raise KeyError('during the run')\n    return figures"), encoding="utf-8")
+    with pytest.raises(KeyError, match="during the run"):
+        start(installed)
+    assert powerfactory.lines == []
+
+
+def test_the_probe_reports_the_second_run_and_no_names_of_the_project(powerfactory, monkeypatch, tmp_path, capsys):
+    path = DELIVERED.parent / "powerfactory_tests" / "probe_package_start.py"
+    if not path.exists():
+        pytest.skip("development tool not in this checkout")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    script = types.SimpleNamespace(GetAvailableAttributes=lambda: ["loc_name", "file"],
+                                   GetAttribute={"loc_name": "SECRET", "file": "C:/SECRET/start.py"}.get)
+    application = types.SimpleNamespace(PrintPlain=powerfactory.lines.append, GetCurrentScript=lambda: script)
+    powerfactory.GetApplication = lambda: application
+    text = path.read_text(encoding="utf-8").replace("CHECK_QT = True", "CHECK_QT = False")
+    space = {"__name__": "__main__", "__file__": str(path)}
+    try:
+        for _ in range(2):
+            exec(compile(text, str(path), "exec"), dict(space))
+    finally:
+        sys.modules.pop("outage_assessment_start_probe", None)
+    output = "\n".join(powerfactory.lines)
+    assert "no earlier run found" in output and "KEPT, this is run 2" in output
+    assert "RESULT second process: OK" in output and "FAILED" not in output
+    assert "file (no existing file)" in output and "SECRET" not in output
+    assert str(tmp_path) not in output, "the user folder is shown as ~"
+
+
+RUNS = '''
+import runpy, sys, types
+from pathlib import Path
+import test_outage_assessment_report as report
+
+folder = Path(sys.argv[1])
+for number in (1, 2):
+    app = report.App((report.PlannedOutage("FS1"),))
+    sys.modules["powerfactory"] = types.SimpleNamespace(GetApplication=lambda: app)
+    try:
+        runpy.run_path(str(folder / "start_outage_assessment.py"), run_name="__main__")
+        code = 0
+    except SystemExit as stopped:
+        code = stopped.code
+    log = "\\n".join(app.messages)
+    print("RUN", number, code, len(app.report.tables), "Report published successfully" in log, log.count("[OA second]"),
+          Path(sys.modules["outage_assessment"].__file__).parent.parent == folder)
+    if code:
+        print(log[-3000:])
+    version = folder / "outage_assessment" / "version.py"
+    text = version.read_text(encoding="utf-8")
+    version.write_text(text.replace("PUBLISHER_VERSION = '", "PUBLISHER_VERSION = 'second'  # '", 1), encoding="utf-8")
+'''
+
+
+def test_two_complete_runs_in_one_interpreter_the_second_with_changed_files(tmp_path):
+    folder = tmp_path / "installed"
+    shutil.copytree(DELIVERED / PACKAGE, folder / PACKAGE, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(START, folder)
+    config = folder / PACKAGE / "config.py"
+    text = config.read_text(encoding="utf-8")
+    assert text.count("\nCASE_SOURCE = 'gui'") == 1
+    config.write_text(text.replace("\nCASE_SOURCE = 'gui'", "\nCASE_SOURCE = 'per_outage'"), encoding="utf-8")
+    tests = Path(__file__).parent
+    program = "import sys\nsys.path[:0] = {!r}\n".format([str(tests), str(tests.parent), str(DELIVERED)]) + RUNS
+    done = subprocess.run([sys.executable, "-B", "-c", program, str(folder)], capture_output=True, text=True, encoding="utf-8",
+                          timeout=50, env=dict(os.environ, HOME=str(tmp_path), USERPROFILE=str(tmp_path),
+                                               PYTHONIOENCODING="utf-8"))
+    assert done.returncode == 0, done.stderr[-3000:]
+    runs = [line.split() for line in done.stdout.splitlines() if line.startswith("RUN")]
+    assert len(runs) == 2, done.stdout
+    for run, second in zip(runs, (False, True)):
+        assert run[2] == "0" and int(run[3]) > 10 and run[4] == "True" and run[6] == "True", done.stdout
+        assert (int(run[5]) > 10) is second, "every log line names the version of the files that ran"

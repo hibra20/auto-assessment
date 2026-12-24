@@ -5,32 +5,31 @@ Uses only SYNTHETIC TEST DATA (tests/synthetic_grid.py) and hand-built sources; 
 
 from __future__ import annotations
 
-import importlib.util
 import tracemalloc
 
 import pytest
 
 import synthetic_grid as sg
-from _paths import delivered
+from outage_assessment import settings
+from outage_assessment.core import classification as core_classification
+from outage_assessment.core import criteria as core_criteria
+from outage_assessment.core import statistics as core_statistics
 
-SPEC = importlib.util.spec_from_file_location("outage_assessment_reporting_core", delivered("main.py"))
-gl = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(gl)
 
 H = 3600.0
 T0 = sg.EPOCH
-OK, NR, FAIL, NA, MISSING = gl.STATE_OK, gl.STATE_NOT_RECORDED_CELL, gl.STATE_FAILED, gl.STATE_NOT_APPLICABLE, gl.STATE_MISSING
+OK, NR, FAIL, NA, MISSING = core_classification.STATE_OK, core_criteria.STATE_NOT_RECORDED_CELL, core_classification.STATE_FAILED, core_classification.STATE_NOT_APPLICABLE, core_classification.STATE_MISSING
 
 
 @pytest.fixture(autouse=True)
 def _defaults():
-    gl.reset_settings()
+    settings.reset_settings()
     yield
-    gl.reset_settings()
+    settings.reset_settings()
 
 
 def status(criterion, threshold, reference, scenario, recording=sg.RECORDING):
-    return gl.classify_criterion(criterion, threshold, reference, scenario, recording=recording)["status"]
+    return core_criteria.classify_criterion(criterion, threshold, reference, scenario, recording=recording)["status"]
 
 
 # ---------------------------------------------------------------------------
@@ -61,12 +60,12 @@ def test_values_on_the_limit_and_at_the_tolerance_edges():
 
 
 def test_under_and_overvoltage_are_separate_criteria():
-    assert dict(gl.criterion_thresholds("voltage", {"min": 0.95, "max": 1.05})) == {"voltage_low": 0.95, "voltage_high": 1.05}
+    assert dict(core_criteria.criterion_thresholds("voltage", {"min": 0.95, "max": 1.05})) == {"voltage_low": 0.95, "voltage_high": 1.05}
     assert status("voltage_low", 0.95, (OK, 0.97), (OK, 0.93)) == "NEW"
     assert status("voltage_high", 1.05, (OK, 0.97), (OK, 0.93)) == "OK", "low voltage is no overvoltage"
     assert status("voltage_high", 1.05, (OK, 1.04), (OK, 1.07)) == "NEW"
     assert status("voltage_low", 0.95, (OK, 1.04), (OK, 1.07)) == "OK"
-    outcome = gl.classify_criterion("voltage_low", 0.95, (OK, 0.94), (OK, 0.92))
+    outcome = core_criteria.classify_criterion("voltage_low", 0.95, (OK, 0.94), (OK, 0.92))
     assert outcome["status"] == "WORSENED" and outcome["change"] == pytest.approx(0.02), "lower voltage is worse"
 
 
@@ -78,11 +77,11 @@ def test_quality_statuses_are_never_ok():
     assert status("loading", 70.0, (NR, None), (NR, None)) == "NOT_EVALUATED", "recording limit 80 % proves nothing for 70 %"
     assert status("loading", 100.0, (NR, None), (OK, 104.0)) == "NEW"
     for code in ("FAILED", "NOT_EVALUATED", "NOT_APPLICABLE", "NOT_COMPARABLE"):
-        assert gl.CLASSIFICATION_CODES[code] >= 90
+        assert core_classification.CLASSIFICATION_CODES[code] >= 90
 
 
 def test_reduced_margin_is_a_modifier_of_ok():
-    outcome = gl.classify_criterion("loading", 100.0, (OK, 82.0), (OK, 95.0))
+    outcome = core_criteria.classify_criterion("loading", 100.0, (OK, 82.0), (OK, 95.0))
     assert outcome["status"] == "OK" and outcome["indicators"] == ["MARGIN_REDUCED"]
 
 
@@ -113,7 +112,7 @@ class Source:
 
 
 def compare(reference, scenario, times, **options):
-    return gl.compare_scenario("RUN", "TEST S01", reference, scenario, times, contingencies=[C1, C2], **options)
+    return core_statistics.compare_scenario("RUN", "TEST S01", reference, scenario, times, contingencies=[C1, C2], **options)
 
 
 def total(statistics):
@@ -149,7 +148,7 @@ def test_switched_off_missing_and_not_applicable_cells_are_never_ok():
     assert total(statistics) == statistics["coverage"]["cells_required"] == 3 * 2 * cells
     assert statistics["coverage"]["times_missing"] == [T0 + 2 * H]
     assert statistics["coverage"]["cells_quality"]["NOT_APPLICABLE"] == 2 * cells
-    counters = gl.element_counters(statistics, OTHER, "loading")
+    counters = core_statistics.element_counters(statistics, OTHER, "loading")
     assert counters["OK"] == 1 and counters["NOT_APPLICABLE"] == 2 and counters["FAILED"] == 1
     assert counters["NOT_EVALUATED"] == 2
     causes = {row["cause"] for row in statistics["quality"]}
@@ -163,7 +162,7 @@ def test_an_element_with_many_events_keeps_every_counter_and_counts_once_as_dist
     scenario = Source({moment: ({C1, C2}, {(C1, LINE, "loading"): value, (C2, LINE, "loading"): 102.0})
                        for moment, value in zip(times, values)})
     statistics = compare(reference, scenario, times)
-    counters = gl.element_counters(statistics, LINE, "loading")
+    counters = core_statistics.element_counters(statistics, LINE, "loading")
     # C1: NEW at t0, WORSENED at t1, PRE-EXISTING at t2, NEW at t3; C2: NEW at every study time (REF unrecorded, proven).
     assert (counters["NEW"], counters["WORSENED"], counters["PRE_EXISTING"]) == (2 + 4, 1, 1)
     assert statistics["new_elements"]["line"] == 1 and statistics["worsened_elements"]["line"] == 1
@@ -201,13 +200,13 @@ def test_empty_register_errors_only_and_partial_coverage():
 def test_level_statistics_of_the_n1_reference_and_of_the_n0_qds():
     reference = Source({T0: ({C1, C2}, {(C1, LINE, "loading"): 108.0, (C2, NODE, "voltage"): 0.89}),
                         T0 + H: ({C1, C2}, {(C1, LINE, "loading"): 99.0})})
-    level = gl.level_statistics("RUN", "n-1", reference)
+    level = core_statistics.level_statistics("RUN", "n-1", reference)
     assert level["critical"] == {"line": 1, "transformer": 0, "node": 1}
     assert level["critical_contingencies"] == 2 and level["critical_times"] == 1
     assert level["max_violation"]["loading"]["violation"] == pytest.approx(8.0)
     assert level["max_violation"]["voltage_low"]["value"] == 0.89 and "voltage_high" not in level["max_violation"]
     import test_cases as tc
-    n0 = gl.qds_level_statistics("RUN", tc._result("REF", "Reference"))
+    n0 = core_statistics.qds_level_statistics("RUN", tc._result("REF", "Reference"))
     assert n0["monitored"] == {"line": 4, "transformer": 1, "node": 1}
     assert n0["critical"] == {"line": 0, "transformer": 1, "node": 0}
     assert n0["max_violation"]["loading"]["violation"] == pytest.approx(4.0)
@@ -220,7 +219,7 @@ def run_profile(grid, scenarios=None, **options):
     reference = grid.sweep()
     results = {}
     for name in scenarios if scenarios is not None else grid.scenarios:
-        results[name] = gl.compare_scenario("TEST-RUN", name, reference, grid.sweep(name), grid.times,
+        results[name] = core_statistics.compare_scenario("TEST-RUN", name, reference, grid.sweep(name), grid.times,
                                             switched_off=grid.switched_off(name),
                                             contingency_elements=grid.contingency_elements,
                                             contingencies=grid.contingency_list, **options)
@@ -248,7 +247,7 @@ def test_outage_windows_are_half_open_and_every_requested_study_time_is_accounte
     line, start, end = grid.scenarios[name][0]
     assert line in grid.active(name, start) and line not in grid.active(name, end), "the window end is no longer active"
     dropped = grid.times[-1]
-    statistics = gl.compare_scenario("TEST-RUN", name, grid.sweep(), grid.sweep(name, drop_times=[dropped]), grid.times,
+    statistics = core_statistics.compare_scenario("TEST-RUN", name, grid.sweep(), grid.sweep(name, drop_times=[dropped]), grid.times,
                                      switched_off=grid.switched_off(name), contingency_elements=grid.contingency_elements,
                                      contingencies=grid.contingency_list)
     coverage = statistics["coverage"]
@@ -265,7 +264,7 @@ def test_the_minimum_test_profile_streams_without_a_dense_result_cube():
     try:
         reference = grid.sweep()
         sweeps = {name: grid.sweep(name) for name in grid.scenarios}
-        results = {name: gl.compare_scenario("TEST-RUN", name, reference, sweeps[name], grid.times,
+        results = {name: core_statistics.compare_scenario("TEST-RUN", name, reference, sweeps[name], grid.times,
                                              switched_off=grid.switched_off(name),
                                              contingency_elements=grid.contingency_elements,
                                              contingencies=grid.contingency_list)
@@ -290,7 +289,7 @@ def test_weak_profile_keeps_violations_on_few_elements_and_over_consecutive_stud
     grid = sg.Grid(nodes=400, lines=300, transformers=20, contingencies=60, times=36, scenarios=1, weak=25)
     assert len(grid.loaded) == 25 and len(grid.weak_nodes) == 25
     name = sorted(grid.scenarios)[0]
-    stats = gl.compare_scenario("RUN", name, grid.sweep(None), grid.sweep(name), grid.times, grid.switched_off(name),
+    stats = core_statistics.compare_scenario("RUN", name, grid.sweep(None), grid.sweep(name), grid.times, grid.switched_off(name),
                                 grid.contingency_elements)
     critical = set(stats["element_status"])
     assert critical <= set(grid.loaded) | set(grid.weak_nodes)

@@ -74,14 +74,13 @@ def test_unattended_run_rejects_unautomated_interactions(pytester, interaction):
 
 def test_non_gui_run_blocks_a_case_manager_before_loading_its_toolkit(pytester):
     pytester.makeconftest((Path(__file__).with_name("conftest.py")).read_text())
-    path = Path(__file__).resolve().parents[1] / "outage-assessment" / "main_qt.py"
+    path = Path(__file__).resolve().parents[1] / "outage-assessment"
     pytester.makepyfile(f'''
-import importlib.util
-spec = importlib.util.spec_from_file_location("runtime", {str(path)!r})
-runtime = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(runtime)
+import sys
+sys.path.insert(0, {str(path)!r})
+from outage_assessment.gui import window as gui_window
 def test_window():
-    runtime.run_case_manager([], {{}}, (None, None), "unused.json")
+    gui_window.run_case_manager([], {{}}, (None, None), "unused.json")
 ''')
     result = pytester.runpytest_subprocess("-q", "-m", "not gui", timeout=10)
     result.assert_outcomes(failed=1)

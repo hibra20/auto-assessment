@@ -8,7 +8,7 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["."]
+pythonpath = [".", "outage-assessment"]
 markers = [
     "gui: automated native GUI test, opt-in with --run-gui; requires a graphical session",
     "optional_qt: native Qt smoke test requiring a separately managed PyQt installation",

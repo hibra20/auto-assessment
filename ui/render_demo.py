@@ -1,6 +1,6 @@
 """Render the report pages with invented demo data: python ui/render_demo.py
 
-The rows come from the report builders of main_qt.py, fed with the fake networks of the tests. The PDF is written
+The rows come from the report builders of the package, fed with the fake networks of the tests. The PDF is written
 to output/pdf-preview/ and marked as invented; nothing here comes from a PowerFactory model.
 """
 import importlib.util
@@ -12,7 +12,14 @@ from xml.sax.saxutils import escape
 
 from pack_report import NAME, ROOT, harness
 
-sys.path.insert(0, str(ROOT / 'tests'))
+sys.path[:0] = [str(ROOT / 'tests'), str(ROOT / 'outage-assessment')]
+from outage_assessment import contract
+from outage_assessment.core import compare as core_compare
+from outage_assessment.core import judgement as core_judgement
+from outage_assessment.n1 import contingencies as n1_contingencies
+from outage_assessment.pf import objects as pf_objects
+from outage_assessment.report import payload as report_payload
+from outage_assessment.report import publish as report_publish
 
 
 def load(name, path):
@@ -24,8 +31,6 @@ def load(name, path):
 
 n1_tests = load('demo_n1', ROOT / 'tests' / 'test_n1_core.py')
 tables = load('demo_tables', ROOT / 'tests' / 'test_tabular_report.py')
-gl = n1_tests.gl                     # one module for calculation and report
-tables.gl = gl
 
 
 def n1_entry(lose_a_contingency=False):
@@ -42,7 +47,7 @@ def n1_entry(lose_a_contingency=False):
             finally:
                 analysis._outages = outages
         analysis.Execute = execute
-    elements_of = {gl.object_key(o): {gl.object_key(e) for e in els} for o, els in gl.contingency_equipment(analysis)}
+    elements_of = {pf_objects.object_key(o): {pf_objects.object_key(e) for e in els} for o, els in n1_contingencies.contingency_equipment(analysis)}
     request = {'background': [], 'assessments': ['n-0', 'n-1', "(n-1)'"]}
     return n1_tests._run_n1_case(analysis, plan, request, records, n1_tests.GRID, [], elements_of, True, {})
 
@@ -51,29 +56,29 @@ def demo_payload():
     series = [('line', 'L1', [50.0, 60.0, 90.0, 95.0, 90.0, 60.0]), ('voltage', 'Bus 1', [1.0] * 6)]
     reference = tables._result('REF', series)
     window = [(reference['hours'][0] * 3600.0, (reference['hours'][-1] + 1) * 3600.0)]
-    gl.reference_episodes(reference)
+    core_compare.reference_episodes(reference)
     results = [reference]
     for number, peak in ((1, 112.4), (2, 96.0), (3, 98.0)):
         case = tables._result('C{}'.format(number), [('line', 'L1', [50.0, 60.0, 95.0, peak, 92.0, 60.0]),
                                                       ('voltage', 'Bus 1', [1.0, 0.99, 0.97, 0.97, 0.99, 1.0])])
-        gl.compare_case(case, reference, window)
+        core_compare.compare_case(case, reference, window)
         results.append(case)
-    gl.judge_cases(results)
+    core_judgement.judge_cases(results)
     results[1]['n1'] = n1_entry()
     results[2]['n1'] = {'status': 'NOT EVALUATED', 'reason': 'no study time inside the outage windows', 'times': 0}
     results[3]['n1'] = n1_entry(lose_a_contingency=True)
     request = {'run_id': 'DEMO', 'assessments': ['n-0', 'n-1', "(n-1)'"], 'records': [],
                'cases': [tables._plan('C{}'.format(number)) for number in (1, 2, 3)]}
-    payload = gl.build_cases_payload(n1_tests.Obj('Demo study', 'IntCase'), results, 'Invented network',
+    payload = report_payload.build_cases_payload(n1_tests.Obj('Demo study', 'IntCase'), results, 'Invented network',
                                      'Demo result', request, 'demo', 'DEMO')
-    gl.validate_payload(payload)
+    report_publish.validate_payload(payload)
     return payload
 
 
 def write_data(payload, dictionary, target):
     """A .NET DataSet with schema: every data source of the dictionary, filled by its own SQL command."""
     database = sqlite3.connect(':memory:')
-    for name, fields in gl.TABLES:
+    for name, fields in contract.TABLES:
         columns = [field for field, _kind in fields]
         database.execute('CREATE TABLE "{}" ({})'.format(name, ','.join('"{}"'.format(c) for c in columns)))
         database.executemany('INSERT INTO "{}" VALUES ({})'.format(name, ','.join('?' * len(columns))),

@@ -1,4 +1,4 @@
-# Outage Assessment quality check: Ruff, and the test suite for main_qt.py.
+# Outage Assessment quality check: Ruff, and the test suite for the package outage_assessment.
 # Nothing is kept in the repository; only the test results are shown in the run.
 trigger:
   branches:
@@ -39,8 +39,8 @@ jobs:
       - script: python -m ruff check . --output-format=azure
         displayName: Ruff
 
-      - script: python -m py_compile outage-assessment/main_qt.py
-        displayName: Syntax of the delivered script
+      - script: python -m compileall -q outage-assessment
+        displayName: Syntax of the delivered files
 
       - script: python -m pytest -v -ra -m "not gui" --gui-timeout=60 --junitxml="$(Agent.TempDirectory)/pytest.xml"
         displayName: Unattended tests (no native GUI)

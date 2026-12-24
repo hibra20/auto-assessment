@@ -2,19 +2,19 @@
 
 from __future__ import annotations
 
-import importlib.util
 import math
 
 import pytest
 
-from _paths import delivered
+from outage_assessment import config as oa_config
+from outage_assessment import settings
+from outage_assessment.core import classification as core_classification
+from outage_assessment.core import compare as core_compare
+from outage_assessment.core import series as core_series
 
-SPEC = importlib.util.spec_from_file_location("outage_assessment_classification", delivered("main.py"))
-gl = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(gl)
 
-LOADING = gl.comparison_limit("loading", values=gl.default_settings())
-VOLTAGE = gl.comparison_limit("voltage", minimum=0.95, maximum=1.05)
+LOADING = core_classification.comparison_limit("loading", values=settings.default_settings())
+VOLTAGE = core_classification.comparison_limit("voltage", minimum=0.95, maximum=1.05)
 
 
 def side(value, quantity="loading", limit=None, **fields):
@@ -25,19 +25,19 @@ def side(value, quantity="loading", limit=None, **fields):
 
 
 def classify(reference, scenario, values=None):
-    return gl.classify_comparison(reference, scenario, gl.classification_parameters(values or gl.default_settings()))
+    return core_classification.classify_comparison(reference, scenario, core_classification.classification_parameters(values or settings.default_settings()))
 
 
 @pytest.fixture(autouse=True)
 def defaults():
-    gl.reset_settings()
+    settings.reset_settings()
     yield
-    gl.reset_settings()
+    settings.reset_settings()
 
 
 def test_codes_are_the_ten_outage_assessment_codes():
-    assert gl.CLASSIFICATION_VERSION == "1.0"
-    assert dict(gl.CLASSIFICATION_STATUSES) == {0: "OK", 1: "NEW", 2: "WORSENED", 3: "PRE_EXISTING", 4: "IMPROVED",
+    assert oa_config.CLASSIFICATION_VERSION == "1.0"
+    assert dict(core_classification.CLASSIFICATION_STATUSES) == {0: "OK", 1: "NEW", 2: "WORSENED", 3: "PRE_EXISTING", 4: "IMPROVED",
                                                 5: "RESOLVED", 90: "FAILED", 91: "NOT_EVALUATED", 92: "NOT_APPLICABLE",
                                                 93: "NOT_COMPARABLE"}
 
@@ -60,11 +60,11 @@ def test_the_master_prompt_examples(reference, scenario, status, code):
 
 
 def test_violation_sizes_follow_the_formulas():
-    assert gl.violation_size("loading", 112.0, LOADING) == pytest.approx(12.0)
-    assert gl.violation_size("loading", 99.0, LOADING) == 0.0
-    assert gl.violation_size("voltage", 0.93, VOLTAGE) == pytest.approx(0.02)
-    assert gl.violation_size("voltage", 1.08, VOLTAGE) == pytest.approx(0.03)
-    assert gl.violation_size("voltage", 1.0, VOLTAGE) == 0.0
+    assert core_classification.violation_size("loading", 112.0, LOADING) == pytest.approx(12.0)
+    assert core_classification.violation_size("loading", 99.0, LOADING) == 0.0
+    assert core_classification.violation_size("voltage", 0.93, VOLTAGE) == pytest.approx(0.02)
+    assert core_classification.violation_size("voltage", 1.08, VOLTAGE) == pytest.approx(0.03)
+    assert core_classification.violation_size("voltage", 1.0, VOLTAGE) == 0.0
 
 
 def test_exactly_on_the_limit_is_no_violation_and_rounding_noise_neither():
@@ -86,7 +86,7 @@ def test_worsened_and_improved_tolerances_are_inclusive_bounds_of_pre_existing()
 
 
 def test_user_tolerances_change_the_decision():
-    values = dict(gl.default_settings(), worsened_tolerance_loading=5.0, improved_tolerance_loading=5.0,
+    values = dict(settings.default_settings(), worsened_tolerance_loading=5.0, improved_tolerance_loading=5.0,
                   limit_tolerance_loading=2.0)
 
     assert classify(side(110.0), side(114.0), values)["status"] == "PRE_EXISTING"
@@ -145,7 +145,7 @@ def test_same_post_fault_phase_is_comparable():
 
 
 def test_different_limit_definitions_are_not_comparable():
-    global_limit = gl.comparison_limit("loading", values=dict(gl.default_settings(), n1_limit_mode="global",
+    global_limit = core_classification.comparison_limit("loading", values=dict(settings.default_settings(), n1_limit_mode="global",
                                                                 n1_limit_global=110.0))
     result = classify(side(90.0), side(95.0, limit=global_limit))
 
@@ -165,25 +165,25 @@ def test_margin_reduced_is_an_indicator_of_ok_only():
     low = classify(side(40.0), side(60.0))
     new = classify(side(85.0), side(112.0))
 
-    assert reduced["status"] == "OK" and reduced["indicators"] == [gl.INDICATOR_MARGIN_REDUCED]
+    assert reduced["status"] == "OK" and reduced["indicators"] == [core_classification.INDICATOR_MARGIN_REDUCED]
     assert low["status"] == "OK" and low["indicators"] == [], "below the reduced-margin warning of 80 %"
     assert new["indicators"] == []
-    assert classify(side(1.0, "voltage"), side(1.04, "voltage"))["indicators"] == [gl.INDICATOR_MARGIN_REDUCED]
+    assert classify(side(1.0, "voltage"), side(1.04, "voltage"))["indicators"] == [core_classification.INDICATOR_MARGIN_REDUCED]
 
 
 def test_same_limit_definition_for_both_sides():
-    values = gl.default_settings()
-    assert gl.comparison_limit("loading", values=values) == gl.comparison_limit("loading", values=values)
-    assert gl.comparison_limit("loading", values=values)["source"].startswith("PowerFactory")
+    values = settings.default_settings()
+    assert core_classification.comparison_limit("loading", values=values) == core_classification.comparison_limit("loading", values=values)
+    assert core_classification.comparison_limit("loading", values=values)["source"].startswith("PowerFactory")
 
 
 def test_classification_does_not_touch_the_n0_statuses():
     item = {"category": "line", "limits": None}
-    assert gl.STATUS_PREEXISTING == "PRE-EXISTING" and gl.STATUS_DEENERGIZED == "DE-ENERGISED"
-    result = gl.compare_element(item, gl.value_array([110.0]), gl.value_array([110.0]), [0], [1.0], ["t0"])
+    assert core_compare.STATUS_PREEXISTING == "PRE-EXISTING" and core_compare.STATUS_DEENERGIZED == "DE-ENERGISED"
+    result = core_compare.compare_element(item, core_series.value_array([110.0]), core_series.value_array([110.0]), [0], [1.0], ["t0"])
     assert result["status"] == "PRE-EXISTING"
     node = {"category": "voltage", "limits": (0.95, 1.05)}
-    result = gl.compare_element(node, gl.value_array([None]), gl.value_array([1.0]), [0], [1.0], ["t0"])
+    result = core_compare.compare_element(node, core_series.value_array([None]), core_series.value_array([1.0]), [0], [1.0], ["t0"])
     assert result["status"] == "DE-ENERGISED"
 
 

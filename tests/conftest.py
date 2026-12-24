@@ -3,7 +3,6 @@
 import builtins
 import faulthandler
 import sys
-from types import ModuleType
 
 import pytest
 
@@ -44,6 +43,30 @@ def pytest_sessionfinish(session, exitstatus):
             reporter.write_sep("=", "Required GUI validation contains skipped tests")
 
 
+def _package_modules():
+    return [module for name, module in list(sys.modules.items())
+            if name.split(".")[0] == "outage_assessment" and module is not None]
+
+
+# What a run leaves behind. All test files share the package, so every test puts it back.
+RUN_STATE = ("_ACTIVE_SETTINGS", "COLUMN_BUFFER", "RUN_STATS", "RUN_CONTEXT", "OFFLINE")
+
+
+@pytest.fixture(autouse=True)
+def _run_state_of_the_package():
+    before = [(module, name, vars(module)[name], dict(vars(module)[name]) if isinstance(vars(module)[name], dict) else None)
+              for module in _package_modules() for name in RUN_STATE if name in vars(module)]
+    for module, name, value, _content in before:
+        if name == "RUN_STATS":
+            setattr(module, name, type(value)())
+    yield
+    for module, name, value, content in before:
+        setattr(module, name, value)
+        if content is not None:
+            value.clear()
+            value.update(content)
+
+
 @pytest.fixture(autouse=True)
 def _run_logs_in_a_temporary_folder(tmp_path, monkeypatch):
     """Every run writes its log files below OUTAGE_ASSESSMENT_LOG_DIR; a test never writes into the home folder."""
@@ -65,12 +88,11 @@ def _bounded_gui_test(request, monkeypatch):
                     pytrace=False)
 
     monkeypatch.setattr(builtins, "input", unexpected_interaction)
-    # Imported script modules are often loaded with exec_module rather than put
-    # in sys.modules. Guard their shared GUI entry point before either Tk or Qt
+    # Guard the GUI entry point in every loaded module that knows it, before Qt
     # can open a native window. Test-specific stubs may replace this guard.
     if not gui:
-        for module in list(vars(request.module).values()):
-            if isinstance(module, ModuleType) and callable(getattr(module, "run_case_manager", None)):
+        for module in _package_modules():
+            if callable(vars(module).get("run_case_manager")):
                 monkeypatch.setattr(module, "run_case_manager", unexpected_interaction)
     try:
         try:

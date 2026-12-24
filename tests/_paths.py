@@ -1,15 +1,72 @@
-"""Where the script, the report pages and the probes are."""
+"""Where the package, the report pages and the probes are."""
 
+import ast
+import contextlib
+import hashlib
+import importlib
+import pkgutil
 import re
+import sys
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-# The reports the script is checked against.
+# The reports the package is checked against.
 REPORTS = ("MASTER_OUTAGE_ASSESSMENT_TABLES",)
-def delivered(name):
-    """The delivered script; the tests still call it main.py."""
-    return ROOT / "outage-assessment" / ("main_qt.py" if name == "main.py" else name)
+PACKAGE = ROOT / "outage-assessment" / "outage_assessment"
+START_SCRIPT = ROOT / "outage-assessment" / "start_outage_assessment.py"
+
+
+def package_files():
+    """Every Python file of the package, sorted by its path."""
+    found = sorted(PACKAGE.rglob("*.py"), key=lambda path: path.relative_to(PACKAGE).as_posix())
+    assert len(found) > 10, "the package is missing: {}".format(PACKAGE)
+    return found
+
+
+def package_source():
+    """The text of every file of the package and of the start script."""
+    return "\n".join(path.read_text(encoding="utf-8") for path in package_files() + [START_SCRIPT])
+
+
+def package_trees():
+    return [ast.parse(path.read_text(encoding="utf-8"), str(path)) for path in package_files()]
+
+
+def package_modules():
+    """Every module of the package, imported."""
+    package = importlib.import_module("outage_assessment")
+    return [package] + [importlib.import_module(found.name)
+                        for found in pkgutil.walk_packages(package.__path__, "outage_assessment.")]
+
+
+def package_defines(name):
+    """Whether any module of the package knows this name."""
+    return any(hasattr(module, name) for module in package_modules())
+
+
+def package_fingerprint():
+    """The first eight digits of the SHA-256 over path, size and content of every file of the package."""
+    digest = hashlib.sha256()
+    for path in package_files():
+        content = path.read_bytes()
+        digest.update("{} {}\n".format(path.relative_to(PACKAGE).as_posix(), len(content)).encode("utf-8"))
+        digest.update(content)
+    return digest.hexdigest()[:8]
+
+
+@contextlib.contextmanager
+def package_reloaded():
+    """The start script drops the package from sys.modules; afterwards the tests see their own modules again."""
+    kept = {name: module for name, module in sys.modules.items() if name.split(".")[0] == "outage_assessment"}
+    path = list(sys.path)
+    try:
+        yield
+    finally:
+        for name in [name for name in sys.modules if name.split(".")[0] == "outage_assessment"]:
+            del sys.modules[name]
+        sys.modules.update(kept)
+        sys.path[:] = path
 
 
 def report_folder(name):

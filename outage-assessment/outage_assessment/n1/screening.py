@@ -1,0 +1,357 @@
+"""Screening of the contingencies before the AC calculation."""
+
+from __future__ import annotations
+
+import math
+
+from ..config import N1_METHOD_P, PLANNED_OUTAGE_OPTION, SNAPSHOT_PREFIX
+from ..values import finite_number
+from ..state import timed
+from ..runtime.errors import OutageAssessmentError
+from ..pf.objects import class_name, object_key, safe_attr
+from ..pf.columns import _status_pair
+from ..pf.restore import StateGuard
+from ..core.operation import analysed_contingencies, n1_not_in_operation
+from ..core.classification import classification_parameters
+from ..core.criteria import CRITERIA, CRITERION_QUANTITY, _inside_recording, criterion_violation, element_thresholds
+from ..qds.period import _write_qds_period, step_setting
+from ..qds.outages import _isolate_outages
+from .contingencies import _connection_terminals, contingency_equipment
+from .sweep import (
+    N1_SCREEN_MARGIN_E, _at_time, _loading_limit_of, _sweep_rows, retry_nonconverged, run_n1_blocks, sweep_period)
+
+
+# ---------------------------------------------------------------------------
+# n-1 screening: which load flows have to be calculated in AC
+#
+# DC screening is PowerFactory's own (iopt_Linear 3): a DC load flow per contingency, AC for a loading of at least
+# maxLoadAbs, or of at least maxLoad that also changed by stepLoad against the base case. The Flow estimate gives
+# {study time: contingency keys} to calculate in AC. Either way n-1 and (n-1)' are compared with the same
+# contingencies: what only one side picked is calculated on the other too. A contingency picked on neither side has
+# no result: the screening estimated it below the limits. Voltages are not screened.
+# ---------------------------------------------------------------------------
+
+
+def calculate_screened_out(command, equipment, found, step, sides, records, windows, excluded, labels, keeps, notify=None):
+    """PowerFactory screens n-1 and (n-1)' each on its own; what only one side picked is calculated on the other in AC.
+
+    `found`, `sides` (active outage keys), `labels` and `keeps` are (n-1, (n-1)').
+    Returns both results, the added runs under 'added'. A contingency whose
+    equipment the outages of a side switch off has no row there and is not added.
+    """
+    present = [_sweep_rows(item)[0] for item in found]
+    elements = {object_key(outage): {object_key(element) for element in items}
+                for outage, items in equipment}
+    completed = []
+    for side, active_keys in enumerate(sides):
+        wanted = {}
+        for moment in found[side]['window_times']:
+            off = _active_at(records, active_keys, windows, moment)
+            missing = {key for key in _at_time(present[1 - side], moment) - _at_time(present[side], moment)
+                       if not (elements.get(key) and elements[key] <= off)}
+            if missing:
+                wanted[moment] = missing
+        result = found[side]
+        if wanted:
+            label = 'the contingencies screened out of ' + labels[side]
+            first = run_n1_blocks(command, sorted(wanted), step, active_keys, records, excluded, label, keeps[side],
+                                  notify, N1_METHOD_P, wanted, 'adding')
+            result = dict(result, added=retry_nonconverged(command, first, step, active_keys, records, excluded, label,
+                                                           keeps[side], notify, N1_METHOD_P))
+        completed.append(result)
+    return completed
+
+
+def _branch_data(branch):
+    """(cubicles, reactance p.u. at 100 MVA, rating MVA) of a line or two-winding transformer; raises without data."""
+    if class_name(branch) == 'ElmLne':
+        cubicles = [branch.GetAttribute(name) for name in ('bus1', 'bus2')]
+        kind = safe_attr(branch, 'typ_id')
+        parts = [(kind, branch.GetAttribute('dline'))] if kind is not None else [
+            (safe_attr(section, 'typ_id'), safe_attr(section, 'dline')) for section in branch.GetContents('*.ElmLnesec', 1)]
+        if not parts or any(part is None or length is None for part, length in parts):
+            raise ValueError('line without type')
+        voltage = cubicles[0].GetAttribute('cterm').GetAttribute('uknom')
+        parallel = branch.GetAttribute('nlnum')
+        ohm = sum(part.GetAttribute('xline') * length for part, length in parts)
+        current = min(part.GetAttribute('sline') for part, _length in parts)
+        return cubicles, ohm / parallel * 100.0 / voltage ** 2, math.sqrt(3) * voltage * current * parallel
+    cubicles = [branch.GetAttribute(name) for name in ('bushv', 'buslv')]
+    kind, parallel = branch.GetAttribute('typ_id'), branch.GetAttribute('ntnum')
+    power = kind.GetAttribute('strn')
+    return cubicles, kind.GetAttribute('uktr') / (power * parallel), power * parallel
+
+
+def network_model(app, branches, switched_off):
+    """(modelled branches, ends, node count, reactances, ratings) without the `switched_off` equipment.
+
+    A branch whose data cannot be read, or that is open or switched off, is left out: its contingency is then
+    calculated in AC at every study time.
+    """
+    parent = {}
+
+    def root(key):
+        parent.setdefault(key, key)
+        while parent[key] != key:
+            parent[key] = parent[parent[key]]
+            key = parent[key]
+        return key
+
+    for switch in app.GetCalcRelevantObjects('*.ElmCoup') or []:
+        if object_key(switch) in switched_off or safe_attr(switch, 'on_off') != 1 or safe_attr(switch, 'outserv', 0) == 1:
+            continue
+        ends = _connection_terminals(switch)
+        if len(ends) == 2:
+            parent[root(object_key(ends[0]))] = root(object_key(ends[1]))
+    modelled, ends, reactance, rating, numbers = [], [], [], [], {}
+    for branch in branches:
+        if object_key(branch) in switched_off or safe_attr(branch, 'outserv', 0) == 1:
+            continue
+        try:
+            cubicles, x, s = _branch_data(branch)
+            terminals = [object_key(cubicle.GetAttribute('cterm')) for cubicle in cubicles]
+            if not x > 0 or not s > 0 or any(key in switched_off for key in terminals) or not all(
+                    cubicle.IsClosed() for cubicle in cubicles):
+                continue
+        except Exception:
+            continue
+        ends.append(tuple(numbers.setdefault(root(key), len(numbers)) for key in terminals))
+        modelled.append(branch)
+        reactance.append(x)
+        rating.append(s)
+    return modelled, ends, len(numbers), reactance, rating
+
+
+def lodf_matrix(ends, nodes, reactance):
+    """(LODF[k, j] of every branch pair from the DC model, branches whose outage splits the network)."""
+    import numpy as np
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from scipy.sparse.linalg import splu
+
+    count = len(ends)
+    rows = np.repeat(np.arange(count), 2)
+    columns = np.array(ends).ravel()
+    incidence = coo_matrix((np.tile([1.0, -1.0], count), (rows, columns)), shape=(count, nodes)).tocsr()
+    susceptance = 1.0 / np.array(reactance)
+    nodal = (incidence.T.multiply(susceptance) @ incidence).tocsc()
+    _, island = connected_components(nodal, directed=False)
+    slack = {int(np.argmax(island == number)) for number in range(island.max() + 1)}
+    free = np.array([node for node in range(nodes) if node not in slack])
+    angles = np.zeros((nodes, count))
+    angles[free] = splu(nodal[free][:, free].tocsc()).solve(incidence.T.toarray()[free])
+    ptdf = susceptance[:, None] * (incidence @ angles)
+    remaining = 1.0 - np.diag(ptdf)
+    bridge = np.abs(remaining) < 1e-6
+    lodf = np.divide(ptdf, np.where(bridge, 1.0, remaining))
+    np.fill_diagonal(lodf, -1.0)
+    lodf[:, bridge] = 0.0
+    return lodf, set(np.flatnonzero(bridge).tolist())
+
+
+def lodf_estimate(p, q, loading, lodf, rating):
+    """Estimated loading [outage j, element k] in % from the n-0 flows of one time step."""
+    import numpy as np
+
+    rating = np.array(rating)
+    apparent = 100.0 * np.hypot(p, q) / rating
+    # Correct the flow based loading by what PowerFactory reports for n-0 (voltage, current rating).
+    factor = np.where(apparent > 5.0, loading / np.where(apparent > 5.0, apparent, 1.0), 1.0)
+    after = p[None, :] + (lodf * p[None, :]).T
+    estimate = factor * 100.0 * np.hypot(after, q[None, :]) / rating
+    np.fill_diagonal(estimate, 0.0)
+    return estimate
+
+
+def _n0_flows(study_case, qds, branches, times, step, active_keys, records):
+    """n-0 flows of `branches` at every step of the period of `times` from one quasi-dynamic simulation.
+
+    (first time, P, Q, loading as steps x branches, steps without convergence). Everything written is restored.
+    """
+    import numpy as np
+
+    period = sweep_period(times, step)
+    result = safe_attr(qds, 'results')
+    own, monitors = None, []
+    if result is None:
+        result = own = study_case.CreateObject('ElmRes', SNAPSHOT_PREFIX + 'screening')
+
+    def record_in(target):
+        while monitors:
+            monitors.pop().Delete()
+        for number, branch in enumerate(branches):
+            side = 'bus1' if class_name(branch) == 'ElmLne' else 'bushv'
+            monitor = target.CreateObject('IntMon', '{}screen_{:05d}'.format(SNAPSHOT_PREFIX, number))
+            monitors.append(monitor)
+            monitor.SetAttribute('obj_id', branch)
+            monitor.SetAttribute('vars', ['m:P:' + side, 'm:Q:' + side, 'c:loading'])
+
+    def simulate(target):
+        if finite_number(qds.Execute()) != 0:
+            raise OutageAssessmentError('the screening simulation (ComStatsim) ended with an error code')
+        return safe_attr(qds, 'results') or target
+
+    try:
+        record_in(result)
+        with StateGuard() as guard:
+            if own is not None and not guard.set(qds, 'results', own, 'result object of the screening simulation'):
+                raise OutageAssessmentError('ComStatsim did not take a result object for the screening')
+            size, unit = step_setting(step)
+            for attribute, value in (('stepUnit', unit), ('stepSize', size),
+                                     (PLANNED_OUTAGE_OPTION, 1 if active_keys else 0)):
+                if not guard.set(qds, attribute, value, 'screening simulation [{}]'.format(attribute)):
+                    raise OutageAssessmentError('ComStatsim did not take [{}] for the screening'.format(attribute))
+            if active_keys:
+                _isolate_outages(guard, active_keys, records, 'the screening simulation')
+            refused = _write_qds_period(guard, qds, int(round(period[0])), int(round(period[-1] + step)))
+            if refused:
+                raise OutageAssessmentError('ComStatsim did not take [{}] for the screening'.format(refused))
+            written = simulate(result)
+            if object_key(written) != object_key(result):
+                # PowerFactory wrote into a result object of its own, which lacks the n-0 variables.
+                record_in(written)
+                written = simulate(written)
+            written.Load()
+            try:
+                rows = int(written.GetNumberOfRows())
+                if rows != len(period):
+                    raise OutageAssessmentError('the screening simulation wrote {} rows for {} time steps'.format(
+                        rows, len(period)))
+                position = {object_key(branch): number for number, branch in enumerate(branches)}
+                data = {name: np.zeros((rows, len(branches))) for name in ('P', 'Q', 'L')}
+                unusable = np.zeros(rows, dtype=bool)
+                filled = set()
+                for index in range(int(written.GetNumberOfColumns())):
+                    variable = str(written.GetVariable(index))
+                    if variable == 'b:noconv':
+                        unusable |= np.array([tuple(_status_pair(written.GetValue(row, index))) != (0, 0)
+                                              for row in range(rows)])
+                        continue
+                    element = written.GetObject(index)
+                    number = position.get(object_key(element)) if element is not None else None
+                    if number is None:
+                        continue
+                    name = 'L' if variable == 'c:loading' else 'P' if variable.startswith('m:P') else 'Q'
+                    for row in range(rows):
+                        code, value = _status_pair(written.GetValue(row, index))
+                        if code != 0:
+                            unusable[row] = True  # no value is not zero: the step is not estimated
+                        else:
+                            data[name][row, number] = value
+                    filled.add((name, number))
+                if len(filled) != 3 * len(branches):
+                    raise OutageAssessmentError("the screening simulation recorded {} of {} n-0/(n-0)' series".format(
+                        len(filled), 3 * len(branches)))
+            finally:
+                written.Release()
+        return period[0], data['P'], data['Q'], data['L'], unusable
+    finally:
+        for monitor in monitors:
+            monitor.Delete()
+        if own is not None:
+            own.Delete()
+
+
+def _active_at(records, active_keys, windows, moment):
+    """The equipment switched off at `moment` by the outages of one side; an unknown window counts as active."""
+    off = set()
+    for record in records:
+        if record['key'] not in active_keys:
+            continue
+        begin, end = windows.get(record['key']) or record.get('window') or (None, None)
+        if (begin is None or begin <= moment) and (end is None or moment < end):
+            off.update(record.get('component_keys') or ())
+    return frozenset(off)
+
+
+def screen_n1_e(app, study_case, qds, command, times, step, sides, records, windows, excluded, notify=None):
+    """E: LODF estimates from the n-0 flows; {study time: keys to calculate in AC}.
+
+    Contingencies the DC model cannot estimate (generators, loads, three-winding transformers and others, and every
+    outage that splits the network) are selected at every study time.
+    """
+    if qds is None:
+        raise OutageAssessmentError('the flow estimate needs the quasi-dynamic simulation (ComStatsim) for the n-0/(n-0)\' flows')
+    skipped = {object_key(outage) for outage in excluded}
+    defined = [(outage, elements) for outage, elements in contingency_equipment(command)
+               if object_key(outage) not in skipped and elements and safe_attr(outage, 'outserv', 0) in (0, False)]
+    branches = [branch for kind in ('ElmLne', 'ElmTr2') for branch in app.GetCalcRelevantObjects('*.' + kind) or []
+                if safe_attr(branch, 'outserv', 0) != 1]
+    selection = {moment: set() for moment in times}
+    for active_keys in sides:
+        groups = {}
+        for moment in times:
+            groups.setdefault(_active_at(records, active_keys, windows, moment), []).append(moment)
+        for switched_off, moments in groups.items():
+            modelled, ends, nodes, reactance, rating = network_model(app, branches, switched_off)
+            if not modelled:
+                raise OutageAssessmentError('no line or transformer could be modelled for the screening')
+            lodf, bridges = lodf_matrix(ends, nodes, reactance)
+            position = {object_key(branch): number for number, branch in enumerate(modelled)}
+            estimated, always = {}, set()
+            for outage, elements in defined:
+                number = position.get(object_key(elements[0])) if len(elements) == 1 else None
+                if number is None or number in bridges:
+                    always.add(object_key(outage))
+                else:
+                    estimated[object_key(outage)] = number
+            if notify:
+                notify("Flow estimate: n-0/(n-0)' simulation for {} study time(s); {} contingencies estimated, {} always "
+                       "calculated (no estimate).".format(len(moments), len(estimated), len(always)))
+            first, p, q, loading, unusable = _n0_flows(study_case, qds, modelled, moments, step, active_keys, records)
+            thresholds = [_loading_limit_of('line' if class_name(branch) == 'ElmLne' else 'transformer')
+                          - N1_SCREEN_MARGIN_E for branch in modelled]
+            for moment in moments:
+                row = int(round((moment - first) / step))
+                selection[moment] |= always
+                if unusable[row]:
+                    selection[moment] |= set(estimated)
+                    continue
+                estimate = lodf_estimate(p[row], q[row], loading[row], lodf, rating)
+                critical = (estimate >= thresholds).any(axis=1)
+                selection[moment].update(key for key, number in estimated.items() if critical[number])
+    return selection
+
+
+@timed("n-1: find what (n-1)' makes critical")
+def n1_targets(data, defined=(), gone=None, parameters=None):
+    """{study time: contingencies for which n-1 is needed}, from the (n-1)' result `data`.
+
+    Needed: a value beyond its limit, no convergence, or no row for a contingency of `defined` that
+    `gone` (n1_not_in_operation) does not name for that time (leave `defined` empty for a screened result, which has no row for
+    what it did not select). None when the recording limits do not prove the values they hold back: then every
+    contingency is needed.
+    """
+    parameters = parameters or classification_parameters()
+    margins = {criterion: parameters[CRITERION_QUANTITY[criterion]]['limit'] + parameters['numeric']
+               for criterion in CRITERIA}
+    thresholds = {element: element_thresholds(data, element) for element in data['elements']}
+    bounds = data.get('recording_limits') or {}
+    if not all(_inside_recording(criterion, bounds.get(CRITERION_QUANTITY[criterion]), threshold, margins[criterion])
+               for found in thresholds.values() for criterion, threshold in found.items()):
+        return None
+    wanted = {}
+    for moment, values in data['times'].items():
+        keys = set((data.get('nonconverged') or {}).get(moment) or ())
+        for (contingency, element, _quantity), value in values.items():
+            if value is None or contingency in keys:
+                continue
+            for criterion, threshold in thresholds.get(element, {}).items():
+                size = criterion_violation(criterion, value, threshold)
+                if size is not None and size > margins[criterion]:
+                    keys.add(contingency)
+        if defined:
+            present = (data.get('present') or {}).get(moment)
+            if present is None:
+                present = {key[0] for key in values}
+            keys.update(set(defined) - set(present) - set((gone or {}).get(moment) or ()))
+        wanted[moment] = keys
+    return wanted
+
+
+def _case_targets(equipment, scenario, excluded, off, cut_off, screened):
+    """n1_targets of the (n-1)' sweep of a case; `off` = its planned outages (outage_windows), `cut_off` as in
+    n1_not_in_operation()."""
+    elements_of = {object_key(outage): {object_key(element) for element in elements} for outage, elements in equipment}
+    defined = () if screened else analysed_contingencies(equipment, {object_key(outage) for outage in excluded})
+    return n1_targets(scenario, defined, n1_not_in_operation(elements_of, off, scenario['times'], cut_off))

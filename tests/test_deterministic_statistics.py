@@ -7,13 +7,13 @@ import os
 import subprocess
 import sys
 
-from _paths import delivered
+from _paths import PACKAGE
 
 PROGRAM = r'''
-import importlib.util, sys
-spec = importlib.util.spec_from_file_location("oa", sys.argv[1])
-gl = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(gl)
+import sys
+sys.path.insert(0, sys.argv[1])
+from outage_assessment.core import statistics as core_statistics
+from outage_assessment.n1 import results as n1_results
 contingencies = ["C%02d" % number for number in range(12)]
 elements = ["L%02d" % number for number in range(12)]
 moment = 1388534400.0
@@ -26,9 +26,9 @@ def sweep(value, present):
             "nominal_kv": {}, "grids": {}, "recording_limits": {}}
 
 # Every cell worsens by exactly the same amount; the last three contingencies are missing in (n-1)'.
-reference = gl.LoadedSweep(sweep(110.0, contingencies))
-scenario = gl.LoadedSweep(sweep(120.0, contingencies[:9]))
-found = gl.compare_scenario("RUN", "C1", reference, scenario, [moment])
+reference = n1_results.LoadedSweep(sweep(110.0, contingencies))
+scenario = n1_results.LoadedSweep(sweep(120.0, contingencies[:9]))
+found = core_statistics.compare_scenario("RUN", "C1", reference, scenario, [moment])
 
 def canonical(value):
     """Sets as sorted lists: their content counts, not the order they happen to print in."""
@@ -43,7 +43,7 @@ print(repr(canonical(found)))
 
 
 def statistics(seed):
-    done = subprocess.run([sys.executable, "-c", PROGRAM, str(delivered("main_qt.py"))], capture_output=True, text=True,
+    done = subprocess.run([sys.executable, "-c", PROGRAM, str(PACKAGE.parent)], capture_output=True, text=True,
                           env=dict(os.environ, PYTHONHASHSEED=str(seed)), check=True)
     return done.stdout
 

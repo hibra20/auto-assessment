@@ -4,16 +4,13 @@ period"). Neither the script nor the comparison scripts may pass through such a 
 from __future__ import annotations
 
 import ast
-import importlib.util
 from pathlib import Path
 
 import pytest
 
-from _paths import delivered
+from outage_assessment.pf import restore as pf_restore
+from outage_assessment.qds import period as qds_period
 
-SPEC = importlib.util.spec_from_file_location("outage_assessment_period", delivered("main_qt.py"))
-gl = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(gl)
 
 COMPARISON = Path(__file__).resolve().parents[1] / "powerfactory_tests"
 # (period before, period of the run): later, earlier, overlapping, inside and around the earlier one
@@ -42,9 +39,9 @@ class Period:
 @pytest.mark.parametrize("before, run", PERIODS)
 def test_the_script_writes_and_restores_a_period_without_an_invalid_state(before, run):
     qds = Period(*before)
-    guard = gl.StateGuard()
+    guard = pf_restore.StateGuard()
 
-    assert gl._write_qds_period(guard, qds, *run) is None
+    assert qds_period._write_qds_period(guard, qds, *run) is None
     assert (qds.startTime, qds.endTime) == run
     assert guard.restore() == []
 

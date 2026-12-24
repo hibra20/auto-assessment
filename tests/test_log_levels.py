@@ -2,14 +2,20 @@
 
 from __future__ import annotations
 
-import importlib.util
+import re
+import time
 import pytest
 
-from _paths import delivered
+from _paths import package_fingerprint, package_source
+from outage_assessment import state as oa_state
+from outage_assessment import version
+from outage_assessment.gui import editor as gui_editor
+from outage_assessment.pf import columns as pf_columns
+from outage_assessment.planning import case_config as planning_case_config
+from outage_assessment.runtime import errors as runtime_errors
+from outage_assessment.runtime import logger as runtime_logger
+from outage_assessment.runtime import stats as runtime_stats
 
-SPEC = importlib.util.spec_from_file_location("outage_assessment_log_levels", delivered("main.py"))
-gl = importlib.util.module_from_spec(SPEC)
-SPEC.loader.exec_module(gl)
 
 
 class App:
@@ -18,27 +24,27 @@ class App:
 
     def PrintPlain(self, line):
         # A long message arrives wrapped over several lines; the tests read it as one line.
-        self.lines.append(gl.re.sub(r"\s*\n\s*", " ", line))
+        self.lines.append(re.sub(r"\s*\n\s*", " ", line))
 
 
 @pytest.fixture(autouse=True)
 def _fresh_run():
-    gl.RUN_STATS = gl.RunStats()
-    gl.reset_run_context()
+    oa_state.RUN_STATS = runtime_stats.RunStats()
+    oa_state.reset_run_context()
     yield
-    gl.reset_run_context()
+    oa_state.reset_run_context()
 
 
 def _emit_all(level):
     app = App()
-    logger = gl.RunLogger(app, level)
-    logger.write("X", "compact line", 1, verbosity=gl.LOG_COMPACT)
+    logger = runtime_logger.RunLogger(app, level)
+    logger.write("X", "compact line", 1, verbosity=runtime_logger.LOG_COMPACT)
     logger.write("X", "standard line", 1)
-    logger.detail("detailed line", verbosity=gl.LOG_DETAILED)
-    logger.detail("diagnostic line", verbosity=gl.LOG_DIAGNOSTIC)
-    logger.detail("a warning", "WARNING", verbosity=gl.LOG_DIAGNOSTIC)
-    logger.write("X", "an error", 1, "ERROR", verbosity=gl.LOG_DIAGNOSTIC)
-    logger.table(("A", "B"), [("1", "2")], verbosity=gl.LOG_DETAILED)
+    logger.detail("detailed line", verbosity=runtime_logger.LOG_DETAILED)
+    logger.detail("diagnostic line", verbosity=runtime_logger.LOG_DIAGNOSTIC)
+    logger.detail("a warning", "WARNING", verbosity=runtime_logger.LOG_DIAGNOSTIC)
+    logger.write("X", "an error", 1, "ERROR", verbosity=runtime_logger.LOG_DIAGNOSTIC)
+    logger.table(("A", "B"), [("1", "2")], verbosity=runtime_logger.LOG_DETAILED)
     return "\n".join(app.lines)
 
 
@@ -57,18 +63,18 @@ def test_each_level_shows_its_lines_and_never_hides_warnings_or_errors(level, sh
 
 
 def test_an_unknown_level_falls_back_to_standard():
-    assert gl.RunLogger(App(), "loud").level == gl.LOG_STANDARD
-    assert gl.normalized_log_level("detailed") == gl.LOG_DETAILED and gl.normalized_log_level(None) == gl.LOG_STANDARD
+    assert runtime_logger.RunLogger(App(), "loud").level == runtime_logger.LOG_STANDARD
+    assert runtime_logger.normalized_log_level("detailed") == runtime_logger.LOG_DETAILED and runtime_logger.normalized_log_level(None) == runtime_logger.LOG_STANDARD
 
 
 def test_the_level_of_the_run_reaches_every_logger():
-    gl.set_log_level("compact")
-    assert gl.RunLogger(App()).level == gl.LOG_COMPACT, "also the logger of main() that reports a failure"
+    runtime_logger.set_log_level("compact")
+    assert runtime_logger.RunLogger(App()).level == runtime_logger.LOG_COMPACT, "also the logger of main() that reports a failure"
 
 
 def test_sections_and_case_heads_are_always_shown():
     app = App()
-    logger = gl.RunLogger(app, "compact")
+    logger = runtime_logger.RunLogger(app, "compact")
     logger.step(4, "Calculation")
     logger.case("Case C1 · A")
     text = "\n".join(app.lines)
@@ -76,7 +82,7 @@ def test_sections_and_case_heads_are_always_shown():
 
 
 def test_the_case_manager_window_is_no_run_time():
-    stats = gl.RunStats()
+    stats = runtime_stats.RunStats()
     stats.started -= 110.0  # the run started 110 s ago
     with stats.wait():
         stats._wait_started -= 100.0  # the window stood open for 100 s of it
@@ -86,11 +92,11 @@ def test_the_case_manager_window_is_no_run_time():
 
 def test_log_lines_carry_clock_time_and_run_time():
     app = App()
-    gl.RunLogger(app, "standard").write("X", "message", 2)
+    runtime_logger.RunLogger(app, "standard").write("X", "message", 2)
     line = app.lines[-1]
-    assert gl.re.search(r"^\[OA " + gl.re.escape(gl.PUBLISHER_VERSION) + r"\] \d\d:\d\d:\d\d \+\d+\.\ds +message$",
+    assert re.search(r"^\[OA " + re.escape(version.PUBLISHER_VERSION) + r"\] \d\d:\d\d:\d\d \+\d+\.\ds +message$",
                         line), line
-    assert gl.elapsed_text(12.34) == "+12.3s" and gl.elapsed_text(245) == "+4m05s" and gl.elapsed_text(7380) == "+2h03m"
+    assert runtime_logger.elapsed_text(12.34) == "+12.3s" and runtime_logger.elapsed_text(245) == "+4m05s" and runtime_logger.elapsed_text(7380) == "+2h03m"
 
 
 def test_long_messages_wrap_under_themselves_and_warnings_are_marked():
@@ -100,20 +106,20 @@ def test_long_messages_wrap_under_themselves_and_warnings_are_marked():
     class Window:
         def PrintPlain(self, text):
             printed.append(text)
-    logger = gl.RunLogger(Window(), "standard")
+    logger = runtime_logger.RunLogger(Window(), "standard")
     logger.write("X", "word " * 60, 2, "WARNING")
     lines = printed[-1].split("\n")
     assert len(lines) > 1 and "WARNING  word" in lines[0], "one call, several lines"
     column = lines[0].index("WARNING")
     assert all(line.startswith(" " * column) for line in lines[1:]), "continued under the message"
     logger.fields("Settings of this run", [("Assessments", "n-0"), ("Log", "standard")])
-    assert printed[-3].strip() == "[OA {}]                   Settings of this run:".format(gl.PUBLISHER_VERSION).strip()
+    assert printed[-3].strip() == "[OA {}]                   Settings of this run:".format(version.PUBLISHER_VERSION).strip()
     assert printed[-2].endswith("Assessments ... n-0") and printed[-1].endswith("Log ........... standard"), (
         "names and values aligned")
 
 
 def test_the_summary_shows_steps_cases_and_the_window_apart():
-    stats = gl.RUN_STATS
+    stats = oa_state.RUN_STATS
     stats.start_step(1, "Startup")
     stats.start_step(4, "Calculation")
     stats.case_add("REF", "calculation", 3.0)
@@ -123,24 +129,24 @@ def test_the_summary_shows_steps_cases_and_the_window_apart():
         stats._wait_started -= 50.0
     stats.finish_step()
     app = App()
-    gl.log_run_summary(gl.RunLogger(app, "standard"), stats)
+    runtime_logger.log_run_summary(runtime_logger.RunLogger(app, "standard"), stats)
     text = "\n".join(app.lines)
     assert "STEP 1/7" in text and "STEP 4/7" in text, "time per step"
     assert "C1" in text and "20 s" in text, "time per case and phase"
     assert "case manager window stood open for 50 s" in text and "not counted" in text
 
     app = App()
-    gl.log_run_summary(gl.RunLogger(app, "compact"), stats)
+    runtime_logger.log_run_summary(runtime_logger.RunLogger(app, "compact"), stats)
     assert len([line for line in app.lines if line.strip()]) <= 3, "compact: one summary line"
     assert any("Run time" in line for line in app.lines)
 
 
 def test_the_log_level_is_saved_with_the_cases_and_checked():
-    config = gl.empty_case_config("P")
-    assert config["log_level"] == gl.LOG_STANDARD
+    config = planning_case_config.empty_case_config("P")
+    assert config["log_level"] == runtime_logger.LOG_STANDARD
     config["log_level"] = "loud"
-    assert any("log_level" in problem for problem in gl.validate_case_config(config))
-    editor = gl.CaseEditor([], gl.empty_case_config("P"), (None, None))
+    assert any("log_level" in problem for problem in planning_case_config.validate_case_config(config))
+    editor = gui_editor.CaseEditor([], planning_case_config.empty_case_config("P"), (None, None))
     assert editor.set_log_level("detailed") is None
     assert editor.config["log_level"] == "detailed" and editor.request()["log_level"] == "detailed"
     assert editor.set_log_level("loud") is not None
@@ -149,8 +155,8 @@ def test_the_log_level_is_saved_with_the_cases_and_checked():
 
 def test_warnings_of_the_same_kind_are_grouped_below_detailed():
     app = App()
-    logger = gl.RunLogger(app, "standard")
-    group = gl.WarningGroup(logger, "OUTAGES", 3)
+    logger = runtime_logger.RunLogger(app, "standard")
+    group = runtime_logger.WarningGroup(logger, "OUTAGES", 3)
     for name in ("A", "B", "C"):
         group.add("could not be compared with the simulated period", "Outage '{}': not comparable".format(name), name)
     group.flush()
@@ -158,8 +164,8 @@ def test_warnings_of_the_same_kind_are_grouped_below_detailed():
     assert len(warnings) == 1 and "3 planned outage(s)" in warnings[0] and "A, B, C" in warnings[0]
 
     app = App()
-    logger = gl.RunLogger(app, "detailed")
-    group = gl.WarningGroup(logger, "OUTAGES", 3)
+    logger = runtime_logger.RunLogger(app, "detailed")
+    group = runtime_logger.WarningGroup(logger, "OUTAGES", 3)
     for name in ("A", "B"):
         group.add("could not be compared", "Outage '{}': not comparable".format(name), name)
     group.flush()
@@ -168,19 +174,19 @@ def test_warnings_of_the_same_kind_are_grouped_below_detailed():
 
 def test_a_warning_is_marked_only_once():
     app = App()
-    gl.RunLogger(app, "standard").write("CALCULATION", "WARNING: the screening failed", 4, "WARNING")
+    runtime_logger.RunLogger(app, "standard").write("CALCULATION", "WARNING: the screening failed", 4, "WARNING")
     assert "".join(app.lines).count("WARNING") == 1
 
 
 def test_a_fresh_run_has_no_run_time_yet():
-    assert gl.RunStats().run_time() < 1.0
+    assert runtime_stats.RunStats().run_time() < 1.0
 
 
 def test_parts_of_a_service_are_shown_below_it_and_not_counted_twice():
-    stats = gl.RunStats()
-    stats.add(gl.READ_SERVICE, 10.0)
-    stats.part(gl.READ_SERVICE, gl.READ_COLUMNS, 6.0, 450)
-    stats.part(gl.READ_SERVICE, gl.READ_CONVERT, 3.0, 450)
+    stats = runtime_stats.RunStats()
+    stats.add(pf_columns.READ_SERVICE, 10.0)
+    stats.part(pf_columns.READ_SERVICE, pf_columns.READ_COLUMNS, 6.0, 450)
+    stats.part(pf_columns.READ_SERVICE, pf_columns.READ_CONVERT, 3.0, 450)
     stats.started -= 12.0
     rows = stats.rows()
     names = [row[0] for row in rows]
@@ -195,14 +201,14 @@ def test_parts_of_a_service_are_shown_below_it_and_not_counted_twice():
 
 def test_nested_work_counts_once_and_every_step_shows_its_rest(monkeypatch):
     now = [100.0]
-    monkeypatch.setattr(gl.time, "monotonic", lambda: now[0])
+    monkeypatch.setattr(time, "monotonic", lambda: now[0])
 
     def spend(seconds):
         now[0] += seconds
 
-    gl.RUN_STATS = stats = gl.RunStats()
+    oa_state.RUN_STATS = stats = runtime_stats.RunStats()
 
-    @gl.timed("n-1: screening")
+    @oa_state.timed("n-1: screening")
     def screening():
         spend(5)
 
@@ -222,47 +228,46 @@ def test_nested_work_counts_once_and_every_step_shows_its_rest(monkeypatch):
     assert shown["Screen the n-1/(n-1)' contingencies (DC screening or Flow estimate)"] == "5.0 s"
     assert shown["Rest of STEP 4/7 \u00b7 Calculation"] == "4.0 s"
     assert shown["Not measured at all (outside the steps)"] == "0.0 s"
-    assert {group for group, _label in gl.RunStats.WORK_LABELS.values()} <= set(gl.RunStats.WORK_GROUPS)
+    assert {group for group, _label in runtime_stats.RunStats.WORK_LABELS.values()} <= set(runtime_stats.RunStats.WORK_GROUPS)
 
 
 def test_durations_and_counts_read_like_a_clock():
-    assert [gl.duration_text(value) for value in (0.04, 9.94, 12.4, 245.0, 3725.0)] == [
+    assert [runtime_stats.duration_text(value) for value in (0.04, 9.94, 12.4, 245.0, 3725.0)] == [
         "0.0 s", "9.9 s", "12 s", "4 min 05 s", "1 h 02 min"]
-    assert gl.count_text(52800) == "52 800 \u00d7"
-    stats = gl.RunStats()
+    assert runtime_stats.count_text(52800) == "52 800 \u00d7"
+    stats = runtime_stats.RunStats()
     stats.add("QDS calculation (PowerFactory)", 30.0, 3)
     stats.add("a new piece of work", 1.0)
     assert stats.longest_work() == ("Quasi-dynamic simulation (QDS)", 30.0)
     assert stats.work("a new piece of work") == ("Other work", "A new piece of work"), "unknown work keeps its name"
     # Every measured service of the script has a plain wording.
-    source = open(gl.__file__, encoding="utf-8").read()
-    measured = set(gl.re.findall(r'(?:RUN_STATS\.(?:measure|add)|@timed)\("([^"]+)"', source)) | {gl.READ_SERVICE}
-    assert measured <= set(gl.RunStats.WORK_LABELS), measured - set(gl.RunStats.WORK_LABELS)
-    parts = {gl.READ_HEADERS, gl.READ_COLUMNS, gl.READ_CELLS, gl.READ_CONVERT, gl.READ_CHECK}
-    assert parts <= set(gl.RunStats.PART_LABELS)
+    source = package_source()
+    measured = set(re.findall(r'(?:RUN_STATS\.(?:measure|add)|@timed)\("([^"]+)"', source)) | {pf_columns.READ_SERVICE}
+    assert measured <= set(runtime_stats.RunStats.WORK_LABELS), measured - set(runtime_stats.RunStats.WORK_LABELS)
+    parts = {pf_columns.READ_HEADERS, pf_columns.READ_COLUMNS, pf_columns.READ_CELLS, pf_columns.READ_CONVERT, pf_columns.READ_CHECK}
+    assert parts <= set(runtime_stats.RunStats.PART_LABELS)
 
 
 def test_every_log_line_and_the_failure_report_name_the_version():
     # A copied part of the log must say which script wrote it.
     app = App()
-    logger = gl.RunLogger(app, "diagnostic")
+    logger = runtime_logger.RunLogger(app, "diagnostic")
     logger.section("STEP 1/7 · Startup")
     logger.write("X", "message", 1)
     logger.detail("detail")
     logger.fields("Settings", [("Log", "diagnostic")])
     try:
-        raise gl.OutageAssessmentError("broken")
-    except gl.OutageAssessmentError as exc:
-        gl.log_failure(logger, exc)
+        raise runtime_errors.OutageAssessmentError("broken")
+    except runtime_errors.OutageAssessmentError as exc:
+        runtime_logger.log_failure(logger, exc)
     printed = [line for line in app.lines if line.strip()]
-    prefix = "[OA {}]".format(gl.PUBLISHER_VERSION)
+    prefix = "[OA {}]".format(version.PUBLISHER_VERSION)
     assert printed and all(line.startswith(prefix) for line in printed), printed
     report = "\n".join(app.lines)
-    assert "Version:" in report and gl.VERSION_TEXT in report
+    assert "Version:" in report and version.VERSION_TEXT in report
 
 
-def test_the_version_names_the_script_file_and_its_fingerprint():
-    path = delivered("main.py")
-    digest = gl.hashlib.sha256(path.read_bytes()).hexdigest()[:8]
-    assert gl.SCRIPT_IDENTITY == "{} · sha256 {}".format(path.name, digest)
-    assert gl.VERSION_TEXT == "{} ({} · sha256 {})".format(gl.PUBLISHER_VERSION, path.name, digest)
+def test_the_version_names_the_package_and_the_fingerprint_of_all_its_files():
+    digest = package_fingerprint()
+    assert version.SCRIPT_IDENTITY == "outage_assessment · sha256 {}".format(digest)
+    assert version.VERSION_TEXT == "{} (outage_assessment · sha256 {})".format(version.PUBLISHER_VERSION, digest)

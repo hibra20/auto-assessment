@@ -1,0 +1,2 @@
+# The fingerprint in every log is taken over the bytes of the files, so they are the same on every computer.
+*.py text eol=lf

@@ -8,6 +8,7 @@ from datetime import datetime
 import pytest
 
 from _paths import tool
+from outage_assessment.qds import period as qds_period
 
 PROBE = tool("inspect_qds_period.py")
 if PROBE is None:
@@ -130,10 +131,6 @@ def test_reads_the_period_by_its_kind_like_outage_assessment():
 
 def test_its_outage_span_is_the_one_of_outage_assessment():
     """The probe carries a copy of outage_span; both must agree."""
-    from _paths import delivered
-    spec = importlib.util.spec_from_file_location("outage_assessment_for_probe", delivered("main.py"))
-    gl = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gl)
     for windows, step in (([(Y2028 + 600, Y2028 + 7800)], 3600), ([(Y2028, Y2028 + 86400), (Y2028 + 5e5, Y2028 + 6e5)], 900),
                           ([(Y2028, None)], 3600), ([], 3600)):
-        assert probe.outage_span(windows, step) == gl.outage_span(windows, step)
+        assert probe.outage_span(windows, step) == qds_period.outage_span(windows, step)
