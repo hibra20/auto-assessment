@@ -40,9 +40,8 @@ def test_defaults_are_the_values_of_the_existing_code():
     assert values["line_limit"] == values["transformer_limit"] == gl.LOADING_MAX == 100.0
     assert not any(key.startswith("band") for key in values), "one voltage band in p.u. for every level"
     assert (values["voltage_min_pu"], values["voltage_max_pu"]) == (0.9, 1.1)
-    assert values["energized_min_pu"] == gl.ENERGIZED_MIN_PU and values["top_n"] == gl.TOP_N == 10
-    assert values["max_plot_points"] == gl.MAX_PLOT_POINTS and values["max_cases"] == gl.MAX_CASES
-    assert values["max_n1_times"] == gl.MAX_N1_TIMES and values["run_reference"] is gl.RUN_REFERENCE_CASE
+    assert values["energized_min_pu"] == gl.ENERGIZED_MIN_PU
+    assert values["run_reference"] is gl.RUN_REFERENCE_CASE
     assert "loading_appendix_delta" not in values and "voltage_appendix_delta" not in values, "retired on 16 Nov 2026"
     assert values["loading_change_tolerance"] == gl.LOADING_DELTA_TOLERANCE == 0.1
     assert values["voltage_change_tolerance"] == gl.VOLTAGE_DELTA_TOLERANCE == 0.001
@@ -62,8 +61,10 @@ def test_calculation_parameters_are_category_b_and_read_only():
 
     assert {setting["key"] for setting in calculation} >= {"contingency_set", "post_fault_phases", "remedial_actions",
                                                             "islanding", "unsupplied_load", "calculation_method"}
-    # Only the n-1 grid filter and the n-1 time step without n-0 can be edited.
-    assert [setting["key"] for setting in calculation if setting["editable"]] == ["contingency_grids", "n1_step"]
+    # Only the n-1 grid filter, the n-1 method and the two time steps can be edited.
+    assert [setting["key"] for setting in calculation if setting["editable"]] == ["contingency_grids", "qds_step_hours",
+                                                                               "n1_method",
+                                                                               "n1_step_hours"]
     # The n-1 element filter of earlier versions is gone; a saved value is ignored, not an error.
     assert gl.validate_settings({"contingency_elements": ["\\P\\L1.ElmLne"]}) == []
     assert "contingency_elements" not in gl.effective_settings({"contingency_elements": ["x"]})
@@ -84,8 +85,8 @@ def test_valid_entries(key, text, expected):
 @pytest.mark.parametrize("key, text, fragment", [
     ("line_limit", "abc", "finite number"), ("line_limit", "nan", "finite number"), ("line_limit", "inf", "finite number"),
     ("line_limit", "", "finite number"), ("line_limit", True, "finite number"), ("line_limit", math.nan, "finite number"),
-    ("line_limit", "0", "greater than 0"), ("voltage_max_pu", "-1", "greater than 0"), ("top_n", "2.5", "whole number"),
-    ("max_cases", "99", "from 1 to 20"), ("run_reference", "yes", "choose one of on, off"),
+    ("line_limit", "0", "greater than 0"), ("voltage_max_pu", "-1", "greater than 0"), ("n1_step_hours", "2.5", "whole number"),
+    ("run_reference", "yes", "choose one of on, off"),
     ("worsened_tolerance_loading", "-0.1", "must not be negative"), ("n1_limit_mode", "maybe", "choose one of"),
     ("unknown", "1", "unknown setting"),
 ])
@@ -124,22 +125,24 @@ def test_snapshot_is_fixed_once_and_names_versions_and_sources():
     assert snapshot["settings_version"] == gl.SETTINGS_VERSION and snapshot["classification_version"] == "1.0"
     parameters = snapshot["calculation_parameters"]
     assert parameters.pop("contingency_grids") == gl.SAME_AS_ASSESSMENT
-    assert parameters.pop("n1_step") == "60 min"
+    assert parameters.pop("n1_step_hours") == "1 h"
+    assert parameters.pop("qds_step_hours") == "as set in ComStatsim"
+    assert parameters.pop("n1_method") == "DC screening"
     assert set(parameters.values()) == {gl.NOT_VERIFIED}
     assert snapshot["storage"].startswith("provisional")
 
 
 def test_activated_settings_drive_the_n0_limits_and_reset_restores_them():
     gl.activate_settings({"line_limit": 120.0, "transformer_limit": 90.0, "voltage_min_pu": 0.95, "voltage_max_pu": 1.05,
-                          "top_n": 5, "run_reference": False})
+                          "run_reference": False})
 
     assert gl.loading_limit("line") == 120.0 and gl.loading_limit("transformer") == 90.0
     assert gl.excess_function({"category": "line"})(125.0) == pytest.approx(5.0)
     assert gl.voltage_band(220.0) == gl.voltage_band(20.0) == (0.95, 1.05), "the same band for every level"
-    assert gl.setting_value("top_n") == 5 and gl.setting_value("run_reference") is False
+    assert gl.setting_value("run_reference") is False
     gl.reset_settings()
     assert gl.loading_limit("line") == 100.0 and gl.voltage_band(20.0) == (0.9, 1.1)
-    assert gl.setting_value("top_n") == 10 and gl.setting_value("run_reference") is True
+    assert gl.setting_value("run_reference") is True
 
 
 def test_settings_are_stored_with_the_cases_and_do_not_touch_them(tmp_path, editor):
@@ -231,14 +234,18 @@ def test_qds_time_base_is_read_only_information():
     assert "stepSize] = 2" in stepped["QDS time step"]
 
 
-def test_the_case_limit_follows_the_setting(editor):
-    assert gl.case_limit(editor.config) == gl.MAX_CASES == 5
-    assert editor.set_settings({"max_cases": "2"}) == []
-    assert gl.case_limit(editor.config) == 2
-    editor.add_case("A")
-    assert editor.limit_problem() is not None and "Settings" in editor.limit_problem()
+def test_five_planning_cases_are_the_only_limit(editor):
+    saved = {"max_cases": 2, "max_n1_times": 10, "top_n": 10, "max_plot_points": 200, "qds_step": 4, "n1_step": 60}
+    assert gl.validate_settings(saved) == [], "a configuration saved with the former limits still opens"
+    assert "max_cases" not in gl.effective_settings(saved)
+    editor.config["settings"] = dict(saved)
+    assert editor.set_settings({"n1_step_hours": "5"}) == [] and editor.config["settings"] == {"n1_step_hours": 5}
+    for number in range(gl.MAX_CASES - len(editor.config["cases"])):
+        editor.add_case("case {}".format(number))
+    assert len(editor.config["cases"]) == gl.MAX_CASES == 5
+    assert "At most 5 planning cases" in editor.limit_problem()
     too_many = dict(editor.config, cases=editor.config["cases"] + [{"id": "C9", "name": "x", "outages": []}])
-    assert any("at most 2 planning cases" in problem for problem in gl.validate_case_config(too_many))
+    assert any("at most 5 planning cases" in problem for problem in gl.validate_case_config(too_many))
 
 
 def test_the_results_choice_offers_the_kept_runs_and_reaches_the_request(editor):
@@ -251,3 +258,27 @@ def test_the_results_choice_offers_the_kept_runs_and_reaches_the_request(editor)
     assert editor.request()["evaluate_stamp"] == "261023-120000"
     assert "Results: Re-evaluate the kept run of 2026-10-23 12:00:00 (no calculation)" in editor.calculation_preview()
     assert "evaluate_stamp" not in editor.config, "the choice is never saved with the cases"
+
+
+@pytest.mark.parametrize("entry, value", [("1", 1), ("0", 0), ("4", 4)])
+def test_the_time_step_is_a_whole_number_of_hours(entry, value):
+    assert gl.parse_setting("qds_step_hours", entry) == (value, None)
+
+
+@pytest.mark.parametrize("entry", ["7.5", "-15", "abc"])
+def test_a_time_step_that_is_no_whole_number_is_refused(entry):
+    value, problem = gl.parse_setting("qds_step_hours", entry)
+    assert value is None and "Simulation time step" in problem
+
+
+def test_a_run_starts_with_a_configuration_that_holds_retired_settings(editor):
+    editor.config["settings"] = {key: 4 for key in gl.RETIRED_SETTINGS}
+    assert editor.settings_overrides() == {}
+    assert any(label == "Settings" for label, _ in editor.summary()[0])
+    saved = {key: 4 for key in gl.RETIRED_SETTINGS}
+    try:
+        snapshot = gl.activate_settings(dict(saved, line_limit=110.0))
+        assert snapshot["overrides"] == {"line_limit": 110.0}
+        assert not set(saved) & set(snapshot["values"])
+    finally:
+        gl.reset_settings()

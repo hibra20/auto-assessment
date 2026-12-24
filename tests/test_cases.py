@@ -581,7 +581,7 @@ def test_without_n1_the_settings_table_says_so_once():
     assert [row["value_text"] for row in contingency] == ["n-1 not calculated in this run"]
     filters = {row["setting_key"]: row["status"] for row in rows if row["setting_key"] in ("contingency_grids", "contingency_elements")}
     assert set(filters.values()) == {"not used: n-1 not calculated"}
-    n1_only = {row["setting_key"]: row["status"] for row in rows if row["setting_key"] in ("n1_limit_mode", "max_n1_times")}
+    n1_only = {row["setting_key"]: row["status"] for row in rows if row["setting_key"] in ("n1_limit_mode",)}
     assert set(n1_only.values()) == {"not used: n-1 not calculated"}, "settings that only n-1 uses"
     assert {row["status"] for row in rows if row["setting_key"] == "line_limit"} == {"applied"}
     assert {row["origin"] for row in rows} <= {"default", "user", "PowerFactory"}, "no wrapping tool name"

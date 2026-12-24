@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import importlib.util
 
+import inspect
+
 import pytest
 
 from _paths import delivered
@@ -95,8 +97,6 @@ def test_study_times_are_the_qds_steps_inside_the_windows():
     assert gl.n1_study_times(windows, GRID) == [START + step * H for step in (3, 4, 5, 22, 23)]
     assert gl.n1_study_times([(START + 2.2 * H, START + 2.8 * H)], GRID) == [], "no QDS step inside the window"
     assert len(gl.n1_study_times([(None, None)], GRID)) == 24, "an unknown window covers the QDS period"
-    with pytest.raises(gl.OutageAssessmentError, match="more than 5 study times"):
-        gl.n1_study_times([(START, START + 10 * H)], GRID, limit=5)
 
 
 def test_qds_grid_reads_period_and_step():
@@ -197,7 +197,7 @@ class Analysis(Obj):
     def __init__(self, outages, planned, lines, fail=False):
         # As found in the project: a period elsewhere, and a studyTime list the sweep does not follow.
         super().__init__("CA", "ComSimoutage", isPlannedOutages=1, studyTime=[START], bIgnoreTime=[0.0], loadmax=80.0,
-                         vlmin=0.95, vlmax=1.05, calcPeriod=4, startTime=int(START + 10 * H),
+                         vlmin=0.95, vlmax=1.05, calcPeriod=4, iopt_Linear=0, startTime=int(START + 10 * H),
                          endTime=int(START + 14 * H), stepSize=1, stepUnit=2, stepNumber=4)
         self._outages, self._planned, self._lines, self._fail, self.runs = outages, planned, lines, fail, []
         self.p_rescnt = Folder([])
@@ -313,10 +313,37 @@ def test_windows_that_lie_apart_are_calculated_as_one_period_and_only_the_window
     assert entry["times"] == 3
 
 
-def test_a_period_longer_than_the_n1_limit_is_refused_with_the_window_times():
-    with pytest.raises(gl.OutageAssessmentError, match="covers 25 QDS steps, more than 10") as raised:
-        gl.sweep_period([START, START + 24 * H], H, limit=10)
-    assert raised.value.details[0].startswith("Study times inside the windows: ")
+def test_windows_far_apart_are_swept_block_by_block_and_kept_for_a_later_evaluation():
+    analysis, records, plan, *_ = _scenario()
+    second = {"key": "late", "name": "Late", "_object": records[0]["_object"], "component_keys": []}
+    plan = dict(plan, members=plan["members"] + [second],
+                windows=dict(plan["windows"], late=(START + 12 * H, START + 13 * H)))
+    study = Keeping([])
+    request = {"background": []}
+    messages = []
+    entry = gl.calculate_n1_case(analysis, plan, request, records, GRID, [], False, {}, (study, "OA_261223-000000_C1", ""),
+                                 notify=messages.append)
+    assert "block 1 of 2): 2 study time(s) x 3 contingencies = 6 load flows" in messages[0]
+    assert messages[1].startswith("Finished") and len(messages) == 4
+
+    assert analysis.runs == [(0, (START + 2 * H, START + 3 * H)), (0, (START + 12 * H,))]
+    names = [child.loc_name for child in study._children]
+    assert names == ["OA_261223-000000_C1_N1", "OA_261223-000000_C1_N1_2"]
+    evaluated = gl.evaluate_n1_case(entry, plan, {})
+    assert evaluated["times"] == 3 and len(evaluated["result_objects"]) == 2
+
+    again = gl._kept_sweep({child.loc_name: child for child in study._children}, names[0],
+                           [START + hour * H for hour in (2, 3, 12)])
+    assert sorted(gl.load_n1(again)["times"]) == [START + hour * H for hour in (2, 3, 12)]
+
+
+def test_short_gaps_are_bridged():
+    assert gl.sweep_blocks([START, START + 5 * H], H) == [[START, START + 5 * H]]
+    assert gl.sweep_blocks([START, START + 6 * H], H) == [[START], [START + 6 * H]]
+
+
+def test_a_long_period_is_swept_completely():
+    assert len(gl.sweep_period([START, START + 5000 * H], H)) == 5001
     assert gl.step_setting(3600.0) == (1, 2) and gl.step_setting(900.0) == (15, 1) and gl.step_setting(86400.0) == (1, 3)
 
 
@@ -491,15 +518,19 @@ def test_n1_columns_keep_sparse_zeros_apart_from_measured_values(monkeypatch):
     gl.RUN_STATS = gl.RunStats()
     loading = BulkSub(START, [C1, C2], COLUMNS, {(0, 0): (0, 95.0), (1, 0): (3, 0.0)})
     assert gl._n1_column(loading, 0, 2, "loading") == [95.0, None], "code 3 is not a measured 0 %"
-    assert gl.RUN_STATS.counts == {"values_cellwise": 2}
+    assert gl.RUN_STATS.counts == {"columns_bulk": 1, "values_cellwise": 1}
 
     dense = BulkSub(START, [C1, C2], COLUMNS, {(0, 0): (0, 95.0), (1, 0): (0, 92.0)})
     assert gl._n1_column(dense, 0, 2, "loading") == [95.0, 92.0]
-    assert gl.RUN_STATS.counts['columns_bulk'] == 1
+    assert gl.RUN_STATS.counts['columns_bulk'] == 2
 
     voltage = BulkSub(START, [C1, C2], COLUMNS, {(0, 2): (0, 0.99), (1, 2): (3, 0.0)})
     assert gl._n1_column(voltage, 2, 2, "voltage") == [0.99, None], "code 3 is read cell by cell, never a 0 p.u. value"
-    assert gl.RUN_STATS.counts["values_cellwise"] == 4
+    assert gl.RUN_STATS.counts["values_cellwise"] == 2, "only the doubtful cells"
+
+    unwritten = BulkSub(START, [C1, C2], COLUMNS, {(0, 0): (0, 95.0), (1, 0): (3, 1e35)})
+    assert gl._n1_column(unwritten, 0, 2, "loading") == [95.0, None], "1e35 marks a cell without a value"
+    assert gl.RUN_STATS.counts["values_cellwise"] == 3
 
 
 
@@ -588,7 +619,7 @@ def test_the_study_cases_own_contingency_analysis_is_never_used_every_line_of_th
     qds = Obj("QDS", "ComStatsim", startTime=START, endTime=START + 23 * H, stepSize=1, stepUnit=2)
     clock = {"object": Obj("time", "SetTime", cDate=1, cTime=2), "date": 1, "time": 2}
     request = {"background": [], "assessments": ["n-0", "n-1"]}
-    gl.activate_settings({"contingency_grids": ["Grid A"]})
+    gl.activate_settings({"contingency_grids": ["Grid A"], "n1_method": "full"})
     try:
         logger = Logger()
         _run_n1(app, study, qds, request, records, [plan], [{"id": "C1"}], logger, clock)
@@ -604,7 +635,7 @@ def test_the_study_cases_own_contingency_analysis_is_never_used_every_line_of_th
         assert len(study._children) == 2 and any("of an earlier run again" in message for _, message in logger.lines)
 
         # Another grid asks for other contingencies: a new analysis, again only with those.
-        gl.activate_settings({"contingency_grids": ["Grid B"]})
+        gl.activate_settings({"contingency_grids": ["Grid B"], "n1_method": "full"})
         _run_n1(app, study, qds, request, records, [plan], [{"id": "C1"}], Logger(), clock)
         assert [outage.loc_name for outage in study._children[2]._outages] == ["L9"]
     finally:
@@ -685,3 +716,398 @@ def test_block_tables_publish_every_row_in_every_block():
     assert len(rows) == 2 * len(entries) and {row["block"] for row in rows} == {1, 2}
     assert not payload["ScriptedModelQuality"]
     assert not hasattr(gl, "MAX_TABLE_ROWS") and not hasattr(gl, "_fair_cut")
+
+
+def test_the_base_case_row_and_an_empty_repeated_row_are_skipped():
+    cells = {(0, 0): (0, 40.0), (1, 0): (0, 95.0), (2, 0): (0, 92.0), (3, 0): (3, 1e35)}
+    sub = Sub(START, [None, C1, C2, C2], COLUMNS, cells)
+    found = gl.read_n1_results(Folder([sub]), in_scope=lambda _obj: True)
+    values = {key[0]: value for key, value in found["times"][START].items() if key[1] == gl.object_key(LINE_A)}
+    assert found["present"][START] == {gl.object_key(C1), gl.object_key(C2)}
+    assert values == {gl.object_key(C1): 95.0, gl.object_key(C2): 92.0}
+
+
+def test_a_repeated_row_with_values_is_still_refused():
+    sub = Sub(START, [C1, C1], COLUMNS, {(0, 0): (0, 95.0), (1, 0): (0, 92.0)})
+    with pytest.raises(gl.OutageAssessmentError, match="duplicate contingency row"):
+        gl.read_n1_results(Folder([sub]), in_scope=lambda _obj: True)
+
+
+def test_base_case_and_trailing_row_are_skipped_when_every_value_is_inside_the_limits():
+    empty = {(row, column): (3, 1e35) for row in range(4) for column in range(len(COLUMNS))}
+    found = gl.read_n1_results(Folder([Sub(START, [None, C1, C2, C2], COLUMNS, empty)]), in_scope=lambda _obj: True)
+    assert found["present"][START] == {gl.object_key(C1), gl.object_key(C2)}
+
+
+class _Item:
+    def __init__(self, name, kind, terminals=()):
+        self.loc_name, self.kind, self.on_off = name, kind, 1
+        for attribute, terminal in zip(("bus1", "bus2"), terminals):
+            cubicle = type("Cubicle", (), {"cterm": terminal, "obj_id": self})()
+            setattr(self, attribute, cubicle)
+            terminal.cubicles.append(cubicle)
+
+    def GetClassName(self):
+        return self.kind
+
+    def GetFullName(self):
+        return self.loc_name
+
+
+class _Terminal(_Item):
+    def __init__(self, name):
+        super().__init__(name, "ElmTerm")
+        self.cubicles = []
+
+    def GetContents(self, *args):
+        return self.cubicles
+
+
+def test_equipment_at_the_dead_end_of_a_switched_off_line_is_cut_off():
+    station, line_end, other = _Terminal("station"), _Terminal("line end"), _Terminal("other")
+    _Item("Grid", "ElmXnet", (station,))
+    line = _Item("L1", "ElmLne", (station, line_end))
+    remaining = _Item("L2", "ElmLne", (station, other))
+    compensation = _Item("LneComp_L1", "ElmShnt", (line_end,))
+    bus_reactor = _Item("Reactor", "ElmShnt", (station,))
+    load_behind_coupler = _Item("Load", "ElmLod", (line_end,))
+    equipment = [(element, [element]) for element in (line, remaining, compensation, bus_reactor, load_behind_coupler)]
+
+    cut = gl.cut_off_contingencies(equipment, {gl.object_key(line)})
+    assert sorted(cut.values()) == ["LneComp_L1", "Load"]
+    assert gl.cut_off_contingencies(equipment, set()) == {}
+
+    coupler = _Item("Coupler", "ElmCoup", (line_end, station))
+    assert gl.cut_off_contingencies(equipment, {gl.object_key(line)}) == {}, "fed through the closed coupler"
+    coupler.on_off = 0
+    assert len(gl.cut_off_contingencies(equipment, {gl.object_key(line)})) == 2
+
+
+def test_a_contingency_that_did_not_converge_is_not_read_as_inside_the_limits():
+    class Sub:
+        """Rows: a converged contingency and one that did not converge; neither has a recorded loading."""
+        cnttime = 100.0
+        line = type("Line", (), {"loc_name": "L1", "GetClassName": lambda self: "ElmLne",
+                                 "GetFullName": lambda self: "L1"})()
+        outages = [type("Outage", (), {"loc_name": name, "GetFullName": lambda self: self.loc_name})()
+                   for name in ("C ok", "C failed")]
+        flags = (0, 1)
+
+        def Load(self):
+            pass
+
+        Release = Load
+
+        def GetNumberOfColumns(self):
+            return 2
+
+        def GetNumberOfRows(self):
+            return 2
+
+        def GetObject(self, column):
+            return self.line if column == 0 else None
+
+        def GetVariable(self, column):
+            return ("c:loading", "b:inoconv")[column]
+
+        def GetObjectValue(self, row):
+            return 0, self.outages[row]
+
+        def GetValue(self, row, column):
+            return (3, 0.0) if column == 0 else (0, self.flags[row])
+
+    meta = {"elements": {}, "contingencies": {}, "categories": {}, "nominal_kv": {}, "grids": {}}
+    _present, values, absent = gl._read_n1_sub(Sub(), {"c:loading": "loading"}, lambda obj: True, meta,
+                                               keep_unrecorded=True)
+
+    assert values == {("C ok", "L1", "loading"): None}
+    assert absent == {("C failed", "L1", "loading")}
+    assert meta["nonconverged"] == {100.0: {"C failed"}}
+
+
+# --- screening methods P and E ----------------------------------------------------------------
+def _screened_case(screen, method):
+    analysis, records, plan, outages, _ = _scenario()
+    gl.activate_settings({"n1_method": method})
+    messages = []
+    entry = gl.calculate_n1_case(analysis, plan, {"background": [], "assessments": ["n-1", "(n-1)'"]}, records, GRID, [],
+                                 True, {}, notify=messages.append, screen=screen)
+    return analysis, plan, outages, entry, messages
+
+
+def test_a_screened_contingency_has_no_result_and_is_not_a_failure():
+    selected = {}
+
+    def screen(method, times, sides, plan):
+        assert sides == [set(), {"fs"}]
+        first = gl.object_key(analysis_outages[0])
+        selected.update({moment: {first} for moment in times})
+        return selected
+
+    analysis, records, plan, analysis_outages, _ = _scenario()
+    gl.activate_settings({"n1_method": "P"})
+    entry = gl.calculate_n1_case(analysis, plan, {"background": [], "assessments": ["n-1", "(n-1)'"]}, records, GRID, [],
+                                 True, {}, screen=screen)
+    result = gl.evaluate_n1_case(entry, plan, {})
+
+    assert entry["method"] == "P"
+    assert all(outage.outserv == 0 for outage in analysis_outages), "'Not analysed' is restored"
+    assert "FAILED" not in result["comparison"]["counts"]
+    assert "(DC screening, screened)" in result["summary"]
+    assert result["details"][0].startswith("Method DC screening: only contingencies the screening found")
+
+
+def test_full_ac_does_not_screen():
+    def screen(*_arguments):
+        raise AssertionError("full AC must not screen")
+
+    _analysis, _plan, _outages, entry, _messages = _screened_case(screen, "full")
+    assert entry["method"] == "full"
+
+
+def test_a_failing_screening_falls_back_to_full_ac_and_says_so():
+    def screen(*_arguments):
+        raise RuntimeError("no result")
+
+    analysis, _plan, _outages, entry, messages = _screened_case(screen, "E")
+    assert entry["method"] == "full" and analysis.runs
+    assert any(message.startswith("WARNING: Flow estimate of") for message in messages)
+
+
+@pytest.mark.parametrize("method", ["P", "E", "full"])
+def test_a_run_uses_the_chosen_method_and_calls_its_screening_with_fitting_arguments(monkeypatch, method):
+    analysis, records, plan, _, planned = _scenario()
+    study = Creating([])
+    study._app, study._planned = App(analysis._lines), list(planned)
+    called = []
+
+    def fake(key, real):
+        def screen(*arguments):
+            inspect.signature(real).bind(*arguments)  # the run passes what the real screening takes
+            called.append(key)
+            times = arguments[2] if key == "P" else arguments[4]
+            return {moment: set() for moment in times}
+        return screen
+
+    monkeypatch.setattr(gl, "screen_n1_p", fake("P", gl.screen_n1_p))
+    monkeypatch.setattr(gl, "screen_n1_e", fake("E", gl.screen_n1_e))
+    qds = Obj("QDS", "ComStatsim", startTime=START, endTime=START + 23 * H, stepSize=1, stepUnit=2)
+    clock = {"object": Obj("time", "SetTime", cDate=1, cTime=2), "date": 1, "time": 2}
+    gl.activate_settings({"n1_method": method})
+    try:
+        entries = _run_n1(study._app, study, qds, {"background": [], "assessments": ["n-0", "n-1"]}, records, [plan],
+                          [{"id": "C1"}], Logger(), clock)
+    finally:
+        gl.reset_settings()
+
+    assert called == ([] if method == "full" else [method])
+    assert entries["C1"]["method"] == method
+
+
+def test_dc_screening_is_the_default_and_every_method_can_be_chosen_and_stays():
+    assert gl.default_settings()["n1_method"] == "P"
+    assert [value for value, _label in gl.N1_METHOD_CHOICES] == ["P", "E", "full"]
+    assert gl.clean_overrides({"n1_method": "P"}) == {}
+    for method in ("E", "full"):
+        assert gl.validate_settings({"n1_method": method}) == []
+        assert gl.clean_overrides({"n1_method": method}) == {"n1_method": method}
+
+
+class Screening(Analysis):
+    """The DC screening analysis: C1 stays far below the limit, every other contingency is near it."""
+
+    def Execute(self):
+        assert self.iopt_Linear == 1
+        lines = self._lines
+        rows = [outage for outage in self._outages if outage.outserv == 0]
+        cells = {(row, column): (0, 40.0 if outage.element is lines[0] else 95.0)
+                 for row, outage in enumerate(rows) for column in range(len(lines))}
+        columns = [(line, "c:loading") for line in lines]
+        self.p_rescnt = Folder([Sub(moment, rows, columns, cells) for moment in self.study_times()])
+        return 0
+
+    def Delete(self):
+        self.deleted = True
+
+
+def test_p_selects_the_contingencies_near_a_limit_with_an_analysis_of_its_own():
+    analysis, records, _plan, outages, planned = _scenario()
+    made = []
+
+    class Cases(Study):
+        def CreateObject(self, kind, name):
+            screening = Screening([], list(planned), analysis._lines)
+            screening.loc_name, screening.iEnableTS = name, 0
+
+            def create(kind, name):
+                outage = NewOutage(name, kind, outserv=0)
+                screening._outages.append(outage)
+                return outage
+            screening.CreateObject = create
+            made.append(screening)
+            return screening
+
+    times = [START + 2 * H, START + 3 * H]
+    selection = gl.screen_n1_p(Cases([]), analysis, times, H, [set()], records, [])
+
+    expected = {gl.object_key(outage) for outage in outages[1:]}
+    assert selection == {moment: expected for moment in times}
+    assert made[0].deleted and made[0].loc_name.endswith("_N1DC") and analysis.runs == []
+
+
+def test_lodf_estimate_adds_the_flow_of_the_outaged_branch_to_the_parallel_one():
+    numpy = pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+    lodf, bridges = gl.lodf_matrix([(0, 1), (0, 1), (1, 2)], 3, [0.1, 0.1, 0.1])
+    estimate = gl.lodf_estimate(numpy.array([30.0, 30.0, 10.0]), numpy.zeros(3), numpy.array([30.0, 30.0, 10.0]), lodf,
+                                [100.0, 100.0, 100.0])
+    assert bridges == {2}
+    assert estimate[0, 1] == pytest.approx(60.0) and estimate[0, 0] == 0.0
+
+
+class SimulationResult(Obj):
+    """A result object: it records what has a monitor at the time of the calculation."""
+
+    def __init__(self, name):
+        super().__init__(name, "ElmRes")
+        self.monitors, self.columns, self.rows = [], [], 0
+
+    def CreateObject(self, kind, name):
+        monitor = Obj(name, kind)
+        monitor.SetAttribute = lambda attribute, value: setattr(monitor, attribute, value)
+        monitor.Delete = lambda: self.monitors.remove(monitor)
+        self.monitors.append(monitor)
+        return monitor
+
+    def Load(self):
+        return 0
+
+    def Release(self):
+        return 0
+
+    def GetNumberOfRows(self):
+        return self.rows
+
+    def GetNumberOfColumns(self):
+        return len(self.columns)
+
+    def GetVariable(self, index):
+        return self.columns[index][1]
+
+    def GetObject(self, index):
+        return self.columns[index][0]
+
+    def GetValue(self, row, index):
+        return 0, 25.0
+
+
+class OwnResultSimulation(Obj):
+    """ComStatsim as observed: without a result object bound it writes into one of its own."""
+
+    def __init__(self):
+        super().__init__("Quasi-Dynamic Simulation", "ComStatsim", results=None, stepUnit=2, stepSize=1.0,
+                         iopt_maint=0, calcPeriod=0, startTime=int(START), endTime=int(START + 24 * H))
+        self.own, self.runs = SimulationResult("Quasi-Dynamic Simulation AC"), 0
+
+    def Execute(self):
+        self.runs += 1
+        self.results = self.own
+        self.own.rows = int(round((self.endTime - self.startTime) / H))
+        self.own.columns = [(monitor.obj_id, variable) for monitor in self.own.monitors for variable in monitor.vars]
+        return 0
+
+
+def test_n0_flows_are_recorded_in_the_result_object_powerfactory_writes_into():
+    pytest.importorskip("numpy")
+    made = []
+
+    class Cases:
+        def CreateObject(self, kind, name):
+            result = SimulationResult(name)
+            result.Delete = lambda: made.append("deleted")
+            return result
+
+    qds = OwnResultSimulation()
+    lines = [Obj("L1", "ElmLne"), Obj("L2", "ElmLne")]
+
+    _first, p, q, loading, unusable = gl._n0_flows(Cases(), qds, lines, [START, START + H], H, set(), [])
+
+    assert qds.runs == 2 and p.shape == q.shape == loading.shape == (2, 2)
+    assert loading.min() == 25.0 and not unusable.any()
+    assert qds.own.monitors == [] and made == ["deleted"]
+    assert qds.results is None and qds.calcPeriod == 0 and qds.endTime == int(START + 24 * H)
+
+
+class Stubborn(Analysis):
+    """C1 converges only with the settings of the repetition, or never with `hopeless`."""
+
+    def __init__(self, *arguments, hopeless=False):
+        super().__init__(*arguments)
+        self.forceStd, self.iopt_init, self.hopeless, self.settings = 0, 1, hopeless, []
+
+    def Execute(self):
+        code = super().Execute()
+        self.settings.append((self.forceStd, self.iopt_init, tuple(o.loc_name for o in self._outages if o.outserv == 0)))
+        repeated = (self.forceStd, self.iopt_init) == (1, 0) and not self.hopeless
+        for sub in self.p_rescnt.GetContents():
+            column = len(sub._columns)
+            sub._columns = list(sub._columns) + [(None, "b:inoconv")]
+            for row, outage in enumerate(sub._outages):
+                sub._cells[(row, column)] = (0, int(outage.loc_name == "C1" and not repeated))
+        return code
+
+
+def _stubborn_case(**options):
+    plain, records, plan, outages, planned = _scenario()
+    analysis = Stubborn(outages, list(planned), plain._lines, **options)
+    messages = []
+    entry = gl.calculate_n1_case(analysis, plan, {"background": [], "assessments": ["n-1", "(n-1)'"]}, records, GRID, [],
+                                 True, {}, notify=messages.append)
+    return analysis, plan, outages, entry, messages
+
+
+def test_a_contingency_that_does_not_converge_is_repeated_with_other_start_values():
+    analysis, plan, outages, entry, messages = _stubborn_case()
+    elements_of = {gl.object_key(o): {gl.object_key(o.element)} for o in outages}
+    result = gl.evaluate_n1_case(entry, plan, elements_of)
+
+    repeated = [run for run in analysis.settings if run[:2] == (1, 0)]
+    assert len(repeated) == 2 and all(run[2] == ("C1",) for run in repeated), "only the failed one, on both sides"
+    assert (analysis.forceStd, analysis.iopt_init) == (0, 1) and all(outage.outserv == 0 for outage in outages)
+    assert "FAILED" not in result["comparison"]["counts"] and "NOT_EVALUATED" not in result["comparison"]["counts"]
+    assert not any("NOT CONVERGED" in line for line in result["details"])
+    assert any("other start values" in line and "C1" in line for line in result["details"])
+
+
+def test_a_contingency_that_fails_twice_stays_not_converged():
+    _analysis, plan, _outages, entry, _messages = _stubborn_case(hopeless=True)
+    result = gl.evaluate_n1_case(entry, plan, {})
+
+    assert any("NOT CONVERGED" in line and "C1" in line for line in result["details"])
+    assert not any("other start values" in line for line in result["details"])
+
+
+def test_a_repetition_that_cannot_be_set_up_is_reported_and_the_case_keeps_its_first_result():
+    plain, records, plan, outages, planned = _scenario()
+
+    class NoSwitch(Stubborn):
+        def __setattr__(self, name, value):
+            if name != "forceStd" or "forceStd" not in self.__dict__:
+                super().__setattr__(name, value)
+
+    analysis = NoSwitch(outages, list(planned), plain._lines)
+    messages = []
+    entry = gl.calculate_n1_case(analysis, plan, {"background": [], "assessments": ["n-1"]}, records, GRID, [], False,
+                                 {}, notify=messages.append)
+
+    assert entry["status"] == "CALCULATED" and "retry" not in entry["reference"]
+    assert any(message.startswith("WARNING: ") and "forceStd" in message for message in messages)
+
+
+def test_a_kept_repetition_is_found_again_for_a_later_evaluation():
+    objects = {name: Obj(name, "ElmRes", desc=[""]) for name in ("x_N1", "x_N1R", "x_N1R_2", "x_N1P")}
+
+    reference, scenario = gl._kept_sweep(objects, "x_N1", None), gl._kept_sweep(objects, "x_N1P", None)
+
+    assert [part["kept"].loc_name for part in reference["retry"]["parts"]] == ["x_N1R", "x_N1R_2"]
+    assert "retry" not in scenario

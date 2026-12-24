@@ -22,7 +22,6 @@ WEEK = 7 * 24 * H
 YEAR_START = calendar.timegm((2026, 1, 1, 0, 0, 0))
 PERIOD = (YEAR_START, YEAR_START + 52 * WEEK)
 # The QDS period as set in ComStatsim instead of the span of the planned outages.
-AS_SET = {"qds_period": "configured"}
 
 
 def kw(week):
@@ -246,15 +245,15 @@ def test_legacy_cycle_is_rejected_before_assignments_can_be_lost(tmp_path):
     assert path.read_text() == original
 
 
-def test_own_dates_are_refused():
+def test_own_dates_are_calculated_as_the_case_window():
     fs1 = record("FS1", kw(10), kw(11))
     data = config([case("B", fs1, overrides={fs1["key"]: [kw(40), kw(41)]})])
 
     plan = gl.resolve_request(data, [fs1], PERIOD)["cases"][0]
 
-    assert plan["status"] == gl.PLAN_NOT_EVALUATED
-    assert "own dates for FS1 are not applied" in plan["reason"]
-    assert plan["windows"][fs1["key"]] == (kw(40), kw(41)), "the case documents its own dates"
+    assert plan["status"] == gl.PLAN_READY
+    assert plan["windows"][fs1["key"]] == (kw(40), kw(41))
+    assert plan["overridden"] == [fs1]
 
 
 def test_v13_overlapping_outages_are_normal_planning_not_a_warning():
@@ -284,23 +283,12 @@ def test_the_check_box_adds_and_removes_one_outage(editor):
     assert edit.toggle_outage(None, outages[0]["key"]) == "Select a planning case first."
 
 
-def test_case_outside_the_simulated_period_is_not_simulated():
+def test_a_case_outside_the_comstatsim_period_is_calculated():
     fs1 = record("FS1", PERIOD[1] + WEEK, PERIOD[1] + 2 * WEEK)
 
-    plan = gl.resolve_request(config([case("A", fs1)], settings=AS_SET), [fs1], PERIOD)["cases"][0]
+    plan = gl.resolve_request(config([case("A", fs1)]), [fs1], PERIOD)["cases"][0]
 
-    assert plan["status"] == gl.PLAN_NOT_SIMULATED
-    follows = gl.resolve_request(config([case("A", fs1)]), [fs1], PERIOD)["cases"][0]
-    assert follows["status"] == gl.PLAN_READY, "the QDS period of the run follows the outages by default"
-
-
-def test_f12_outage_starting_before_the_period_is_kept_with_a_warning():
-    fs1 = record("FS1", PERIOD[0] - WEEK, PERIOD[0] + WEEK)
-
-    plan = gl.resolve_request(config([case("A", fs1)], settings=AS_SET), [fs1], PERIOD)["cases"][0]
-
-    assert plan["status"] == gl.PLAN_READY
-    assert any("outside the simulated period" in warning for warning in plan["warnings"])
+    assert plan["status"] == gl.PLAN_READY, "the QDS period of the run follows the outages"
 
 
 def test_v12_identical_cases_share_a_fingerprint_and_others_do_not():
@@ -849,8 +837,6 @@ def test_gui_15_preview_names_the_comstatsim_period_and_the_runs(editor):
     values = dict(edit.summary()[0])
 
     assert values["QDS period"].startswith("planned outages ") and gl.qds_period_text(PERIOD) in values["QDS period"]
-    assert edit.set_settings({"qds_period": gl.QDS_SPAN_CONFIGURED}) == []
-    assert dict(edit.summary()[0])["QDS period"].startswith(gl.qds_period_text(PERIOD))
     assert values["Cases selected"] == "2 of 2: Case A, Case B"
     assert values["Valid cases"] == "2"
     assert values["Calculation runs"] == "1 reference + 2 case run(s)"
@@ -1010,16 +996,13 @@ def test_the_window_fits_the_screen_and_opens_centred():
         assert gl.minimum_window_size(width, height) <= (width, height)
 
 
-def test_one_case_per_outage_takes_only_outages_in_the_simulated_period():
+def test_one_case_per_outage_takes_outages_outside_the_comstatsim_period_too():
     outside = record("FS Next year", PERIOD[1] + WEEK, PERIOD[1] + 2 * WEEK)
-    inside = [record("FS{}".format(i), kw(10), kw(11), ["Project\\W{}.ElmLne".format(i)]) for i in range(5)]
-    edit = gl.CaseEditor([outside] + inside, config([], settings=AS_SET), PERIOD)
+    inside = [record("FS{}".format(i), kw(10), kw(11), ["Project\\W{}.ElmLne".format(i)]) for i in range(4)]
+    edit = gl.CaseEditor([outside] + inside, config([]), PERIOD)
 
     assert edit.one_case_per_outage() is None
-    assert [row[2] for row in edit.case_rows()] == ["FS0", "FS1", "FS2", "FS3", "FS4"]
-    follows = gl.CaseEditor([outside] + inside[:4], config([]), PERIOD)
-    assert follows.one_case_per_outage() is None
-    assert [row[2] for row in follows.case_rows()][0] == "FS Next year", "with the QDS period from the outages none lies outside"
+    assert [row[2] for row in edit.case_rows()][0] == "FS Next year"
 
 
 def test_copy_keeps_own_dates_independent(editor):
@@ -1249,3 +1232,105 @@ def test_plain_legacy_configuration_opens_without_a_migration_warning():
     upgraded = gl.upgrade_case_config(data)
     assert gl.validate_case_config(upgraded) == []
     assert "migration_note" not in upgraded
+
+
+@pytest.mark.parametrize("start, end, days", [
+    ("2032-05-03 20:00", "2032-05-03 22:59", 1),
+    ("2032-07-12 07:00", "2032-08-06 20:30", 26),
+    ("2032-05-03 20:00 *", "2032-05-05 00:00 *", 2),
+    ("?", "2032-05-05 00:00", "-"),
+])
+def test_outage_days_counts_the_calendar_days_in_force(start, end, days):
+    assert gl.outage_days(start, end) == days
+
+
+class _Outage:
+    """An IntPlannedout as far as own dates need it; its folder copies it like PowerFactory."""
+
+    def __init__(self, folder, name, components, starttime=kw(10), endtime=kw(11)):
+        self.folder, self.loc_name, self.components = folder, name, components
+        self.starttime, self.endtime, self.outserv = starttime, endtime, 0
+
+    def GetParent(self):
+        return self.folder
+
+    def GetFullName(self):
+        return "Project\\Outages\\" + self.loc_name
+
+    def GetClassName(self):
+        return "IntPlannedout"
+
+    def Delete(self):
+        self.folder.children.remove(self)
+
+
+class _Folder:
+    def __init__(self):
+        self.children = []
+
+    def GetContents(self, *args):
+        return list(self.children)
+
+    def AddCopy(self, original):
+        copy = _Outage(self, original.loc_name + "(1)", original.components, original.starttime, original.endtime)
+        self.children.append(copy)
+        return copy
+
+
+def test_own_dates_are_calculated_with_a_kept_outage_and_leave_the_original(monkeypatch):
+    monkeypatch.setattr(gl, "_outage_parts", lambda outage: ([], {"line": None}))
+    folder = _Folder()
+    original = _Outage(folder, "FS1", ["line"])
+    folder.children.append(original)
+    fs1 = {"key": "fs1", "name": "FS1", "_object": original, "component_keys": ["line"], "window": (kw(10), kw(11))}
+    plan = {"id": "C1", "overridden": [fs1], "windows": {"fs1": (kw(40), kw(41))}}
+
+    class Logger:
+        def detail(self, *args, **kwargs):
+            pass
+
+        write = detail
+
+    with gl.case_outages(plan, [fs1], Logger()) as own:
+        copy = own[0]["_object"]
+        assert copy is not original and copy.loc_name == "OA_OWN_C1_FS1"
+        assert (copy.starttime, copy.endtime) == (int(kw(40)), int(kw(41)))
+        assert original.outserv == 1 and own[0]["key"] == "fs1"
+    assert folder.children == [original, copy], "the outage with the own dates stays in the project"
+    assert copy.outserv == 1
+    assert (original.outserv, original.starttime, original.endtime) == (0, kw(10), kw(11))
+
+    plan["windows"]["fs1"] = (kw(20), kw(21))
+    with gl.case_outages(plan, [fs1], Logger()) as own:
+        assert own[0]["_object"] is copy, "the next run uses it again"
+        assert (copy.starttime, copy.endtime) == (int(kw(20)), int(kw(21)))
+    assert len(folder.children) == 2
+
+
+def test_the_time_step_of_the_setting_is_written_and_restored():
+    class Qds:
+        calcPeriod, stepSize, stepUnit, date, startTime, endTime = 0, 1, 2, 20320101, 0, 0
+
+        @property
+        def stepNumber(self):
+            return 24  # like PowerFactory: a new value is not taken
+
+        @stepNumber.setter
+        def stepNumber(self, value):
+            pass
+
+    class Logger:
+        def write(self, *args, **kwargs):
+            pass
+
+    gl.activate_settings({"qds_step_hours": 4})
+    try:
+        qds = Qds()
+        with gl.StateGuard() as guard:
+            gl.set_qds_step(guard, qds, Logger())
+            day = gl.datetime(2032, 1, 1).timestamp()
+            assert gl.qds_step(qds) == 4 * 3600
+            assert gl.qds_period(qds) == (day, day + 24 * 3600), "the period keeps its length"
+        assert (qds.calcPeriod, qds.stepSize, qds.stepUnit, qds.startTime, qds.endTime) == (0, 1, 2, 0, 0)
+    finally:
+        gl.reset_settings()

@@ -2519,35 +2519,18 @@ def test_every_run_calculates_the_span_of_the_planned_outages_and_the_qds_is_res
     assert app.report.tables["Cases"]["values"][1, "assessment"] not in (gl.ASSESSMENT_NOT_EVALUATED, gl.ASSESSMENT_SKIPPED)
 
 
-def test_the_qds_period_as_set_in_comstatsim_is_left_alone(monkeypatch):
-    outage = PlannedOutage("FS1")
-    app = App((outage,))
-    seen = _watch_periods(app)
-    monkeypatch.setattr(gl, "CASE_SOURCE", "saved")
-    _save_cases([{"id": "A", "name": "A", "outages": [_key(outage)]}], settings={"qds_period": gl.QDS_SPAN_CONFIGURED})
-
-    gl.execute_outage_assessment(app)
-
-    assert seen == [(4, PERIOD_START, PERIOD_END)] * 2
-    assert not any("QDS period for every run" in line for line in app.messages)
-
-
 def test_with_the_outage_span_no_outage_lies_outside_the_simulated_period():
-    """The configured period would put the outage outside; the span follows the outages, so the case can run."""
+    """The ComStatsim period would put the outage outside; the span follows the outages, so the case can run."""
     outage = PlannedOutage("FS1", starttime=PERIOD_END + 10 * H, endtime=PERIOD_END + 12 * H)
     records = [gl._outage_record(outage)]
     config = gl.empty_case_config()
     config["cases"] = [{"id": "A", "name": "A", "outages": [records[0]["key"]]}]
 
     assert gl.resolve_request(config, records, (PERIOD_START, PERIOD_END))["cases"][0]["status"] == gl.PLAN_READY
-    config["settings"] = {"qds_period": gl.QDS_SPAN_CONFIGURED}
-    assert gl.resolve_request(config, records, (PERIOD_START, PERIOD_END))["cases"][0]["status"] == gl.PLAN_NOT_SIMULATED
 
     editor = gl.CaseEditor(records, gl.empty_case_config(), (PERIOD_START, PERIOD_END))
     assert editor.outage_status(records[0]) == "in simulated period"
     assert "first to the last planned outage" in editor.qds_text
-    assert editor.set_settings({"qds_period": gl.QDS_SPAN_CONFIGURED}) == []
-    assert editor.outage_status(records[0]) == "outside simulated period"
 
 
 class StrictQds(PFObject):
@@ -2752,7 +2735,8 @@ def _n1_only_app(with_qds=True):
 def test_n1_only_runs_the_time_sweep_over_the_outage_windows_without_any_qds(monkeypatch, with_qds):
     app, outage, lines = _n1_only_app(with_qds)
     monkeypatch.setattr(gl, "CASE_SOURCE", "saved")
-    _save_cases([{"id": "A", "name": "Case A", "outages": [_key(outage)]}], assessments=["n-1", "(n-1)'"])
+    _save_cases([{"id": "A", "name": "Case A", "outages": [_key(outage)]}], assessments=["n-1", "(n-1)'"],
+                settings={"n1_method": "full"})
 
     counts = gl.execute_outage_assessment(app)
 

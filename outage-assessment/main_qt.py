@@ -62,9 +62,10 @@ ENERGIZED_MIN_PU = 0.1
 N1_STEP_HOURS = 1
 # How n-1 chooses the load flows it calculates in AC.
 N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
-N1_METHOD_CHOICES = ((N1_METHOD_FULL, 'Full AC'), (N1_METHOD_P, 'P - PowerFactory DC screening'),
-                     (N1_METHOD_E, 'E - own LODF screening'))
-PUBLISHER_VERSION = '8.4.1'
+# The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
+N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
+N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
+PUBLISHER_VERSION = '8.6.2'
 
 
 def script_identity():
@@ -1615,9 +1616,9 @@ SETTINGS = (
     _setting('qds_step_hours', 'Run', 'Simulation time step', 'h', 0, 'whole', CATEGORY_CALCULATION,
              applies="n-0, n-1, (n-1)'",
              note='whole hours, 0 = as set in ComStatsim; written to ComStatsim for the run and restored'),
-    _setting('n1_method', 'Run', 'n-1 method', '', N1_METHOD_FULL, 'choice', CATEGORY_CALCULATION,
+    _setting('n1_method', 'Run', 'n-1 method', '', N1_METHOD_P, 'choice', CATEGORY_CALCULATION,
              applies="n-1, (n-1)'", choices=N1_METHOD_CHOICES,
-             note='P and E calculate in AC only the contingencies their screening finds near a loading limit; the '
+             note='DC screening and Flow estimate calculate in AC only the contingencies found near a loading limit; the '
                   'others have no result, and voltages of those are not assessed'),
     _setting('n1_step_hours', 'Run', 'n-1 time step without n-0', 'h', N1_STEP_HOURS, 'count',
              CATEGORY_CALCULATION, applies="n-1, (n-1)'",
@@ -6904,7 +6905,7 @@ class RunStats:
         'check the size of the run': ('Preparation', 'Check that the run fits into the memory'),
         'read switch states': ('Preparation', 'Read the switch positions'),
         'n-1: define contingencies': ('Preparation', 'Set up the contingencies for n-1'),
-        'n-1: screening': ('Calculation', 'Screen the n-1 contingencies (method P or E)'),
+        'n-1: screening': ('Calculation', 'Screen the n-1 contingencies (DC screening or Flow estimate)'),
         'QDS calculation (PowerFactory)': ('Simulation in PowerFactory', 'Quasi-dynamic simulation (QDS)'),
         'n-1 contingency analysis (PowerFactory)': ('Simulation in PowerFactory', 'Contingency analysis (n-1)'),
         'keep a copy of each QDS result': ('Simulation in PowerFactory', 'Save a copy of each simulation result'),
@@ -7951,6 +7952,27 @@ def case_config_path(project_key):
     return '{}.v{}{}'.format(stem, CASE_CONFIG_SCHEMA_VERSION, extension)
 
 
+def guide_mark_path():
+    """The file that says this user has finished or skipped the guided tour; next to the cases folder."""
+    folder = CASE_CONFIG_DIR or os.path.join(os.path.expanduser('~'), CONFIG_FOLDER)
+    return os.path.join(folder, 'guide_seen')
+
+
+def guide_seen():
+    return os.path.exists(guide_mark_path())
+
+
+def mark_guide_seen():
+    """False when the mark cannot be written; the tour then shows again next time."""
+    try:
+        os.makedirs(os.path.dirname(guide_mark_path()), exist_ok=True)
+        with open(guide_mark_path(), 'w', encoding='utf-8') as stream:
+            stream.write(PUBLISHER_VERSION + '\n')
+    except OSError:
+        return False
+    return True
+
+
 def _legacy_sibling(path):
     """The schema-1 file next to a versioned path, or None."""
     marker = '.v{}.json'.format(CASE_CONFIG_SCHEMA_VERSION)
@@ -8073,7 +8095,8 @@ CONTINGENCIES_NOT_READ = 'not read'
 N1_NOTE = ("Calculated with a contingency analysis (ComSimoutage) Outage Assessment defines and keeps: one contingency "
            "per branch element of the n-1 grids. Its time sweep covers the outage windows of each case: at the QDS "
            "steps with n-0, every 'n-1 time step' of the Settings without n-0 (no quasi-dynamic simulation). Results "
-           "appear in the log and in the contingency and quality sections of the reports.")
+           "appear in the log and in the contingency and quality sections of the reports. A contingency that does not "
+           "converge is calculated once more with the standard method and its own start values.")
 # Case-manager help texts describing each control's effect on the calculation.
 HELP_TEXTS = {
     'description': "Double-click to write or change the description of the case: Enter or a click elsewhere "
@@ -8121,8 +8144,8 @@ HELP_TEXTS = {
     'planned_outages': "Planned outages from the PowerFactory Outage Management library. Their validity in time and "
                        "their switching effect are taken into account in the assigned scenarios.",
     'qds': "The time step is taken from PowerFactory. With a QDS time step of two hours, n-1 and (n-1)' are assessed "
-           "at the same points in time. Every run covers the complete ComStatsim period; Outage Assessment changes neither "
-           "the period nor the time step.",
+           "at the same points in time. The simulated period is set from the first to the last planned outage of the "
+           "calculated cases for the run and put back afterwards; the time step is not changed.",
     'log': "How much the output window shows during the run; saved with the cases of this project. Warnings and "
            "errors always show.\n" + "\n".join('{}: {}.'.format(LOG_LEVEL_LABELS[level], LOG_LEVEL_HELP[level])
                                                 for level in LOG_LEVELS),
@@ -9122,7 +9145,7 @@ FLOW_LEGEND = (('data', 'Data'), ('matrix', 'Sensitivities'), ('screen', 'Screen
                ('ac', 'AC load flow (expensive)'), ('decision', 'Decision'), ('planned', 'Planned, not built'))
 # (key, title, steps, (first, last, caption) of the repeated part, paragraphs)
 N1_METHODS = (
-    ('P', 'P - PowerFactory DC screening',
+    (N1_METHOD_P, 'DC screening (PowerFactory)',
      (('data', 'Contingencies j', ('one per element',), None),
       ('screen', 'Screening of every outage j', ('DC load flow per outage (PowerFactory)', 'loading of every element k'), None),
       ('decision', 'Near a limit?', ('loading ≥ 80 % of the limit', 'or not converged, or no result'),
@@ -9134,7 +9157,7 @@ N1_METHODS = (
       'Long windows are calculated in pieces of 24 time steps; each piece uses every outage selected in one of them.',
       'Voltages are not screened. An outage that would not converge in AC but looks harmless in DC is not seen.',
       'Not measured in PowerFactory yet in this form.')),
-    ('E', 'E - own screening with LODF',
+    (N1_METHOD_E, 'Flow estimate (from the n-0 results)',
      (('data', 'n-0 quasi-dynamic simulation', ('P_k(t), Q_k(t) of every element, every time step',), None),
       ('data', 'Group time steps by topology', ('equipment switched off by the outages',), None),
       ('matrix', 'DC model of the network', ('B = Aᵀ · diag(1/x) · A', 'PTDF = diag(1/x) · A · B⁻¹ · Aᵀ'), None),
@@ -9154,9 +9177,67 @@ N1_METHODS = (
       'points and the AC recalculation cover for that. Tap changers and three-winding transformers are not modelled.',
       'Not measured in PowerFactory yet.')),
 )
-N1_METHODS_NOTE = ('The method is chosen next to n-1 on the Case Manager page. Full AC is the default. '
-                   'P and E calculate in AC only what their screening selects; if a screening fails, '
-                   'full AC is calculated and the log says so.')
+N1_METHODS_NOTE = ('The method is chosen next to n-1 on the Case Manager page: DC screening (default), Flow estimate or '
+                   'Full AC. The first two calculate in AC only what they select; if the pre-selection fails, Full AC is '
+                   'calculated and the log says so. A contingency that does not converge in AC is calculated once more '
+                   'with other start values; if it still does not, it is reported as not evaluated.')
+
+
+# The guided tour of the case manager: (highlighted part or None, page, title, text). The parts are the names of
+# CaseManagerDialog.guide_parts.
+GUIDE_STEPS = (
+    (None, 0, 'Welcome to Outage Assessment',
+     'This tool answers one question: what happens to the grid while the planned outages are in effect?\n\n'
+     'The way through: put planned outages into planning cases, choose what to calculate, check the settings and start '
+     'the calculation. PowerFactory does the load flows; the results appear in the log and the reports.\n\n'
+     'Nothing is calculated or changed until you press "Start calculation".'),
+    ('available', 0, 'Available planned outages',
+     'All planned outages of the PowerFactory project. Tick one to add it to the selected case, or select several and '
+     'press "Add to case" (Enter).\n\n'
+     '"Set as fixed background" makes an outage active in the reference and in every case. "Details" shows what '
+     'PowerFactory holds for an outage.\n\n'
+     'No outage here? Create it in PowerFactory first.'),
+    ('members', 0, 'Outages of the selected case',
+     'The outages of the case and their timeline, with overlaps.\n\n'
+     'Double-click an outage for its details. There you can give it your own start and end for this case; the outage in '
+     'PowerFactory is not changed.'),
+    ('cases', 0, 'Planning cases',
+     'Each case is one variant to compare against the reference, at most five. "New" creates one, "Copy" starts from an '
+     'existing one, a double-click renames it.\n\n'
+     'Only cases with a tick in "Run" are calculated.'),
+    ('calculation', 0, 'What to calculate',
+     'n-0: the grid with the planned outages, simulated over time (quasi-dynamic simulation): one run for the reference '
+     'and one per case.\n\n'
+     'n-1: on top of that, what if one more piece of equipment fails? Every single one in the chosen grids is tried, '
+     'here without the planned outages.\n\n'
+     "(n-1)': the same with the planned outages of the case. Comparing the two shows what the outages add.\n\n"
+     'How n-1 is calculated is chosen in "n-1 method", explained on the next page.'),
+    ('calculation', 0, 'The n-1 method',
+     'n-1 means very many load flows: every failure at every time step. "AC" is the exact load flow.\n\n'
+     'DC screening (preselected): PowerFactory first checks every failure with a quick, simplified load flow (DC). Only those '
+     'that bring an element near its limit are then calculated exactly.\n\n'
+     'Flow estimate: the tool itself estimates from the n-0 results where the power goes when an element fails, and has only the '
+     'critical ones calculated exactly. What it cannot estimate (for example generators and loads) is always '
+     'calculated.\n\n'
+     'Full AC: every failure exactly. Nothing is left out, but it takes by far the longest.\n\n'
+     'With the first two a failure that was not picked has no result, also no voltages. You can change the method at '
+     'any time next to n-1; "i" shows the details.'),
+    ('problems', 0, 'Problems and warnings',
+     'Check this list before you start. An error stops a case from being calculated; a warning tells you what to keep in '
+     'mind. "Show calculation preview" lists what will be calculated.'),
+    ('topology', 0, 'Topology',
+     'When the planned topology changes over time, for all outages or for the selected case. Click a block to see what '
+     'is switched off then.'),
+    ('settings', 1, 'Settings',
+     'Network scope (which grids), loading and voltage limits and calculation settings. The simulated period follows the '
+     'planned outages; you do not have to set it in PowerFactory.'),
+    ('start', 0, 'Start',
+     '"Start calculation" closes this window and runs PowerFactory (Ctrl+Enter). Large runs take a while; the output '
+     'window shows progress and warnings.\n\n'
+     'The results are kept in the study case. Next time you can choose "Re-evaluate a kept run" under Results to assess '
+     'them again without calculating.\n\n'
+     'Open this tour again at any time with the "?" button at the top right.'),
+)
 
 
 class Theme:
@@ -10176,8 +10257,123 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
         def done_now(self, code):
             QtWidgets.QDialog.done(self, code)
 
+    class GuideOverlay(QtWidgets.QWidget):
+        """The guided tour over the case manager: dims the window, frames one part and explains it.
+
+        `locate(step)` shows the step's page and returns the widget to frame, or None. It covers the window, so the
+        controls below cannot be clicked while it is open.
+        """
+
+        def __init__(self, window, steps, locate, closed):
+            super().__init__(window)
+            self.steps, self.locate, self.closed, self.index, self.hole = steps, locate, closed, 0, None
+            self.box = QtWidgets.QFrame(self)
+            self.box.setObjectName('card')
+            layout = QtWidgets.QVBoxLayout(self.box)
+            layout.setContentsMargins(18, 16, 18, 14)
+            layout.setSpacing(10)
+            self.title = QtWidgets.QLabel()
+            self.title.setObjectName('cardTitle')
+            self.text = QtWidgets.QLabel()
+            for label in (self.title, self.text):
+                label.setWordWrap(True)
+                layout.addWidget(label)
+            row = QtWidgets.QHBoxLayout()
+            self.counter = QtWidgets.QLabel()
+            self.counter.setObjectName('hint')
+            row.addWidget(self.counter)
+            row.addStretch(1)
+            self.skip_button, self.back_button, self.next_button = (QtWidgets.QPushButton(text)
+                                                                    for text in ('Skip', 'Back', 'Next'))
+            self.next_button.setObjectName('primary')
+            for button, command in ((self.skip_button, self.finish), (self.back_button, lambda: self.go(-1)),
+                                    (self.next_button, lambda: self.go(1))):
+                button.setAutoDefault(False)
+                button.clicked.connect(lambda *_args, command=command: command())
+                row.addWidget(button)
+            layout.addLayout(row)
+            window.installEventFilter(self)
+            self.show_step()
+            self.show()
+            self.raise_()
+
+        def go(self, direction):
+            if self.index + direction >= len(self.steps):
+                self.finish()
+                return
+            self.index = max(0, self.index + direction)
+            self.show_step()
+
+        def finish(self):
+            self.parentWidget().removeEventFilter(self)
+            self.hide()
+            self.deleteLater()
+            self.closed()
+
+        def show_step(self):
+            _part, _page, title, text = self.steps[self.index]
+            self.title.setText(title)
+            self.text.setText(text)
+            self.counter.setText('{} of {}'.format(self.index + 1, len(self.steps)))
+            self.back_button.setEnabled(self.index > 0)
+            self.next_button.setText('Finish' if self.index == len(self.steps) - 1 else 'Next')
+            self.place()
+
+        def place(self):
+            """Cover the window, frame the part and put the box beside it, else in the middle."""
+            window = self.parentWidget()
+            self.setGeometry(window.rect())
+            target = self.locate(self.steps[self.index])
+            self.hole = None
+            if target is not None:
+                # Only what is on screen: a splitter can hide the lower part of a card in a small window.
+                seen = target.visibleRegion().boundingRect()
+                seen = target.rect() if seen.isEmpty() else seen
+                self.hole = QtCore.QRect(target.mapTo(window, seen.topLeft()), seen.size()).adjusted(-6, -6, 6, 6)
+            width = min(460, max(320, self.width() - 40))
+            self.box.setFixedWidth(width)
+            height = self.box.layout().totalHeightForWidth(width)
+            height = height if height > 0 else self.box.sizeHint().height()
+            self.box.resize(width, height)
+            left, top = (self.width() - width) // 2, (self.height() - height) // 2
+            hole = self.hole
+            if hole is not None:
+                middle = max(12, min(hole.center().x() - width // 2, self.width() - width - 12))
+                beside = max(12, min(hole.top(), self.height() - height - 12))
+                if hole.right() + 16 + width <= self.width():
+                    left, top = hole.right() + 16, beside
+                elif hole.left() - 16 - width >= 0:
+                    left, top = hole.left() - 16 - width, beside
+                elif hole.bottom() + 16 + height <= self.height():
+                    left, top = middle, hole.bottom() + 16
+                elif hole.top() - 16 - height >= 0:
+                    left, top = middle, hole.top() - 16 - height
+                else:
+                    left, top = middle, max(12, self.height() - height - 12)
+            self.box.move(left, top)
+            self.update()
+
+        def paintEvent(self, _event):
+            painter = QtGui.QPainter(self)
+            painter.setRenderHint(antialias)
+            shade = QtGui.QPainterPath()
+            shade.addRect(QtCore.QRectF(self.rect()))
+            if self.hole is not None:
+                opening = QtGui.QPainterPath()
+                opening.addRoundedRect(QtCore.QRectF(self.hole), 10, 10)
+                shade = shade.subtracted(opening)
+            painter.fillPath(shade, QtGui.QColor(11, 24, 44, 150))
+            if self.hole is not None:
+                painter.setPen(QtGui.QPen(colour(Theme.PRIMARY), 3))
+                painter.drawRoundedRect(QtCore.QRectF(self.hole), 10, 10)
+
+        def eventFilter(self, watched, event):
+            if _enum_int(event.type()) == events['Resize']:
+                self.place()
+            return False
+
     return types.SimpleNamespace(
-        binding=binding, QtCore=QtCore, QtGui=QtGui, QtWidgets=QtWidgets, Qt=Qt, enum=enum, roles=roles, keys=keys,
+        GuideOverlay=GuideOverlay, binding=binding, QtCore=QtCore, QtGui=QtGui, QtWidgets=QtWidgets, Qt=Qt, enum=enum, roles=roles, keys=keys,
         QShortcut=QShortcut, KeyFilter=KeyFilter, FilterTable=FilterTable, Timeline=Timeline, Window=Window,
         TopologyStrip=TopologyStrip, FlowDiagram=FlowDiagram,
         colour=colour, align_left=align_left)
@@ -10379,6 +10575,7 @@ class CaseManagerDialog:
         outer = widgets.QVBoxLayout(window)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
+        self.guide_parts, self.guide = {}, None
         outer.addWidget(self._build_masthead())
         self.pages = widgets.QStackedWidget()
         cases_page, settings_page = widgets.QWidget(), widgets.QWidget()
@@ -10394,6 +10591,9 @@ class CaseManagerDialog:
         ids = self.editor.case_ids()
         self.refresh_all(ids[0] if ids else None)
         qt.QtCore.QTimer.singleShot(0, self.safe(self.place_dividers))
+        if not guide_seen():
+            # After the window is shown and the dividers are placed, so that the frames are where they are drawn.
+            qt.QtCore.QTimer.singleShot(250, self.safe(self.open_guide))
 
     def apply_style(self):
         if self.images is None:
@@ -10442,8 +10642,30 @@ class CaseManagerDialog:
             tabs.addWidget(button)
             self.nav.append(button)
         self.nav_group = group
+        self.guide_parts['settings'] = self.nav[1]
         layout.addLayout(tabs)
+        layout.addWidget(self.button('?', self.open_guide, tip='Guided tour: what this window does and how to use it'))
         return masthead
+
+    def open_guide(self):
+        if self.guide is None:
+            self.guide_return = self.pages.currentIndex()
+            self.guide = self.qt.GuideOverlay(self.window, GUIDE_STEPS, self.guide_target, self.guide_closed)
+            self.guide.next_button.setFocus()
+
+    def guide_target(self, step):
+        part, page = step[0], step[1]
+        self.show_page(page)
+        layout = self.pages.currentWidget().layout()
+        if layout is not None:
+            layout.activate()
+        return self.guide_parts.get(part)
+
+    def guide_closed(self):
+        """Finished or skipped: remembered, so that the tour only comes back through "?"."""
+        self.guide = None
+        mark_guide_seen()
+        self.show_page(self.guide_return)
 
     def show_page(self, index):
         self.pages.setCurrentIndex(index)
@@ -10538,6 +10760,7 @@ class CaseManagerDialog:
         layout.addWidget(self.status_line, 1)
         layout.addWidget(self.button('Cancel', self.cancel, tip=HELP_TEXTS['cancel']))
         start = self.button('Start calculation', self.start, 'primary', HELP_TEXTS['start'])
+        self.guide_parts['start'] = start
         layout.addWidget(start)
         return footer
 
@@ -10560,7 +10783,8 @@ class CaseManagerDialog:
                               (('Ctrl+0',), lambda: self.set_zoom(100))):
             for key in keys:
                 shortcut = qt.QShortcut(sequence(key), self.window)
-                shortcut.activated.connect(self.safe(command))
+                # Not while the guided tour covers the window: Ctrl+Enter would start the calculation behind it.
+                shortcut.activated.connect(self.safe(lambda command=command: None if self.guide else command()))
 
     def step_zoom(self, direction):
         current = round(self.zoom * 100)
@@ -10596,14 +10820,18 @@ class CaseManagerDialog:
         self.panes.setChildrenCollapsible(False)
         self.panes.setHandleWidth(10)
         # Left to right the way an outage travels: available, into the case, the cases.
-        for build in (self._build_available, self._build_case_outages, self._build_cases):
+        for part, build in (('available', self._build_available), ('members', self._build_case_outages),
+                            ('cases', self._build_cases)):
             frame, card = self.card()
             build(card)
             self.panes.addWidget(frame)
+            self.guide_parts[part] = frame
         self.case_split.addWidget(self.panes)
         self.case_split.addWidget(self._build_calculation())
         layout.addWidget(self.case_split, 1)
-        layout.addWidget(self._build_topology())
+        topology = self._build_topology()
+        self.guide_parts['topology'] = topology
+        layout.addWidget(topology)
 
     def _build_available(self, card):
         self.card_title(card, 'Available planned outages', HELP_TEXTS['planned_outages'])
@@ -10751,7 +10979,7 @@ class CaseManagerDialog:
         self.method_box = widgets.QComboBox()
         self.method_box.addItems([label for _value, label in N1_METHOD_CHOICES])
         self.method_box.setCurrentIndex([value for value, _label in N1_METHOD_CHOICES].index(
-            self.editor.settings_overrides().get('n1_method', N1_METHOD_FULL)))
+            self.editor.settings_overrides().get('n1_method', N1_METHOD_P)))
         self.method_box.currentIndexChanged.connect(lambda *_args: self.safe(self.apply_method)())
         self.tip(self.method_box, SETTINGS_BY_KEY['n1_method']['note'])
         method_row.addWidget(self.method_box, 1)
@@ -10790,6 +11018,7 @@ class CaseManagerDialog:
         card.addWidget(self.preview_button, 0, qt.enum('AlignmentFlag.AlignLeft'))
         card.addStretch(1)
         strip.addWidget(options, 4)
+        self.guide_parts['calculation'] = options
         problems, card = self.card(spacing=6)
         self.problem_count = self.pill('', 'neutral')
         self.card_title(card, 'Problems and warnings', trailing=self.problem_count)
@@ -10798,6 +11027,7 @@ class CaseManagerDialog:
             ('problem', 'Problem', 600, True, None)), empty_text='No problems or warnings', pill_columns=('level',))
         card.addWidget(self.problem_table, 1)
         strip.addWidget(problems, 6)
+        self.guide_parts['problems'] = problems
         outer.addLayout(strip, 1)
         self.preview_card, card = self.card(spacing=6)
         self.card_title(card, 'What will be calculated (no results)')
@@ -11741,6 +11971,9 @@ class CaseManagerDialog:
 
     def on_escape(self):
         # Escape and the window's close button cancel; an open name editor handles its own Escape first.
+        if self.guide is not None:
+            self.guide.finish()
+            return
         self.cancel()
 
     def cancel(self):
@@ -13349,6 +13582,12 @@ def step_setting(step):
 # cheaper than starting the contingency analysis again.
 N1_BRIDGED_STEPS = 4
 
+# A contingency that does not converge is calculated once more with these settings of the contingency analysis: the
+# standard method, and every contingency started like a load flow of its own instead of from the base case. Measured:
+# outages the load flow solves fail with the default settings and converge with these.
+N1_RETRY_SETTINGS = (('forceStd', 1), ('iopt_init', 0))
+N1_RETRY_SUFFIX = 'R'  # kept result of a repetition: <name>R, further blocks <name>R_2, ...
+
 
 def sweep_blocks(times, step):
     """The study times split where more than N1_BRIDGED_STEPS steps lie between two of them; one sweep per block."""
@@ -13367,7 +13606,7 @@ def sweep_parts(found):
 
 
 def run_n1_blocks(command, times, step, active_keys, records, excluded, label, keep=None, notify=None,
-                  method=N1_METHOD_FULL, selection=None):
+                  method=N1_METHOD_FULL, selection=None, chosen_by='the screening selected', retry=False):
     """run_n1_sweep for every block of `times`, so that nothing is calculated between windows far apart.
 
     One block gives the result of its sweep. Several give {'parts': [...]}, kept
@@ -13401,11 +13640,11 @@ def run_n1_blocks(command, times, step, active_keys, records, excluded, label, k
             chosen = [outage for outage in defined if object_key(outage) in wanted] or defined[:1]
             unselected = [outage for outage in defined if outage not in chosen]
             if notify:
-                notify('{}: the screening selected {} of {} contingencies.'.format(name, len(chosen), len(defined)))
+                notify('{}: {} {} of {} contingencies.'.format(name, chosen_by, len(chosen), len(defined)))
             contingencies = len(chosen)
         started = time.monotonic()
         parts.append(run_n1_sweep(command, block, step, active_keys, records, list(excluded) + unselected, name, named,
-                                  method))
+                                  method, retry))
         if notify:
             notify('Finished {} in {:.0f} s.'.format(name, time.monotonic() - started))
     if len(parts) == 1:
@@ -13413,6 +13652,93 @@ def run_n1_blocks(command, times, step, active_keys, records, excluded, label, k
     return {'parts': parts, 'window_times': list(times), 'applied': parts[0]['applied'],
             'settings': parts[0]['settings'],
             'calculated_times': [moment for part in parts for moment in part['calculated_times']]}
+
+
+def nonconverged_cases(found):
+    """{study time inside the windows: keys of the contingencies without convergence} of a sweep; flags only."""
+    failed = {}
+    for part in sweep_parts(found):
+        if 'times' in part:
+            failed.update(part.get('nonconverged') or {})
+            continue
+        meta = {name: {} for name in ('elements', 'contingencies', 'categories', 'nominal_kv', 'grids')}
+        result = part.get('kept')
+        for sub in _contents(result, '*.ElmRes') if result is not None else []:
+            if class_name(sub) == 'ElmRes':
+                _read_n1_sub(sub, {}, element_in_scope, meta)
+        failed.update(meta.get('nonconverged') or {})
+    wanted = {}
+    for moment in found['window_times']:
+        keys = next((keys for other, keys in failed.items() if abs(moment - other) <= 1.0), None)
+        if keys:
+            wanted[moment] = set(keys)
+    return wanted
+
+
+def retry_nonconverged(command, found, step, active_keys, records, excluded, label, keep=None, notify=None,
+                       method=N1_METHOD_FULL):
+    """`found` with 'retry': its contingencies without convergence calculated once more with N1_RETRY_SETTINGS.
+
+    A repetition that cannot be calculated is reported and leaves `found` as it is; the contingencies then stay
+    not converged.
+    """
+    try:
+        failed = nonconverged_cases(found)
+        if not failed:
+            return found
+        named = keep and (keep[0], keep[1] + N1_RETRY_SUFFIX, keep[2])
+        if notify:
+            notify('{}: {} load flow(s) did not converge; they are repeated with other start values.'.format(
+                label, sum(len(keys) for keys in failed.values())))
+        again = run_n1_blocks(command, sorted(failed), step, active_keys, records, excluded, 'the repetition of ' + label,
+                              named, notify, method, failed, 'repeating', True)
+    except StateRestoreError:
+        raise
+    except OutageAssessmentError as exc:
+        if notify:
+            notify('WARNING: the repetition of {} failed, the contingencies stay not converged: {}'.format(label, exc))
+        return found
+    return dict(found, retry=again)
+
+
+def merge_retry(data, again):
+    """`data` with the rows of its not converged contingencies taken from `again` where they converged there.
+
+    data['retried'] names them: {study time: keys}.
+    """
+    merged = {name: dict(data.get(name) or {}) for name in ('times', 'absent', 'nonconverged', 'elements',
+                                                           'categories', 'nominal_kv', 'grids')}
+    retried = {}
+    for moment, failed in (data.get('nonconverged') or {}).items():
+        other = next((item for item in again['times'] if abs(moment - item) <= 1.0), None)
+        if other is None or moment not in merged['times']:
+            continue
+        solved = (set(failed) & set((again.get('present') or {}).get(other) or ())) - set(
+            (again.get('nonconverged') or {}).get(other) or ())
+        if not solved:
+            continue
+        retried[moment] = solved
+        values = {key: value for key, value in merged['times'][moment].items() if key[0] not in solved}
+        values.update({key: value for key, value in again['times'][other].items() if key[0] in solved})
+        merged['times'][moment] = values
+        absent = {key for key in merged['absent'].get(moment) or () if key[0] not in solved}
+        absent.update(key for key in (again.get('absent') or {}).get(other) or () if key[0] in solved)
+        merged['absent'][moment] = absent
+        merged['nonconverged'][moment] = set(failed) - solved
+    for name in ('elements', 'categories', 'nominal_kv', 'grids'):
+        merged[name] = dict(again.get(name) or {}, **merged[name])
+    return dict(data, retried=retried, **merged)
+
+
+def retry_text(kind, data):
+    """Which values of a result come from the repetition; '' when none does."""
+    retried = [(moment, key) for moment, keys in (data.get('retried') or {}).items() for key in keys]
+    if not retried:
+        return ''
+    names = sorted({data['contingencies'].get(key, key) for _moment, key in retried}, key=str.casefold)
+    return ('{}: {} contingency load flow(s) did not converge with the default settings and were calculated with other '
+            'start values ({}): {}.'.format(kind, len(retried), ', '.join(
+                '{} = {}'.format(*setting) for setting in N1_RETRY_SETTINGS), clip_text(', '.join(names), 600)))
 
 
 def sweep_period(times, step):
@@ -13459,7 +13785,8 @@ def _write_sweep_period(guard, command, times, step, label):
     return period
 
 
-def run_n1_sweep(command, times, step, active_keys, records, excluded, label, keep=None, method=N1_METHOD_FULL):
+def run_n1_sweep(command, times, step, active_keys, records, excluded, label, keep=None, method=N1_METHOD_FULL,
+                 retry=False):
     """Phase 1: one contingency analysis over the period of `times` with exactly `active_keys` applied.
 
     `times` are the QDS steps inside the outage windows, `step` the QDS step in
@@ -13467,7 +13794,8 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
     sweep as a period (calcPeriod, step, startTime, endTime, stepNumber),
     isPlannedOutages (0 without any active outage, else 1),
     the 'Ignored' flag of every planned outage, and 'Not analysed' of the
-    contingencies outside the contingency grids. With `keep` = (study case,
+    contingencies outside the contingency grids, and with `retry` the
+    N1_RETRY_SETTINGS. With `keep` = (study case,
     name, mark) the result object is kept as a copy for phase 2; without it,
     or when the copy fails, the results are read at once, before restoring.
     A failed calculation raises OutageAssessmentError.
@@ -13486,6 +13814,10 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
         if method != N1_METHOD_FULL and not guard.set(command, N1_METHOD_ATTRIBUTE, N1_AC,
                                                       'load flow method of the contingency analysis'):
             raise OutageAssessmentError("The contingency analysis for {} could not be set to AC.".format(label))
+        for attribute, value in (N1_RETRY_SETTINGS if retry else ()):
+            if not guard.set(command, attribute, value, "[{}] of the contingency analysis".format(attribute)):
+                raise OutageAssessmentError("The contingency analysis did not take [{}] = {} for {}.".format(
+                    attribute, value, label))
         period = _write_sweep_period(guard, command, times, step, label)
         applied = applied_text(command, records, N1_PLANNED_OPTION)
         settings = sweep_settings_text(command)
@@ -13701,6 +14033,8 @@ def load_n1(found):
                                  if not _missing_times([moment], wanted)})
     if not data['times']:
         raise OutageAssessmentError("the kept n-1 result holds no study time")
+    if found.get('retry'):
+        data = merge_retry(data, load_n1(found['retry']))
     RUN_STATS.count("n1_times", len(data['times']))
     RUN_STATS.count("n1_loadflows", len({(moment, key[0]) for moment, values in data['times'].items() for key in values}))
     return data
@@ -13810,7 +14144,7 @@ def screen_n1_p(study_case, command, times, step, sides, records, excluded, noti
         for active_keys in sides:
             for block in sweep_blocks(times, step):
                 if notify:
-                    notify('P screening: DC load flow of {} contingencies at {} study time(s).'.format(
+                    notify('DC screening: DC load flow of {} contingencies at {} study time(s).'.format(
                         len(keys), len(block)))
                 with StateGuard() as guard:
                     if not guard.set(dc, N1_PLANNED_OPTION, 1 if active_keys else 0, "'Planned outages' option"):
@@ -14058,7 +14392,7 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
     outage that splits the network) are selected at every study time.
     """
     if qds is None:
-        raise OutageAssessmentError('E needs the quasi-dynamic simulation (ComStatsim) for the n-0 flows')
+        raise OutageAssessmentError('the flow estimate needs the quasi-dynamic simulation (ComStatsim) for the n-0 flows')
     skipped = {object_key(outage) for outage in excluded}
     defined = [(outage, elements) for outage, elements in contingency_equipment(command)
                if object_key(outage) not in skipped and elements and safe_attr(outage, 'outserv', 0) in (0, False)]
@@ -14083,7 +14417,7 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                 else:
                     estimated[object_key(outage)] = number
             if notify:
-                notify('E screening: n-0 simulation for {} study time(s); {} contingencies estimated, {} always '
+                notify('Flow estimate: n-0 simulation for {} study time(s); {} contingencies estimated, {} always '
                        'calculated (no estimate).'.format(len(moments), len(estimated), len(always)))
             first, p, q, loading, unusable = _n0_flows(study_case, qds, modelled, moments, step, active_keys, records)
             thresholds = [_loading_limit_of('line' if class_name(branch) == 'ElmLne' else 'transformer')
@@ -14106,7 +14440,7 @@ def screening_text(method):
         return ''
     return ('Method {}: only contingencies the screening found near a loading limit were calculated in AC. The others '
             'have no result, their voltages are not assessed, and one that would not converge in AC is not '
-            'seen.'.format(method))
+            'seen.'.format(N1_METHOD_NAMES.get(method, method)))
 
 
 def n1_method_of(obj):
@@ -14141,7 +14475,8 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
             raise
         except Exception as exc:  # whatever stops a screening, the full AC calculation still answers
             if notify:
-                notify('WARNING: {} screening of {} failed, full AC is calculated instead: {}'.format(method, label, exc))
+                notify('WARNING: {} of {} failed, full AC is calculated instead: {}'.format(
+                    N1_METHOD_NAMES[method], label, exc))
     if selection is None:
         method = N1_METHOD_FULL
     else:
@@ -14150,9 +14485,11 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
         (moment, tuple(sorted(selection[moment]))) for moment in times))
     reference = references.get(key)
     if reference is None:
-        reference = references[key] = run_n1_blocks(
-            command, times, grid[2], background, records, excluded, 'the n-1 reference of ' + label,
-            (keep[0], keep[1] + '_N1', mark.format('n-1')) if keep else None, notify, method, selection)
+        named = (keep[0], keep[1] + '_N1', mark.format('n-1')) if keep else None
+        first = run_n1_blocks(command, times, grid[2], background, records, excluded, 'the n-1 reference of ' + label,
+                              named, notify, method, selection)
+        reference = references[key] = retry_nonconverged(
+            command, first, grid[2], background, records, excluded, 'the n-1 reference of ' + label, named, notify, method)
     elif keep:
         reference = _copy_reference(reference, keep[0], keep[1] + '_N1', mark.format('n-1'))
     entry = {'status': 'CALCULATED', 'times': len(times), 'reference': reference, 'scenario': None,
@@ -14160,9 +14497,11 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
              'method': method, 'qds_steps': int(round((grid[1] - grid[0]) / grid[2])) if grid[1] is not None else None}
     if prime:
         active = background | {record['key'] for record in plan['members']}
-        entry['scenario'] = run_n1_blocks(
-            command, times, grid[2], active, records, excluded, "the (n-1)' scenario of " + label,
-            (keep[0], keep[1] + '_N1P', mark.format("(n-1)'")) if keep else None, notify, method, selection)
+        named = (keep[0], keep[1] + '_N1P', mark.format("(n-1)'")) if keep else None
+        first = run_n1_blocks(command, times, grid[2], active, records, excluded, "the (n-1)' scenario of " + label,
+                              named, notify, method, selection)
+        entry['scenario'] = retry_nonconverged(
+            command, first, grid[2], active, records, excluded, "the (n-1)' scenario of " + label, named, notify, method)
     return entry
 
 
@@ -14175,7 +14514,10 @@ def _copy_reference(reference, study_case, name, mark):
                                mark + recording_text(part.get('recording_limits') or {}) + '; ' + n1_filter_text())
             part = dict(part, kept=copied) if copied is not None else part
         parts.append(part)
-    return dict(reference, parts=parts) if 'parts' in reference else parts[0]
+    copy = dict(reference, parts=parts) if 'parts' in reference else parts[0]
+    if reference.get('retry'):
+        copy = dict(copy, retry=_copy_reference(reference['retry'], study_case, name + N1_RETRY_SUFFIX, mark))
+    return copy
 
 
 def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
@@ -14212,6 +14554,8 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
     result = {'status': 'EVALUATED', 'times': len(reference['times']), 'contingencies': len(reference['contingencies']),
               'kind': entry['kind'],
               'details': notes + [n1_data_text(N1_REFERENCE, entry['reference'], reference, entry.get('qds_steps'))]}
+    if retry_text(N1_REFERENCE, reference):
+        result['details'].append(retry_text(N1_REFERENCE, reference))
     method = entry.get('method') or next(
         (n1_method_of(part['kept']) for part in sweep_parts(entry['reference']) if part.get('kept') is not None),
         N1_METHOD_FULL)
@@ -14230,7 +14574,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
         result.update(kind=N1_REFERENCE, comparison=compare_n1(reference, reference))
         result['summary'] = 'n-1 reference: ' + _n1_reference_text(result['comparison'])
         if method != N1_METHOD_FULL:
-            result['summary'] += ' (method {}, screened)'.format(method)
+            result['summary'] += ' ({}, screened)'.format(N1_METHOD_NAMES.get(method, method))
         with RUN_STATS.measure("n-1 statistics"):
             result['statistics'] = dict(compare_scenario(run_id, plan['id'], reference_source, reference_source, requested,
                                                          contingency_elements=elements_of), level=N1_REFERENCE)
@@ -14238,6 +14582,8 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
     step("reading the (n-1)' scenario")
     scenario, _ = drop_contingencies(load_n1(entry['scenario']), entry.get('filtered_out') or {})
     result['details'].append(n1_data_text(N1_PRIME, entry['scenario'], scenario, entry.get('qds_steps'), reference))
+    if retry_text(N1_PRIME, scenario):
+        result['details'].append(retry_text(N1_PRIME, scenario))
     step("comparing (n-1)' with n-1")
     switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
     with RUN_STATS.measure("classify (n-1)' against n-1"):
@@ -14245,7 +14591,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
     RUN_STATS.count("n1_classified", sum(result['comparison']['counts'].values()))
     result['summary'] = "(n-1)' against n-1: " + n1_summary(result['comparison'])
     if method != N1_METHOD_FULL:
-        result['summary'] += ' (method {}, screened)'.format(method)
+        result['summary'] += ' ({}, screened)'.format(N1_METHOD_NAMES.get(method, method))
     result['result_objects'] += [(N1_PRIME, part.get('kept')) for part in sweep_parts(entry['scenario'])]
     with RUN_STATS.measure("n-1 statistics"):
         scenario_source = LoadedSweep(scenario)
@@ -14774,8 +15120,8 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
                 else:
                     found = screen_n1_e(app, study_case, qds, command, times, grid[2], sides, own_records,
                                         plan['windows'], excluded, say)
-            say('{} screening took {:.1f}s: {} contingency x time pairs to calculate in AC.'.format(
-                method, time.monotonic() - began, sum(len(keys) for keys in found.values())))
+            say('{} took {:.1f}s: {} contingency x time pairs to calculate in AC.'.format(
+                N1_METHOD_NAMES[method], time.monotonic() - began, sum(len(keys) for keys in found.values())))
             return found
 
         def say(message):
@@ -14906,9 +15252,12 @@ def _kept_sweep(objects, name, window_times):
     while '{}_{}'.format(name, len(found) + 1) in objects:
         found.append(objects['{}_{}'.format(name, len(found) + 1)])
     parts = [{'kept': obj, 'recording_limits': recording_limits_of(obj)} for obj in found]
-    if len(parts) == 1:
-        return dict(parts[0], window_times=window_times)
-    return {'parts': parts, 'window_times': window_times}
+    sweep = dict(parts[0], window_times=window_times) if len(parts) == 1 else {
+        'parts': parts, 'window_times': window_times}
+    if name + N1_RETRY_SUFFIX in objects:
+        # The repetition calculated only some of the study times, so its own are not checked against the windows.
+        sweep['retry'] = _kept_sweep(objects, name + N1_RETRY_SUFFIX, None)
+    return sweep
 
 
 def kept_runs(study_case, stamp, request, ready, logger, grid=None, n0=True):
