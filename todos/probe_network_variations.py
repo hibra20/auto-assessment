@@ -69,7 +69,7 @@ def main():
         for label, moment in (('one day before the first stage', min(times) - DAY),
                               ('one day after the last stage', max(times) + DAY)):
             local = time.localtime(moment)
-            set_clock(study_time, int(time.strftime('%Y%m%d', local)), int(time.strftime('%H%M%S', local)))
+            set_clock(study_time, time.strftime('%Y%m%d', local), time.strftime('%H%M%S', local))
             seen[label] = equipment()
     finally:
         set_clock(study_time, start_date, start_clock)

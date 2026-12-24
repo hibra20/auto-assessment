@@ -2,7 +2,7 @@
 
 Bekannte Fehler, ungeprüfte Korrekturen und Reste. Neue Befunde kommen hier dazu, mit Datum. Erledigtes wird gelöscht.
 
-Stand 24.12.2026, `main_qt.py` 8.11.1. Geprüft wird am IEEE39.
+Stand 24.12.2026, `main_qt.py` 8.11.2. Geprüft wird am IEEE39.
 
 ## Beobachtungen am IEEE39 (24.12., Lauf mit 8.10.2)
 
@@ -16,9 +16,10 @@ Stand 24.12.2026, `main_qt.py` 8.11.1. Geprüft wird am IEEE39.
 
 - [ ] **B8** REF bricht in `qds.Execute()` ab („method call failed“, 8.8.1); Warnung davor: `ComStatsim.results` war
       leer. Am IEEE39 mit 8.10.2 nicht aufgetreten. Wo er auftrat: `probe_qds_execute.py` ausführen. (24.12.)
-- [ ] **B9** DC screening scheitert in allen drei Fällen („no result at …“), das Skript rechnet dann Full AC. Der erste
-      DC-Lauf der temporären Ausfallanalyse liefert Werte, der zweite (nächster Zeitblock oder (n-1)′) nicht. Messen mit
-      `probe_dc_screening.py`. Kostet am IEEE39 rund 1:20 je Lauf ohne jeden Nutzen. (24.12.)
+- [ ] **B9** 8.11.2: DC screening scheiterte in allen drei Fällen („no result at …“) und kostete rund 1:20 je Lauf. Die
+      Probe zeigt: zweimal ausführen allein geht. Jetzt legt das Skript für jede DC-Rechnung eine neue Ausfallanalyse an;
+      in PowerFactory noch ungeprüft. Scheitert es weiter, nennt die Warnung, welche Zeitpunkte das Ergebnis hält.
+      Läuft es, ändern sich die n-1-Zahlen (nur ausgewählte Kontingenzen in AC): gegen „Full AC“ vergleichen. (24.12.)
 - [ ] **B10** Die n-1-Auswertung schweigt minutenlang (IEEE39, Fall mit 480 Zeitpunkten: je Schritt über 2 min), es
       sieht wie ein Hänger aus. Fortschritt je Zeitschritt melden. (24.12.)
 - [ ] **B11** Laufzeit am IEEE39 mit 8.11.0 ohne Spannungen 11:08 min (8.10.2: 17:00, gleiche Daten, gleiche
@@ -30,8 +31,7 @@ Stand 24.12.2026, `main_qt.py` 8.11.1. Geprüft wird am IEEE39.
       Betriebsmittel, das erst eine spätere Ausbaustufe in Betrieb nimmt, hätte dann keinen Ausfall. Auch: Der Bericht
       nennt die aktiven Variationen und Stufen nicht. In IEEE39 haben alle Stufen das Datum 1970 (immer wirksam), dort
       tritt der Fall so nicht auf: In einer Projektkopie eine Stufe mit neuem Betriebsmittel in den Berichtszeitraum
-      datieren, dann `probe_network_variations.py` ausführen. Die Probe setzt das Studiendatum als Zahl, `cDate` ist bei SP3 aber ein
-      Text: vor dem Lauf anpassen, Format kommt aus der Ausgabe von `probe_dc_screening.py`. (24.12.)
+      datieren, dann `probe_network_variations.py` ausführen. (24.12.)
 - [ ] **B1** Ein Zeitschritt nach dem Freischaltfenster weicht von REF ab. Am IEEE39 bei jeder Freischaltung genau
       der Schritt zur Endzeit: PowerFactory schaltet dort noch ab und erst einen Schritt später zu. Zu entscheiden:
       Fensterende als eingeschlossen werten oder nur die Warnung verständlicher formulieren. (24.12.)

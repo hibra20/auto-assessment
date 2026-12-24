@@ -918,6 +918,9 @@ class Screening(Analysis):
 
     def Execute(self):
         assert self.iopt_Linear == 1
+        # As seen in PowerFactory: only the first execution of an analysis delivers its results.
+        assert not getattr(self, "executed", False), "executed twice"
+        self.executed = True
         lines = self._lines
         rows = [outage for outage in self._outages if outage.outserv == 0]
         cells = {(row, column): (0, 40.0 if outage.element is lines[0] else 95.0)
@@ -953,6 +956,10 @@ def test_p_selects_the_contingencies_near_a_limit_with_an_analysis_of_its_own():
     expected = {gl.object_key(outage) for outage in outages[1:]}
     assert selection == {moment: expected for moment in times}
     assert made[0].deleted and made[0].loc_name.endswith("_N1DC") and analysis.runs == []
+    # Both sides of a case: each DC load flow gets an analysis of its own, and each is deleted again.
+    del made[:]
+    both = gl.screen_n1_p(Cases([]), analysis, times, H, [set(), set()], records, [])
+    assert both == selection and len(made) == 2 and all(item.deleted for item in made)
 
 
 def test_lodf_estimate_adds_the_flow_of_the_outaged_branch_to_the_parallel_one():

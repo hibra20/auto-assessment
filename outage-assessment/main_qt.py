@@ -69,7 +69,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.11.1'
+PUBLISHER_VERSION = '8.11.2'
 
 
 def timed(service):
@@ -14536,19 +14536,21 @@ def screen_n1_p(study_case, command, times, step, sides, records, excluded, noti
                if object_key(outage) not in skipped and elements and safe_attr(outage, 'outserv', 0) in (0, False)]
     by_elements = {_element_keys(elements): object_key(outage) for outage, elements in defined}
     keys = set(by_elements.values())
-    dc, _made, _refused = create_contingency_analysis(
-        study_case, [elements[0] for _outage, elements in defined],
-        "{}{}_N1DC".format(SNAPSHOT_PREFIX, datetime.now().strftime("%y%m%d-%H%M%S")))
-    try:
-        key_of_dc = {object_key(outage): by_elements.get(_element_keys(elements))
-                     for outage, elements in contingency_equipment(dc)}
-        selection = {moment: set() for moment in times}
-        limits = [_loading_limit_of(category) for category in ('line', 'transformer')]
-        for active_keys in sides:
-            for block in sweep_blocks(times, step):
-                if notify:
-                    notify('DC screening: DC load flow of {} contingencies at {} study time(s).'.format(
-                        len(keys), len(block)))
+    selection = {moment: set() for moment in times}
+    limits = [_loading_limit_of(category) for category in ('line', 'transformer')]
+    for active_keys in sides:
+        for block in sweep_blocks(times, step):
+            if notify:
+                notify('DC screening: DC load flow of {} contingencies at {} study time(s).'.format(
+                    len(keys), len(block)))
+            # A new analysis for every execution: in PowerFactory 2026 SP3 the first execution delivered its results,
+            # a later one of the same analysis (after its settings were put back) none at the asked times.
+            dc, _made, _refused = create_contingency_analysis(
+                study_case, [elements[0] for _outage, elements in defined],
+                "{}{}_N1DC".format(SNAPSHOT_PREFIX, datetime.now().strftime("%y%m%d-%H%M%S")))
+            try:
+                key_of_dc = {object_key(outage): by_elements.get(_element_keys(elements))
+                             for outage, elements in contingency_equipment(dc)}
                 with StateGuard() as guard:
                     if not guard.set(dc, N1_PLANNED_OPTION, 1 if active_keys else 0, "'Planned outages' option"):
                         raise OutageAssessmentError("the 'Planned outages' option of the DC screening could not be set")
@@ -14571,8 +14573,11 @@ def screen_n1_p(study_case, command, times, step, sides, records, excluded, noti
                     for moment in block:
                         found = next((other for other in reader.times if abs(other - moment) <= 1.0), None)
                         if found is None:
-                            raise OutageAssessmentError('the DC screening has no result at {}'.format(
-                                _format_pf_time(moment)))
+                            raise OutageAssessmentError(
+                                'the DC screening has no result at {} (its result holds {} study time(s){})'.format(
+                                    _format_pf_time(moment), len(reader.times), ': {} to {}'.format(
+                                        _format_pf_time(reader.times[0]), _format_pf_time(reader.times[-1]))
+                                    if reader.times else ''))
                         present, values, absent = reader.read(found)
                         translate = key_of_dc.get
                         meta = dict(reader.meta, nonconverged={found: {
@@ -14581,9 +14586,9 @@ def screen_n1_p(study_case, command, times, step, sides, records, excluded, noti
                             meta, {translate(key) for key in present},
                             {(translate(c), e, q): value for (c, e, q), value in values.items()},
                             {(translate(c), e, q) for c, e, q in absent}, found, keys, _p_threshold)
-        return selection
-    finally:
-        dc.Delete()
+            finally:
+                dc.Delete()
+    return selection
 
 
 def _branch_data(branch):
