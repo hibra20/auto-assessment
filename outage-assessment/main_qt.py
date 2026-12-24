@@ -66,7 +66,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.10.2'
+PUBLISHER_VERSION = '8.10.3'
 
 
 def script_identity():
@@ -4730,7 +4730,7 @@ def _case_rows(payload, results, request):
     for plan in request.get('cases') or ():
         order += 1
         result = by_case.get(plan['id'])
-        values = {'assessment': ASSESSMENT_SKIPPED if plan['status'] == PLAN_NOT_SIMULATED else ASSESSMENT_NOT_EVALUATED, 'violation': 0}
+        values = {'assessment': ASSESSMENT_NOT_EVALUATED, 'violation': 0}
         detail = plan.get('reason', '')
         status = plan['status']
         coverage = '-'
@@ -6382,8 +6382,7 @@ def _case_summary(payload, results, request):
         result = by_id.get(plan['id'])
         if plan['status'] != PLAN_READY or result is None:
             with_n1(_summary_row(case_order, plan['id'], plan['name'],
-                                 ASSESSMENT_SKIPPED if plan['status'] == PLAN_NOT_SIMULATED else ASSESSMENT_NOT_EVALUATED,
-                                 plan.get('reason') or ''), result)
+                                 ASSESSMENT_NOT_EVALUATED, plan.get('reason') or ''), result)
             continue
         if result['status'] != CONVERGED:
             with_n1(_summary_row(case_order, plan['id'], plan['name'],
@@ -6814,7 +6813,6 @@ ASSESSMENT_INCOMPLETE = "INCOMPLETE COVERAGE"
 ASSESSMENT_CAUSED = (ASSESSMENT_LOADING, ASSESSMENT_VOLTAGE, ASSESSMENT_BOTH)
 ASSESSMENT_ATTENTION = (ASSESSMENT_PREEXISTING, ASSESSMENT_DEENERGIZED, ASSESSMENT_INCOMPLETE)
 PLAN_READY = "READY"
-PLAN_NOT_SIMULATED = "NOT SIMULATED"
 PLAN_NOT_EVALUATED = "NOT EVALUATED"
 LOADING_CATEGORIES = ("line", "transformer")
 OUTAGE_SKIPPED = "SKIPPED"
@@ -8541,7 +8539,7 @@ COLUMN_HELP = {
     'case_name': "Double-click a case (or press F2) to rename it in place: Enter or a click elsewhere applies, "
                  "Escape cancels. The generated case ID stays.",
     'case_status': "ready: will be calculated.\n"
-                   "not calculated: reported as NOT EVALUATED or NOT SIMULATED, e.g. no planned outage assigned, "
+                   "not calculated: reported as NOT EVALUATED, e.g. no planned outage assigned, "
                    "an outage missing in the project, a broken outage rule, or outside the "
                    "simulated period. The reason is under Problems and warnings.\n"
                    "excluded: the Run flag is unticked.",

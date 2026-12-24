@@ -363,6 +363,16 @@ def lodf_matrix(ends, nodes, reactance):
     return lodf, np.flatnonzero(bridge)
 
 
+def restore_order(saved, current_end):
+    """`saved` (name, value) pairs in an order PowerFactory accepts: it checks every single write, so a saved start
+    behind the current end gets its end first."""
+    old = dict(saved)
+    if old.get("startTime") is None or old.get("endTime") is None or old["startTime"] <= (current_end or 0):
+        return list(saved)
+    times = [("endTime", old["endTime"]), ("startTime", old["startTime"])]
+    return [times.pop(0) if pair[0] in ("startTime", "endTime") else pair for pair in saved]
+
+
 def base_flows(study_case, branches, vector, start, steps):
     """n-0 hours from one quasi-dynamic simulation: (P, Q, loading) as hours x branches, unusable hours."""
     import numpy as np
@@ -375,13 +385,27 @@ def base_flows(study_case, branches, vector, start, steps):
     monitors = []
     saved = [(name, get(qds, name)) for name in ("results", "calcPeriod", "stepSize", "stepUnit", "startTime",
                                                  "endTime", "iopt_maint", "iEnableParal")]
-    try:
+
+    def record_in(target):
+        while monitors:
+            monitors.pop().Delete()
         for number, branch in enumerate(branches):
             side = "bus1" if branch.GetClassName() == "ElmLne" else "bushv"
-            monitor = result.CreateObject("IntMon", "{}_m{:05d}".format(PREFIX, number))
+            monitor = target.CreateObject("IntMon", "{}_m{:05d}".format(PREFIX, number))
             monitors.append(monitor)
             monitor.SetAttribute("obj_id", branch)
             monitor.SetAttribute("vars", ["m:P:" + side, "m:Q:" + side, "c:loading"])
+
+    def simulate(target):
+        code = qds.Execute()
+        if code != 0:
+            raise RuntimeError("the quasi-dynamic simulation returned {!r}".format(code))
+        written = get(qds, "results") or target
+        emit("      QDS result object: monitors on {}, written into {}".format(name_of(target), name_of(written)))
+        return written
+
+    try:
+        record_in(result)
         if own is not None:
             require(qds, "results", own)
         for name, value in (("calcPeriod", 4), ("stepSize", 1), ("stepUnit", 2), ("iopt_maint", 0)):
@@ -393,11 +417,10 @@ def base_flows(study_case, branches, vector, start, steps):
         for name, value in order:
             require(qds, name, value)
         write(qds, "iEnableParal", 1 if steps >= PARALLEL_FROM else 0)
-        code = qds.Execute()
-        if code != 0:
-            raise RuntimeError("the quasi-dynamic simulation returned {!r}".format(code))
-        written = get(qds, "results") or result
-        emit("      QDS result object: bound before {}, after the run {}".format(name_of(result), name_of(written)))
+        written = simulate(result)
+        if key_of(written) != key_of(result):
+            record_in(written)
+            written = simulate(written)
         written.Load()
         rows = written.GetNumberOfRows()
         if rows != steps:
@@ -422,11 +445,13 @@ def base_flows(study_case, branches, vector, start, steps):
             data[name][:, number] = [value if value is not None else 0.0 for value in values]
             filled.add((name, number))
         written.Release()
-        check(len(filled) == 3 * len(branches), "read the n-0 flows", "{} of {} columns, {} hours without convergence"
-              .format(len(filled), 3 * len(branches), int(unusable.sum())))
+        evidence = "{} of {} columns, {} hours without convergence".format(len(filled), 3 * len(branches),
+                                                                          int(unusable.sum()))
+        if not check(len(filled) == 3 * len(branches), "read the n-0 flows", evidence):
+            raise RuntimeError("n-0 flows incomplete ({}); no estimate from zeros".format(evidence))
     finally:
         lost = []
-        for name, value in saved:
+        for name, value in restore_order(saved, get(qds, "endTime")):
             if value is not None and get(qds, name) != value and not write(qds, name, value):
                 lost.append("{} should be {!r}".format(name, value))
         check(not lost, "restore the ComStatsim settings", "; ".join(lost) or "read back")

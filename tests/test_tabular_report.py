@@ -186,7 +186,7 @@ def test_case_summary_has_one_row_per_case_with_reference_first():
                                 [("line", "L1", [50.0, 60.0, 101.0, 112.4]), ("voltage", "Bus", [1.0, 0.97, 0.99, 1.0])])
     results = gl.judge_cases([reference, case])
     payload = gl.empty_payload()
-    gl._case_summary(payload, results, {"cases": [_plan("C1"), _plan("C2", gl.PLAN_NOT_SIMULATED, "no outage assigned")]})
+    gl._case_summary(payload, results, {"cases": [_plan("C1"), _plan("C2", gl.PLAN_NOT_EVALUATED, "no outage assigned")]})
     ref_row, case_row, skipped = payload["ScriptedCaseSummary"]
     assert (ref_row["case_order"], ref_row["case_id"], ref_row["assessment"]) == (0, "REF", "BASELINE")
     assert (ref_row["max_loading_text"], ref_row["max_loading_element"], ref_row["max_loading_location"]) == (
@@ -200,7 +200,7 @@ def test_case_summary_has_one_row_per_case_with_reference_first():
     assert (case_row["violation_hours_text"], case_row["voltage_range_text"], case_row["coverage_text"]) == (
         "2.00 h", "0.970 - 1.000 p.u.", "100 %")
     assert (skipped["case_order"], skipped["assessment"], skipped["assessment_reason"]) == (
-        2, gl.ASSESSMENT_SKIPPED, "no outage assigned")
+        2, gl.ASSESSMENT_NOT_EVALUATED, "no outage assigned")
     assert skipped["max_loading_text"] == "", "nothing but the reason for a case that was not calculated"
 
 

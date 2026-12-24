@@ -282,6 +282,16 @@ def lodf_matrix(ends, nodes, reactance):
     return lodf, np.flatnonzero(bridge)
 
 
+def restore_order(saved, current_end):
+    """`saved` (name, value) pairs in an order PowerFactory accepts: it checks every single write, so a saved start
+    behind the current end gets its end first."""
+    old = dict(saved)
+    if old.get("startTime") is None or old.get("endTime") is None or old["startTime"] <= (current_end or 0):
+        return list(saved)
+    times = [("endTime", old["endTime"]), ("startTime", old["startTime"])]
+    return [times.pop(0) if pair[0] in ("startTime", "endTime") else pair for pair in saved]
+
+
 def base_flows(study_case, branches, vector, start, steps):
     """n-0 hours from one quasi-dynamic simulation: (P, Q, loading) as hours x branches, unusable hours."""
     import numpy as np
@@ -360,7 +370,7 @@ def base_flows(study_case, branches, vector, start, steps):
             raise RuntimeError("n-0 flows incomplete ({}); no estimate from zeros".format(evidence))
     finally:
         lost = []
-        for name, value in saved:
+        for name, value in restore_order(saved, get(qds, "endTime")):
             if value is not None and get(qds, name) != value and not write(qds, name, value):
                 lost.append("{} should be {!r}".format(name, value))
         check(not lost, "restore the ComStatsim settings", "; ".join(lost) or "read back")

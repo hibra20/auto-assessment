@@ -105,7 +105,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <body class="full">
 <header>
   <h1>Outage Assessment: von den Fällen bis zum Bericht</h1>
-  <p class="sub">main_qt.py 8.10.2 · PowerFactory 2026 SP3 · Stand 24.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
+  <p class="sub">main_qt.py 8.10.3 · PowerFactory 2026 SP3 · Stand 24.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
   <div class="bar" id="views"></div>
   <div class="bar">
     <button id="full" aria-pressed="true">Details auf den Karten</button><span class="sep"></span>
@@ -232,7 +232,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <tr data-also="NOT_APPLICABLE"><td><b>NOT-APPLICABLE</b></td><td>Den Ausfall gibt es hier nicht: Die Freischaltung hat das Betriebsmittel schon abgeschaltet.</td><td>Normal, kein Fehler.</td></tr>
 <tr data-also="NOT_COMPARABLE|not comparable"><td><b>NOT-COMPARABLE</b></td><td>Die beiden Werte passen nicht zusammen (z. B. andere Grenze oder Zeitachse).</td><td>Nicht als sicher lesen.</td></tr>
 <tr data-also="NOT-EVALUATED|NOT_EVALUATED"><td><b>NOT EVALUATED</b></td><td>Es gibt kein Ergebnis. Das heißt nicht „in Ordnung“. Auf der n-1/(n-1)′-Seite steht es als NOT-EVALUATED.</td><td>Grund in der Fallübersicht oder unter Model Quality lesen, dann neu rechnen.</td></tr>
-<tr data-also=""><td><b>NOT SIMULATED</b></td><td>Der Fall wurde absichtlich nicht gerechnet, z. B. weil keine Freischaltung verwendbar ist.</td><td>Grund in der Fallübersicht lesen.</td></tr>
+<tr data-also=""><td><b>NOT SIMULATED</b></td><td>n-0/(n-0)′ wurde absichtlich nicht gerechnet: Der Lauf war „nur n-1“.</td><td>Die n-1-Ergebnisse auf den Contingency-Seiten lesen.</td></tr>
 <tr data-also="INCOMPLETE"><td><b>INCOMPLETE COVERAGE</b></td><td>Nichts gefunden, aber für einen Teil der Zeit gibt es kein brauchbares Ergebnis.</td><td>Kein Beleg für Sicherheit.</td></tr>
 <tr data-also=""><td><b>NO LIMIT EXCEEDED</b></td><td>(n-0)′: In den Freischaltfenstern wird keine Grenze verletzt. Sagt nichts über n-1/(n-1)′.</td><td>Die n-1/(n-1)′-Zeile darunter mitlesen.</td></tr>
 <tr data-also=""><td><b>NO ADDITIONAL VIOLATION</b></td><td>Es gibt Verletzungen, aber keine durch diesen Fall.</td><td></td></tr>
@@ -369,7 +369,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <tr><td><b>NO LIMIT EXCEEDED</b></td><td>(n-0)′ ohne Befund</td></tr>
 <tr><td><b>NO RESULT DATA IN WINDOW</b></td><td>keine Ergebniszeile in den Freischaltfenstern</td></tr>
 <tr><td><b>NOT EVALUATED</b></td><td>nicht bewertet; Grund darunter. Die Zelle kann weiß sein und heißt trotzdem nicht „in Ordnung“.</td></tr>
-<tr><td><b>NOT SIMULATED</b></td><td>absichtlich nicht gerechnet</td></tr>
+<tr><td><b>NOT SIMULATED</b></td><td>n-0 bei „nur n-1“ absichtlich nicht gerechnet</td></tr>
 <tr><td><b>BASELINE</b></td><td>die Zeile REF</td></tr>
 </tbody></table></div>
 <p><b>n-1-Zeile:</b> „n-1: 2 new, 1 worsened“ (Anzahl Betriebsmittel), „n-1: no violation found“, „n-1: … not assessable“, „n-1: NOT EVALUATED“ (verlangt, aber ohne Ergebnis), „n-1: not assessed“ (nicht angekreuzt), „n-1 reference only: …“ (ohne (n-1)′).</p>

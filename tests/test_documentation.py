@@ -77,7 +77,7 @@ def test_every_verdict_and_status_is_explained():
     verdicts = [getattr(gl, name) for name in dir(gl) if name.startswith("ASSESSMENT_")
                 and isinstance(getattr(gl, name), str)]
     statuses = [status.replace("_", "-") for status in gl.STATUS_PRIORITY if status != "OK"]
-    statuses += [gl.STATUS_PREEXISTING, gl.STATUS_EXCEEDED, gl.STATUS_DEENERGIZED, gl.PLAN_NOT_SIMULATED]
+    statuses += [gl.STATUS_PREEXISTING, gl.STATUS_EXCEEDED, gl.STATUS_DEENERGIZED, gl.ASSESSMENT_SKIPPED]
     assert missing(verdicts + statuses) == []
 
 
