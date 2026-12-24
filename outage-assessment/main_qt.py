@@ -65,7 +65,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.6.2'
+PUBLISHER_VERSION = '8.7.0'
 
 
 def script_identity():
@@ -84,8 +84,8 @@ SCRIPT_IDENTITY = script_identity()
 # The version in every log line and in the failure report, so that any copied part of a log names its script.
 VERSION_TEXT = '{} ({})'.format(PUBLISHER_VERSION, SCRIPT_IDENTITY)
 TEMPLATE_NAME = 'MASTER_OUTAGE_ASSESSMENT'
-TEMPLATE_VERSION = '7.3.0'
-DATA_CONTRACT_VERSION = '7.3'
+TEMPLATE_VERSION = '7.4.0'
+DATA_CONTRACT_VERSION = '7.4'
 RUN_REFERENCE_CASE = True
 # Where the planning cases come from:
 #   'gui'        open the case manager; without PyQt use the saved
@@ -325,7 +325,7 @@ TABLES = (
         ("coincident_delta_element", "string"), ("coincident_delta_time", "string"),
         ("maxima_difference_text", "string"), ("lines_text", "string"), ("transformers_text", "string"),
         ("nodes_text", "string"), ("violation_hours_text", "string"), ("voltage_range_text", "string"),
-        ("coverage_text", "string"), ("violation", "integer"))),
+        ("coverage_text", "string"), ("n1_text", "string"), ("violation", "integer"))),
     ("ScriptedEpisodes", (
         ("case_order", "integer"), ("row_order", "integer"), ("row_kind", "string"), ("case_name", "string"),
         ("element_name", "string"), ("location_text", "string"), ("element_type", "string"), ("criterion", "string"),
@@ -340,8 +340,20 @@ TABLES = (
     ("ScriptedChangeLine", CHANGE_FIELDS),
     ("ScriptedChangeTransformer", CHANGE_FIELDS),
     ("ScriptedChangeVoltage", CHANGE_FIELDS),
+    # Contract 7.4: n-1 per case, and one row per element and quantity beyond its limit after a contingency.
+    ("ScriptedN1Summary", (
+        ("case_order", "integer"), ("case_name", "string"), ("level_text", "string"), ("new_count", "string"),
+        ("worsened_count", "string"), ("preexisting_count", "string"), ("improved_count", "string"),
+        ("resolved_count", "string"), ("open_count", "string"), ("basis_text", "string"), ("violation", "integer"))),
+    ("ScriptedN1Element", (
+        ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("element_name", "string"),
+        ("element_type", "string"), ("criterion", "string"), ("status", "string"), ("contingency_name", "string"),
+        ("time_label", "string"), ("reference_text", "string"), ("case_text", "string"), ("limit_text", "string"),
+        ("change_text", "string"), ("violation", "integer"))),
 )
 REQUIRED_FIELDS = {
+    "ScriptedN1Summary": ("case_order", "case_name", "basis_text", "violation"),
+    "ScriptedN1Element": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
     "ScriptedChangeLine": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
     "ScriptedChangeTransformer": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
     "ScriptedChangeVoltage": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
@@ -2553,6 +2565,8 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
                 entry = elements.setdefault((element, quantity), {'element': element, 'quantity': quantity,
                                                                   'name': reference['elements'].get(element, element),
                                                                   'category': category, 'worst': None})
+                if outcome['status'] in N1_OPEN_STATUSES:
+                    entry['open'] = True
                 worst = entry['worst']
                 if worst is None or N1_SEVERITY.index(outcome['status']) < N1_SEVERITY.index(worst['status']):
                     entry['worst'] = dict(outcome, contingency_name=reference['contingencies'].get(
@@ -2581,8 +2595,27 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
                     outcome['status'] == worst['status'] and (outcome['delta'] or 0.0) > (worst['delta'] or 0.0)):
                 entry['worst'] = dict(outcome, contingency_name=reference['contingencies'].get(contingency, contingency),
                                       reference_value=ref_side.get('value'), scenario_value=case_side.get('value'))
+            # A failed contingency ranks above an existing violation: kept apart, so that it hides none.
+            if outcome['status'] in N1_OPEN_STATUSES:
+                entry['open'] = True
+            elif outcome['status'] in N1_FINDING_STATUSES:
+                found = dict(outcome, contingency_name=reference['contingencies'].get(contingency, contingency),
+                             reference_value=ref_side.get('value'), scenario_value=case_side.get('value'))
+                if 'finding' not in entry or _n1_finding_order(found) < _n1_finding_order(entry['finding']):
+                    entry['finding'] = found
     return {'elements': elements, 'counts': counts, 'not_applicable': sorted(not_applicable, key=str.casefold),
             'not_in_operation': not_in_operation}
+
+
+# Statuses of an element that is beyond its limit on one side, and statuses that say nothing about it.
+N1_FINDING_STATUSES = ('NEW', 'WORSENED', 'PRE_EXISTING', 'IMPROVED', 'RESOLVED')
+N1_OPEN_STATUSES = ('FAILED', 'NOT_EVALUATED', 'NOT_COMPARABLE')
+
+
+def _n1_finding_order(finding):
+    """Sort key of n-1 violations: status, then the size of the violation, then the change."""
+    size = finding.get('scenario_violation') or finding.get('reference_violation') or 0.0
+    return N1_SEVERITY.index(finding['status']), -size, -(finding.get('delta') or 0.0)
 
 
 def n1_summary(comparison):
@@ -6093,6 +6126,103 @@ def _status_counts_text(statuses):
     return ' \u00b7 '.join(parts) or 'none'
 
 
+def _n1_counts(entry):
+    """({status: elements}, elements with a result that could not be assessed) of one evaluated n-1 entry."""
+    counts, open_elements = dict.fromkeys(N1_FINDING_STATUSES, 0), 0
+    for item in entry['comparison']['elements'].values():
+        if 'finding' in item:
+            counts[item['finding']['status']] += 1
+        open_elements += bool(item.get('open'))
+    return counts, open_elements
+
+
+def _n1_hint(entry, requested):
+    """(one line for the case summary, row colour): what n-1 found, so that the n-0 verdict does not stand alone."""
+    if not entry:
+        return ('n-1: NOT EVALUATED', 2) if requested else ('n-1: not assessed', 0)
+    if entry.get('status') != 'EVALUATED':
+        return 'n-1: NOT EVALUATED', 2
+    counts, open_elements = _n1_counts(entry)
+    if entry['kind'] == N1_PRIME:
+        parts = ['{} {}'.format(counts[status], status_text(status).lower())
+                 for status in N1_FINDING_STATUSES if counts[status]]
+    else:
+        parts = ['{} exceeded'.format(counts['PRE_EXISTING'])] if counts['PRE_EXISTING'] else []
+    if open_elements:
+        parts.append('{} not assessable'.format(open_elements))
+    colour = 1 if counts['NEW'] or counts['WORSENED'] else 2 if parts else 0
+    label = 'n-1' if entry['kind'] == N1_PRIME else 'n-1 reference only'
+    return '{}: {}'.format(label, ', '.join(parts) or 'no violation found'), colour
+
+
+def _n1_value_texts(finding, quantity):
+    """(criterion, limit text, value texts of n-1 and (n-1)') of one n-1 violation."""
+    values = [finding.get('reference_value'), finding.get('scenario_value')]
+    limit = finding.get('limit') or {}
+    if quantity == 'loading':
+        criterion, limit_text = 'loading', criterion_limit_text('loading', limit.get('max'))
+        form = 'loading'
+    else:
+        lower, upper = limit.get('min'), limit.get('max')
+        known = [value for value in (values[1], values[0]) if value is not None]
+        criterion = 'voltage'
+        if known and lower is not None and known[0] < lower:
+            criterion = 'voltage low'
+        elif known and upper is not None and known[0] > upper:
+            criterion = 'voltage high'
+        limit_text = '-' if lower is None or upper is None else '{:.3f} - {:.3f} p.u.'.format(lower, upper)
+        form = 'voltage_low'
+    texts = ['inside recording limits' if value is None else criterion_value_text(form, value) for value in values]
+    return criterion, limit_text, texts
+
+
+def _n1_tables(payload, results, request):
+    """ScriptedN1Summary (one row per case with n-1) and ScriptedN1Element (every violating element, nothing cut)."""
+    for order, case in planning_results(results):
+        entry = case.get('n1')
+        if not entry:
+            continue
+        row = {'case_order': order, 'case_name': case['name'], 'level_text': '-', 'violation': 2,
+               'new_count': '-', 'worsened_count': '-', 'preexisting_count': '-', 'improved_count': '-',
+               'resolved_count': '-', 'open_count': '-'}
+        payload['ScriptedN1Summary'].append(row)
+        if entry.get('status') != 'EVALUATED':
+            row['basis_text'] = 'NOT EVALUATED: {}'.format(entry.get('reason') or 'no result')
+            continue
+        counts, open_elements = _n1_counts(entry)
+        prime = entry['kind'] == N1_PRIME
+        method = entry.get('method')
+        row.update(
+            level_text="(n-1)' against n-1" if prime else 'n-1 reference only',
+            preexisting_count=str(counts['PRE_EXISTING']), open_count=str(open_elements),
+            basis_text='{} contingencies, {} study time(s){}'.format(
+                entry['contingencies'], entry['times'],
+                '' if method in (None, N1_METHOD_FULL) else ', screened ({})'.format(N1_METHOD_NAMES.get(method, method))),
+            violation=1 if counts['NEW'] or counts['WORSENED'] else 2 if open_elements or counts['PRE_EXISTING'] else 0)
+        if prime:       # without (n-1)' there is nothing a case could have changed
+            row.update(new_count=str(counts['NEW']), worsened_count=str(counts['WORSENED']),
+                       improved_count=str(counts['IMPROVED']), resolved_count=str(counts['RESOLVED']))
+        found = [item for item in entry['comparison']['elements'].values() if 'finding' in item]
+        found.sort(key=lambda item: (_n1_finding_order(item['finding']), str(item['name']).casefold(), item['quantity']))
+        for row_order, item in enumerate(found, 1):
+            finding = item['finding']
+            criterion, limit_text, texts = _n1_value_texts(finding, item['quantity'])
+            values = finding.get('reference_value'), finding.get('scenario_value')
+            change = '-'
+            if prime and finding.get('delta') is not None and None not in values:
+                difference = values[1] - values[0]
+                change = ('{:+.1f} pp' if item['quantity'] == 'loading' else '{:+.3f} p.u.').format(difference)
+            payload['ScriptedN1Element'].append({
+                'case_order': order, 'row_order': row_order, 'case_name': case['name'], 'element_name': item['name'],
+                'element_type': CATEGORY_TYPES.get(item.get('category'), 'Element'), 'criterion': criterion,
+                'status': status_text(finding['status']) if prime else 'EXCEEDED',
+                'contingency_name': finding['contingency_name'],
+                'time_label': _time_text(finding['identity']['time']),
+                'reference_text': texts[0], 'case_text': texts[1] if prime else '-',
+                'limit_text': limit_text, 'change_text': change,
+                'violation': status_violation(finding['status'])})
+
+
 def _summary_row(case_order, case_id, case_name, assessment, reason='', violation=0):
     row = {field: '' for field, _ in dict(TABLES)['ScriptedCaseSummary']}
     row.update(case_order=case_order, case_id=case_id, case_name=case_name, assessment=assessment,
@@ -6131,23 +6261,31 @@ def _case_summary(payload, results, request):
             coverage_text=time_steps_gap_text(time_step_counts(reference)) or 'whole period')
         table.append(row)
     by_id = {result['id']: result for result in results}
+    n1_requested = any(name in (N1_REFERENCE, N1_PRIME) for name in request.get('assessments') or ())
+
+    def with_n1(row, result):
+        row['n1_text'], colour = _n1_hint(result.get('n1') if result else None, n1_requested)
+        if colour and row['violation'] != 1:
+            row['violation'] = colour
+        table.append(row)
+
     for case_order, plan in enumerate(request.get('cases') or (), 1):
         result = by_id.get(plan['id'])
         if plan['status'] != PLAN_READY or result is None:
-            table.append(_summary_row(case_order, plan['id'], plan['name'],
-                                      ASSESSMENT_SKIPPED if plan['status'] == PLAN_NOT_SIMULATED else ASSESSMENT_NOT_EVALUATED,
-                                      plan.get('reason') or ''))
+            with_n1(_summary_row(case_order, plan['id'], plan['name'],
+                                 ASSESSMENT_SKIPPED if plan['status'] == PLAN_NOT_SIMULATED else ASSESSMENT_NOT_EVALUATED,
+                                 plan.get('reason') or ''), result)
             continue
         if result['status'] != CONVERGED:
-            table.append(_summary_row(case_order, plan['id'], plan['name'],
-                                      ASSESSMENT_SKIPPED if result['status'] == CASE_N0_SKIPPED else ASSESSMENT_NOT_EVALUATED,
-                                      result.get('message') or ''))
+            with_n1(_summary_row(case_order, plan['id'], plan['name'],
+                                 ASSESSMENT_SKIPPED if result['status'] == CASE_N0_SKIPPED else ASSESSMENT_NOT_EVALUATED,
+                                 result.get('message') or ''), result)
             continue
         verdict = judged(results, result)
         if verdict is None:
-            table.append(_summary_row(case_order, plan['id'], plan['name'], ASSESSMENT_NO_DATA,
-                                      unusable_text(result.get('assessment') or {})
-                                      or 'No result rows fall inside the outage windows of this case.'))
+            with_n1(_summary_row(case_order, plan['id'], plan['name'], ASSESSMENT_NO_DATA,
+                                 unusable_text(result.get('assessment') or {})
+                                 or 'No result rows fall inside the outage windows of this case.'), result)
             continue
         row = _summary_row(case_order, plan['id'], plan['name'], verdict['assessment'],
                            verdict.get('unusable') or '', violation=verdict['violation'])
@@ -6172,7 +6310,7 @@ def _case_summary(payload, results, request):
             violation_hours_text=hours_text(verdict['caused_hours'] or 0.0),
             voltage_range_text=_voltage_range_text(verdict['min_voltage'], verdict['max_voltage']),
             coverage_text=percent_text(verdict['coverage']) if verdict['coverage'] is not None else 'whole axis')
-        table.append(row)
+        with_n1(row, result)
 
 
 def _reporting_tables(payload, results, request):
@@ -6332,6 +6470,7 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
     notes = _reporting_tables(payload, results, request)
     _case_summary(payload, results, request)
     _n0_episodes(payload, results)
+    _n1_tables(payload, results, request)
     meta = payload['ScriptedReportMeta'][0]
     meta.update(overall_text=overall_text(payload), critical_note=critical_note(notes), events_note=events_note(notes))
     meta['empty_tables'] = empty_tables(payload)

@@ -303,8 +303,8 @@ class App:
 
 def test_table_contract_is_single_versioned_contract_seven():
     assert gl.PUBLISHER_VERSION == "8.3.1"
-    assert gl.TEMPLATE_VERSION == "7.3.0"
-    assert gl.DATA_CONTRACT_VERSION == "7.3"
+    assert gl.TEMPLATE_VERSION == "7.4.0"
+    assert gl.DATA_CONTRACT_VERSION == "7.4"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
     assert not [field for _, fields in gl.TABLES for field, _ in fields if any(char.isdigit() for char in field)]
     assert not [name for name, _ in gl.TABLES if any(char.isdigit() for char in name)], "nor table names"

@@ -77,8 +77,9 @@ das Konvergenzflag im Ergebnis; fehlt es, steht „Konvergenz nicht prüfbar“.
 
 ## Was PowerFactory parallel rechnet
 
-Laut Release-Unterlagen rechnet PowerFactory 2026 Ausfallanalysen und EMT parallel; für Lastfluss, RMS und QDS
-habe ich keinen Beleg gefunden
+Laut Release-Unterlagen rechnet PowerFactory 2026 Ausfallanalysen und EMT parallel. Auch die quasi-dynamische
+Simulation hat eine Option „Parallel computation“ (`iEnableParal`); ihre Wirkung ist hier noch nicht gemessen. Für
+Lastfluss und RMS habe ich keinen Beleg gefunden
 ([2026](https://www.digsilent.de/en/newsreader/digsilent-releases-powerfactory-2026.html),
 [Vorschau 2027](https://faq.digsilent.de/en/newsreader/digsilent-releases-the-preview-version-of-powerfactory-2027.html)).
 Ob es bei dir wirkt, zeigt die Messung.

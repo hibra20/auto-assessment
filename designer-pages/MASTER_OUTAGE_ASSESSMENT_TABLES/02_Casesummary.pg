@@ -930,7 +930,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>Text83</Name>
      <Page isRef="0" />
      <Parent isRef="26" />
-     <Text>{ScriptedCaseSummary.assessment}{ScriptedCaseSummary.assessment_reason == "" ? "" : "\n" + ScriptedCaseSummary.assessment_reason}</Text>
+     <Text>{ScriptedCaseSummary.assessment}{ScriptedCaseSummary.assessment_reason == "" ? "" : "\n" + ScriptedCaseSummary.assessment_reason}{ScriptedCaseSummary.n1_text == "" ? "" : "\n" + ScriptedCaseSummary.n1_text}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>

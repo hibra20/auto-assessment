@@ -1111,3 +1111,34 @@ def test_a_kept_repetition_is_found_again_for_a_later_evaluation():
 
     assert [part["kept"].loc_name for part in reference["retry"]["parts"]] == ["x_N1R", "x_N1R_2"]
     assert "retry" not in scenario
+
+
+def test_a_failed_contingency_hides_no_violation_of_the_same_element():
+    reference = _read({(0, 0): (0, 112.0), (1, 0): (0, 85.0)})
+    scenario = _read({(0, 0): (0, 112.0)})          # the second contingency has no row here
+    element = gl.compare_n1(reference, scenario)["elements"][(gl.object_key(LINE_A), "loading")]
+    assert element["worst"]["status"] == "NOT_EVALUATED", "the unassessable cell ranks first"
+    assert element["finding"]["status"] == "PRE_EXISTING" and element["open"] is True
+
+
+def test_the_n1_tables_and_the_case_summary_hint_list_every_violation_and_name_what_is_missing():
+    analysis, records, plan, *_ = _scenario()
+    request = {"background": [], "assessments": ["n-0", "n-1", "(n-1)'"]}
+    elements_of = {gl.object_key(o): {gl.object_key(e) for e in els} for o, els in gl.contingency_equipment(analysis)}
+    entry = _run_n1_case(analysis, plan, request, records, GRID, [], elements_of, True, {})
+    failed = {"status": "NOT EVALUATED", "reason": "no window", "times": 0}
+    payload = gl.empty_payload()
+    gl._n1_tables(payload, [{"id": "REF", "name": "Reference", "status": gl.CONVERGED},
+                            {"id": "C1", "name": "Case 1", "status": gl.CONVERGED, "n1": entry},
+                            {"id": "C2", "name": "Case 2", "status": gl.CONVERGED, "n1": failed}], {})
+
+    first, second = payload["ScriptedN1Summary"]
+    assert (first["new_count"], first["open_count"], first["violation"]) == ("2", "0", 1)
+    assert (second["new_count"], second["basis_text"]) == ("-", "NOT EVALUATED: no window")
+    assert [(row["element_name"], row["status"], row["reference_text"], row["case_text"], row["change_text"])
+            for row in payload["ScriptedN1Element"]] == [
+        ("L1", "NEW", "90.0 %", "110.0 %", "+20.0 pp"), ("L3", "NEW", "90.0 %", "110.0 %", "+20.0 pp")]
+    assert gl._n1_hint(entry, True) == ("n-1: 2 new", 1)
+    assert gl._n1_hint(failed, True) == ("n-1: NOT EVALUATED", 2)
+    assert gl._n1_hint(None, True) == ("n-1: NOT EVALUATED", 2)
+    assert gl._n1_hint(None, False) == ("n-1: not assessed", 0)

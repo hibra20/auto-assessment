@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>n-1 mit Screening (P): der Ansatz in Bildern</title>
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;max-width:940px;margin:0 auto;padding:24px;color:#1d2430;background:#fff}
+  h1{font-size:26px} h2{font-size:20px;margin-top:40px;border-bottom:2px solid #e3e7ee;padding-bottom:6px}
+  .flow{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}
+  .box{flex:1 1 180px;border:2px solid #8792a5;border-radius:10px;padding:12px;text-align:center}
+  .box b{display:block;margin-bottom:4px}
+  .arrow{align-self:center;font-size:24px;color:#8792a5}
+  .ac{background:#dbe9ff;border-color:#2f6fd0}
+  .dc{background:#eef0f3}
+  .bad{background:#ffe1dd;border-color:#c8392b}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px;margin:12px 0}
+  .cell{height:34px;border-radius:5px;font-size:11px;display:flex;align-items:center;justify-content:center;background:#eef0f3}
+  .cell.ac{background:#2f6fd0;color:#fff} .cell.bad{background:#c8392b;color:#fff}
+  .cell.both{background:#2f6fd0;color:#fff;box-shadow:0 0 0 3px #c8392b inset}
+  .key span{display:inline-block;margin-right:18px}
+  .key i{display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:6px;vertical-align:-2px}
+  .bar{position:relative;height:26px;background:#eef0f3;border-radius:6px;margin:6px 0 30px}
+  .bar div{height:100%;background:#8792a5;border-radius:6px}
+  .mark{position:absolute;top:-4px;bottom:-4px;width:3px;background:#c8392b}
+  .mark span{position:absolute;top:32px;left:-60px;width:130px;text-align:center;font-size:13px}
+  table{border-collapse:collapse;width:100%} td,th{border:1px solid #d6dbe4;padding:6px 10px;text-align:left}
+  td.ac{background:#dbe9ff} td.dc{background:#eef0f3}
+</style>
+</head>
+<body>
+
+<h1>n-1 mit Screening (P): der Ansatz in Bildern</h1>
+<p>Zahlen aus den Messungen am Testnetz vom 23.12.: 53 Ausfälle.</p>
+
+<h2>1. Was PowerFactory beim Screening macht</h2>
+<div class="flow">
+  <div class="box dc"><b>Schnell und grob (DC)</b>jeder der 53 Ausfälle<br>nur Auslastung</div>
+  <div class="arrow">→</div>
+  <div class="box"><b>Sieht ein Ausfall kritisch aus?</b>Auslastung nahe oder über der Grenze</div>
+  <div class="arrow">→</div>
+  <div class="box ac"><b>Genau (AC)</b>nur diese Ausfälle<br>Auslastung und Spannung</div>
+</div>
+<p>Vorteil: In einer Woche wurde nur ein Drittel in AC gerechnet, und keine der 945 Verletzungen fehlte.</p>
+
+<h2>2. Problem A: DC merkt nicht, dass ein Ausfall nicht rechenbar ist</h2>
+<p>In AC konvergieren 17 der 53 Ausfälle nicht. DC liefert für dieselben Ausfälle ganz normale Zahlen.
+Ein Kästchen ist ein Ausfall, Stand 00:00 Uhr:</p>
+<div class="grid" id="cells"></div>
+<p class="key">
+  <span><i style="background:#2f6fd0"></i>P rechnet in AC nach (5)</span>
+  <span><i style="background:#c8392b"></i>in AC nicht konvergent, P merkt es nicht (15)</span>
+  <span><i style="background:#eef0f3"></i>unauffällig, nur DC</span>
+</p>
+<p>Blau mit rotem Rand: nicht konvergent, aber zufällig mit nachgerechnet (2 Stück).</p>
+
+<h2>3. Problem B: Ist das Netz schon ohne Ausfall zu voll, bricht alles ab</h2>
+<p>Höchste Auslastung ohne Ausfall: 81 %. Grenze 85 %: läuft.</p>
+<div class="bar"><div style="width:81%"></div><div class="mark" style="position:absolute;left:85%;height:auto;background:#2e8b57"><span>Grenze 85 % ✓</span></div></div>
+<p>Grenze 75 %: Fehlermeldung, gar kein AC-Ergebnis.</p>
+<div class="bar"><div style="width:81%"></div><div class="mark" style="left:75%"><span>Grenze 75 % ✗</span></div></div>
+
+<h2>4. Mein Vorschlag</h2>
+<div class="flow">
+  <div class="box ac"><b>① Probe</b>Ein Zeitpunkt: alle Ausfälle in AC.<br>Welche konvergieren nicht?</div>
+  <div class="arrow">→</div>
+  <div class="box"><b>② Aufteilen</b>in zwei Gruppen</div>
+</div>
+<div class="flow" style="margin-top:10px">
+  <div class="box bad"><b>③a Die schwierigen (17)</b>alle Zeitpunkte in AC<br>nicht konvergent = „nicht bewertet“</div>
+  <div class="box dc"><b>③b Die anderen (36)</b>alle Zeitpunkte mit Screening</div>
+  <div class="box ac"><b>④ Falls ③b abbricht</b>diesen Zeitraum voll in AC</div>
+</div>
+<h3>So sieht das Ergebnis dann aus (Beispiel)</h3>
+<table>
+  <tr><th>Ausfall</th><th>00:00</th><th>01:00</th><th>02:00</th><th>Gruppe</th></tr>
+  <tr><td>NE_L3 (überlastet)</td><td class="ac">AC 130 %</td><td class="ac">AC</td><td class="ac">AC</td><td>Screening, kritisch</td></tr>
+  <tr><td>NE_L1 (harmlos)</td><td class="dc">DC 80 %</td><td class="dc">DC</td><td class="dc">DC</td><td>Screening</td></tr>
+  <tr><td>SW_Trf_G1</td><td class="ac">AC: nicht konvergent</td><td class="ac">AC</td><td class="ac">AC</td><td>schwierig</td></tr>
+</table>
+<p>Im Bericht steht an jedem Wert, ob er aus AC oder DC kommt. DC-Werte haben keine Spannung.</p>
+
+<h2>5. Was es kostet</h2>
+<table>
+  <tr><th>1 Woche</th><th>Anteil in AC</th><th>Zeit</th></tr>
+  <tr><td>Alles in AC (heute)</td><td>100 %</td><td>53,5 s gemessen</td></tr>
+  <tr><td>Reines Screening (P, mit Problem A und B)</td><td>34 %</td><td>35,3 s gemessen</td></tr>
+  <tr><td>Mein Vorschlag</td><td>etwa 62 %</td><td>etwa 48 bis 50 s, geschätzt</td></tr>
+</table>
+<p><b>Auf diesem Testnetz bringt der Vorschlag also wenig</b>, weil fast ein Drittel der Ausfälle schwierig ist.
+Er lohnt sich erst, wenn in deinem echten Netz nur wenige Ausfälle nicht konvergieren.</p>
+<p>Restrisiko: Ein Ausfall, der in der Probe konvergiert und später nicht, bleibt im Screening unbemerkt.</p>
+
+<script>
+const bad=[26,27,29,30,32,34,35,37,38,39,40,41,42,45,46,49,52], ac=[2,3,29,30,50];
+const box=document.getElementById('cells');
+for(let i=0;i<53;i++){
+  const c=document.createElement('div'), b=bad.includes(i), a=ac.includes(i);
+  c.className='cell'+(a&&b?' both':a?' ac':b?' bad':''); c.textContent=i+1; box.appendChild(c);
+}
+</script>
+</body>
+</html>

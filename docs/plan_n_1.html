@@ -1,0 +1,184 @@
+<!doctype html><html lang="de"><head><meta name="MSRAI_Label_c3feb43e-95d4-42a1-ae97-85d136991a95_AI_Disclosure" content="Made with AI"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>N-1-Analyse PowerFactory – Varianten P, E, Hybrid</title>
+<style>
+body{margin:0;background:#f6f9fb;font-family:"Segoe UI",Arial,sans-serif;color:#1b2f44}
+header{background:#fff;border-bottom:1px solid #d9e3ec;padding:26px 5%}h1{margin:0;font-size:1.6rem}
+nav{display:flex;flex-wrap:wrap;gap:16px;padding:10px 5%;background:#fff;border-bottom:1px solid #d9e3ec;position:sticky;top:0;z-index:5;font-size:.9rem}
+nav a{color:#1262a0;text-decoration:none;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:18px;padding:10px 5%;font-size:.85rem;background:#fbfdfe;border-bottom:1px solid #d9e3ec}
+.legend span{display:inline-flex;align-items:center;gap:6px}.sw{width:14px;height:14px;border-radius:3px;display:inline-block}
+section{padding:28px 4% 10px}h2{font-size:1.25rem;margin:0 0 10px}.tag{display:inline-block;background:#1d4f7a;color:#fff;border-radius:5px;padding:1px 9px;margin-right:8px;font-size:.95rem}
+.fig{background:#fff;border:1px solid #d9e3ec;border-radius:12px;padding:10px;overflow-x:auto;margin-bottom:14px}
+svg{display:block;width:100%;max-width:1100px;min-width:860px;margin:auto}
+.n{opacity:0;animation:f .45s forwards}@keyframes f{to{opacity:1}}
+</style></head><body>
+<header><h1>N-1-Sicherheitsanalyse in PowerFactory – Jahressimulation</h1></header>
+<nav><a href="#g">0 · Grid-Filter</a><a href="#p">P · Native Screening</a><a href="#e">E · Eigenes Screening</a><a href="#d">E · Detail Screening</a><a href="#h">H · Hybrid</a><a href="#b">Validierung & Benchmark</a><a href="#v">Rechenaufwand</a></nav>
+<div class="legend">
+<span><i class="sw" style="background:#eef3f7;border:1px solid #9fb4c4"></i>Daten / API-Aufruf</span>
+<span><i class="sw" style="background:#fff;border:2px solid #1262a0"></i>Konfiguration</span>
+<span><i class="sw" style="background:#e39b3a"></i>Sensitivitäten</span>
+<span><i class="sw" style="background:#d6edf7;border:1px solid #7fbcd8"></i>Screening (günstig)</span>
+<span><i class="sw" style="background:#1d4f7a"></i>AC-Lastfluss (aufwendig)</span>
+<span><i class="sw" style="background:#fff8ea;border:1px solid #d6b47d;transform:rotate(45deg)"></i>Entscheidung</span>
+<span>▦ Stunden × Ausfälle</span>
+</div>
+<section id="g"><h2><span class="tag">0</span>Dynamischer Grid-Filter (gemeinsam)</h2><div class="fig"><svg id="sg"></svg></div></section>
+<section id="p"><h2><span class="tag">P</span>Native Screening-Methode: Linearised screening + AC für kritische Fälle</h2><div class="fig"><svg id="sp"></svg></div></section>
+<section id="e"><h2><span class="tag">E</span>Eigenes Screening: Topologie-Cache + LODF + Top-n-Stunden</h2><div class="fig"><svg id="se"></svg></div></section>
+<section id="d"><h2><span class="tag">E3</span>Detail: DC-Screening (Matrixoperation)</h2><div class="fig"><svg id="sd"></svg></div></section>
+<section id="h"><h2><span class="tag">H</span>Hybrid: Stundenauswahl aus E, Nachrechnung nativ</h2><div class="fig"><svg id="sh"></svg></div></section>
+<section id="b"><h2><span class="tag">✓</span>Validierung & Benchmark</h2><div class="fig"><svg id="sb"></svg></div></section>
+<section id="v"><h2><span class="tag">∑</span>Rechenaufwand je Variante (schematisch)</h2><div class="fig"><svg id="sv"></svg></div></section>
+<script>
+(()=>{const NS='http://www.w3.org/2000/svg';
+const ST={io:['#eef3f7','#9fb4c4','#1b2f44'],cfg:['#fff','#1262a0','#1b2f44'],mx:['#e39b3a','#c47d20','#fff'],dc:['#d6edf7','#7fbcd8','#1b2f44'],ac:['#1d4f7a','#1d4f7a','#fff'],dec:['#fff8ea','#d6b47d','#1b2f44'],drop:['#fff','#c5d3de','#8aa1b5'],ok:['#e9f8f3','#2fa58f','#1b2f44']};
+function chart(id,H){const s=document.getElementById(id);s.setAttribute('viewBox',`0 0 1100 ${H}`);let i=0;
+const E=(t,a,p=s)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e};
+const G=()=>{const g=E('g',{class:'n'});g.style.animationDelay=(i++*0.08)+'s';return g};
+const T=(g,x,y,str,o={})=>{str.split('¶').forEach((l,j,a)=>{const t=E('text',Object.assign({x,y:y+(j-(a.length-1)/2)*16,'text-anchor':'middle','font-size':12.5,'font-weight':j?400:600,fill:'#1b2f44'},o),g);t.textContent=l})};
+const d=E('defs',{});[['g','#8aa1b5'],['d','#1d4f7a'],['o','#c47d20']].forEach(([n,c])=>{const m=E('marker',{id:id+n,viewBox:'0 0 10 10',refX:9,refY:5,markerWidth:7,markerHeight:7,orient:'auto'},d);E('path',{d:'M0 0L10 5L0 10z',fill:c},m)});
+const api={
+box(y,k,str,o={}){const g=G(),[f,st,tc]=ST[k],w=o.w||340,x=(o.x??380)-w/2,h=o.h||56;
+if(o.stack)for(let j=o.stack;j>0;j--)E('rect',{x:x+j*5,y:y-j*5,width:w,height:h,rx:8,fill:f,stroke:st,opacity:.35},g);
+E('rect',{x,y,width:w,height:h,rx:8,fill:f,stroke:st,'stroke-width':k==='cfg'?2:1.5,'stroke-dasharray':k==='drop'?'5 3':''},g);
+T(g,x+w/2,y+h/2+5,str,{fill:tc});return {x,y,w,h}},
+dec(y,str,o={}){const g=G(),cx=o.x??380,w=o.w||340,[f,st]=ST.dec;E('polygon',{points:`${cx},${y} ${cx+w/2},${y+50} ${cx},${y+100} ${cx-w/2},${y+50}`,fill:f,stroke:st,'stroke-width':1.5},g);T(g,cx,y+55,str)},
+arr(p,o={}){const g=G();E('path',{d:p,fill:'none',stroke:o.c||'#8aa1b5','stroke-width':o.w||2,'marker-end':`url(#${id}${o.m||'g'})`,'stroke-dasharray':o.dash||''},g);if(o.t)T(g,o.tx,o.ty,o.t,{'font-size':12,'font-weight':o.b?700:500,fill:o.c||'#5d7084','text-anchor':o.a||'middle'})},
+frame(y1,y2,str,c='#5b8def'){const g=G();E('rect',{x:30,y:y1,width:1040,height:y2-y1,rx:14,fill:'none',stroke:c,'stroke-width':1.5,'stroke-dasharray':'8 5'},g);const t=E('text',{x:48,y:y1+22,'font-size':13,'font-weight':700,fill:c},g);t.textContent=str},
+vol(y,fn,col,o={}){const g=G(),c=9,x0=o.x||780,R=o.r||8,C=o.c||30;for(let r=0;r<R;r++)for(let k=0;k<C;k++){const v=fn(r,k);E('rect',{x:x0+k*c,y:y+r*c,width:c-1.5,height:c-1.5,rx:1,fill:v?(v===2?'#1d4f7a':col):'#fff',stroke:v?'none':'#e1e8ee'},g)}if(o.l)T(g,x0+C*c/2,y+R*c+14,o.l,{'font-size':11,'font-weight':400,fill:'#5d7084'})},
+chips(y,x){const g=G();[['#5b8def','T1'],['#2fa58f','T2'],['#b267d6','T3'],['#c9d5df','…']].forEach(([c,l],j)=>{E('rect',{x:x+j*48,y,width:42,height:30,rx:5,fill:c},g);T(g,x+21+j*48,y+20,l,{fill:'#fff','font-size':12})})},
+raw:E,G,T};return api}
+const few=(r,k)=>((r*7+k*13)%29)<2, top=(r,k)=>[[1,2,5],[4,6,7],[9,0,5],[17,3,5],[23,1,6]].some(([c,a,b])=>k===c&&(r===a||r===b));
+
+/* 0 Grid-Filter */
+{const c=chart('sg',620);
+c.box(20,'io','Grids im Projekt auslesen¶ElmNet · aktiv/inaktiv · Elemente je Typ');c.arr('M380 76V108');
+c.box(110,'cfg','Auswahl¶interaktiv oder config.yaml (Namen/Muster)');c.arr('M380 166V198');
+c.box(200,'cfg','Optionen¶Elementtypen · Mindest-Spannungsebene · Kuppelleitungen');c.arr('M380 256V288');
+c.box(290,'io','Elemente holen und zuordnen¶GetCalcRelevantObjects("*.ElmLne,*.ElmTr2,…", 0) · GetParent');
+c.arr('M550 318H678',{t:'nicht zuordenbar',tx:614,ty:310});c.box(290,'drop','protokollieren',{x:760,w:160});
+c.arr('M380 346V378');c.box(380,'ok','Ausfallliste J¶+ Metadaten (Grids, Typen) speichern');
+c.arr('M380 436V470H200V498');c.arr('M380 436V470H560V498');
+c.box(500,'io','Variante P / H¶CreateFaultCase(elms, 1, 1, folder)',{x:200,w:300});
+c.box(500,'io','Variante E¶Spalten j der LODF-Matrix wählen',{x:560,w:300});
+c.box(500,'cfg','Überwachte Elemente k¶unabhängig: alle Grids',{x:910,w:260});}
+
+/* P */
+{const c=chart('sp',1200);
+c.box(20,'ok','N-1-Fälle J¶aus Grid-Filter');c.arr('M380 76V108');
+c.box(110,'io','ComSimoutage¶GetFromStudyCase("ComSimoutage") · ClearCont() · CreateFaultCase');c.arr('M380 166V198');
+c.box(200,'io','Attribut-Discovery¶GetAvailableAttributes · GetAttributeDescription · GetAttribute');c.arr('M380 256V288');
+c.box(290,'cfg','Methode: Linearised screening + AC for critical cases¶Screening: AC linearised | DC · SetAttribute(…)',{w:420});c.arr('M380 346V378');
+c.box(380,'cfg','Kriterien¶maxLoadAbs · maxLoad + stepLoad · ignore base-case overloads',{w:420});c.arr('M380 436V468');
+c.box(470,'cfg','IntScensched.Activate()¶Time Sweep: Jahr, Schritt 1 h · Parallel Computing',{w:420});c.arr('M380 526V572');
+c.frame(550,1010,'Time Sweep: für JEDE Stunde t');
+c.box(590,'ac','N-0 AC-Lastfluss¶Basisfall Stunde t');c.vol(585,()=>0,'#000',{r:1,l:''});
+c.arr('M380 646V678');
+c.box(680,'dc','Screening ALLER Ausfälle j ∈ J¶AC-linearisiert bzw. DC-Lastfluss je Ausfall',{stack:3});
+c.vol(660,()=>1,'#9fd0e6',{l:'jede Stunde · jeder Ausfall'});
+c.arr('M380 736V768');
+c.dec(770,'kritisch?¶ρ ≥ maxLoadAbs oder (ρ ≥ maxLoad ∧ Δρ ≥ stepLoad)',{w:400});
+c.arr('M580 820H678',{t:'nein',tx:630,ty:812});c.box(795,'drop','nur Screening-Ergebnis',{x:760,w:170,h:50});
+c.arr('M380 870V902',{t:'ja',tx:390,ty:890,a:'start'});
+c.box(905,'ac','AC-Lastfluss¶alle kritischen Fälle dieser Stunde');
+c.vol(880,(r,k)=>few(r,k)?2:0,'#000',{l:'kritische Fälle in jeder Stunde'});
+c.arr('M210 933H60V618H208',{w:2.5,t:'nächste Stunde',tx:70,ty:600,a:'start',b:1});
+c.arr('M380 961V1048');
+c.box(1050,'io','Ergebnisse (ElmRes)¶Screening-Datei (DC/ACL) + AC-Datei');c.arr('M380 1106V1128');
+c.box(1130,'io','Auswertung¶Load · FindColumn · GetValue · FindMaxInColumn · Release',{w:420,h:50});}
+
+/* E */
+{const c=chart('se',1430);
+c.box(20,'io','N-0-Jahressimulation¶alle Stunden',{stack:4});c.arr('M380 76V108');
+c.box(110,'io','1 · Topologie-Fingerprint¶FS + NANV + Zweigstatus + PST-Stellungen');c.arr('M380 166V198');
+c.box(200,'io','Stunden nach Topologie gruppieren');c.chips(213,780);c.arr('M380 256V302');
+c.frame(285,1150,'für jede Topologie');
+c.box(320,'mx','2 · PTDF / LODF¶ComVstab oder eigene B-Matrix · 1× je Topologie');
+{const g=c.G();c.raw('rect',{x:787,y:331,width:24,height:24,transform:'rotate(45 799 343)',fill:'#e39b3a'},g);c.T(g,880,350,'einmal je Topologie',{'font-size':12,fill:'#9a6314','font-weight':400})}
+c.arr('M380 376V408');
+c.dec(410,'inselbildend?¶Graph (Tarjan) + 1 − PTDF_jj < ε');
+c.arr('M550 460H678',{t:'ja / fast',tx:614,ty:452});c.box(435,'ac','direkt auf AC-Liste',{x:760,w:170,h:50});
+c.arr('M380 510V548',{t:'nein',tx:390,ty:535,a:'start'});
+c.box(550,'dc','3 · DC-Screening  ▸ Detail E3¶alle j ∈ J × alle Stunden der Topologie',{stack:3});
+c.vol(535,()=>1,'#9fd0e6',{l:'Matrixoperation, kein Lastfluss'});c.arr('M380 606V638');
+c.dec(640,'4 · Kandidat?¶ρ_k⁽ʲ⁾(t) > Schwelle (überwachtes k)');
+c.arr('M550 690H678',{t:'nein',tx:614,ty:682});c.box(665,'drop','verworfen',{x:760,w:170,h:50});
+c.vol(735,(r,k)=>[1,4,9,17,23].includes(k)?1:0,'#9fd0e6',{l:'wenige Ausfälle'});
+c.arr('M380 740V778',{t:'ja',tx:390,ty:765,a:'start'});
+c.dec(780,'5 · Top-n-Stunden je Ausfall¶nach max ρ · Häufigkeiten: alle > Schwelle');
+c.arr('M550 830H678',{t:'übrige',tx:614,ty:822});c.box(805,'drop','verworfen',{x:760,w:170,h:50});
+c.arr('M380 880V918');
+c.box(920,'ac','6 · AC-(N-1)′ inkl. Spannungsband¶ComSimoutage · Top-n-Stunden × Kandidaten');
+c.vol(890,(r,k)=>top(r,k)?2:0,'#000',{l:'nur Top-n-Stunden'});
+c.arr('M380 976V1008',{c:'#1d4f7a',m:'d'});
+c.dec(1010,'weitere Topologie?');
+c.arr('M210 1060H60V348H208',{w:2.5,t:'ja',tx:70,ty:1050,a:'start'});
+c.arr('M380 1110V1188',{t:'nein',tx:390,ty:1150,a:'start'});
+c.box(1190,'ok','7 · Validierung¶Stichprobe voller AC-N-1 → Schwelle kalibrieren');
+c.arr('M550 1218H1085V578H552',{c:'#c47d20',m:'o',t:'Fehltreffer → Schwelle anpassen',tx:1075,ty:1208,a:'end'});
+c.arr('M380 1246V1288');c.box(1290,'io','Ergebnis je Topologie¶Kandidaten · AC-Ergebnisse · Validierung');}
+
+/* E Detail */
+{const c=chart('sd',1050);
+c.box(20,'io','N-0 AC, Stunde t¶F_k(t), F_j(t) · U_k(t), cos φ_k(t)',{x:180,w:320,h:66});
+c.box(20,'mx','LODF der Topologie¶aus Schritt 2',{x:550,w:300,h:66});
+c.box(20,'io','Grenzwerte¶I_max,k je überwachtem Element',{x:920,w:300,h:66});
+c.arr('M180 86V128');c.arr('M550 86V128');c.arr('M920 86V675H722');
+c.frame(110,900,'für jede Stunde t · vektorisiert über alle j und k','#3c8db5');
+c.dec(140,'inselbildend?¶1 − PTDF_jj ≈ 0',{x:165,w:260});
+c.arr('M165 240V268',{t:'ja',tx:175,ty:258,a:'start'});c.box(270,'ac','direkt auf AC-Liste',{x:165,w:240,h:50});
+c.arr('M295 190H378',{t:'nein',tx:336,ty:182});
+c.box(150,'dc','A · Flussänderung¶ΔF_k⁽ʲ⁾(t) = LODF_k,j · F_j(t)',{x:550,h:80});c.arr('M550 230V268');
+c.box(270,'dc','B · Fluss nach Ausfall¶F_k⁽ʲ⁾(t) = F_k(t) + ΔF_k⁽ʲ⁾(t)',{x:550,h:70});c.arr('M550 340V378');
+c.box(380,'dc','C · Vorzeichen¶∣F_k⁽ʲ⁾∣ > ∣F_k∣ → Belastung¶∣F_k⁽ʲ⁾∣ ≤ ∣F_k∣ → Entlastung (verwerfen)',{x:550,h:90});c.arr('M550 470V508');
+c.box(510,'dc','D · MW → Strom¶I_k⁽ʲ⁾ ≈ ∣F_k⁽ʲ⁾∣ / (√3 · U_k · cos φ_k)¶U, cos φ aus N-0',{x:550,h:90});c.arr('M550 600V638');
+c.box(640,'dc','E · Auslastung¶ρ_k⁽ʲ⁾(t) = I_k⁽ʲ⁾ / I_max,k',{x:550,h:70});c.arr('M550 710V738');
+c.dec(740,'ρ_k⁽ʲ⁾(t) > Schwelle?¶Schwelle < 100 %',{x:550});
+c.arr('M720 790H818',{t:'ja',tx:768,ty:782});c.box(765,'ac','Kandidat (j, k, t, ρ)¶→ Schritt 4',{x:945,w:240,h:56});
+c.arr('M380 790H292',{t:'nein',tx:336,ty:782});c.box(765,'drop','unkritisch',{x:165,w:240,h:50});
+c.box(940,'drop','Nicht abgedeckt:¶Spannungsband · Blindleistung · Regelungen nach Ausfall',{x:380,w:600,h:70});}
+
+/* H */
+{const c=chart('sh',1000);
+c.box(20,'mx','Variante E · Schritte 1–5¶Fingerprint → LODF → DC-Screening → Top-n',{w:420});
+c.arr('M380 76V108');c.box(110,'ok','Auswahl (j, t)¶nur relevante Stunden · nur relevante Ausfälle');c.arr('M380 166V212');
+c.frame(190,820,'für jede AUSGEWÄHLTE Stunde t');
+c.box(230,'io','Studienzeit setzen¶IntCase.SetStudyTime / IntScensched');c.arr('M380 286V318');
+c.box(320,'ac','N-0 AC-Lastfluss¶ComLdf.Execute()');c.arr('M380 376V408');
+c.box(410,'io','ComSimoutage¶ClearCont() · CreateFaultCase(ausgewählte j, 1, 1)');c.arr('M380 466V498');
+c.box(500,'dc','Natives AC-linearisiertes Screening¶nur ausgewählte Ausfälle');
+c.vol(480,(r,k)=>[1,4,6].includes(r)&&[1,4,9,17,23,2,6].includes(k)?1:0,'#9fd0e6',{l:'nur ausgewählte Stunden × Ausfälle'});
+c.arr('M380 556V588');
+c.dec(590,'kritisch?¶maxLoadAbs / maxLoad + stepLoad',{w:360});
+c.arr('M560 640H678',{t:'nein',tx:620,ty:632});c.box(615,'drop','unkritisch',{x:760,w:160,h:50});
+c.arr('M380 690V718',{t:'ja',tx:390,ty:708,a:'start'});
+c.box(720,'ac','AC-Lastfluss¶kritische Fälle');
+c.vol(700,(r,k)=>top(r,k)&&[1,4,6].includes(r)?2:0,'#000',{l:'wenige AC-Fälle'});
+c.arr('M210 748H60V258H228',{w:2.5,t:'nächste ausgewählte Stunde',tx:70,ty:240,a:'start',b:1});
+c.arr('M380 776V858');c.box(860,'io','ElmRes auswerten¶Load · FindColumn · GetValue · Release');}
+
+/* Benchmark */
+{const c=chart('sb',900);
+c.box(20,'cfg','Gleicher Zeitraum · gleicher Grid-Filter J¶Prototyp 2 Wochen, dann hochrechnen');c.arr('M380 76V108');
+c.box(110,'ac','Referenz: voller AC-N-1¶Stichprobe repräsentativer Stunden');
+const X=[150,410,670,930],L=['P-DC¶DC-Screening + AC','P-ACL¶AC-linearisiert + AC','E¶LODF-Cache + Top-n','H¶E-Auswahl + P-ACL'],K=['dc','dc','mx','mx'];
+X.forEach((x,i)=>{c.arr(`M380 166V190H${x}V218`);c.box(220,K[i],L[i],{x,w:230})});
+X.forEach(x=>c.arr(`M${x} 276V300H380V318`));
+c.box(320,'io','Vergleich mit Referenz¶falsch-negativ · falsch-positiv · Δρ Screening vs. AC');
+c.arr('M210 348H40V248H33',{c:'#c47d20',m:'o',t:'Parameter kalibrieren',tx:48,ty:340,a:'start'});
+c.arr('M380 376V408');
+c.box(410,'io','Messen¶Laufzeit · Anteil Screening/AC/IO · AC-Fälle · Speicher · Cache-Treffer');c.arr('M380 466V498');
+c.dec(500,'Validierung erfüllt?¶keine sicherheitsrelevanten falsch-negativen');
+c.arr('M550 550H678',{t:'nein',tx:614,ty:542});c.box(525,'drop','Variante verwerfen',{x:760,w:180,h:50});
+c.arr('M380 600V638',{t:'ja',tx:390,ty:625,a:'start'});
+c.dec(640,'schnellste Variante?¶bei Gleichstand: native (P)');
+c.arr('M380 740V778');c.box(780,'ok','Gewählte Variante¶für 8.760 Stunden');}
+
+/* Volumenvergleich */
+{const c=chart('sv',300);const items=[
+['P',(r,k)=>few(r,k)?2:1,'Screening jede Stunde · AC alle kritischen'],
+['E',(r,k)=>top(r,k)?2:1,'Matrix-Screening · AC nur Top-n'],
+['H',(r,k)=>top(r,k)&&[1,4,6].includes(r)?2:([1,4,6].includes(r)&&[1,4,9,17,23,2,6].includes(k)?1:0),'natives Screening nur ausgewählte']];
+items.forEach(([n,fn,l],i)=>{const x=40+i*355;const g=c.G();c.T(g,x+135,30,n,{'font-size':18,'font-weight':700});c.vol(50,fn,'#9fd0e6',{x,r:16,l})});}
+})();
+</script></body></html>

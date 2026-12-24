@@ -12,7 +12,7 @@ n-1-Sicherheit, Versorgungssicherheit, Schutzkoordination oder sichere elektrisc
 
 | Was | Wo |
 |---|---|
-| Skript (Publisher 8.3.5, Datenvertrag 7.3) | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
+| Skript (Publisher 8.7.0, Datenvertrag 7.4) | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
 | Bericht, nur Tabellen | [designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES](designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES), Quelle: [designer-pages/EXPORT/ex.pg](designer-pages/EXPORT/ex.pg) |
 | Tests | [tests/](tests) |
 | Proben für PowerFactory | [powerfactory_tests/](powerfactory_tests) |
@@ -22,7 +22,7 @@ n-1-Sicherheit, Versorgungssicherheit, Schutzkoordination oder sichere elektrisc
 
 Die Dokumente unter [docs/de/](docs/de) wurden für den neueren, zurückgenommenen Stand (Publisher 8.9) geschrieben.
 Formeln und PowerFactory-Grundlagen gelten weitgehend, Versionsangaben und einzelne Regeln nicht.
-[CHANGELOG.md](CHANGELOG.md), [DEV.md](DEV.md) und [TODOs.md](TODOs.md) beschreiben ebenfalls den 8.9-Stand und die
+[CHANGELOG.md](CHANGELOG.md), [DEV.md](DEV.md) und [todos/](todos/README.md) beschreiben ebenfalls den 8.9-Stand und die
 offenen Ideen.
 
 ## In PowerFactory einrichten
@@ -32,10 +32,14 @@ offenen Ideen.
 2. `main_qt.py` als `ComPython` unter dem zugehörigen `IntReport` ausführen. PyQt6 oder PyQt5 muss in der
    Python-Umgebung von PowerFactory installiert sein.
 3. Im Fallmanager Planungsfälle, Referenz, Berechnungsarten und Netzfilter prüfen und starten.
-4. Im Stimulsoft-Designer zuerst das `.dct`-Dictionary, dann die `.pg`-Seiten in Dateinamenreihenfolge laden.
+4. Vorlage laden. Am schnellsten als eine Datei: `.venv/bin/python ui/pack_report.py` packt Dictionary und alle Seiten
+   nach `output/report/MASTER_OUTAGE_ASSESSMENT_TABLES.mrt`; im Stimulsoft-Designer diese Datei öffnen. Das ersetzt die
+   ganze Vorlage, Änderungen aus dem Designer also vorher in die `.pg`-Seiten übernehmen. Ohne die Datei: zuerst das
+   `.dct`-Dictionary, dann die `.pg`-Seiten in Dateinamenreihenfolge laden. Skript und Vorlage immer zusammen
+   aktualisieren.
 5. Nach erfolgreicher Veröffentlichung den Bericht über `IntReport` erzeugen.
 
-Protokolle liegen unter `~/OutageAssessment/logs/<Run-ID>/`, Fallkonfigurationen unter `~/OutageAssessment/cases`.
+Das Protokoll steht im Ausgabefenster von PowerFactory; Fallkonfigurationen liegen unter `~/OutageAssessment/cases`.
 Berechnete `ElmRes`-Kopien bleiben im Studienfall (Präfix `OA_<Zeitstempel>_`).
 
 ## Vorschau und Tests
@@ -44,7 +48,10 @@ Berechnete `ElmRes`-Kopien bleiben im Studienfall (Präfix `OA_<Zeitstempel>_`).
 ./show_gui.sh                        # Fallmanager mit fiktiven Daten, ohne PowerFactory
 .venv/bin/python -m pytest -q        # Tests; native GUI-Tests nur mit --run-gui
 .venv/bin/python -m ruff check .
+.venv/bin/python ui/render_demo.py   # Seiten mit erfundenen Daten rendern (braucht gültige Stimulsoft-Lizenz für ein lesbares PDF)
 ```
+
+`pack_report.py` und `render_demo.py` brauchen .NET und das lokale `ui/stimulsoft_harness` (nicht in Git).
 
 Unter Windows: `.\run_tests.ps1` (nutzt `..\.venv`). Die Testwerkzeuge stehen als Gruppe `dev` in
 [pyproject.toml](pyproject.toml). Die CI ([azure-pipelines.yml](azure-pipelines.yml)) führt Ruff und die Tests ohne
@@ -59,6 +66,9 @@ lokal zu verwenden (Ausnahme: `inspect_contingency_interface.py`).
 
 | Skript | Zweck |
 |---|---|
+| [powerfactory_tests/probe_n1_and_topology.py](powerfactory_tests/probe_n1_and_topology.py) | prüft Schritt für Schritt, was n-1, die Rechenmethoden und der Topologiefingerprint in PowerFactory tun |
+| [powerfactory_tests/benchmark_n1.py](powerfactory_tests/benchmark_n1.py) | vergleicht volle AC-Rechnung, natives und eigenes Screening für 1 Tag, 1 Woche und 1 Jahr ([Vorgehen](docs/n-1-befunde-und-vorgehen.md)) |
+| Probe: erkennt der Topologiefingerprint eine Änderung? (nimmt kurz eine Leitung außer Betrieb) | [powerfactory_tests/probe_topology_fingerprint.py](powerfactory_tests/probe_topology_fingerprint.py) |
 | [powerfactory_tests/preview_pyqt_dialog.py](powerfactory_tests/preview_pyqt_dialog.py) | prüft, ob ein PyQt-Fenster aus PowerFactory startet (eigener Prozess; `PYTHON_EXECUTABLE`, Protokolle unter `~/OutageAssessment/logs`) |
 | [powerfactory_tests/inspect_planned_outages.py](powerfactory_tests/inspect_planned_outages.py) | zeigt, wie PowerFactory Planned Outages abbildet |
 | [powerfactory_tests/inspect_network_scope.py](powerfactory_tests/inspect_network_scope.py) | zeigt, welche Elemente der Netzfilter bewertet und auslässt |

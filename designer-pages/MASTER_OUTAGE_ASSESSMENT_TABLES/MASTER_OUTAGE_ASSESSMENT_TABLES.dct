@@ -9,7 +9,7 @@
    <Name>SQLite</Name>
   </SQLite>
  </Databases>
- <DataSources isList="true" count="44">
+ <DataSources isList="true" count="46">
   <ScriptedReportMeta Ref="2" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedReportMeta</Alias>
    <Columns isList="true" count="25">
@@ -924,7 +924,7 @@
   </ScriptedResultProvenance>
   <ScriptedCaseSummary Ref="40" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedCaseSummary</Alias>
-   <Columns isList="true" count="20">
+   <Columns isList="true" count="21">
     <value>case_order,System.Int32</value>
     <value>case_id,System.String</value>
     <value>case_name,System.String</value>
@@ -944,6 +944,7 @@
     <value>violation_hours_text,System.String</value>
     <value>voltage_range_text,System.String</value>
     <value>coverage_text,System.String</value>
+    <value>n1_text,System.String</value>
     <value>violation,System.Int32</value>
    </Columns>
    <CommandTimeout>30</CommandTimeout>
@@ -1076,6 +1077,55 @@
    <Parameters isList="true" count="0" />
    <SqlCommand>SELECT * FROM "ScriptedChangeVoltage" ORDER BY "row_order"</SqlCommand>
   </ScriptedChangeVoltage>
+  <ScriptedN1Summary Ref="46" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedN1Summary</Alias>
+   <Columns isList="true" count="11">
+    <value>case_order,System.Int32</value>
+    <value>case_name,System.String</value>
+    <value>level_text,System.String</value>
+    <value>new_count,System.String</value>
+    <value>worsened_count,System.String</value>
+    <value>preexisting_count,System.String</value>
+    <value>improved_count,System.String</value>
+    <value>resolved_count,System.String</value>
+    <value>open_count,System.String</value>
+    <value>basis_text,System.String</value>
+    <value>violation,System.Int32</value>
+   </Columns>
+   <CommandTimeout>30</CommandTimeout>
+   <Dictionary isRef="0" />
+   <Key>7b0f4c1e9a2d4f63b5e8d1a7c3f09e21</Key>
+   <Name>ScriptedN1Summary</Name>
+   <NameInSource>SQLite</NameInSource>
+   <Parameters isList="true" count="0" />
+   <SqlCommand>SELECT * FROM "ScriptedN1Summary" ORDER BY "case_order"</SqlCommand>
+  </ScriptedN1Summary>
+  <ScriptedN1Element Ref="47" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedN1Element</Alias>
+   <Columns isList="true" count="14">
+    <value>case_order,System.Int32</value>
+    <value>row_order,System.Int32</value>
+    <value>case_name,System.String</value>
+    <value>element_name,System.String</value>
+    <value>element_type,System.String</value>
+    <value>criterion,System.String</value>
+    <value>status,System.String</value>
+    <value>contingency_name,System.String</value>
+    <value>time_label,System.String</value>
+    <value>reference_text,System.String</value>
+    <value>case_text,System.String</value>
+    <value>limit_text,System.String</value>
+    <value>change_text,System.String</value>
+    <value>violation,System.Int32</value>
+   </Columns>
+   <CommandTimeout>30</CommandTimeout>
+   <Dictionary isRef="0" />
+   <Key>d2c8a5f13e7b49069c4a2f8b1e60d7a5</Key>
+   <Name>ScriptedN1Element</Name>
+   <NameInSource>SQLite</NameInSource>
+   <Parameters isList="true" count="0" />
+   <SqlCommand>SELECT * FROM "ScriptedN1Element" ORDER BY "case_order", "row_order"</SqlCommand>
+  </ScriptedN1Element>
  </DataSources>
  <Relations isList="true" count="0" />
  <Resources isList="true" count="0" />

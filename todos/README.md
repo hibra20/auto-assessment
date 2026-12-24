@@ -1,0 +1,17 @@
+# TODOs
+
+Alle offenen Aufgaben stehen in diesem Ordner. Neue Punkte kommen hierher, nicht in andere Dokumente.
+
+| Datei | Inhalt |
+|---|---|
+| [aktuell.md](aktuell.md) | Woran jetzt gearbeitet wird, in fünf Stufen: n-1, PDF, modulare Version, Optimierungen, Methodenwahl |
+| [bugfixes.md](bugfixes.md) | Bekannte Fehler, in PowerFactory noch ungeprüfte Korrekturen, Reste |
+| [offen-aus-8.9.md](offen-aus-8.9.md) | Offene Punkte O1–O14 und Ideen W1–W5 aus dem Stand 8.9 |
+| [masterliste.md](masterliste.md) | Konsolidierte Masterliste, Umsetzungsstand vom 28.11.2026 |
+
+Reihenfolge: zuerst [aktuell.md](aktuell.md). Die beiden anderen Listen beschreiben einen älteren Codestand.
+
+Außerhalb dieses Ordners:
+
+- Ungeklärtes Verhalten von PowerFactory: [docs/de/POWERFACTORY.md](../docs/de/POWERFACTORY.md), Abschnitte 4.4 und 9.
+- Das Repo `grid-analysis-dashboard` führt seine eigene Liste in `powerfactory/TODO.md`.

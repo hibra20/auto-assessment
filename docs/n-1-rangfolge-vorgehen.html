@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>n-1 mit Stunden-Rangfolge</title>
+<style>
+:root{--bg:#f7f8fa;--card:#fff;--ink:#1b2430;--mut:#5b6676;--line:#d8dee7;--acc:#1f5fa8;--acc-bg:#e8f0fa;
+--pf:#7a4fb0;--pf-bg:#f1eafa;--ok:#2e7d4f;--ok-bg:#e6f4ec;--warn:#9a6300;--warn-bg:#fdf1da;--err:#a8322a;--err-bg:#fbe9e7}
+@media (prefers-color-scheme:dark){:root{--bg:#12161c;--card:#1a2029;--ink:#e6eaf0;--mut:#9aa5b5;--line:#313b49;--acc:#7fb2ee;--acc-bg:#1c2c42;
+--pf:#c2a1ee;--pf-bg:#2b2240;--ok:#7fd0a0;--ok-bg:#1b3327;--warn:#eec06a;--warn-bg:#3a2e16;--err:#f09a92;--err-bg:#3d211f}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr);max-width:1320px;margin:0 auto}
+nav{position:sticky;top:0;align-self:start;height:100vh;overflow:auto;padding:24px 16px;border-right:1px solid var(--line)}
+nav a{display:block;color:var(--mut);text-decoration:none;padding:3px 0;font-size:14px}
+nav a:hover{color:var(--acc)}
+nav b{display:block;margin-bottom:10px}
+main{padding:28px 32px 80px;min-width:0}
+h1{font-size:28px;margin:0 0 4px}
+h2{font-size:21px;margin:44px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--line)}
+h3{font-size:16px;margin:26px 0 8px}
+p{margin:8px 0}
+.mut{color:var(--mut)}
+code{font:13px ui-monospace,Consolas,Menlo,monospace;background:var(--acc-bg);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow:auto;font:13px/1.5 ui-monospace,Consolas,Menlo,monospace}
+.tbl{overflow-x:auto;margin:10px 0}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:14px}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--acc-bg)}
+.note{border-left:4px solid var(--acc);background:var(--acc-bg);padding:10px 14px;border-radius:0 8px 8px 0;margin:12px 0}
+.warn{border-color:var(--warn);background:var(--warn-bg)}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 8px;border-radius:10px}
+.t-ok{background:var(--ok-bg);color:var(--ok)}.t-warn{background:var(--warn-bg);color:var(--warn)}.t-err{background:var(--err-bg);color:var(--err)}
+/* Flowchart */
+.flow{display:flex;flex-direction:column;align-items:center;margin:16px 0}
+.n{background:var(--card);border:1.5px solid var(--acc);border-radius:9px;padding:9px 16px;width:min(560px,100%);text-align:center}
+.n b{display:block}
+.n small{color:var(--mut);display:block}
+.n.pf{border-color:var(--pf);background:var(--pf-bg)}
+.n.start{border-radius:30px;background:var(--acc-bg)}
+.n.ok{border-color:var(--ok);background:var(--ok-bg)}
+.n.err{border-color:var(--err);background:var(--err-bg)}
+.n.dec{border-style:dashed;border-color:var(--warn);background:var(--warn-bg)}
+.a{width:2px;height:22px;background:var(--mut);position:relative;margin-bottom:6px}
+.a::after{content:"";position:absolute;bottom:-6px;left:-4px;border:5px solid transparent;border-top-color:var(--mut);border-bottom:0}
+.split{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;width:100%}
+.branch{display:flex;flex-direction:column;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px}
+.branch>.lbl{font-size:12px;font-weight:700;color:var(--warn);margin-bottom:8px;text-align:center}
+.legend{display:flex;flex-wrap:wrap;gap:8px;font-size:12px}
+.legend span{border:1.5px solid var(--acc);border-radius:6px;padding:1px 8px}
+@media (max-width:860px){.wrap{display:block}nav{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}main{padding:20px 16px}}
+@media print{nav{display:none}.wrap{display:block}.n,.branch,table{break-inside:avoid}}
+.n.user{border-color:var(--ok);background:var(--ok-bg)}
+.n.plan{border-style:dashed}
+.lane{width:100%;border-top:2px solid var(--line);margin:6px 0 10px;text-align:center}
+.lane span{position:relative;top:-11px;background:var(--bg);padding:0 12px;font-size:12px;font-weight:700;letter-spacing:.06em;color:var(--mut);text-transform:uppercase}
+.legend span.u{border-color:var(--ok);background:var(--ok-bg)}.legend span.p{border-color:var(--pf);background:var(--pf-bg)}
+.legend span.d{border-color:var(--warn);background:var(--warn-bg);border-style:dashed}.legend span.e{border-color:var(--err);background:var(--err-bg)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><b>Outage Assessment</b><a href="#ziel">1 Ziel</a><a href="#ablauf">2 Ablauf</a><a href="#auswahl">3 Welche Stunden</a><a href="#messung">Messung</a><a href="#grenzen">4 Was anders wird und was nicht sicher ist</a><a href="#schritte">5 Schritte vor dem Einbau</a><a href="#offen">6 Offene Entscheidungen</a></nav>
+<main>
+<h1>n-1 mit Stunden-Rangfolge</h1>
+<p class="mut">Vorgehen vor der Umsetzung · Stand 24.12.2026 · <a href="tool-dokumentation.html">zurück zur Tool-Dokumentation</a></p>
+<h2 id="ziel">1 Ziel</h2>
+<p>n-1 und (n-1)′ deutlich schneller rechnen: statt jeder Stunde nur die Stunden, die je Ausfall am kritischsten sind. PowerFactory bleibt das Werkzeug für alle berichteten Werte (AC). Die Abschätzung dient nur zur Auswahl der Stunden.</p><div class="note warn">Status: <b>geplant, nicht umgesetzt.</b> Vor dem Einbau wird mit einem Test gegen die volle AC-Rechnung geprüft, ob das Verfahren Überlasten verpasst.</div>
+<h2 id="ablauf">2 Ablauf</h2>
+<div class="legend"><span class="u">Anwender</span><span>Skript</span><span class="p">PowerFactory</span><span class="d">Entscheidung</span><span class="e">Abbruch / nicht bewertet</span></div><div class="flow"><div class="n pf"><b>n-0: QDS je Fall und REF</b><small>liefert die Flüsse jeder Stunde (läuft ohnehin)</small></div><div class="a"></div><div class="n "><b>Stunden je Topologie gruppieren</b><small>gleiche wirksame Freischaltungen = gleiche Topologie</small></div><div class="a"></div><div class="n "><b>Je Topologie, Ausfall und Stunde die Auslastung nach Ausfall abschätzen</b><small>DC-Verteilfaktoren (LODF) auf den QDS-Flüssen, ohne weitere PowerFactory-Rechnung</small></div><div class="a"></div><div class="n dec"><b>Trennt der Ausfall das Netz?</b><small>ja → keine DC-Abschätzung möglich; Rang nach dem Fluss auf dem ausgefallenen Element</small></div><div class="a"></div><div class="n "><b>Stunden je Ausfall nach Schwere ranken</b></div><div class="a"></div><div class="n pf"><b>(n-1)′ und n-1 für Rang 1 in AC</b><small>beide zum selben Zeitpunkt, damit verglichen werden kann</small></div><div class="a"></div><div class="n dec"><b>Konvergiert?</b><small>ja → Ergebnis übernehmen</small></div><div class="a"></div><div class="n pf"><b>nein: nächste Stunde im Rang, nur für diesen Ausfall</b><small>höchstens 24 Versuche (Vorschlag)</small></div><div class="a"></div><div class="split"><div class="branch"><div class="lbl">konvergiert bei späterem Rang</div><div class="n ok"><b>Wert berichten</b><small>mit Vermerk „schlimmste Stunde nicht konvergiert“</small></div></div><div class="branch"><div class="lbl">nie konvergiert</div><div class="n err"><b>nicht bewertet</b><small>mit Namen im Bericht</small></div></div></div></div>
+<h2 id="auswahl">3 Welche Stunden</h2>
+<p>Die schlimmste Stunde hängt vom Ausfall ab und auch davon, welches Element man betrachtet. Der Test vergleicht vier Varianten:</p><div class="tbl"><table><tr><th>Variante</th><th>Je Topologie gerechnet</th><th>Risiko</th></tr><tr><td>A</td><td>eine Stunde für alle Ausfälle</td><td>hoch: Überlasten anderer Stunden fehlen</td></tr><tr><td>B</td><td>je Ausfall eine Stunde (höchste Auslastung irgendeines Elements)</td><td>ein zweites Element kann in einer anderen Stunde überlastet sein</td></tr><tr><td>C</td><td>je Ausfall die schlimmste Stunde jedes Elements, das nahe an der Grenze ist; gleiche Stunden nur einmal</td><td>kleinstes für Ausfälle, die das Netz nicht trennen; etwas mehr Rechnungen</td></tr><tr><td>D (Vorschlag)</td><td>wie B; bei trennenden Ausfällen zusätzlich die Stunde der n-0-Spitze jedes belasteten Elements, bis zu 24 Versuche</td><td>mehr Rechnungen und mehrere Durchgänge nacheinander</td></tr></table></div>
+<h2 id="messung">Messung (24.12.2026)</h2>
+<p>Testnetz, eine Woche in Stundenschritten, PowerFactory 2026 SP3, zwei Study Cases. Verpasst heißt: Überlast (Ausfall und Element) in der vollen AC-Rechnung, in der Auswahl nicht gefunden.</p>
+<p><b>06 Quasi-Dynamic Simulation</b>: 53 Ausfälle (30 trennen das Netz), voll AC 47,5 s, 22 Überlasten, 11 Ausfälle konvergieren nie.</p>
+<div class="tbl"><table><tr><th>Variante</th><th>AC-Fälle</th><th>verpasste Überlasten</th><th>Zeit</th></tr>
+<tr><td>P (DC in PowerFactory)</td><td>100 %</td><td>0</td><td>60,4 s</td></tr>
+<tr><td>E (eigene LODF)</td><td>100 %</td><td>0</td><td>52,5 s</td></tr>
+<tr><td>A</td><td>87</td><td>17 von 22</td><td>–</td></tr>
+<tr><td>B</td><td>89</td><td>6 von 22</td><td>3,9 s</td></tr>
+<tr><td>C</td><td>118</td><td>6 von 22</td><td>4,2 s</td></tr>
+<tr><td>Netz-Spitzen, bis 24 Versuche (D)</td><td>1434 (16 %)</td><td>0 von 22</td><td>mindestens 32,0 s</td></tr></table></div>
+<p><b>02 Contingency Analysis</b>: 50 Ausfälle (26 trennen das Netz), voll AC 33,1 s, 30 Überlasten.</p>
+<div class="tbl"><table><tr><th>Variante</th><th>AC-Fälle</th><th>verpasste Überlasten</th><th>Zeit</th></tr>
+<tr><td>P</td><td>100 %</td><td>0</td><td>42,5 s</td></tr>
+<tr><td>E</td><td>100 %</td><td>0</td><td>33,8 s</td></tr>
+<tr><td>A</td><td>84</td><td>25 von 30</td><td>–</td></tr>
+<tr><td>B</td><td>84</td><td>18 von 30</td><td>3,4 s</td></tr>
+<tr><td>mehr Stunden je trennendem Ausfall, bis 24 Versuche</td><td>333 bis 545</td><td>3 von 30</td><td>noch nicht gemessen</td></tr>
+<tr><td>Netz-Spitzen, bis 24 Versuche (D)</td><td>1214 (14 %)</td><td>1 von 30</td><td>noch nicht gemessen</td></tr></table></div>
+<div class="note warn">Im zweiten Study Case zählte das Vergleichsskript 14 Überlasten mit, die nur in nicht konvergierten Lastflüssen vorkommen. Die Zahlen oben sind davon rechnerisch bereinigt; der nächste Lauf mit dem korrigierten Skript muss sie bestätigen.</div>
+<ul>
+<li>P und E bringen auf diesem Netz keinen Zeitgewinn.</li>
+<li>Verpasst wird fast nur bei Ausfällen, die das Netz auftrennen. Die Zahl der Versuche bringt dort mehr als zusätzliche Stunden.</li>
+<li>D braucht seine Ausweichstunden nacheinander, also bis zu 24 Durchgänge. Die Zeitmessung des Vergleichsskripts rechnet alle Stunden auf einmal und ist deshalb eine untere Grenze.</li>
+<li>Study Case 06: D spart höchstens 31 % (mindestens 32,0 s gegen 46,5 s voll AC in diesem Lauf), weil 11 Ausfälle bis zu 24 Stunden vergeblich durchlaufen. Zur selben Stunde konvergieren 17 bis 18 Ausfälle nur im Lastfluss und nicht in der Ausfallanalyse. Diese Ursache wird zuerst geklärt.</li>
+</ul>
+<h2 id="grenzen">4 Was anders wird und was nicht sicher ist</h2>
+<ul><li>Berichtet wird der schlimmste Wert je Ausfall. <b>Dauer einer Überlast und der zeitliche Verlauf von n-1 entfallen.</b></li><li>Die DC-Abschätzung kennt keine Spannungen und keine Blindleistungsverschiebung. Spannung im n-1 ist damit nicht abgedeckt.</li><li>Ein Ausfall, der in der schlimmsten Stunde nicht konvergiert, kann ein echtes Netzproblem sein. Er wird deshalb immer ausgewiesen.</li><li>Nicht geprüft: ob sich PowerFactory für eine einzelne Stunde und eine Teilmenge der Ausfälle so rechnen lässt, wie oben angenommen.</li></ul>
+<h2 id="schritte">5 Schritte vor dem Einbau</h2>
+<div class="flow"><div class="n "><b>1 · Testskript in PowerFactory</b><small>voll AC über alle Stunden; daraus Varianten A bis D auswerten: verpasste Überlasten, Zahl der Rechnungen, Zeit</small></div><div class="a"></div><div class="n user"><b>2 · Entscheidung</b><small>Variante, Zahl der Versuche, Bedarf an der Überlastdauer</small></div><div class="a"></div><div class="n "><b>3 · Einbau in main_qt.py</b><small>volle AC-Rechnung bleibt zum Vergleich, bis das Verfahren bestätigt ist</small></div><div class="a"></div><div class="n "><b>4 · n-1-Seiten im PDF</b></div></div>
+<h2 id="offen">6 Offene Entscheidungen</h2>
+<div class="tbl"><table><tr><th>Frage</th><th>Vorschlag</th></tr><tr><td>Reicht der schlimmste Wert je Ausfall, oder wird die Dauer der Überlast gebraucht?</td><td>offen</td></tr><tr><td>Wie viele Stunden werden bei Nicht-Konvergenz versucht?</td><td>bis 24 (3 reicht nach der Messung nicht)</td></tr><tr><td>Ab welcher abgeschätzten Auslastung gilt ein Element als „nahe an der Grenze“?</td><td>Grenze minus 10 Prozentpunkte</td></tr></table></div>
+</main>
+</div>
+</body>
+</html>
