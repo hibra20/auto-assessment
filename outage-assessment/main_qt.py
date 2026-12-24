@@ -66,7 +66,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.10.1'
+PUBLISHER_VERSION = '8.10.2'
 
 
 def script_identity():
@@ -326,7 +326,7 @@ TABLES = (
         ("coincident_delta_element", "string"), ("coincident_delta_time", "string"),
         ("maxima_difference_text", "string"), ("lines_text", "string"), ("transformers_text", "string"),
         ("nodes_text", "string"), ("violation_hours_text", "string"), ("voltage_range_text", "string"),
-        ("coverage_text", "string"), ("n1_text", "string"), ("violation", "integer"))),
+        ("coverage_text", "string"), ("nminus_text", "string"), ("violation", "integer"))),
     ("ScriptedEpisodes", (
         ("case_order", "integer"), ("row_order", "integer"), ("row_kind", "string"), ("case_name", "string"),
         ("element_name", "string"), ("location_text", "string"), ("element_type", "string"), ("criterion", "string"),
@@ -342,26 +342,26 @@ TABLES = (
     ("ScriptedChangeTransformer", CHANGE_FIELDS),
     ("ScriptedChangeVoltage", CHANGE_FIELDS),
     # Contract 7.4: n-1 per case, and one row per element and quantity beyond its limit after a contingency.
-    ("ScriptedN1Summary", (
+    ("ScriptedNminusSummary", (
         ("case_order", "integer"), ("case_name", "string"), ("level_text", "string"), ("new_count", "string"),
         ("worsened_count", "string"), ("preexisting_count", "string"), ("improved_count", "string"),
         ("resolved_count", "string"), ("open_count", "string"), ("basis_text", "string"), ("violation", "integer"))),
-    ("ScriptedN1Element", (
+    ("ScriptedNminusElement", (
         ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("element_name", "string"),
         ("element_type", "string"), ("criterion", "string"), ("status", "string"), ("contingency_name", "string"),
         ("time_label", "string"), ("reference_text", "string"), ("case_text", "string"), ("limit_text", "string"),
         ("change_text", "string"), ("violation", "integer"))),
     # Contract 7.5: which hours n-1 and (n-1)' were calculated for, one row per case, level and day.
-    ("ScriptedN1Hours", (
+    ("ScriptedNminusHours", (
         ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("day_text", "string"),
         ("level_text", "string"), ("defined_text", "string"),
         *(("hour_" + letter, "string") for letter in string.ascii_lowercase[:24]),
         *(("state_" + letter, "string") for letter in string.ascii_lowercase[:24]))),
 )
 REQUIRED_FIELDS = {
-    "ScriptedN1Hours": ("case_order", "row_order", "case_name", "day_text", "level_text"),
-    "ScriptedN1Summary": ("case_order", "case_name", "basis_text", "violation"),
-    "ScriptedN1Element": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
+    "ScriptedNminusHours": ("case_order", "row_order", "case_name", "day_text", "level_text"),
+    "ScriptedNminusSummary": ("case_order", "case_name", "basis_text", "violation"),
+    "ScriptedNminusElement": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
     "ScriptedChangeLine": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
     "ScriptedChangeTransformer": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
     "ScriptedChangeVoltage": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
@@ -6283,7 +6283,7 @@ def _n1_hour_rows(order, case_name, entry):
 
 
 def _n1_tables(payload, results, request):
-    """ScriptedN1Summary (per case with n-1), ScriptedN1Element (every violating element) and ScriptedN1Hours."""
+    """ScriptedNminusSummary (per case with n-1), ScriptedNminusElement (every violating element) and ScriptedNminusHours."""
     for order, case in planning_results(results):
         entry = case.get('n1')
         if not entry:
@@ -6291,7 +6291,7 @@ def _n1_tables(payload, results, request):
         row = {'case_order': order, 'case_name': case['name'], 'level_text': '-', 'violation': 2,
                'new_count': '-', 'worsened_count': '-', 'preexisting_count': '-', 'improved_count': '-',
                'resolved_count': '-', 'open_count': '-'}
-        payload['ScriptedN1Summary'].append(row)
+        payload['ScriptedNminusSummary'].append(row)
         if entry.get('status') != 'EVALUATED':
             row['basis_text'] = 'NOT EVALUATED: {}'.format(entry.get('reason') or 'no result')
             continue
@@ -6308,7 +6308,7 @@ def _n1_tables(payload, results, request):
         if prime:       # without (n-1)' there is nothing a case could have changed
             row.update(new_count=str(counts['NEW']), worsened_count=str(counts['WORSENED']),
                        improved_count=str(counts['IMPROVED']), resolved_count=str(counts['RESOLVED']))
-        payload['ScriptedN1Hours'].extend(_n1_hour_rows(order, case['name'], entry))
+        payload['ScriptedNminusHours'].extend(_n1_hour_rows(order, case['name'], entry))
         found = [item for item in entry['comparison']['elements'].values() if 'finding' in item]
         found.sort(key=lambda item: (_n1_finding_order(item['finding']), str(item['name']).casefold(), item['quantity']))
         for row_order, item in enumerate(found, 1):
@@ -6319,7 +6319,7 @@ def _n1_tables(payload, results, request):
             if prime and finding.get('delta') is not None and None not in values:
                 difference = values[1] - values[0]
                 change = ('{:+.1f} pp' if item['quantity'] == 'loading' else '{:+.3f} p.u.').format(difference)
-            payload['ScriptedN1Element'].append({
+            payload['ScriptedNminusElement'].append({
                 'case_order': order, 'row_order': row_order, 'case_name': case['name'], 'element_name': item['name'],
                 'element_type': CATEGORY_TYPES.get(item.get('category'), 'Element'), 'criterion': criterion,
                 'status': status_text(finding['status']) if prime else 'EXCEEDED',
@@ -6373,7 +6373,7 @@ def _case_summary(payload, results, request):
     n1_requested = any(name in (N1_REFERENCE, N1_PRIME) for name in request.get('assessments') or ())
 
     def with_n1(row, result):
-        row['n1_text'], colour = _n1_hint(result.get('n1') if result else None, n1_requested)
+        row['nminus_text'], colour = _n1_hint(result.get('n1') if result else None, n1_requested)
         if colour and row['violation'] != 1:
             row['violation'] = colour
         table.append(row)
@@ -6522,7 +6522,7 @@ def _mark_voltages_off(payload):
     for row in payload['ScriptedCaseSummary']:
         row['nodes_text'] = row['voltage_range_text'] = 'not assessed'
         row['assessment_reason'] = ' '.join(filter(None, (row['assessment_reason'], VOLTAGES_OFF_TEXT)))
-    for row in payload['ScriptedN1Summary']:
+    for row in payload['ScriptedNminusSummary']:
         row['basis_text'] = '{}. {}'.format(row['basis_text'], VOLTAGES_OFF_TEXT)
     empty = {field: '-' for field, kind in dict(TABLES)['ScriptedChangeVoltage'] if kind == 'string'}
     empty.update(case_order=0, row_order=1, element_name=VOLTAGES_OFF_TEXT, status=ASSESSMENT_NOT_EVALUATED,
@@ -11846,7 +11846,6 @@ class CaseManagerDialog:
             self.refresh_topology()
 
     def _refresh_overview(self):
-        widgets = self.qt.QtWidgets
         self.fixed_table.set_rows(self.editor.fixed_rows())
         self.rule_table.set_rows([(str(index), cells) for index, cells in self.editor.rule_rows()])
         lines, _ = self.editor.summary()

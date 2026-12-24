@@ -4,7 +4,6 @@ The rows come from the report builders of main_qt.py, fed with the fake networks
 to output/pdf-preview/ and marked as invented; nothing here comes from a PowerFactory model.
 """
 import importlib.util
-import pathlib
 import re
 import sqlite3
 import sys

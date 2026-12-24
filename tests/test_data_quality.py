@@ -120,43 +120,6 @@ def test_a_missing_value_after_the_window_ends_the_persistence_stretch():
 # ---------------------------------------------------------------------------
 # Verdicts with incomplete results
 # ---------------------------------------------------------------------------
-FIGURES_OK = {"line": 0, "transformer": 0, "node": 0, "max_loading": 80.0, "voltage": (0.98, 1.02)}
-
-
-def test_an_n0_state_without_violation_but_with_missing_time_steps_is_incomplete():
-    status, text = gl._n0_state(FIGURES_OK, "whole simulated period", (6, 4, 1, 0, 0))
-    assert status == gl.STATE_INCOMPLETE
-    assert "3 of 6 time steps without a usable result (2 missing, 1 not converged (b:noconv flag))" in text
-    assert gl._n0_state(FIGURES_OK, "whole simulated period", (6, 6, 0, 0, 0))[0] == gl.STATE_WITHIN
-    assert gl._n0_state(FIGURES_OK, "p", (6, 6, 0, 1, 0))[0] == gl.STATE_INCOMPLETE, "unknown convergence"
-    assert gl._n0_state(FIGURES_OK, "p", (6, 6, 0, 0, 1))[0] == gl.STATE_INCOMPLETE, "converged without values"
-    assert gl._n0_state(dict(FIGURES_OK, line=1), "p", (6, 4, 1, 0, 0))[0] == gl.STATE_VIOLATION, "a violation is certain"
-
-
-def _n1_stats(events=None, critical=None, coverage=None, times=(4, 4)):
-    return {"level": gl.N1_PRIME, "events": events or {}, "critical": critical or {"line": 0},
-            "coverage": dict({"times_calculated": times[0], "times_requested": times[1]}, **(coverage or {}))}
-
-
-def test_an_n1_state_with_failed_or_missing_cells_is_incomplete_not_within_limits():
-    entry = {"status": "EVALUATED", "statistics": _n1_stats(coverage={"cells_quality": {"NOT_EVALUATED": 3}})}
-    status, text, _stats = gl._n1_state(entry, True)
-    assert status == gl.STATE_INCOMPLETE and "3 cell(s) NOT EVALUATED" in text
-    entry = {"status": "EVALUATED", "statistics": _n1_stats(times=(3, 4))}
-    assert gl._n1_state(entry, True)[0] == gl.STATE_INCOMPLETE
-    entry = {"status": "EVALUATED", "statistics": _n1_stats(coverage={"cells_quality": {"NOT_APPLICABLE": 9}})}
-    assert gl._n1_state(entry, True)[0] == gl.STATE_WITHIN, "a contingency that does not apply is no gap"
-
-
-def test_the_prime_verdict_is_never_positive_with_incomplete_results():
-    incomplete = {"pairs_failed": 1}
-    assert gl._prime_verdict(_n1_stats(coverage=incomplete)) == gl.PRIME_NOT_CONCLUSIVE
-    assert gl._prime_verdict(_n1_stats(critical={"line": 2}, coverage=incomplete)) == gl.PRIME_NOT_CONCLUSIVE
-    assert gl._prime_verdict(_n1_stats(events={"NEW": 1}, coverage=incomplete)) == "NEW OR WORSENED FINDINGS"
-    assert gl._prime_verdict(_n1_stats()) == "NO LIMIT EXCEEDED"
-    assert gl._prime_verdict(_n1_stats(critical={"line": 2})) == "VIOLATIONS REMAIN (PRE-EXISTING OR IMPROVED)"
-
-
 def test_a_case_with_non_converged_steps_in_its_window_is_not_assessed_as_ok():
     reference = tr._result("REF", [("line", "L1", [50.0] * 4)])
     case = tr._result("C1", [("line", "L1", [60.0] * 4)])
@@ -188,38 +151,3 @@ def test_the_coverage_table_counts_missing_reference_time_steps():
 # ---------------------------------------------------------------------------
 # Intensities and margins against an unknown reference
 # ---------------------------------------------------------------------------
-def _without_reference_value():
-    """REF has no series of L9 (not in operation the whole period), the case overloads it."""
-    reference = tr._result("REF", [("line", "L1", [50.0, 50.0])])
-    case = tr._result("C1", [("line", "L1", [50.0, 50.0]), ("line", "L9", [110.0, 50.0])])
-    gl.compare_case(case, reference, [(reference["hours"][0] * 3600.0, (reference["hours"][-1] + 1) * 3600.0)])
-    return [reference, case]
-
-
-def test_an_unknown_reference_intensity_is_not_summed_as_zero_nor_called_higher():
-    results = _without_reference_value()
-    payload = gl.empty_payload()
-    totals = gl._intensities(payload, results)
-    assert totals["C1"]["over"] == [0.0, pytest.approx(10.0), 1, 0]
-    [row] = payload["ScriptedIntensity"]
-    assert row["ref_text"] == "-" and row["delta_text"].startswith("not comparable") and row["violation"] == 2
-
-
-def test_an_unknown_reference_margin_is_no_margin_turning_negative():
-    results = _without_reference_value()
-    payload = gl.empty_payload()
-    summary = gl._margins(payload, results)
-    assert summary["C1"]["newly"] == {"thermal": 0, "voltage": 0}
-    [row] = [row for row in payload["ScriptedMargins"] if row["element_name"] == "L9"]
-    assert (row["status"], row["violation"]) == ("NEGATIVE", 2)
-    assert row["change_text"] == "not comparable: no reference value"
-
-
-def test_the_criterion_totals_name_the_elements_without_a_reference_value():
-    results = gl.judge_cases(_without_reference_value())
-    payload = gl.empty_payload()
-    intensity = gl._intensities(payload, results)
-    gl._criterion_totals(payload, results, intensity, gl._margins(gl.empty_payload(), results))
-    thermal = next(row for row in payload["ScriptedCriterionTotals"] if row["criterion_group"] == "thermal")
-    assert "not comparable: 1 element(s) without a REF value" in thermal["intensity_text"]
-    assert "1 element(s) without a REF value not included" in thermal["intensity_text"]

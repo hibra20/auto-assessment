@@ -12,7 +12,7 @@ n-1-Sicherheit, Versorgungssicherheit, Schutzkoordination oder sichere elektrisc
 
 | Was | Wo |
 |---|---|
-| Skript (Publisher 8.10.1, Datenvertrag 7.5) | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
+| Skript (Publisher 8.10.2, Datenvertrag 7.5) | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
 | Bericht, nur Tabellen | [designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES](designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES), Quelle: [designer-pages/EXPORT/ex.pg](designer-pages/EXPORT/ex.pg) |
 | Tests | [tests/](tests) |
 | Proben für PowerFactory | [powerfactory_tests/](powerfactory_tests) |

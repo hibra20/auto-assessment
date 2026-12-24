@@ -1132,11 +1132,11 @@ def test_the_n1_tables_and_the_case_summary_hint_list_every_violation_and_name_w
                             {"id": "C1", "name": "Case 1", "status": gl.CONVERGED, "n1": entry},
                             {"id": "C2", "name": "Case 2", "status": gl.CONVERGED, "n1": failed}], {})
 
-    first, second = payload["ScriptedN1Summary"]
+    first, second = payload["ScriptedNminusSummary"]
     assert (first["new_count"], first["open_count"], first["violation"]) == ("2", "0", 1)
     assert (second["new_count"], second["basis_text"]) == ("-", "NOT EVALUATED: no window")
     assert [(row["element_name"], row["status"], row["reference_text"], row["case_text"], row["change_text"])
-            for row in payload["ScriptedN1Element"]] == [
+            for row in payload["ScriptedNminusElement"]] == [
         ("L1", "NEW", "90.0 %", "110.0 %", "+20.0 pp"), ("L3", "NEW", "90.0 %", "110.0 %", "+20.0 pp")]
     assert gl._n1_hint(entry, True) == ("n-1: 2 new", 1)
     assert gl._n1_hint(failed, True) == ("n-1: NOT EVALUATED", 2)

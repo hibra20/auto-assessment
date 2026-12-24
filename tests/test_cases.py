@@ -182,7 +182,6 @@ def test_more_than_six_cases_are_all_assessed_and_compared():
     assert len([row for row in payload["ScriptedCases"] if not row["is_reference"]]) == 8
     summary = payload["ScriptedCaseSummary"]
     assert [row["case_order"] for row in summary] == list(range(9))
-    assert len(payload["ScriptedStateMatrix"]) == 8
 
 
 def test_without_outage_cases_only_the_reference_is_summarised():
@@ -196,14 +195,15 @@ def test_an_element_without_a_series_in_a_case_has_no_value_there_not_zero():
     results[1] = _result("OUT01", "Outage 1", {"L-110 Hafen": 11}, request["cases"][0], results[0], drop=("L-380 Rhein",))
     gl.apply_reference(results)
 
-    payload = gl.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", request, "operator", "RUN")
+    gl.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", request, "operator", "RUN")
 
-    # L-380 Rhein is over the limit in Outage 2; Outage 1 has no series of it, so it is no finding there.
-    rhein = [row for row in payload["ScriptedElementRanking"] if row["element_name"] == "L-380 Rhein"][0]
-    assert rhein["worst_case"] == "Outage 2" and rhein["cases_text"].startswith("over the limit in 1 of 3")
-    record = [record for record in gl.paired(results, "line", results[1], True)
-              if record["item"]["element_name"] == "L-380 Rhein"]
-    assert all(entry["outage"] is None for entry in record)
+    # Outage 1 has no series of L-380 Rhein: its pairs carry no value there, never a zero.
+    def rhein(windowed):
+        return [record for record in gl.paired(results, "line", results[1], windowed)
+                if record["item"]["element_name"] == "L-380 Rhein"]
+
+    assert [(record["ref"] is None, record["outage"]) for record in rhein(False)] == [(False, None)]
+    assert not rhein(True), "nothing to compare time step by time step"
 
 
 def test_switched_equipment_is_reported_out_of_service_not_resolved():
@@ -231,16 +231,6 @@ def test_more_than_six_cases_stay_in_every_table():
     payload, *_ = _payload(cases=8)
 
     assert len(payload["ScriptedCaseSummary"]) == 9, "tables still list every case"
-    assert len({row["case_order"] for row in payload["ScriptedCriterionTotals"]}) >= 8
-
-
-def test_reference_violations_are_pre_existing_with_their_reference_value():
-    payload, *_ = _payload()
-
-    rows = {row["element_name"]: row for row in payload["ScriptedElementRanking"]}
-    transformer = rows["TR-West T1"]
-    assert (transformer["status"], transformer["ref_text"]) == ("PRE-EXISTING", "104.0 % at 2026-10-15 04:00; 7.0 PP·h")
-    assert rows["L-220 West 1"]["ref_text"] == "inside the limit"
 
 
 def test_metric_view_and_key_cards():

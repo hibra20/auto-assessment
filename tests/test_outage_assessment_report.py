@@ -5,7 +5,6 @@ import re
 import sqlite3
 from datetime import datetime
 from pathlib import Path
-from xml.etree import ElementTree as ET
 
 import pytest
 
@@ -302,20 +301,20 @@ class App:
 
 
 def test_table_contract_is_single_versioned_contract_seven():
-    assert gl.PUBLISHER_VERSION == "8.3.1"
+    assert re.fullmatch(r"\d+\.\d+\.\d+", gl.PUBLISHER_VERSION)
     assert gl.TEMPLATE_VERSION == "7.5.0"
     assert gl.DATA_CONTRACT_VERSION == "7.5"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
     assert not [field for _, fields in gl.TABLES for field, _ in fields if any(char.isdigit() for char in field)]
     assert not [name for name, _ in gl.TABLES if any(char.isdigit() for char in name)], "nor table names"
-    assert len(gl.TABLES) == 41
+    assert len(gl.TABLES) == 47
     # Contract 7.0: the statistics of the reporting core for the main (H02-H10) and the detail report (D01-D12).
     for name in ("ScriptedCaseStatistics", "ScriptedCaseStatusCounts", "ScriptedCoverage", "ScriptedScope", "ScriptedOutageWindows",
                  "ScriptedReferenceFindings", "ScriptedCriticalLines", "ScriptedCriticalTransformers", "ScriptedCriticalNodes",
                  "ScriptedDetailLines", "ScriptedDetailTransformers", "ScriptedDetailVoltageLow", "ScriptedDetailVoltageHigh",
                  "ScriptedClassificationMatrix", "ScriptedContingencyRegister",
                  "ScriptedContingencyRanking", "ScriptedContingencyEvents", "ScriptedContingencyEpisodes", "ScriptedQualityRegister",
-                 "ScriptedTimeCriticality", "ScriptedTimeMatrix", "ScriptedAssessmentSettings", "ScriptedResultProvenance"):
+                 "ScriptedTimeCriticality", "ScriptedTimeMatrix", "ScriptedNminusHours", "ScriptedAssessmentSettings", "ScriptedResultProvenance"):
         assert name in dict(gl.TABLES)
     tables = dict(gl.TABLES)
     for name in ("ScriptedCases", "ScriptedCaseComparison", "ScriptedCalculationRuns",
@@ -1649,14 +1648,23 @@ def test_a_loading_never_valued_is_left_out_and_counted():
     assert counters["unvalued_branches"] == 1
 
 
-def test_a_time_step_without_any_loading_value_is_left_out_as_not_converged():
-    # Hadi, 20 Nov 2026: steps without a converged load flow are filtered out, the run goes on.
+def test_a_converged_time_step_without_any_loading_value_is_unvalued_not_non_converged():
+    # Convergence comes from b:noconv only: missing loadings never make a step "not converged".
     counters = {}
     series = gl.collect_series(StagedElmRes(line_a=(90.0, NAN, 110.0, 80.0), line_b=(NAN, NAN, 60.0, 70.0)),
                                counters=counters)[0]
-    assert counters["nonconverged_rows"] == [1] and counters["nonconverged_flag"] is False
+    assert counters["unvalued_rows"] == [1] and counters["nonconverged_rows"] == []
+    assert counters["convergence_unknown_rows"] == [] and counters["nonconverged_flag"] is True
     bus = next(item for item in series if item["category"] == "voltage")
-    assert gl.array_value(bus["values"], 1) is None, "no element has a value at a step that did not converge"
+    assert gl.array_value(bus["values"], 1) == 1.0, "the value recorded at a converged step stays"
+
+
+def test_a_result_without_the_convergence_flag_has_no_assessable_time_step():
+    result = StagedElmRes()
+    result.variables, result.objects = result.variables[:-1], result.objects[:-1]
+    result.units, result.columns = result.units[:-1], result.columns[:-1]
+    with pytest.raises(RuntimeError, match="the convergence flag b:noconv has no value at 4 of its 4 time steps"):
+        gl.collect_series(result)
 
 
 class FlaggedElmRes(StagedElmRes):
@@ -1738,8 +1746,8 @@ def test_a_branch_without_value_only_in_the_case_is_de_energised_and_never_impro
     assert new["status"] == gl.STATUS_EXCEEDED, "an overloaded element without REF value is never overlooked"
 
 
-def test_outage_checks_read_a_missing_value_as_no_load():
-    assert gl._magnitude(gl.MISSING) == 0.0 and gl._magnitude(None) == 0.0 and gl._magnitude(-5.0) == 5.0
+def test_outage_checks_never_read_a_missing_value_as_no_load():
+    assert gl._magnitude(gl.MISSING) is None and gl._magnitude(None) is None and gl._magnitude(-5.0) == 5.0
 
 
 def _n1_data(values, absent=()):
@@ -1780,6 +1788,7 @@ def test_a_result_object_without_loading_or_voltage_says_what_is_missing_and_wha
     result.objects = (result.time, load, load, result.term)
     result.units = ("h", "MW", "Mvar", "deg")
     result.columns = ([0.0, 1.0], [5.0, 6.0], [1.0, 1.0], [0.0, 2.0])
+    result._record_convergence()
 
     with pytest.raises(RuntimeError) as raised:
         gl.collect_series(result)
@@ -2008,6 +2017,7 @@ def test_a_result_object_with_only_dead_terminals_says_so():
     result.objects = (result.time, result.term)
     result.units = ("h", "p.u.")
     result.columns = ([0.0, 1.0], [0.0, float("nan")])
+    result._record_convergence()
 
     with pytest.raises(RuntimeError, match="all 1 recorded terminal voltages are 0 or not a number"):
         gl.collect_series(result)

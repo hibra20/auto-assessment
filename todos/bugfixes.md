@@ -12,14 +12,14 @@ Stand 24.12.2026, `main_qt.py` 8.6.2.
       (23.12.)
 - [ ] **B3** Ohne n-0-Referenz erkennt n-1 ein Betriebsmittel, das zu einem Zeitpunkt nicht in Betrieb ist, nicht: Es
       erscheint als NOT_EVALUATED statt ohne Befund. (24.12.)
-- [ ] **B4** 20 Tests schlagen fehl (`test_cases`, `test_data_quality`, `test_outage_assessment_report`,
-      `test_reporting_core`, `test_settings`). Sie prüfen Funktionen, die dieser Skriptstand nicht hat. Je Test
-      entscheiden: nachbauen oder entfernen.
 - [ ] **B5** Beim Setzen des QDS-Zeitraums meldet PowerFactory einmal „End date must not be before beginning of the
       time period“ (Vergleichsskript, Tageslauf). Zurücklesen und Ergebnisse stimmten. Welcher Schreibvorgang die
       Meldung auslöst und ob `main_qt.py` sie auch zeigt, ist offen. (24.12.)
 ## In PowerFactory noch nicht geprüft
 
+- [ ] **P13** 8.10.2: Die n-1-Berichtstabellen heißen jetzt `ScriptedNminusSummary`, `ScriptedNminusElement` und
+  `ScriptedNminusHours`, das Feld der Fallübersicht `nminus_text` (Namen mit Ziffern fehlten früher in der
+  Berichtsdatenbank). `.dct` neu laden, Seiten 02, 08 und 09 neu importieren und prüfen, ob alle Werte erscheinen.
 - [ ] **P12** 8.6.1: Vorgabe für n-1 ist jetzt „DC screening“ (vorher Full AC). In PowerFactory messen: Laufzeit, Auswahl
   und Vergleich mit Full AC. Scheitert das Screening, rechnet das Skript Full AC (bei großen Netzen sehr lang).
 - [ ] **P11** 8.6.0: Geführte Tour im Case-Manager: Start beim ersten Öffnen, „?“-Knopf, Skip und Escape, Lage der

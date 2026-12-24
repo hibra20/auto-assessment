@@ -944,7 +944,7 @@
     <value>violation_hours_text,System.String</value>
     <value>voltage_range_text,System.String</value>
     <value>coverage_text,System.String</value>
-    <value>n1_text,System.String</value>
+    <value>nminus_text,System.String</value>
     <value>violation,System.Int32</value>
    </Columns>
    <CommandTimeout>30</CommandTimeout>
@@ -1077,8 +1077,8 @@
    <Parameters isList="true" count="0" />
    <SqlCommand>SELECT * FROM "ScriptedChangeVoltage" ORDER BY "row_order"</SqlCommand>
   </ScriptedChangeVoltage>
-  <ScriptedN1Summary Ref="46" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
-   <Alias>ScriptedN1Summary</Alias>
+  <ScriptedNminusSummary Ref="46" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedNminusSummary</Alias>
    <Columns isList="true" count="11">
     <value>case_order,System.Int32</value>
     <value>case_name,System.String</value>
@@ -1095,13 +1095,13 @@
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />
    <Key>7b0f4c1e9a2d4f63b5e8d1a7c3f09e21</Key>
-   <Name>ScriptedN1Summary</Name>
+   <Name>ScriptedNminusSummary</Name>
    <NameInSource>SQLite</NameInSource>
    <Parameters isList="true" count="0" />
-   <SqlCommand>SELECT * FROM "ScriptedN1Summary" ORDER BY "case_order"</SqlCommand>
-  </ScriptedN1Summary>
-  <ScriptedN1Hours Ref="48" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
-   <Alias>ScriptedN1Hours</Alias>
+   <SqlCommand>SELECT * FROM "ScriptedNminusSummary" ORDER BY "case_order"</SqlCommand>
+  </ScriptedNminusSummary>
+  <ScriptedNminusHours Ref="48" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedNminusHours</Alias>
    <Columns isList="true" count="54">
     <value>case_order,System.Int32</value>
     <value>row_order,System.Int32</value>
@@ -1161,13 +1161,13 @@
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />
    <Key>12c4077a03ca5ffe8663b1efb815cc09</Key>
-   <Name>ScriptedN1Hours</Name>
+   <Name>ScriptedNminusHours</Name>
    <NameInSource>SQLite</NameInSource>
    <Parameters isList="true" count="0" />
-   <SqlCommand>SELECT * FROM "ScriptedN1Hours" ORDER BY "case_order", "row_order"</SqlCommand>
-  </ScriptedN1Hours>
-  <ScriptedN1Element Ref="47" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
-   <Alias>ScriptedN1Element</Alias>
+   <SqlCommand>SELECT * FROM "ScriptedNminusHours" ORDER BY "case_order", "row_order"</SqlCommand>
+  </ScriptedNminusHours>
+  <ScriptedNminusElement Ref="47" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedNminusElement</Alias>
    <Columns isList="true" count="14">
     <value>case_order,System.Int32</value>
     <value>row_order,System.Int32</value>
@@ -1187,11 +1187,11 @@
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />
    <Key>d2c8a5f13e7b49069c4a2f8b1e60d7a5</Key>
-   <Name>ScriptedN1Element</Name>
+   <Name>ScriptedNminusElement</Name>
    <NameInSource>SQLite</NameInSource>
    <Parameters isList="true" count="0" />
-   <SqlCommand>SELECT * FROM "ScriptedN1Element" ORDER BY "case_order", "row_order"</SqlCommand>
-  </ScriptedN1Element>
+   <SqlCommand>SELECT * FROM "ScriptedNminusElement" ORDER BY "case_order", "row_order"</SqlCommand>
+  </ScriptedNminusElement>
  </DataSources>
  <Relations isList="true" count="0" />
  <Resources isList="true" count="0" />

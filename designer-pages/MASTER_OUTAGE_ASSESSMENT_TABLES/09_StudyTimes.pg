@@ -1241,7 +1241,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_29</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.case_name}</Text>
+     <Text>{ScriptedNminusHours.case_name}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1259,7 +1259,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_30</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.day_text}</Text>
+     <Text>{ScriptedNminusHours.day_text}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1277,7 +1277,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_31</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.level_text}</Text>
+     <Text>{ScriptedNminusHours.level_text}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1295,7 +1295,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_32</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.defined_text}</Text>
+     <Text>{ScriptedNminusHours.defined_text}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1306,7 +1306,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>7.9,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_a,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_a,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_a,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_a,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_a,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_a,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1314,7 +1314,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_33</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_a}</Text>
+     <Text>{ScriptedNminusHours.hour_a}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1325,7 +1325,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>8.6833,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_b,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_b,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_b,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_b,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_b,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_b,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1333,7 +1333,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_34</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_b}</Text>
+     <Text>{ScriptedNminusHours.hour_b}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1344,7 +1344,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>9.4666,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_c,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_c,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_c,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_c,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_c,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_c,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1352,7 +1352,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_35</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_c}</Text>
+     <Text>{ScriptedNminusHours.hour_c}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1363,7 +1363,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>10.2499,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_d,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_d,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_d,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_d,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_d,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_d,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1371,7 +1371,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_36</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_d}</Text>
+     <Text>{ScriptedNminusHours.hour_d}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1382,7 +1382,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>11.0332,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_e,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_e,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_e,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_e,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_e,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_e,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1390,7 +1390,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_37</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_e}</Text>
+     <Text>{ScriptedNminusHours.hour_e}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1401,7 +1401,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>11.8165,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_f,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_f,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_f,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_f,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_f,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_f,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1409,7 +1409,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_38</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_f}</Text>
+     <Text>{ScriptedNminusHours.hour_f}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1420,7 +1420,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>12.5998,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_g,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_g,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_g,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_g,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_g,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_g,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1428,7 +1428,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_39</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_g}</Text>
+     <Text>{ScriptedNminusHours.hour_g}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1439,7 +1439,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>13.3831,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_h,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_h,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_h,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_h,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_h,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_h,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1447,7 +1447,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_40</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_h}</Text>
+     <Text>{ScriptedNminusHours.hour_h}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1458,7 +1458,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>14.1664,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_i,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_i,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_i,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_i,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_i,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_i,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1466,7 +1466,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_41</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_i}</Text>
+     <Text>{ScriptedNminusHours.hour_i}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1477,7 +1477,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>14.9497,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_j,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_j,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_j,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_j,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_j,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_j,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1485,7 +1485,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_42</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_j}</Text>
+     <Text>{ScriptedNminusHours.hour_j}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1496,7 +1496,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>15.733,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_k,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_k,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_k,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_k,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_k,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_k,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1504,7 +1504,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_43</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_k}</Text>
+     <Text>{ScriptedNminusHours.hour_k}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1515,7 +1515,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>16.5163,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_l,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_l,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_l,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_l,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_l,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_l,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1523,7 +1523,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_44</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_l}</Text>
+     <Text>{ScriptedNminusHours.hour_l}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1534,7 +1534,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>17.2996,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_m,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_m,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_m,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_m,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_m,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_m,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1542,7 +1542,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_45</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_m}</Text>
+     <Text>{ScriptedNminusHours.hour_m}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1553,7 +1553,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>18.0829,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_n,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_n,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_n,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_n,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_n,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_n,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1561,7 +1561,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_46</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_n}</Text>
+     <Text>{ScriptedNminusHours.hour_n}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1572,7 +1572,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>18.8662,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_o,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_o,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_o,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_o,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_o,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_o,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1580,7 +1580,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_47</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_o}</Text>
+     <Text>{ScriptedNminusHours.hour_o}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1591,7 +1591,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>19.6495,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_p,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_p,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_p,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_p,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_p,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_p,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1599,7 +1599,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_48</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_p}</Text>
+     <Text>{ScriptedNminusHours.hour_p}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1610,7 +1610,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>20.4328,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_q,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_q,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_q,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_q,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_q,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_q,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1618,7 +1618,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_49</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_q}</Text>
+     <Text>{ScriptedNminusHours.hour_q}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1629,7 +1629,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>21.2161,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_r,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_r,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_r,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_r,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_r,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_r,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1637,7 +1637,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_50</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_r}</Text>
+     <Text>{ScriptedNminusHours.hour_r}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1648,7 +1648,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>21.9994,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_s,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_s,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_s,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_s,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_s,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_s,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1656,7 +1656,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_51</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_s}</Text>
+     <Text>{ScriptedNminusHours.hour_s}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1667,7 +1667,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>22.7827,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_t,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_t,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_t,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_t,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_t,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_t,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1675,7 +1675,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_52</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_t}</Text>
+     <Text>{ScriptedNminusHours.hour_t}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1686,7 +1686,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>23.566,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_u,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_u,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_u,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_u,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_u,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_u,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1694,7 +1694,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_53</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_u}</Text>
+     <Text>{ScriptedNminusHours.hour_u}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1705,7 +1705,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>24.3493,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_v,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_v,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_v,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_v,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_v,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_v,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1713,7 +1713,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_54</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_v}</Text>
+     <Text>{ScriptedNminusHours.hour_v}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1724,7 +1724,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>25.1326,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_w,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_w,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_w,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_w,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_w,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_w,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1732,7 +1732,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_55</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_w}</Text>
+     <Text>{ScriptedNminusHours.hour_w}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
@@ -1743,7 +1743,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <CanGrow>True</CanGrow>
      <ClientRectangle>25.9159,0,0.7833,0.55</ClientRectangle>
      <Conditions isList="true" count="3">
-      <value>ScriptedN1Hours.state_x,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_x,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedN1Hours.state_x,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
+      <value>ScriptedNminusHours.state_x,EqualTo,all,,String,White,[31:92:170],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_x,EqualTo,part,,String,[20:60:120],[190:215:245],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value><value>ScriptedNminusHours.state_x,EqualTo,open,,String,[122:86:0],[255:221:128],Segoe_x0020_UI_x002C_7_x002C_Bold,True,False,</value></Conditions>
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,7</Font>
      <GrowToHeight>True</GrowToHeight>
@@ -1751,14 +1751,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>TextHours_56</Name>
      <Page isRef="0" />
      <Parent isRef="44" />
-     <Text>{ScriptedN1Hours.hour_x}</Text>
+     <Text>{ScriptedNminusHours.hour_x}</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
     <HorAlignment>Center</HorAlignment></TextHours_56>
     </Components>
    <Conditions isList="true" count="0" />
-   <DataSourceName>ScriptedN1Hours</DataSourceName>
+   <DataSourceName>ScriptedNminusHours</DataSourceName>
    <Expressions isList="true" count="0" />
    <Filters isList="true" count="0" />
    <Name>N1Hours_DataBand</Name>
@@ -1794,7 +1794,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
    <DataSourceName>ScriptedReportMeta</DataSourceName>
    <Expressions isList="true" count="0" />
    <Filters isList="true" count="1">
-    <value>ScriptedReportMeta.empty_x005F_tables.Contains_x0028__x0022__x002C_ScriptedN1Hours_x002C__x0022__x0029_</value>
+    <value>ScriptedReportMeta.empty_x005F_tables.Contains_x0028__x0022__x002C_ScriptedNminusHours_x002C__x0022__x0029_</value>
    </Filters>
    <Name>N1HoursNone_Band</Name>
    <Page isRef="0" />
