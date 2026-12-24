@@ -29,8 +29,11 @@ import itertools
 import json
 import math
 import os
+import pickle
 import re
 import string
+import subprocess
+import sys
 import tempfile
 import textwrap
 import time
@@ -66,7 +69,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.10.4'
+PUBLISHER_VERSION = '8.11.0'
 
 
 def script_identity():
@@ -7179,6 +7182,7 @@ class RunStats:
         'compare case with REF': ('Assessment', 'Compare each case with the reference'),
         "classify (n-1)' against n-1": ('Assessment', "Compare (n-1)' with n-1"),
         'n-1 statistics': ('Assessment', 'Summarise the n-1/(n-1)\' results'),
+        'hand the n-1 results to a second Python process': ('Assessment', 'Hand the n-1/(n-1)\' results to a second Python'),
         'critical time steps of each run for the report': ('Assessment', 'Find the critical time steps'),
         'n-0 statistics of REF for the report': ('Assessment', 'Summarise the reference'),
         'judge the cases': ('Assessment', 'Give each case its verdict'),
@@ -14811,6 +14815,98 @@ def _copy_reference(reference, study_case, name, mark):
     return copy
 
 
+# ---------------------------------------------------------------------------
+# The n-1 calculations in a Python process of their own. The Python inside PowerFactory runs plain Python code far
+# slower than the same interpreter on its own (measured on PowerFactory 2026 SP3: a matrix product 42 s there, 0.3 s
+# in its own process). PowerFactory still reads every result; comparing and summarising are plain Python on those
+# values, so they go through a pipe to python.exe on this computer and come back. No file, no network.
+# ---------------------------------------------------------------------------
+N1_HANDOVER = 'hand the n-1 results to a second Python process'
+N1_WORKER_TIMEOUT_S = 3600
+# Loads this very script file in the second process; -I keeps the current folder and user packages off its path.
+N1_WORKER_CODE = ('import importlib.util, sys\n'
+                  'spec = importlib.util.spec_from_file_location("outage_assessment_worker", sys.argv[1])\n'
+                  'module = importlib.util.module_from_spec(spec)\n'
+                  'spec.loader.exec_module(module)\n'
+                  'module.n1_worker_main()\n')
+
+
+def n1_calculations(job):
+    """The plain calculations of one planning case: (statistics and comparison, {run-time entry: seconds}).
+
+    `job` holds the read n-1 results ('reference' and, with planned outages, 'scenario') and what classifies them.
+    """
+    seconds = {}
+
+    def timed(entry, function, *arguments, **options):
+        began = time.monotonic()
+        found = function(*arguments, **options)
+        seconds[entry] = seconds.get(entry, 0.0) + time.monotonic() - began
+        return found
+
+    reference, scenario = job['reference'], job['scenario']
+    run_id, requested, elements_of = job['run_id'], job['requested'], job['elements_of']
+    reference_source = LoadedSweep(reference)
+    reference_source.screened = job['screened']
+    found = {'reference_statistics': timed('n-1 statistics', level_statistics, run_id, N1_REFERENCE, reference_source,
+                                           requested)}
+    if scenario is None:
+        found['comparison'] = compare_n1(reference, reference)
+        found['statistics'] = dict(timed('n-1 statistics', compare_scenario, run_id, job['case_id'], reference_source,
+                                         reference_source, requested, contingency_elements=elements_of),
+                                   level=N1_REFERENCE)
+    else:
+        found['comparison'] = timed("classify (n-1)' against n-1", compare_n1, reference, scenario, job['switched_off'],
+                                    elements_of)
+        scenario_source = LoadedSweep(scenario)
+        scenario_source.screened = job['screened']
+        found['statistics'] = timed('n-1 statistics', compare_scenario, run_id, job['case_id'], reference_source,
+                                    scenario_source, requested, job['switched_off'], elements_of)
+    return found, seconds
+
+
+def n1_worker_program():
+    """python.exe for the calculations, or None to calculate here: only the Python inside PowerFactory is slow."""
+    if not os.path.basename(sys.executable or '').lower().startswith('powerfactory'):
+        return None
+    return os.path.join(sys.base_prefix, 'python.exe')
+
+
+def n1_worker_main():
+    """The second process: the job from stdin, the results to stdout. Only the script that started it writes to it."""
+    global _ACTIVE_SETTINGS
+    target, sys.stdout = sys.stdout.buffer, sys.stderr
+    state = pickle.load(sys.stdin.buffer)
+    _ACTIVE_SETTINGS = state['settings']
+    OFFLINE.clear()
+    OFFLINE.update(state['offline'])
+    pickle.dump(n1_calculations(state['job']), target, protocol=pickle.HIGHEST_PROTOCOL)
+    target.flush()
+
+
+def run_n1_calculations(job, notify=None):
+    """n1_calculations(job), in a process of its own where that is faster; here when that process fails."""
+    program = n1_worker_program()
+    if program:
+        began = time.monotonic()
+        try:
+            data = pickle.dumps({'settings': _ACTIVE_SETTINGS, 'offline': OFFLINE, 'job': job},
+                                protocol=pickle.HIGHEST_PROTOCOL)
+            done = subprocess.run([program, '-I', '-c', N1_WORKER_CODE, os.path.abspath(__file__)], input=data,
+                                  capture_output=True, timeout=N1_WORKER_TIMEOUT_S,
+                                  creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            if done.returncode:
+                raise RuntimeError(done.stderr.decode(errors='replace').strip()[-600:])
+            found, seconds = pickle.loads(done.stdout)
+            seconds[N1_HANDOVER] = max(0.0, time.monotonic() - began - sum(seconds.values()))
+            return found, seconds
+        except Exception as exc:
+            if notify:
+                notify('WARNING: the second Python process {} delivered no result ({}: {}); calculating inside '
+                       'PowerFactory, which takes far longer.'.format(program, type(exc).__name__, exc))
+    return n1_calculations(job)
+
+
 def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
     """Phase 2 for one planning case: read the kept n-1 results and classify (n-1)' against n-1.
 
@@ -14868,43 +14964,35 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
         return lambda moment: n1_not_in_operation(defined or (), elements_of, off[level], moment)
 
     result['hours'] = n1_hour_states(N1_REFERENCE, reference, defined, screened, gone(N1_REFERENCE))
-    step('statistics of the n-1 reference')
     requested = sorted(entry['reference'].get('window_times') or reference['times'])
-    reference_source = LoadedSweep(reference)
-    reference_source.screened = method != N1_METHOD_FULL
-    with RUN_STATS.measure("n-1 statistics"):
-        result['reference_statistics'] = level_statistics(run_id, N1_REFERENCE, reference_source, requested)
     result['requested_times'] = requested
     result['result_objects'] = [(N1_REFERENCE, part.get('kept')) for part in sweep_parts(entry['reference'])]
-    if entry['kind'] != N1_PRIME or entry.get('scenario') is None:
-        result.update(kind=N1_REFERENCE, comparison=compare_n1(reference, reference))
+    switched_off, scenario = set(), None
+    if entry['kind'] == N1_PRIME and entry.get('scenario') is not None:
+        step("reading the (n-1)' scenario")
+        scenario, _ = drop_contingencies(load_n1(entry['scenario']), entry.get('filtered_out') or {})
+        result['details'].append(n1_data_text(N1_PRIME, entry['scenario'], scenario, entry.get('qds_steps'), reference))
+        if retry_text(N1_PRIME, scenario):
+            result['details'].append(retry_text(N1_PRIME, scenario))
+        switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
+        result['hours'] += n1_hour_states(N1_PRIME, scenario, defined, screened, gone(N1_PRIME))
+        result['result_objects'] += [(N1_PRIME, part.get('kept')) for part in sweep_parts(entry['scenario'])]
+    else:
+        result['kind'] = N1_REFERENCE
+    step('comparing and summarising the results')
+    found, seconds = run_n1_calculations({'reference': reference, 'scenario': scenario, 'run_id': run_id,
+                                          'case_id': plan['id'], 'requested': requested, 'screened': screened,
+                                          'switched_off': switched_off, 'elements_of': elements_of}, notify)
+    for name, spent in seconds.items():
+        RUN_STATS.add(name, spent)
+    result.update(found)
+    if scenario is None:
         result['summary'] = 'n-1 reference: ' + _n1_reference_text(result['comparison'])
-        if method != N1_METHOD_FULL:
-            result['summary'] += ' ({}, screened)'.format(N1_METHOD_NAMES.get(method, method))
-        with RUN_STATS.measure("n-1 statistics"):
-            result['statistics'] = dict(compare_scenario(run_id, plan['id'], reference_source, reference_source, requested,
-                                                         contingency_elements=elements_of), level=N1_REFERENCE)
-        return result
-    step("reading the (n-1)' scenario")
-    scenario, _ = drop_contingencies(load_n1(entry['scenario']), entry.get('filtered_out') or {})
-    result['details'].append(n1_data_text(N1_PRIME, entry['scenario'], scenario, entry.get('qds_steps'), reference))
-    if retry_text(N1_PRIME, scenario):
-        result['details'].append(retry_text(N1_PRIME, scenario))
-    step("comparing (n-1)' with n-1")
-    switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
-    result['hours'] += n1_hour_states(N1_PRIME, scenario, defined, screened, gone(N1_PRIME))
-    with RUN_STATS.measure("classify (n-1)' against n-1"):
-        result['comparison'] = compare_n1(reference, scenario, switched_off, elements_of)
-    RUN_STATS.count("n1_classified", sum(result['comparison']['counts'].values()))
-    result['summary'] = "(n-1)' against n-1: " + n1_summary(result['comparison'])
-    if method != N1_METHOD_FULL:
+    else:
+        RUN_STATS.count("n1_classified", sum(result['comparison']['counts'].values()))
+        result['summary'] = "(n-1)' against n-1: " + n1_summary(result['comparison'])
+    if screened:
         result['summary'] += ' ({}, screened)'.format(N1_METHOD_NAMES.get(method, method))
-    result['result_objects'] += [(N1_PRIME, part.get('kept')) for part in sweep_parts(entry['scenario'])]
-    with RUN_STATS.measure("n-1 statistics"):
-        scenario_source = LoadedSweep(scenario)
-        scenario_source.screened = method != N1_METHOD_FULL
-        result['statistics'] = compare_scenario(run_id, plan['id'], reference_source, scenario_source, requested,
-                                                switched_off, elements_of)
     step('finished')
     return result
 
@@ -15486,7 +15574,8 @@ def evaluate_n1(entries, request, ready, results, logger):
                 logger.case("n-1/(n-1)' evaluation · Case {} · {}".format(plan['id'], plan['name']))
             try:
                 done[id(entry)] = evaluate_n1_case(entry, plan, entry.get('elements_of') or {}, request.get('run_id') or '',
-                                                   notify=lambda message: logger.write("EXTRACTION", message, 6))
+                                                   notify=lambda message: logger.write(
+                                                       "EXTRACTION", message, 6, "WARNING" if message.startswith('WARNING') else "INFO"))
             except OutageAssessmentError as exc:
                 done[id(entry)] = {'status': 'NOT EVALUATED', 'reason': str(exc), 'times': 0}
             evaluated = done[id(entry)]

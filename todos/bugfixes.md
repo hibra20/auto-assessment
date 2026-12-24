@@ -2,7 +2,7 @@
 
 Bekannte Fehler, ungeprüfte Korrekturen und Reste. Neue Befunde kommen hier dazu, mit Datum. Erledigtes wird gelöscht.
 
-Stand 24.12.2026, `main_qt.py` 8.10.3. Geprüft wird am IEEE39.
+Stand 24.12.2026, `main_qt.py` 8.11.0. Geprüft wird am IEEE39.
 
 ## Beobachtungen am IEEE39 (24.12., Lauf mit 8.10.2)
 
@@ -26,9 +26,10 @@ Stand 24.12.2026, `main_qt.py` 8.10.3. Geprüft wird am IEEE39.
       Bericht übergeben 1,6 min. Python läuft dort viel langsamer als auf dem Entwicklungsrechner:
       Gemessen: 5,81 s in PowerFactory (Python 3.12.10) gegen 0,28 s hier, ohne Tracing, Profiler oder GC-Einfluss.
       Außerhalb von PowerFactory 0,24 s. In PowerFactory reines Rechnen 52 s; ein eigener Python-Prozess startet von dort
-      aus und braucht für dieselbe Arbeit 0,25 s (samt Übergabe von 500 000 Werten 1,05 s). Vorschlag: Vergleichen und
-      Zusammenfassen dorthin auslagern, Entscheidung offen. Außerdem vermutlich 480 Mal derselbe Netzzustand (keine Zeitprofile): jeden Zustand nur
-      einmal rechnen wäre der größte Hebel (Entscheidung offen). (24.12.)
+      aus und braucht für dieselbe Arbeit 0,25 s (samt Übergabe von 500 000 Werten 1,05 s), Matrix 200 × 200
+      42,12 s gegen 0,28 s. Seit 8.11.0 rechnen Vergleichen und Zusammenfassen in einem eigenen Prozess (Prüfung: P18).
+      Offen: n-1 lesen, Bericht übergeben, und vermutlich 480 Mal derselbe Netzzustand (keine Zeitprofile): jeden
+      Zustand nur einmal rechnen wäre der größte Hebel (Entscheidung offen). (24.12.)
 - [ ] **B7** Netzvariationen, Verdacht: n-1 legt die Ausfallliste einmal zum Studienzeitpunkt des Study Case an. Ein
       Betriebsmittel, das erst eine spätere Ausbaustufe in Betrieb nimmt, hätte dann keinen Ausfall. Auch: Der Bericht
       nennt die aktiven Variationen und Stufen nicht. In IEEE39 haben alle Stufen das Datum 1970 (immer wirksam), dort
@@ -42,6 +43,7 @@ Stand 24.12.2026, `main_qt.py` 8.10.3. Geprüft wird am IEEE39.
 - [ ] **B6** 8.5.0: Vier Ausfälle des Testnetzes (NE_Trf_G1, NE_Trf_G7, SE_Trf_G1, SW_Trf_G7) liefern mit diesen
       Einstellungen bis zu 37,2 Punkte andere Werte als der Lastfluss. Welche Lösung stimmt, ist offen. Auch mit den
       Standardeinstellungen weichen konvergierte Ausfälle um bis zu 5,2 Punkte ab. (24.12.)
+- [ ] **B12** `performance/README.md` verweist auf `SECURITY.md`, die Datei gibt es nicht. (24.12.)
 
 ## Prüfen am IEEE39, 1. Grundlauf mit DC screening
 
@@ -49,6 +51,9 @@ Grundlauf mit 8.10.2 am 24.12. durchgelaufen, Bericht veröffentlicht (47 Tabell
 
 Ein Lauf mit n-0 und n-1 und Freischaltungen deckt diese Punkte zusammen ab.
 
+- [ ] **P18** 8.11.0: n-1-Auswertung im eigenen Python-Prozess. Im Log keine Warnung „second Python process … delivered
+  no result“, die Laufzeitübersicht zeigt „Hand the n-1/(n-1)' results to a second Python“, Vergleichen und
+  Zusammenfassen dauern Sekunden statt Minuten, die Berichtswerte entsprechen denen von 8.10. (24.12.)
 - [ ] **P4** 8.3.25: Der QDS-Zeitraum folgt immer den Freischaltungen und steht danach wieder wie vorher.
 - [ ] **P13** 8.10.2: Die n-1-Berichtstabellen heißen jetzt `ScriptedNminusSummary`, `ScriptedNminusElement` und
   `ScriptedNminusHours`, das Feld der Fallübersicht `nminus_text` (Namen mit Ziffern fehlten früher in der
