@@ -30,6 +30,7 @@ import json
 import math
 import os
 import re
+import string
 import tempfile
 import textwrap
 import time
@@ -65,7 +66,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.7.0'
+PUBLISHER_VERSION = '8.8.1'
 
 
 def script_identity():
@@ -84,8 +85,8 @@ SCRIPT_IDENTITY = script_identity()
 # The version in every log line and in the failure report, so that any copied part of a log names its script.
 VERSION_TEXT = '{} ({})'.format(PUBLISHER_VERSION, SCRIPT_IDENTITY)
 TEMPLATE_NAME = 'MASTER_OUTAGE_ASSESSMENT'
-TEMPLATE_VERSION = '7.4.0'
-DATA_CONTRACT_VERSION = '7.4'
+TEMPLATE_VERSION = '7.5.0'
+DATA_CONTRACT_VERSION = '7.5'
 RUN_REFERENCE_CASE = True
 # Where the planning cases come from:
 #   'gui'        open the case manager; without PyQt use the saved
@@ -350,8 +351,15 @@ TABLES = (
         ("element_type", "string"), ("criterion", "string"), ("status", "string"), ("contingency_name", "string"),
         ("time_label", "string"), ("reference_text", "string"), ("case_text", "string"), ("limit_text", "string"),
         ("change_text", "string"), ("violation", "integer"))),
+    # Contract 7.5: which hours n-1 and (n-1)' were calculated for, one row per case, level and day.
+    ("ScriptedN1Hours", (
+        ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("day_text", "string"),
+        ("level_text", "string"), ("defined_text", "string"),
+        *(("hour_" + letter, "string") for letter in string.ascii_lowercase[:24]),
+        *(("state_" + letter, "string") for letter in string.ascii_lowercase[:24]))),
 )
 REQUIRED_FIELDS = {
+    "ScriptedN1Hours": ("case_order", "row_order", "case_name", "day_text", "level_text"),
     "ScriptedN1Summary": ("case_order", "case_name", "basis_text", "violation"),
     "ScriptedN1Element": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
     "ScriptedChangeLine": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
@@ -1584,13 +1592,13 @@ SETTINGS = (
     _setting('monitoring_grids', 'Network scope', 'Report filter: assessed equipment, grids', '', (), 'grids',
              applies="n-0, n-1, (n-1)'",
              note='evaluation only, also in a re-evaluation; no grid selected: every grid'),
-    _setting('contingency_grids', 'Network scope', 'n-1 filter: grids of the outaged equipment', '', None, 'grids',
+    _setting('contingency_grids', 'Network scope', 'n-1/(n-1)\' filter: grids of the outaged equipment', '', None, 'grids',
              CATEGORY_CALCULATION, applies="n-1, (n-1)'", source=SOURCE_OUTAGE_ASSESSMENT,
-             note='calculation: one contingency per branch element in these grids; none: every grid'),
+             note='calculation: one contingency per branch element, generator and load in these grids; none: every grid'),
     _setting('line_warning', 'Thermal limits', 'Warning threshold, lines', '%', LOADING_WARNING, 'limit'),
     _setting('transformer_warning', 'Thermal limits', 'Warning threshold, transformers', '%', LOADING_WARNING, 'limit'),
-    _setting('line_limit', 'Thermal limits', 'Maximum loading for n-0, lines', '%', LOADING_MAX, 'limit'),
-    _setting('transformer_limit', 'Thermal limits', 'Maximum loading for n-0, transformers', '%', LOADING_MAX, 'limit'),
+    _setting('line_limit', 'Thermal limits', "Maximum loading for n-0/(n-0)', lines", '%', LOADING_MAX, 'limit'),
+    _setting('transformer_limit', 'Thermal limits', "Maximum loading for n-0/(n-0)', transformers", '%', LOADING_MAX, 'limit'),
     _setting('n1_limit_mode', 'Thermal limits', "Limits for n-1 and (n-1)'", '', N1_LIMITS_POWERFACTORY, 'choice',
              applies="n-1, (n-1)'"),
     _setting('n1_limit_global', 'Thermal limits', "Global assessment limit for n-1 and (n-1)'", '%', LOADING_MAX, 'limit',
@@ -1603,9 +1611,9 @@ SETTINGS = (
              note='a node below this voltage counts as de-energised at that time step, not as a value'),
     _setting('post_fault_voltage', 'Voltage limits', 'Post-fault voltage limits', '', None, 'text', editable=False,
              applies="n-1, (n-1)'", source=SOURCE_POWERFACTORY, note=CONTINGENCY_SETTINGS_NOTE),
-    _setting('loading_change_tolerance', 'Classification', 'n-0 change tolerance, loading', '%-points',
+    _setting('loading_change_tolerance', 'Classification', "n-0/(n-0)' change tolerance, loading", '%-points',
              LOADING_DELTA_TOLERANCE, 'tolerance'),
-    _setting('voltage_change_tolerance', 'Classification', 'n-0 change tolerance, voltage', 'p.u.',
+    _setting('voltage_change_tolerance', 'Classification', "n-0/(n-0)' change tolerance, voltage", 'p.u.',
              VOLTAGE_DELTA_TOLERANCE, 'tolerance'),
     _setting('limit_tolerance_loading', 'Classification', 'Limit tolerance, loading', '%-points', 0.0, 'tolerance',
              applies="n-1, (n-1)'"),
@@ -1628,14 +1636,14 @@ SETTINGS = (
     _setting('qds_step_hours', 'Run', 'Simulation time step', 'h', 0, 'whole', CATEGORY_CALCULATION,
              applies="n-0, n-1, (n-1)'",
              note='whole hours, 0 = as set in ComStatsim; written to ComStatsim for the run and restored'),
-    _setting('n1_method', 'Run', 'n-1 method', '', N1_METHOD_P, 'choice', CATEGORY_CALCULATION,
+    _setting('n1_method', 'Run', 'n-1/(n-1)\' method', '', N1_METHOD_P, 'choice', CATEGORY_CALCULATION,
              applies="n-1, (n-1)'", choices=N1_METHOD_CHOICES,
              note='DC screening and Flow estimate calculate in AC only the contingencies found near a loading limit; the '
                   'others have no result, and voltages of those are not assessed'),
-    _setting('n1_step_hours', 'Run', 'n-1 time step without n-0', 'h', N1_STEP_HOURS, 'count',
+    _setting('n1_step_hours', 'Run', "n-1/(n-1)' time step without n-0/(n-0)'", 'h', N1_STEP_HOURS, 'count',
              CATEGORY_CALCULATION, applies="n-1, (n-1)'",
-             note='only when n-0 is not ticked: the n-1 time sweep samples the outage windows with this step; '
-                  'with n-0 it uses the QDS steps'),
+             note="only when n-0/(n-0)' is not ticked: the n-1/(n-1)' time sweep samples the outage windows with this step; "
+                  "with n-0/(n-0)' it uses the QDS steps"),
     _contingency_setting('contingency_set', 'Contingency set'),
     _contingency_setting('contingency_categories', 'Equipment categories with contingencies'),
     _contingency_setting('monitored_scope', 'Monitored equipment and network areas'),
@@ -1647,7 +1655,7 @@ SETTINGS = (
     _contingency_setting('remedial_actions', 'Remedial actions'),
 )
 SETTINGS_BY_KEY = {setting['key']: setting for setting in SETTINGS}
-SAME_AS_ASSESSMENT = 'every grid (no n-1 grid filter)'
+SAME_AS_ASSESSMENT = 'every grid (no n-1/(n-1)\' grid filter)'
 # (lower, upper) pairs that must keep lower < upper; (warning, limit) pairs that must keep warning <= limit.
 _ORDERED_PAIRS = (('energized_min_pu', 'voltage_min_pu'), ('voltage_min_pu', 'voltage_max_pu'))
 _WARNING_PAIRS = (('line_warning', 'line_limit'), ('transformer_warning', 'transformer_limit'))
@@ -6176,8 +6184,67 @@ def _n1_value_texts(finding, quantity):
     return criterion, limit_text, texts
 
 
+# Cell states of the study-time page, the worst one last: every contingency calculated in AC, only the screened
+# selection, or at least one contingency without a usable result.
+N1_HOUR_STATES = ('all', 'part', 'open')
+
+
+def analysed_contingencies(equipment, filtered):
+    """Keys of the contingencies a run analyses: with equipment, not filtered out and not 'Not analysed'."""
+    return {object_key(outage) for outage, elements in equipment
+            if elements and object_key(outage) not in filtered and safe_attr(outage, 'outserv', 0) in (0, False)}
+
+
+def n1_hour_states(level, data, defined, screened, cut_off=()):
+    """[(level, study time, contingencies calculated in AC, state)] of one side.
+
+    `cut_off` are the contingencies the planned outages of the case already switch off: without a result they
+    are not applicable, not missing. With `defined` None (a re-evaluated screened run) the number of all
+    contingencies is unknown, so no hour counts as complete.
+    """
+    found = []
+    for moment in sorted(data['times']):
+        present = (data.get('present') or {}).get(moment)
+        if present is None:
+            present = {key[0] for key in data['times'][moment]}
+        present = set(present)
+        failed = set((data.get('nonconverged') or {}).get(moment) or ())
+        missing = None if defined is None else set(defined) - present - set(cut_off)
+        if failed or (missing and not screened):
+            state = 'open'
+        elif screened and (missing is None or missing):
+            state = 'part'
+        else:
+            state = 'all'
+        found.append((level, moment, len(present - failed), state))
+    return found
+
+
+def _n1_hour_rows(order, case_name, entry):
+    """One row per level and day with a column per clock hour; several study times in one hour share its cell."""
+    days = {}
+    for level, moment, count, state in entry.get('hours') or ():
+        when = datetime.fromtimestamp(moment)
+        cells = days.setdefault((when.date(), level != N1_REFERENCE), {})
+        if when.hour in cells:  # the lowest count and the worst state, so that the cell promises nothing
+            other_count, other_state = cells[when.hour]
+            count, state = min(count, other_count), max(state, other_state, key=N1_HOUR_STATES.index)
+        cells[when.hour] = (count, state)
+    defined = entry.get('defined_count')
+    rows = []
+    for row_order, (day, prime) in enumerate(sorted(days), 1):
+        row = {'case_order': order, 'row_order': row_order, 'case_name': case_name,
+               'day_text': day.strftime('%Y-%m-%d'), 'level_text': N1_PRIME if prime else N1_REFERENCE,
+               'defined_text': '-' if defined is None else str(defined)}
+        for hour, letter in enumerate(string.ascii_lowercase[:24]):
+            count, state = days[(day, prime)].get(hour, ('', ''))
+            row['hour_' + letter], row['state_' + letter] = str(count), state
+        rows.append(row)
+    return rows
+
+
 def _n1_tables(payload, results, request):
-    """ScriptedN1Summary (one row per case with n-1) and ScriptedN1Element (every violating element, nothing cut)."""
+    """ScriptedN1Summary (per case with n-1), ScriptedN1Element (every violating element) and ScriptedN1Hours."""
     for order, case in planning_results(results):
         entry = case.get('n1')
         if not entry:
@@ -6202,6 +6269,7 @@ def _n1_tables(payload, results, request):
         if prime:       # without (n-1)' there is nothing a case could have changed
             row.update(new_count=str(counts['NEW']), worsened_count=str(counts['WORSENED']),
                        improved_count=str(counts['IMPROVED']), resolved_count=str(counts['RESOLVED']))
+        payload['ScriptedN1Hours'].extend(_n1_hour_rows(order, case['name'], entry))
         found = [item for item in entry['comparison']['elements'].values() if 'finding' in item]
         found.sort(key=lambda item: (_n1_finding_order(item['finding']), str(item['name']).casefold(), item['quantity']))
         for row_order, item in enumerate(found, 1):
@@ -6225,6 +6293,8 @@ def _n1_tables(payload, results, request):
 
 def _summary_row(case_order, case_id, case_name, assessment, reason='', violation=0):
     row = {field: '' for field, _ in dict(TABLES)['ScriptedCaseSummary']}
+    if not violation and assessment in (ASSESSMENT_NOT_EVALUATED, ASSESSMENT_NO_DATA):
+        violation = 2
     row.update(case_order=case_order, case_id=case_id, case_name=case_name, assessment=assessment,
                assessment_reason=reason, violation=violation)
     return row
@@ -6389,7 +6459,7 @@ def n1_meta_text(results):
         assessed = any(case.get('n1') for _order, case in planning_results(results))
         return '0', ('n-1 was requested but could not be evaluated; see the quality register and the model quality page.'
                      if assessed else 'n-1 was not assessed in this run (tick n-1 in the case manager).')
-    return '1', ("Contingency analysis with one contingency per branch element of the n-1 grids, at the {} inside "
+    return '1', ("Contingency analysis with one contingency per branch element, generator and load of the n-1 grids, at the {} inside "
                  "each case's outage windows. ".format(n1_steps_label())
                  + ("(n-1)' (with the case's planned outages) is classified against n-1 (without them) per study time, "
                     "contingency and element; an element counts with its worst result. " if N1_PRIME in kinds else
@@ -7031,9 +7101,9 @@ class RunStats:
         ('columns_bulk', 'Result curves read in one go (fast)'),
         ('values_cellwise', 'Result values read one at a time (slow)'),
         ('n1_created', 'Contingency analyses set up'), ('n1_sweeps', 'Contingency analyses run'),
-        ('n1_times', 'Points in time of the n-1 calculation'),
+        ('n1_times', 'Points in time of the n-1/(n-1)\' calculation'),
         ('n1_loadflows', 'Load flows of the contingency analysis (point in time x contingency)'),
-        ('n1_classified', 'n-1 results assessed'), ('report_rows', 'Rows of the report tables'))
+        ('n1_classified', 'n-1/(n-1)\' results assessed'), ('report_rows', 'Rows of the report tables'))
     # The work of a run as the summary names it: (group, wording without script or PowerFactory internals).
     # Work not listed here appears under 'Other work' with its own name.
     WORK_GROUPS = ('Preparation', 'Simulation in PowerFactory', 'Reading the results', 'Assessment', 'Report',
@@ -7043,19 +7113,19 @@ class RunStats:
         'read grids and contingencies': ('Preparation', 'Read the grids and contingencies'),
         'check the size of the run': ('Preparation', 'Check that the run fits into the memory'),
         'read switch states': ('Preparation', 'Read the switch positions'),
-        'n-1: define contingencies': ('Preparation', 'Set up the contingencies for n-1'),
-        'n-1: screening': ('Calculation', 'Screen the n-1 contingencies (DC screening or Flow estimate)'),
+        'n-1: define contingencies': ('Preparation', 'Set up the contingencies for n-1/(n-1)\''),
+        'n-1: screening': ('Calculation', 'Screen the n-1/(n-1)\' contingencies (DC screening or Flow estimate)'),
         'QDS calculation (PowerFactory)': ('Simulation in PowerFactory', 'Quasi-dynamic simulation (QDS)'),
-        'n-1 contingency analysis (PowerFactory)': ('Simulation in PowerFactory', 'Contingency analysis (n-1)'),
+        'n-1 contingency analysis (PowerFactory)': ('Simulation in PowerFactory', 'Contingency analysis (n-1/(n-1)\')'),
         'keep a copy of each QDS result': ('Simulation in PowerFactory', 'Save a copy of each simulation result'),
         'restore PowerFactory state': ('Simulation in PowerFactory', 'Put the PowerFactory settings back'),
         'put the study time back after a run': ('Simulation in PowerFactory', 'Put the study time back after each run'),
         'read QDS results (ElmRes)': ('Reading the results', 'Read the simulation results'),
-        'read n-1 results': ('Reading the results', 'Read the n-1 results'),
+        'read n-1 results': ('Reading the results', 'Read the n-1/(n-1)\' results'),
         'check the effect of the outages': ('Assessment', 'Check that each planned outage took effect'),
         'compare case with REF': ('Assessment', 'Compare each case with the reference'),
         "classify (n-1)' against n-1": ('Assessment', "Compare (n-1)' with n-1"),
-        'n-1 statistics': ('Assessment', 'Summarise the n-1 results'),
+        'n-1 statistics': ('Assessment', 'Summarise the n-1/(n-1)\' results'),
         'critical time steps of each run for the report': ('Assessment', 'Find the critical time steps'),
         'n-0 statistics of REF for the report': ('Assessment', 'Summarise the reference'),
         'judge the cases': ('Assessment', 'Give each case its verdict'),
@@ -7849,8 +7919,8 @@ def plan_fingerprint(plan, background):
 
 
 def assessments_text(assessments):
-    """'n-0 quasi-dynamic simulation, n-1, (n-1)'' for preview and log."""
-    return ', '.join('n-0 quasi-dynamic simulation' if item == 'n-0' else item for item in assessments or ['n-0'])
+    """'n-0/(n-0)' quasi-dynamic simulation, n-1, (n-1)'' for preview and log."""
+    return ', '.join("n-0/(n-0)' quasi-dynamic simulation" if item == 'n-0' else item for item in assessments or ['n-0'])
 
 
 def _is_text_list(value):
@@ -7883,7 +7953,7 @@ def validate_case_config(config, max_cases=MAX_CASES):
     if not _is_text_list(assessments) or not assessments or set(assessments) - set(ASSESSMENTS):
         problems.append('assessments must name at least one of {}'.format(', '.join(ASSESSMENTS)))
     elif 'n-0' not in assessments and N1_REFERENCE not in assessments:
-        problems.append('choose n-0 (quasi-dynamic simulation), n-1 or both')
+        problems.append("choose n-0/(n-0)' (quasi-dynamic simulation), n-1 or both")
     elif N1_PRIME in assessments and N1_REFERENCE not in assessments:
         problems.append("(n-1)' is compared with n-1, so it needs n-1")
     if config.get('log_level', LOG_STANDARD) not in LOG_LEVELS:
@@ -8232,8 +8302,8 @@ SETTINGS_INTRO = ('Limits and classification parameters (category A) only interp
                   'in the case configuration file of this project, not yet inside the PowerFactory project.')
 CONTINGENCIES_NOT_READ = 'not read'
 N1_NOTE = ("Calculated with a contingency analysis (ComSimoutage) Outage Assessment defines and keeps: one contingency "
-           "per branch element of the n-1 grids. Its time sweep covers the outage windows of each case: at the QDS "
-           "steps with n-0, every 'n-1 time step' of the Settings without n-0 (no quasi-dynamic simulation). Results "
+           "per branch element, generator and load of the n-1/(n-1)' grids. Its time sweep covers the outage windows of each case: at the QDS "
+           "steps with n-0/(n-0)', every 'n-1/(n-1)' time step' of the Settings without n-0/(n-0)' (no quasi-dynamic simulation). Results "
            "appear in the log and in the contingency and quality sections of the reports. A contingency that does not "
            "converge is calculated once more with the standard method and its own start values.")
 # Case-manager help texts describing each control's effect on the calculation.
@@ -8272,9 +8342,10 @@ HELP_TEXTS = {
                  "second only after the first: the second may only start after the first has ended.\n"
                  "only together: a case with one of them must contain the other, at the same time.\n"
                  "Rules apply to every case; a case that breaks one is not calculated and is reported.",
-    'n0': "n-0 - quasi-dynamic simulation\nCalculates the reference and every planning case with the "
-          "quasi-dynamic simulation (ComStatsim). Untick it for an n-1 analysis only: then no QDS runs, the n-1 "
-          "time sweep samples the outage windows with the n-1 time step of the Settings.",
+    'n0': "n-0/(n-0)' - quasi-dynamic simulation\nn-0 is the reference without planned outages, (n-0)' the grid of "
+          "a planning case with its planned outages; both without an unplanned failure. Calculated with the "
+          "quasi-dynamic simulation (ComStatsim). Untick it for an n-1/(n-1)' analysis only: then no QDS runs, the n-1/(n-1)' "
+          "time sweep samples the outage windows with the n-1/(n-1)' time step of the Settings.",
     'n1': "n-1 - reference contingency analysis\nAssesses the security of the base network without planned outages. "
           "Every defined unplanned single contingency is assessed at the chosen points in time.\n" + N1_NOTE,
     'n1_prime': "(n-1)' - contingency analysis with planned-outage scenarios\nAssesses a planned-outage scenario with "
@@ -8310,11 +8381,11 @@ SETTING_HELP = {
                     "threshold does not change the physical capability of the equipment.",
     'transformer_warning': "From this loading Outage Assessment marks a transformer as conspicuous (pie chart class, appendix). "
                            "The warning threshold does not change the physical capability of the equipment.",
-    'line_limit': "Maximum n-0 loading of lines: limit for assessing the undisturbed base network. The default comes "
+    'line_limit': "Maximum n-0/(n-0)' loading of lines: limit without an unplanned failure. The default comes "
                   "from the existing Outage Assessment configuration (100 %). Loading above it is a violation; exactly on it is none.",
-    'transformer_limit': "Maximum n-0 loading of transformers: limit for assessing the undisturbed base network. The "
+    'transformer_limit': "Maximum n-0/(n-0)' loading of transformers: limit without an unplanned failure. The "
                          "default comes from the existing Outage Assessment configuration (100 %).",
-    'n1_limit_mode': "Maximum n-1 loading: limit for assessing equipment after an additional unplanned outage. n-1 and "
+    'n1_limit_mode': "Maximum n-1/(n-1)' loading: limit for assessing equipment after an additional unplanned outage. n-1/(n-1)' and "
                      "(n-1)' must use a comparable limit definition. 'use PowerFactory limits' keeps the equipment "
                      "ratings modelled in PowerFactory; a global assessment limit only changes the assessment, never a "
                      "rating, a model parameter or the load flow.",
@@ -8330,17 +8401,17 @@ SETTING_HELP = {
                      "no reference; violations cannot be split into new and pre-existing.",
     'qds_step_hours': "Time step of the run in whole hours, for example 1 or 4; 0 keeps the step set in ComStatsim. A "
                 "smaller step resolves short outages better and lengthens the run in proportion. Outage Assessment "
-                "writes it to ComStatsim for the run and restores it afterwards. With n-0 not ticked, 'n-1 time step "
-                "without n-0' applies instead.",
-    'n1_step_hours': "Only for a run without n-0 (n-1 only, no quasi-dynamic simulation): the n-1 time sweep "
+                "writes it to ComStatsim for the run and restores it afterwards. With n-0/(n-0)' not ticked, 'n-1/(n-1)' time step "
+                "without n-0/(n-0)'' applies instead.",
+    'n1_step_hours': "Only for a run without n-0/(n-0)' (n-1 only, no quasi-dynamic simulation): the n-1/(n-1)' time sweep "
                "samples the windows of the planned outages of the calculated cases every this many hours, from "
-               "local midnight of the first window on. With n-0 the n-1 study times are the QDS steps inside the "
+               "local midnight of the first window on. With n-0/(n-0)' the n-1/(n-1)' study times are the QDS steps inside the "
                "windows and this setting is not used.",
     'post_fault_voltage': "Post-fault voltage limits per post-fault time phase. PowerFactory's post-fault phases are "
                           "not verified yet, so no separate limit can be set.",
-    'loading_change_tolerance': "n-0 QDS: a loading change smaller than this (in %-points) counts as unchanged when a "
+    'loading_change_tolerance': "n-0/(n-0)' QDS: a loading change smaller than this (in %-points) counts as unchanged when a "
                                 "case is compared with the reference at the same time step.",
-    'voltage_change_tolerance': "n-0 QDS: a voltage change smaller than this (in p.u.) counts as unchanged when a case "
+    'voltage_change_tolerance': "n-0/(n-0)' QDS: a voltage change smaller than this (in p.u.) counts as unchanged when a case "
                                 "is compared with the reference at the same time step.",
     'limit_tolerance': "n-1 / (n-1)' classification: a value counts as a violation only when it lies more than this "
                        "beyond the limit. 0 keeps the rule 'exactly on the limit is no violation'.",
@@ -8379,13 +8450,13 @@ SETTING_HELP = {
                         "left out of the report. No grid selected: every grid. It never changes the calculation "
                         "(PowerFactory calculates the whole network) and applies in full when a kept run is "
                         "re-evaluated.",
-    'contingency_grids': "n-1 filter for the calculation. Outage Assessment defines one contingency for every line, "
-                         "branch, transformer, reactor, compensation and FACTS element in the selected grids; a "
+    'contingency_grids': "n-1/(n-1)' filter for the calculation. Outage Assessment defines one contingency for every line, "
+                         "branch, transformer, reactor, compensation, FACTS element, generator and load in the selected grids; a "
                          "contingency analysis already in the study case is not used. 'Every grid' defines one for "
                          "every such element of the whole model, independent of the report filter. In a re-evaluation it leaves "
                          "contingencies out of the evaluation; it cannot add ones that were not calculated.",
-    'contingency_preview': "How many contingencies Outage Assessment defines for the n-1 grids: one per line, branch, "
-                           "transformer, reactor, compensation and FACTS element. Read only; nothing is created here.",
+    'contingency_preview': "How many contingencies Outage Assessment defines for the n-1/(n-1)' grids: one per line, branch, "
+                           "transformer, reactor, compensation, FACTS element, generator and load. Read only; nothing is created here.",
     'grid_buttons': "Selects every grid, or clears the selection so that every grid is assessed. Takes effect at once.",
     'source': "Origin of the value: Outage Assessment (Outage Assessment default), PowerFactory (read from the model or the calculation "
               "configuration) or user (changed by you). 'edited, not applied' means the entry differs from the applied "
@@ -8939,9 +9010,9 @@ class CaseEditor:
     def filter_note(self):
         """What the filters do for the chosen results: a calculation, or a re-evaluation of a kept run."""
         if not self.evaluate_stamp:
-            return ('Calculate now: the report filter acts on the evaluation only; the n-1 filters decide which '
+            return ('Calculate now: the report filter acts on the evaluation only; the n-1/(n-1)\' filters decide which '
                     'contingencies PowerFactory calculates.')
-        return ('Re-evaluate the kept run of {}: the report filter applies in full. The n-1 filters leave '
+        return ('Re-evaluate the kept run of {}: the report filter applies in full. The n-1/(n-1)\' filters leave '
                 'contingencies out of the evaluation; contingencies that were not calculated then cannot be added '
                 'without calculating again.'.format(stamp_text(self.evaluate_stamp)))
 
@@ -8967,7 +9038,7 @@ class CaseEditor:
         if not n0 and not n1 and not n1_prime:
             return 'Select at least one assessment.'
         if not n0 and not n1:
-            return 'Select n-0 (quasi-dynamic simulation), n-1 or both.'
+            return "Select n-0/(n-0)' (quasi-dynamic simulation), n-1 or both."
         if n1_prime and not n1:
             return "(n-1)' is compared with n-1, so it needs n-1."
         self.config['assessments'] = (['n-0'] if n0 else []) + ([N1_REFERENCE] if n1 else []) + (
@@ -9093,7 +9164,7 @@ class CaseEditor:
             source = calculated.setdefault(plan['fingerprint'], plan['id'])
             reused = source != plan['id']
             lines += ['', '{} ({})'.format(plan['name'], plan['id']),
-                      '  n-0; complete QDS period; ' + ('reuse result from ' + source if reused else 'separate QDS run'),
+                      "  (n-0)'; complete QDS period; " + ('reuse result from ' + source if reused else 'separate QDS run'),
                       '  Shared background: ' + fixed]
             if plan['description']:
                 lines.append('  Description: ' + plan['description'])
@@ -9296,14 +9367,14 @@ N1_METHODS = (
       'Long windows are calculated in pieces of 24 time steps; each piece uses every outage selected in one of them.',
       'Voltages are not screened. An outage that would not converge in AC but looks harmless in DC is not seen.',
       'Not measured in PowerFactory yet in this form.')),
-    (N1_METHOD_E, 'Flow estimate (from the n-0 results)',
-     (('data', 'n-0 quasi-dynamic simulation', ('P_k(t), Q_k(t) of every element, every time step',), None),
+    (N1_METHOD_E, "Flow estimate (own n-0/(n-0)' simulation)",
+     (('data', "n-0/(n-0)' quasi-dynamic simulation", ('P_k(t), Q_k(t) of every element, every time step',), None),
       ('data', 'Group time steps by topology', ('equipment switched off by the outages',), None),
       ('matrix', 'DC model of the network', ('B = Aᵀ · diag(1/x) · A', 'PTDF = diag(1/x) · A · B⁻¹ · Aᵀ'), None),
       ('matrix', 'Outage distribution factors', ('LODF_k,j = PTDF_k,j / (1 − PTDF_j,j)',), None),
       ('decision', 'No estimate for outage j?', ('splits the network, or is no line or two-winding transformer',), ('yes', 'AC at every time step')),
       ('screen', 'Flow after the outage', ('P_k⁽ʲ⁾(t) = P_k(t) + LODF_k,j · P_j(t)',), None),
-      ('screen', 'Loading after the outage', ('ρ = 100 % · √(P_k⁽ʲ⁾² + Q_k²) / S_max,k', 'corrected with the n-0 loading'),
+      ('screen', 'Loading after the outage', ('ρ = 100 % · √(P_k⁽ʲ⁾² + Q_k²) / S_max,k', "corrected with the n-0/(n-0)' loading"),
        None),
       ('decision', 'Candidate?', ('ρ_k⁽ʲ⁾(t) ≥ limit − 10 points',), ('no', 'discarded')),
       ('ac', 'AC load flow', ('only candidate time steps and outages',), None),
@@ -9345,17 +9416,17 @@ GUIDE_STEPS = (
      'existing one, a double-click renames it.\n\n'
      'Only cases with a tick in "Run" are calculated.'),
     ('calculation', 0, 'What to calculate',
-     'n-0: the grid with the planned outages, simulated over time (quasi-dynamic simulation): one run for the reference '
-     'and one per case.\n\n'
+     "n-0/(n-0)': no unplanned failure, simulated over time (quasi-dynamic simulation). n-0 is the reference without the "
+     "planned outages (one run), (n-0)' the grid with the planned outages (one run per case).\n\n"
      'n-1: on top of that, what if one more piece of equipment fails? Every single one in the chosen grids is tried, '
      'here without the planned outages.\n\n'
      "(n-1)': the same with the planned outages of the case. Comparing the two shows what the outages add.\n\n"
-     'How n-1 is calculated is chosen in "n-1 method", explained on the next page.'),
-    ('calculation', 0, 'The n-1 method',
-     'n-1 means very many load flows: every failure at every time step. "AC" is the exact load flow.\n\n'
+     'How n-1/(n-1)\' is calculated is chosen in "n-1/(n-1)\' method", explained on the next page.'),
+    ('calculation', 0, 'The n-1/(n-1)\' method',
+     'n-1/(n-1)\' means very many load flows: every failure at every time step. "AC" is the exact load flow.\n\n'
      'DC screening (preselected): PowerFactory first checks every failure with a quick, simplified load flow (DC). Only those '
      'that bring an element near its limit are then calculated exactly.\n\n'
-     'Flow estimate: the tool itself estimates from the n-0 results where the power goes when an element fails, and has only the '
+     'Flow estimate: the tool itself estimates from its own n-0/(n-0)\' simulation where the power goes when an element fails, and has only the '
      'critical ones calculated exactly. What it cannot estimate (for example generators and loads) is always '
      'calculated.\n\n'
      'Full AC: every failure exactly. Nothing is left out, but it takes by far the longest.\n\n'
@@ -10854,7 +10925,7 @@ class CaseManagerDialog:
         """Both screening approaches side by side in their own window over the case manager."""
         widgets = self.qt.QtWidgets
         window = widgets.QDialog(self.window)
-        window.setWindowTitle('How n-1 screening works')
+        window.setWindowTitle('How n-1/(n-1)\' screening works')
         window.setStyleSheet('QDialog {{ background: {}; }}'.format(Theme.BACKGROUND))
         window.resize(1180, 880)
         layout = widgets.QVBoxLayout(window)
@@ -11104,7 +11175,7 @@ class CaseManagerDialog:
         options, card = self.card(spacing=6)
         self.card_title(card, 'Calculation')
         # n-0 is the quasi-dynamic simulation; unticked, the run is n-1 only (no QDS, own n-1 time sweep).
-        self.n0_check = widgets.QCheckBox('n-0 - quasi-dynamic simulation (reference and one run per case)')
+        self.n0_check = widgets.QCheckBox("n-0/(n-0)' - quasi-dynamic simulation (reference and one run per case)")
         self.n1_check = widgets.QCheckBox('n-1 - reference contingency analysis')
         self.n1_prime_check = widgets.QCheckBox("(n-1)' - contingency analysis with planned-outage scenarios")
         for check, key, assessment in ((self.n0_check, 'n0', 'n-0'), (self.n1_check, 'n1', N1_REFERENCE),
@@ -11114,7 +11185,7 @@ class CaseManagerDialog:
             self.tip(check, HELP_TEXTS[key])
             card.addWidget(check)
         method_row = widgets.QHBoxLayout()
-        method_row.addWidget(self.label('n-1 method', 'caption'))
+        method_row.addWidget(self.label('n-1/(n-1)\' method', 'caption'))
         self.method_box = widgets.QComboBox()
         self.method_box.addItems([label for _value, label in N1_METHOD_CHOICES])
         self.method_box.setCurrentIndex([value for value, _label in N1_METHOD_CHOICES].index(
@@ -11128,7 +11199,7 @@ class CaseManagerDialog:
         note.setContentsMargins(26, 0, 0, 0)
         line = widgets.QHBoxLayout()
         line.addWidget(note)
-        line.addWidget(self.button('i', self.explain_methods, tip='How n-1 screening works'))
+        line.addWidget(self.button('i', self.explain_methods, tip='How n-1/(n-1)\' screening works'))
         line.addStretch(1)
         card.addLayout(line)
         qds = self.label('QDS  ' + self.editor.qds_text, 'sectionTitle', wrap=True)
@@ -11314,7 +11385,7 @@ class CaseManagerDialog:
             ('Clear selection', lambda: self.select_grids('monitoring_grids', False))))))
         layout.addWidget(left, 1)
         right, card = self.card()
-        title = self.card_title(card, 'n-1 filter: contingencies by grid')
+        title = self.card_title(card, 'n-1/(n-1)\' filter: contingencies by grid')
         self.tip(title, setting_help('contingency_grids'))
         self.contingency_same = widgets.QRadioButton('Every grid (no filter)')
         self.contingency_own = widgets.QRadioButton('Own selection')
@@ -11741,7 +11812,7 @@ class CaseManagerDialog:
         statuses = self.editor.case_statuses()
         ready = sum(1 for status in statuses.values() if status == 'ready')
         overrides = self.editor.settings_overrides()
-        self.status_line.setText('QDS {}  ·  n-0  ·  {} of {} cases ready  ·  {}  ·  {}'.format(
+        self.status_line.setText("QDS {}  ·  n-0/(n-0)'  ·  {} of {} cases ready  ·  {}  ·  {}".format(
             self.editor.qds_text, ready, len(self.editor.config['cases']),
             _counted(len(problems), 'problem or warning', 'problems or warnings') if problems else 'no problems',
             _counted(len(overrides), 'settings override', 'settings overrides') if overrides else 'default settings'))
@@ -14500,7 +14571,7 @@ def _n0_flows(study_case, qds, branches, times, step, active_keys, records):
                             data[name][row, number] = value
                     filled.add((name, number))
                 if len(filled) != 3 * len(branches):
-                    raise OutageAssessmentError('the screening simulation recorded {} of {} n-0 series'.format(
+                    raise OutageAssessmentError("the screening simulation recorded {} of {} n-0/(n-0)' series".format(
                         len(filled), 3 * len(branches)))
             finally:
                 written.Release()
@@ -14531,7 +14602,7 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
     outage that splits the network) are selected at every study time.
     """
     if qds is None:
-        raise OutageAssessmentError('the flow estimate needs the quasi-dynamic simulation (ComStatsim) for the n-0 flows')
+        raise OutageAssessmentError('the flow estimate needs the quasi-dynamic simulation (ComStatsim) for the n-0/(n-0)\' flows')
     skipped = {object_key(outage) for outage in excluded}
     defined = [(outage, elements) for outage, elements in contingency_equipment(command)
                if object_key(outage) not in skipped and elements and safe_attr(outage, 'outserv', 0) in (0, False)]
@@ -14556,8 +14627,8 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                 else:
                     estimated[object_key(outage)] = number
             if notify:
-                notify('Flow estimate: n-0 simulation for {} study time(s); {} contingencies estimated, {} always '
-                       'calculated (no estimate).'.format(len(moments), len(estimated), len(always)))
+                notify("Flow estimate: n-0/(n-0)' simulation for {} study time(s); {} contingencies estimated, {} always "
+                       "calculated (no estimate).".format(len(moments), len(estimated), len(always)))
             first, p, q, loading, unusable = _n0_flows(study_case, qds, modelled, moments, step, active_keys, records)
             thresholds = [_loading_limit_of('line' if class_name(branch) == 'ElmLne' else 'transformer')
                           - N1_SCREEN_MARGIN_E for branch in modelled]
@@ -14701,6 +14772,14 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
     if method != N1_METHOD_FULL:
         result['details'].insert(0, screening_text(method))
     result['method'] = method
+    screened = method != N1_METHOD_FULL
+    defined = entry.get('defined')
+    if defined is None and not screened:
+        defined = set(reference['contingencies'])
+    if defined is not None:
+        defined = set(defined) - set(entry.get('filtered_out') or ())
+    result['defined_count'] = None if defined is None else len(defined)
+    result['hours'] = n1_hour_states(N1_REFERENCE, reference, defined, screened)
     step('statistics of the n-1 reference')
     requested = sorted(entry['reference'].get('window_times') or reference['times'])
     reference_source = LoadedSweep(reference)
@@ -14725,6 +14804,8 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
         result['details'].append(retry_text(N1_PRIME, scenario))
     step("comparing (n-1)' with n-1")
     switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
+    cut = {key for key in defined or () if (elements_of.get(key) or set()) & switched_off}
+    result['hours'] += n1_hour_states(N1_PRIME, scenario, defined, screened, cut)
     with RUN_STATS.measure("classify (n-1)' against n-1"):
         result['comparison'] = compare_n1(reference, scenario, switched_off, elements_of)
     RUN_STATS.count("n1_classified", sum(result['comparison']['counts'].values()))
@@ -14858,7 +14939,7 @@ def contingency_scope_text(info, contingency_grids, monitoring_grids=()):
                        ('not_analysed', 'already "Not analysed"')):
         if scope[key]:
             parts.append('{} {}'.format(len(scope[key]), label))
-    return '; '.join(parts) + ". Applied to the n-1 run: the contingencies outside are 'Not analysed' for the run."
+    return '; '.join(parts) + ". Applied to the n-1/(n-1)' run: the contingencies outside are 'Not analysed' for the run."
 
 
 def qds_time_info(qds, period):
@@ -14952,7 +15033,7 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
         started = time.monotonic()
         contingencies = contingencies() if wanted else CONTINGENCIES_NOT_READ
         if wanted:
-            logger.write("CASES", "Read the n-1 contingencies for the preview in {:.1f}s.".format(
+            logger.write("CASES", "Read the n-1/(n-1)' contingencies for the preview in {:.1f}s.".format(
                 time.monotonic() - started), 3)
     logger.write("CASES", "Opening the case manager. PowerFactory waits until it is closed; nothing has been "
                  "changed or calculated yet.", 3)
@@ -15150,7 +15231,7 @@ def excluded_contingencies(equipment, grids=None):
     found = {}
     for outage, items in equipment:
         if items and grids and not any(element_grid_name(item) in grids for item in items):
-            found[object_key(outage)] = 'outside the n-1 grids'
+            found[object_key(outage)] = 'outside the n-1/(n-1)\' grids'
     return found
 
 
@@ -15171,7 +15252,7 @@ def _n1_command(app, study_case, grid, logger):
     created and kept (OA_<stamp>_N1).
     """
     if grid is None:
-        return None, 'the time grid of the n-1 study times is not known'
+        return None, 'the time grid of the n-1/(n-1)\' study times is not known'
     try:
         elements = contingency_targets(app)
     except OutageAssessmentError as exc:
@@ -15181,7 +15262,7 @@ def _n1_command(app, study_case, grid, logger):
     for command in reversed(own_contingency_analyses(study_case)):
         if defined_elements(command) == wanted:
             logger.write("CALCULATION", "Using the contingency analysis '{}' of an earlier run again: it holds exactly the "
-                         "{} contingencies of the n-1 filter ({} in {}).".format(
+                         "{} contingencies of the n-1/(n-1)' filter ({} in {}).".format(
                              object_name(command), len(wanted), DEFINED_CONTINGENCIES, scope), 4)
             return command, None
     others = [object_name(item) for item in _contents(study_case, '*.' + N1_COMMAND_CLASS)
@@ -15230,7 +15311,7 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
     grid = qds_grid(qds) if grid == 'qds' else grid
     command, reason = _n1_command(app, study_case, grid, logger)
     if reason:
-        logger.write("CALCULATION", "n-1 is not evaluated: {}.".format(reason), 4, "WARNING")
+        logger.write("CALCULATION", "n-1/(n-1)' is not evaluated: {}.".format(reason), 4, "WARNING")
         return {plan['id']: {'status': 'NOT EVALUATED', 'reason': reason, 'times': 0} for plan in ready}
     equipment = contingency_equipment(command)
     filtered = excluded_contingencies(equipment)
@@ -15248,7 +15329,7 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
         if plan['fingerprint'] in done:
             entries[plan['id']] = done[plan['fingerprint']]
             continue
-        logger.case("n-1 · Case {} · {}".format(plan['id'], plan['name']))
+        logger.case("n-1/(n-1)' · Case {} · {}".format(plan['id'], plan['name']))
         started = time.monotonic()
 
         def screen(method, times, sides, plan):
@@ -15276,7 +15357,7 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
             entry = {'status': 'NOT EVALUATED', 'reason': str(exc), 'times': 0, 'error': exc}
         clock_errors = _restore_study_time_after_run(study_time_state, logger)
         if clock_errors:
-            raise OutageAssessmentError("The initial Study Case time could not be restored after the n-1 run of {}: {}.".format(
+            raise OutageAssessmentError("The initial Study Case time could not be restored after the n-1/(n-1)' run of {}: {}.".format(
                 plan['id'], "; ".join(clock_errors)))
         if entry['status'] == 'CALCULATED':
             switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
@@ -15287,6 +15368,7 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
             entry['elements_of'] = {key: elements | switched_off if key in cut else elements
                                     for key, elements in elements_of.items()}
             entry['filtered_out'] = dict(filtered)
+            entry['defined'] = analysed_contingencies(equipment, filtered)
             for kind, sweep in ((N1_REFERENCE, entry['reference']), (N1_PRIME, entry['scenario'])):
                 if sweep and sweep.get('applied'):
                     logger.detail("{}: {}".format(kind, sweep['applied']), verbosity=LOG_DETAILED)
@@ -15294,7 +15376,7 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
                     logger.detail("{}: study times calculated: {}".format(kind, times_text(sweep.get('calculated_times') or ())), verbosity=LOG_DETAILED)
             logger.detail("Calculated at {} study time(s) in {:.1f}s.".format(entry['times'], time.monotonic() - started))
         else:
-            logger.detail("n-1 not evaluated: {}".format(entry['reason']), "WARNING")
+            logger.detail("n-1/(n-1)' not evaluated: {}".format(entry['reason']), "WARNING")
             log_error_details(logger, entry.pop('error', None), "WARNING")
         entries[plan['id']] = done[plan['fingerprint']] = entry
     return entries
@@ -15311,7 +15393,7 @@ def evaluate_n1(entries, request, ready, results, logger):
             continue
         if id(entry) not in done:
             if entry.get('status') == 'CALCULATED':
-                logger.case("n-1 evaluation · Case {} · {}".format(plan['id'], plan['name']))
+                logger.case("n-1/(n-1)' evaluation · Case {} · {}".format(plan['id'], plan['name']))
             try:
                 done[id(entry)] = evaluate_n1_case(entry, plan, entry.get('elements_of') or {}, request.get('run_id') or '',
                                                    notify=lambda message: logger.write("EXTRACTION", message, 6))
@@ -15323,7 +15405,7 @@ def evaluate_n1(entries, request, ready, results, logger):
             if evaluated['status'] == 'EVALUATED':
                 logger.detail("{} at {} study time(s).".format(evaluated['summary'], evaluated['times']))
             elif entry.get('status') == 'CALCULATED':
-                logger.detail("n-1 not evaluated: {}".format(evaluated['reason']), "WARNING")
+                logger.detail("n-1/(n-1)' not evaluated: {}".format(evaluated['reason']), "WARNING")
         result['n1'] = dict(done[id(entry)])
 
 
@@ -15568,8 +15650,8 @@ def execute_outage_assessment(app):
     original_result = safe_attr(qds, "results") if qds is not None else None
     if qds is None:
         # n-0 needs the quasi-dynamic simulation; n-1 only does not (checked once the assessments are chosen).
-        logger.write("CONTEXT", "No ComStatsim was found in the active study case: only n-1 can be calculated "
-                     "(untick n-0 in the case manager).", 1, "WARNING")
+        logger.write("CONTEXT", "No ComStatsim was found in the active study case: only n-1/(n-1)' can be calculated "
+                     "(untick n-0/(n-0)' in the case manager).", 1, "WARNING")
     elif original_result is None:
         logger.write("CONTEXT", "ComStatsim.results is empty. The first run (REF) lets PowerFactory bind its own result "
                      "object; if it binds none, Outage Assessment creates an empty one in the study case. Nothing to do.",
@@ -15625,20 +15707,19 @@ def execute_outage_assessment(app):
     n0 = 'n-0' in (request.get("assessments") or ['n-0'])
     if n0 and qds is None:
         raise OutageAssessmentError(
-            "No ComStatsim was found in the active study case, so n-0 (the quasi-dynamic simulation) cannot be "
-            "calculated.", hint="Configure the quasi-dynamic simulation, or untick n-0 in the case manager to "
-                                "calculate n-1 only.")
+            "No ComStatsim was found in the active study case, so n-0/(n-0)' (the quasi-dynamic simulation) cannot be "
+            "calculated.", hint="Configure the quasi-dynamic simulation, or untick n-0/(n-0)' in the case manager to "
+                                "calculate n-1/(n-1)' only.")
     if not n0:
-        RUN_CONTEXT['n1_steps'] = 'n-1 time steps'
+        RUN_CONTEXT['n1_steps'] = 'n-1/(n-1)\' time steps'
     set_log_level(request.get("log_level"))
     # The settings are fixed here, after the case manager has closed, and apply to the whole run.
     request["settings_snapshot"] = activate_settings(request.get("settings"))
     request["contingency_scope"] = contingency_scope_text(
         contingencies(), current_setting("contingency_grids"), current_setting("monitoring_grids")) \
-        if N1_REFERENCE in (request.get("assessments") or ()) else "not read: n-1 is not selected"
+        if N1_REFERENCE in (request.get("assessments") or ()) else "not read: n-1/(n-1)' is not selected"
     logger.fields("Settings of this run", [
-        ("Assessments", ", ".join("n-0 quasi-dynamic simulation" if item == "n-0" else item
-                                  for item in request.get("assessments") or ["n-0"])),
+        ("Assessments", assessments_text(request.get("assessments"))),
         ("Reference", _reference_text(request)),
         ("Planning cases from", request["source_text"]),
         ("Settings", "{} (rules {}): {}".format(SETTINGS_VERSION, CLASSIFICATION_VERSION,
@@ -15665,18 +15746,18 @@ def execute_outage_assessment(app):
             runs, n1_runs = kept_runs(study_case, evaluate_stamp, request, ready, logger,
                                       span_grid(qds, ready) if n0 else n1_grid, n0)
         elif not n0:
-            request["qds_run_period"] = ("No quasi-dynamic simulation in this run: n-0 is not ticked, n-1 only. The n-1 "
+            request["qds_run_period"] = ("No quasi-dynamic simulation in this run: n-0/(n-0)' is not ticked, n-1/(n-1)' only. The n-1/(n-1)' "
                                          "time sweep samples the outage windows every {} h.".format(
                                              setting_value('n1_step_hours')))
-            logger.write("CALCULATION", "n-0 is not ticked: no quasi-dynamic simulation (ComStatsim) runs. n-1 is "
+            logger.write("CALCULATION", "n-0/(n-0)' is not ticked: no quasi-dynamic simulation (ComStatsim) runs. n-1/(n-1)' is "
                          "calculated with the contingency analysis alone; its time sweep samples the windows of the "
                          "planned outages every {} h ({}).".format(
                              setting_value('n1_step_hours'), 'grid {} to {}'.format(_format_pf_time(n1_grid[0]), _format_pf_time(
                                  n1_grid[1])) if n1_grid else 'no outage window is known'), 4, verbosity=LOG_COMPACT)
             if N1_REFERENCE not in (request.get("assessments") or ()):
-                logger.write("CALCULATION", "n-1 is not calculated: it is not ticked.", 4, "WARNING")
+                logger.write("CALCULATION", "n-1/(n-1)' is not calculated: it is not ticked.", 4, "WARNING")
             elif not ready:
-                logger.write("CALCULATION", "n-1 is not calculated: no planning case can be calculated.", 4, "WARNING")
+                logger.write("CALCULATION", "n-1/(n-1)' is not calculated: no planning case can be calculated.", 4, "WARNING")
             else:
                 n1_runs = calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state,
                                        result_objects, grid=n1_grid)
@@ -15723,10 +15804,10 @@ def execute_outage_assessment(app):
                     "CALCULATION",
                     "No planning case can be calculated; the case runs were skipped.", 4, "WARNING")
             if N1_REFERENCE not in (request.get("assessments") or ()):
-                logger.write("CALCULATION", "n-1 is not calculated: it is not ticked in the case manager "
+                logger.write("CALCULATION", "n-1/(n-1)' is not calculated: it is not ticked in the case manager "
                              "(Assessments: n-1, (n-1)').", 4, verbosity=LOG_DETAILED)
             elif not ready:
-                logger.write("CALCULATION", "n-1 is not calculated: no planning case can be calculated.", 4, "WARNING")
+                logger.write("CALCULATION", "n-1/(n-1)' is not calculated: no planning case can be calculated.", 4, "WARNING")
             else:
                 n1_runs = calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state,
                                        result_objects)
@@ -15784,7 +15865,8 @@ def execute_outage_assessment(app):
     except Exception:
         project = None
     if not n0:
-        run_mode = "n-1 ONLY - NO QUASI-DYNAMIC SIMULATION"
+        run_mode = "{} ONLY - NO QUASI-DYNAMIC SIMULATION".format(
+            "n-1/(n-1)'" if N1_PRIME in (request.get("assessments") or ()) else "n-1")
     elif ready and setting_value('run_reference'):
         run_mode = "REFERENCE + PLANNING CASES"
     elif ready:

@@ -659,7 +659,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Page isRef="0" />
      <Parent isRef="10" />
      <Pointer>section-contingency</Pointer>
-     <Text>n-1 Contingencies</Text>
+     <Text>n-1/(n-1)' Contingencies</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>

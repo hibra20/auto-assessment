@@ -9,7 +9,7 @@
    <Name>SQLite</Name>
   </SQLite>
  </Databases>
- <DataSources isList="true" count="46">
+ <DataSources isList="true" count="47">
   <ScriptedReportMeta Ref="2" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedReportMeta</Alias>
    <Columns isList="true" count="25">
@@ -1100,6 +1100,72 @@
    <Parameters isList="true" count="0" />
    <SqlCommand>SELECT * FROM "ScriptedN1Summary" ORDER BY "case_order"</SqlCommand>
   </ScriptedN1Summary>
+  <ScriptedN1Hours Ref="48" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedN1Hours</Alias>
+   <Columns isList="true" count="54">
+    <value>case_order,System.Int32</value>
+    <value>row_order,System.Int32</value>
+    <value>case_name,System.String</value>
+    <value>day_text,System.String</value>
+    <value>level_text,System.String</value>
+    <value>defined_text,System.String</value>
+    <value>hour_a,System.String</value>
+    <value>hour_b,System.String</value>
+    <value>hour_c,System.String</value>
+    <value>hour_d,System.String</value>
+    <value>hour_e,System.String</value>
+    <value>hour_f,System.String</value>
+    <value>hour_g,System.String</value>
+    <value>hour_h,System.String</value>
+    <value>hour_i,System.String</value>
+    <value>hour_j,System.String</value>
+    <value>hour_k,System.String</value>
+    <value>hour_l,System.String</value>
+    <value>hour_m,System.String</value>
+    <value>hour_n,System.String</value>
+    <value>hour_o,System.String</value>
+    <value>hour_p,System.String</value>
+    <value>hour_q,System.String</value>
+    <value>hour_r,System.String</value>
+    <value>hour_s,System.String</value>
+    <value>hour_t,System.String</value>
+    <value>hour_u,System.String</value>
+    <value>hour_v,System.String</value>
+    <value>hour_w,System.String</value>
+    <value>hour_x,System.String</value>
+    <value>state_a,System.String</value>
+    <value>state_b,System.String</value>
+    <value>state_c,System.String</value>
+    <value>state_d,System.String</value>
+    <value>state_e,System.String</value>
+    <value>state_f,System.String</value>
+    <value>state_g,System.String</value>
+    <value>state_h,System.String</value>
+    <value>state_i,System.String</value>
+    <value>state_j,System.String</value>
+    <value>state_k,System.String</value>
+    <value>state_l,System.String</value>
+    <value>state_m,System.String</value>
+    <value>state_n,System.String</value>
+    <value>state_o,System.String</value>
+    <value>state_p,System.String</value>
+    <value>state_q,System.String</value>
+    <value>state_r,System.String</value>
+    <value>state_s,System.String</value>
+    <value>state_t,System.String</value>
+    <value>state_u,System.String</value>
+    <value>state_v,System.String</value>
+    <value>state_w,System.String</value>
+    <value>state_x,System.String</value>
+   </Columns>
+   <CommandTimeout>30</CommandTimeout>
+   <Dictionary isRef="0" />
+   <Key>12c4077a03ca5ffe8663b1efb815cc09</Key>
+   <Name>ScriptedN1Hours</Name>
+   <NameInSource>SQLite</NameInSource>
+   <Parameters isList="true" count="0" />
+   <SqlCommand>SELECT * FROM "ScriptedN1Hours" ORDER BY "case_order", "row_order"</SqlCommand>
+  </ScriptedN1Hours>
   <ScriptedN1Element Ref="47" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedN1Element</Alias>
    <Columns isList="true" count="14">

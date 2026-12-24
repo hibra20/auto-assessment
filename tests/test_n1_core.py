@@ -700,7 +700,7 @@ def test_the_contract_seven_tables_of_one_case_come_from_the_reporting_core():
     assert [(row["value_ref"], row["value_a"]) for row in times] == [(0.0, 2.0), (0.0, 2.0)]
     assert [row["case_a_text"] for row in payload["ScriptedTimeMatrix"]] == ["E 2 · C 2", "E 2 · C 2"]
     flag, text = gl.n1_meta_text(results)
-    assert flag == "1" and text.startswith("Contingency analysis with one contingency per branch element of the n-1 grids, at the "
+    assert flag == "1" and text.startswith("Contingency analysis with one contingency per branch element, generator and load of the n-1 grids, at the "
                                     "QDS steps")
     assert gl.n1_meta_text(results[:1])[0] == "0"
 
@@ -1142,3 +1142,22 @@ def test_the_n1_tables_and_the_case_summary_hint_list_every_violation_and_name_w
     assert gl._n1_hint(failed, True) == ("n-1: NOT EVALUATED", 2)
     assert gl._n1_hint(None, True) == ("n-1: NOT EVALUATED", 2)
     assert gl._n1_hint(None, False) == ("n-1: not assessed", 0)
+
+
+def test_study_time_page_names_every_hour_and_tells_full_screened_and_open_apart():
+    moment = gl.datetime(2026, 3, 2, 7, 0).timestamp()
+    data = {"times": {moment: {}, moment + 3600.0: {}}, "present": {moment: {"a", "b"}, moment + 3600.0: {"a"}},
+            "nonconverged": {moment: {"b"}}}
+    full = gl.n1_hour_states(gl.N1_REFERENCE, data, {"a", "b"}, False)
+    assert [(row[2], row[3]) for row in full] == [(1, "open"), (1, "open")]
+    screened = gl.n1_hour_states(gl.N1_REFERENCE, data, {"a", "b"}, True)
+    assert [row[3] for row in screened] == ["open", "part"]
+    cut = gl.n1_hour_states(gl.N1_PRIME, data, {"a", "b"}, False, {"b"})
+    assert cut[1][2:] == (1, "all"), "a contingency the planned outages switch off is not missing"
+
+    rows = gl._n1_hour_rows(1, "Case A", {"hours": screened + cut, "defined_count": 2})
+    assert [(row["level_text"], row["day_text"], row["defined_text"]) for row in rows] == [
+        ("n-1", "2026-03-02", "2"), ("(n-1)'", "2026-03-02", "2")]
+    assert (rows[0]["hour_h"], rows[0]["state_h"], rows[0]["hour_i"], rows[0]["state_i"]) == ("1", "open", "1", "part")
+    assert (rows[0]["hour_a"], rows[0]["state_a"]) == ("", ""), "an hour that was not studied stays empty"
+

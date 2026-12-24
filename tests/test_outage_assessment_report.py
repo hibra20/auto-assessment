@@ -303,8 +303,8 @@ class App:
 
 def test_table_contract_is_single_versioned_contract_seven():
     assert gl.PUBLISHER_VERSION == "8.3.1"
-    assert gl.TEMPLATE_VERSION == "7.4.0"
-    assert gl.DATA_CONTRACT_VERSION == "7.4"
+    assert gl.TEMPLATE_VERSION == "7.5.0"
+    assert gl.DATA_CONTRACT_VERSION == "7.5"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
     assert not [field for _, fields in gl.TABLES for field, _ in fields if any(char.isdigit() for char in field)]
     assert not [name for name, _ in gl.TABLES if any(char.isdigit() for char in name)], "nor table names"
@@ -1582,7 +1582,7 @@ def test_run_output_is_structured_in_steps_cases_and_tables(monkeypatch):
     assert "Kept result object 'OA_" in text
     # What PowerFactory applies is read back before the case run, and whether n-1 runs is always said.
     assert "Read back before the calculation: 'Planned outages' [iopt_maint] = 1; planned outages applied: Outage A." in text
-    assert "n-1 is not calculated: it is not ticked in the case manager" in text
+    assert "n-1/(n-1)' is not calculated: it is not ticked in the case manager" in text
     assert "Outage 'Outage A': " in text
     # The outage objects, the switch states around each QDS and the end of each outage are logged.
     assert "What each outage object holds (its data and the actions below it):" in text
@@ -2755,13 +2755,13 @@ def test_n1_only_runs_the_time_sweep_over_the_outage_windows_without_any_qds(mon
     assert cases[0, "case_name"] == "Case A" and cases[0, "assessment"] == gl.ASSESSMENT_SKIPPED
     assert "n-1 only" in cases[0, "assessment_detail"]
     meta = app.report.tables["ReportMeta"]["values"]
-    assert meta[0, "run_mode"] == "n-1 ONLY - NO QUASI-DYNAMIC SIMULATION"
+    assert meta[0, "run_mode"] == "n-1/(n-1)' ONLY - NO QUASI-DYNAMIC SIMULATION"
     quality = app.report.tables["ModelQuality"]["values"]
     rows = {quality[row, "check_name"]: row for (row, field) in quality if field == "check_name"}
     n1 = rows["n-1 A"]
     assert quality[n1, "status"] == "FAIL" and "NEW" in quality[n1, "message"], "FS1 overloads lines 1 and 3 under n-1"
-    assert "at the n-1 time steps inside the outage windows" in quality[rows["Assessment scope"], "message"]
-    assert any("n-0 is not ticked: no quasi-dynamic simulation" in line for line in app.messages)
+    assert "at the n-1/(n-1)' time steps inside the outage windows" in quality[rows["Assessment scope"], "message"]
+    assert any("n-0/(n-0)' is not ticked: no quasi-dynamic simulation" in line for line in app.messages)
 
 
 def test_n0_without_a_comstatsim_stops_before_anything_is_calculated(monkeypatch):
@@ -2769,6 +2769,6 @@ def test_n0_without_a_comstatsim_stops_before_anything_is_calculated(monkeypatch
     monkeypatch.setattr(gl, "CASE_SOURCE", "saved")
     _save_cases([{"id": "A", "name": "Case A", "outages": [_key(outage)]}], assessments=["n-0", "n-1"])
 
-    with pytest.raises(gl.OutageAssessmentError, match="n-0 \\(the quasi-dynamic simulation\\) cannot be calculated"):
+    with pytest.raises(gl.OutageAssessmentError, match="n-0/\\(n-0\\)' \\(the quasi-dynamic simulation\\) cannot be calculated"):
         gl.execute_outage_assessment(app)
     assert not [item for item in app.study.copies if item.loc_name.startswith("OA_")]

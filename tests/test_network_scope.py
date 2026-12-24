@@ -127,7 +127,7 @@ def test_contingency_scope_keeps_contingencies_whose_equipment_lies_in_the_grids
     assert len(gl.contingency_scope(info, ())["in"]) == 3, "no grid: every readable contingency"
     text = gl.contingency_scope_text(info, ("Grid A",))
     assert text.startswith("1 of 5 contingencies of 'Contingency Analysis' in scope (Grid A)")
-    assert "1 partly outside" in text and text.endswith("Applied to the n-1 run: the contingencies outside are 'Not analysed' for the run.")
+    assert "1 partly outside" in text and text.endswith("Applied to the n-1/(n-1)' run: the contingencies outside are 'Not analysed' for the run.")
     assert gl.contingency_scope_text(None, None).startswith("no contingency analysis")
 
 
@@ -198,7 +198,7 @@ def test_the_n1_grid_filter_leaves_out_contingencies_outside_its_grids():
     equipment = _equipment()
     keys = {gl.object_name(outage): gl.object_key(outage) for outage, _ in equipment}
     found = gl.excluded_contingencies(equipment, grids=("Grid A",))
-    assert found == {keys["Line B1"]: "outside the n-1 grids", keys["Skipped"]: "outside the n-1 grids"}
+    assert found == {keys["Line B1"]: "outside the n-1/(n-1)' grids", keys["Skipped"]: "outside the n-1/(n-1)' grids"}
     assert gl.excluded_contingencies(equipment, grids=()) == {}
 
 

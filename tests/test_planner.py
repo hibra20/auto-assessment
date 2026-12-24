@@ -815,7 +815,7 @@ def test_gui_14_and_16_n1_rules_and_no_time_optimisation_remains(editor):
     edit, _ = editor
 
     assert edit.set_assessments(False, False) == "Select at least one assessment."
-    assert "Select n-0" in edit.set_assessments(False, False, True), "(n-1)' alone has nothing to compare with"
+    assert "Select n-0/(n-0)'" in edit.set_assessments(False, False, True), "(n-1)' alone has nothing to compare with"
     # n-1 only: no quasi-dynamic simulation, the n-1 time sweep runs alone.
     assert edit.set_assessments(False, True) is None and edit.config["assessments"] == ["n-1"]
     assert not gl.validate_case_config(edit.config)
@@ -840,7 +840,7 @@ def test_gui_15_preview_names_the_comstatsim_period_and_the_runs(editor):
     assert values["Cases selected"] == "2 of 2: Case A, Case B"
     assert values["Valid cases"] == "2"
     assert values["Calculation runs"] == "1 reference + 2 case run(s)"
-    assert values["Assessment"] == "n-0 quasi-dynamic simulation"
+    assert values["Assessment"] == "n-0/(n-0)' quasi-dynamic simulation"
 
 
 def test_gui_preview_lists_problems_instead_of_hiding_them(editor):
@@ -1078,7 +1078,7 @@ def test_calculation_preview_lists_effective_settings_and_keeps_blocked_cases_ou
     assert 'Reference: Rfix' in preview
     assert 'Shared background: FS0 Background' in preview
     assert 'reuse result from A' in preview
-    assert 'n-0; complete QDS period' in preview
+    assert "(n-0)'; complete QDS period" in preview
     assert 'FS1: ' + gl._format_pf_time(outages[0]['window'][0]) in preview
     assert 'Not calculated: Empty' in preview
     assert 'Empty ({})'.format(empty) not in preview
@@ -1145,7 +1145,7 @@ def test_gui_the_editor_never_changes_the_configuration_it_was_given(editor):
 @pytest.mark.parametrize("change, message", [
     (lambda data: data.update(assessments=[]), "assessments must name"),
     (lambda data: data.update(assessments=["n-2"]), "assessments must name"),
-    (lambda data: data.update(assessments=["(n-1)'"]), "choose n-0 (quasi-dynamic simulation), n-1 or both"),
+    (lambda data: data.update(assessments=["(n-1)'"]), "choose n-0/(n-0)' (quasi-dynamic simulation), n-1 or both"),
     (lambda data: data.update(assessments=["n-0", "(n-1)'"]), "needs n-1"),
     (lambda data: data["cases"].append({"id": "E", "outages": [], "enabled": "yes"}), "enabled must be"),
 ])
