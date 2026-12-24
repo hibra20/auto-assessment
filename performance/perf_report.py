@@ -2,24 +2,33 @@
 
     python perf_report.py RUN_FOLDER [RUN_FOLDER ...] [--bench bench.json ...] [--out report.html]
 
-Several folders (for example 8 and 16 vCPUs) are compared and fitted with Amdahl's law.
+Several folders (for example 8 and 16 vCPUs) are compared; only comparable timings enter the scaling analysis.
+Writes report.html, report.json and report.timings.csv.
 """
 import argparse
 import csv
 import html
 import json
+import math
+import random
 import statistics
 from pathlib import Path
 
 HIGH, MEDIUM, LOW = 'hoch', 'mittel', 'niedrig'
+YES, NO, MAYBE, UNKNOWN = 'ja', 'nein', 'möglich', 'nicht beurteilbar'
+MIN_PHASE_S, MIN_PHASE_SAMPLES = 10.0, 3
+SMALL_MODEL_NODES = 5000           # below this a measurement is a function test, not a basis for buying hardware
+PREDICT = (8, 16, 24, 32, 48)
+TOLERANCE_ABS, TOLERANCE_REL = 1e-4, 1e-6
 
 
 # ---- reading ----------------------------------------------------------------
 def number(text):
     try:
-        return float(text)
+        value = float(text)
     except (TypeError, ValueError):
         return None
+    return value if math.isfinite(value) else None
 
 
 def read_csv(path):
@@ -30,25 +39,32 @@ def read_csv(path):
 
 
 def read_json(path):
+    path = Path(path)
     return json.loads(path.read_text(encoding='utf-8-sig')) if path.is_file() else {}
 
 
 def load_run(folder):
     folder = Path(folder)
-    samples = [{k: number(v) for k, v in row.items()} for row in read_csv(folder / 'samples.csv')]
-    cores = [dict(row, epoch=number(row['epoch']), util=number(row['util']), mhz=number(row.get('mhz')),
-                  performance_pct=number(row.get('performance_pct'))) for row in read_csv(folder / 'cores.csv')]
-    return {'folder': folder, 'name': folder.name, 'samples': samples, 'cores': cores,
-            'markers': read_csv(folder / 'markers.csv'), 'timings': read_csv(folder / 'timings.csv'),
+
+    def numbers(name, text=()):
+        return [{k: (v if k in text else number(v)) for k, v in row.items()} for row in read_csv(folder / name)]
+
+    results = {p.stem[len('results_'):]: read_json(p) for p in folder.glob('results_*.json')}
+    return {'folder': folder, 'name': folder.name, 'samples': numbers('samples.csv'),
+            'cores': numbers('cores.csv', ('cpu',)), 'vm': numbers('vm.csv', ('counter',)),
+            'processes': numbers('processes.csv', ('name',)), 'markers': read_csv(folder / 'markers.csv'),
+            'timings': read_csv(folder / 'timings.csv'), 'results': results,
             'system': read_json(folder / 'system.json'), 'pf': read_json(folder / 'pf.json')}
 
 
 def phases(markers):
     """[(label, begin, end)] from begin/end markers; a begin without end is dropped."""
     open_at, found = {}, []
-    for row in markers:
+    for row in sorted(markers, key=lambda r: number(r.get('epoch')) or 0):
         key = (row.get('label'), row.get('source'))
         when = number(row.get('epoch'))
+        if when is None:
+            continue
         if row.get('event') == 'begin':
             open_at[key] = when
         elif row.get('event') == 'end' and key in open_at:
@@ -56,240 +72,543 @@ def phases(markers):
     return found
 
 
-def calculating(run):
-    """The samples of the calculation: inside the markers; without markers those with a busy PowerFactory."""
-    spans = phases(run['markers'])
-    if spans:
-        # A sample describes the interval before it, so the one right after the end still belongs.
-        return [s for s in run['samples'] if any(a + 0.5 <= s['epoch'] <= b + 0.5 for _, a, b in spans)], 'Marker'
-    return [s for s in run['samples'] if (s.get('pf_cores') or 0) > 0.5], 'automatisch (PowerFactory > 0,5 Kerne)'
+def phase_groups(run):
+    """{label: [(begin, end)]}. Without markers: the stretches in which PowerFactory used more than half a core."""
+    groups = {}
+    for label, begin, end in phases(run['markers']):
+        groups.setdefault(label, []).append((begin, end))
+    if groups:
+        return groups
+    spans = []
+    for s in run['samples']:
+        if (s.get('pf_cores') or 0) > 0.5 and s.get('dt_s') and s.get('epoch'):
+            begin = s['epoch'] - s['dt_s']
+            if spans and begin - spans[-1][1] < 0.5:
+                spans[-1] = (spans[-1][0], s['epoch'])
+            else:
+                spans.append((begin, s['epoch']))
+    return {'automatisch erkannt': spans} if spans else {}
 
 
-def values(samples, key):
-    return [s[key] for s in samples if s.get(key) is not None]
+# ---- per phase --------------------------------------------------------------
+def overlaps(samples, spans):
+    """[(sample, seconds of its interval (epoch - dt, epoch] that lie inside the spans)]"""
+    out = []
+    for s in samples:
+        if s.get('epoch') is None or not s.get('dt_s'):
+            continue
+        begin, end = s['epoch'] - s['dt_s'], s['epoch']
+        inside = sum(max(0.0, min(end, b) - max(begin, a)) for a, b in spans)
+        if inside > 0:
+            out.append((s, inside))
+    return out
 
 
-def median(samples, key):
-    found = values(samples, key)
-    return statistics.median(found) if found else None
+def weighted(weights, key):
+    found = [(s[key], w) for s, w in weights if s.get(key) is not None]
+    total = sum(w for _, w in found)
+    return sum(v * w for v, w in found) / total if total else None
 
 
-def highest(samples, key):
-    found = values(samples, key)
+def peak(weights, key):
+    found = [s[key] for s, _ in weights if s.get(key) is not None]
     return max(found) if found else None
 
 
-def average(samples, key):
-    found = values(samples, key)
-    return statistics.fmean(found) if found else None
+def correlation(weights, first, second):
+    pairs = [(s[first], s[second]) for s, _ in weights if s.get(first) is not None and s.get(second) is not None]
+    if len(pairs) < 6:
+        return None
+    x, y = zip(*pairs)
+    mx, my = statistics.fmean(x), statistics.fmean(y)
+    below = math.sqrt(sum((i - mx) ** 2 for i in x) * sum((j - my) ** 2 for j in y))
+    return sum((i - mx) * (j - my) for i, j in pairs) / below if below else None
 
 
 def logical_processors(run):
     computer = run['system'].get('computer') or {}
-    return computer.get('NumberOfLogicalProcessors') or run['system'].get('computer_logical') or run['pf'].get('logical')
+    found = computer.get('NumberOfLogicalProcessors') or run['system'].get('computer_logical') or run['pf'].get('logical')
+    return int(found) if found else None
 
 
-def summarize(run):
-    samples, how = calculating(run)
-    keys = ('pf_cores', 'pf_busiest_thread_cores', 'pf_active_threads', 'pf_threads', 'cpu_total', 'queue', 'ctx_s',
-            'pf_ws_mb', 'pf_private_mb', 'avail_mb', 'commit_mb', 'pages_in_s', 'pagefaults_s', 'disk_busy_pct',
-            'disk_read_ms', 'disk_write_ms', 'disk_queue', 'pf_read_bps', 'pf_write_bps', 'sample_ms')
-    spans = phases(run['markers'])
-    seconds = sum(b - a for _, a, b in spans) if spans else (
-        samples[-1]['epoch'] - samples[0]['epoch'] if len(samples) > 1 else None)
-    cpu_seconds = None
-    used = values(samples, 'pf_cores')
-    if used and seconds:
-        cpu_seconds = statistics.fmean(used) * seconds
-    return {'run': run['name'], 'phase_source': how, 'samples': len(samples), 'duration_s': seconds,
-            'start_epoch': spans[0][1] if spans else (samples[0]['epoch'] if samples else None),
-            'end_epoch': spans[-1][2] if spans else (samples[-1]['epoch'] if samples else None),
-            'cpu_seconds': cpu_seconds, 'logical': logical_processors(run),
-            'median': {k: median(samples, k) for k in keys}, 'average': {k: average(samples, k) for k in keys},
-            'max': {k: highest(samples, k) for k in keys}}
+def phase_statistics(run, label, spans):
+    weights = overlaps(run['samples'], spans)
+    covered = sum(w for _, w in weights)
+    cpu_parts = [s['pf_cpu_delta_s'] * w / s['dt_s'] for s, w in weights if s.get('pf_cpu_delta_s') is not None]
+    cpu_time = sum(w for s, w in weights if s.get('pf_cpu_delta_s') is not None)
+    allowed = [p['processors'] for p in run['processes'] if p.get('processors') and p.get('epoch')
+               and any(a <= p['epoch'] <= b for a, b in spans)]
+    stats = {'label': label, 'seconds': sum(b - a for a, b in spans), 'covered_s': covered, 'samples': len(weights),
+             'processors': int(max(allowed)) if allowed else logical_processors(run),
+             'cpu_seconds': sum(cpu_parts) if cpu_parts else None,
+             'pf_cores': sum(cpu_parts) / cpu_time if cpu_time else None}
+    for key in ('pf_busiest_thread_cores', 'pf_active_threads', 'cpu_total', 'queue', 'ctx_s', 'avail_mb', 'total_mb',
+                'commit_mb', 'commit_limit_mb', 'pages_in_s', 'disk_busy_pct', 'disk_read_ms', 'disk_write_ms',
+                'disk_queue', 'disk_read_bps', 'disk_write_bps', 'pf_io_read_bps', 'pf_private_mb', 'pf_ws_mb',
+                'sample_ms'):
+        stats[key] = weighted(weights, key)
+    stats['pf_private_peak_mb'] = peak(weights, 'pf_private_mb')
+    stats['disk_cpu_correlation'] = correlation(weights, 'pf_cores', 'disk_busy_pct')
+    own = [s['monitor_cpu_delta_s'] * w / s['dt_s'] for s, w in weights if s.get('monitor_cpu_delta_s') is not None]
+    stats['monitor_cores'] = sum(own) / covered if own and covered else None
+    stats['performance_pct'] = None
+    busy = [c['performance_pct'] for c in run['cores'] if c.get('performance_pct') is not None and (c.get('util') or 0) > 50
+            and any(a <= (c.get('epoch') or 0) <= b for a, b in spans)]
+    if busy:
+        stats['performance_pct'] = statistics.median(busy)
+    stats['vm'] = vm_statistics(run, spans, stats['processors'])
+    return stats
 
 
-# ---- diagnosis --------------------------------------------------------------
-def diagnose(run, summary, bench=None):
-    """[(bottleneck, confidence, evidence, meaning)] from the samples of the calculation phase."""
-    found = []
-
-    def add(name, confidence, evidence, meaning):
-        found.append({'name': name, 'confidence': confidence, 'evidence': evidence, 'meaning': meaning})
-
-    if summary['samples'] < 10:
-        add('Zu wenig Messwerte', HIGH, '{} Sekunden-Messwerte in der Berechnungsphase'.format(summary['samples']),
-            'Für eine Diagnose braucht es mindestens 10, besser über 60. Kleine Netze (IEEE39) rechnen zu kurz.')
-        return found
-    n = summary['logical'] or 0
-    m = summary['median']
-    cores, busiest = m.get('pf_cores'), m.get('pf_busiest_thread_cores')
-    samples, _ = calculating(run)
-    total_ram = median(samples, 'total_mb')
-    available, commit, limit = m.get('avail_mb'), m.get('commit_mb'), median(samples, 'commit_limit_mb')
-    short_of_ram = total_ram and available is not None and available < 0.1 * total_ram
-    paging = (m.get('pages_in_s') or 0) > 100
-    if short_of_ram and paging:
-        add('Memory Paging', HIGH, 'verfügbar {:.0f} MB von {:.0f} MB, {:.0f} Seiten/s von der Platte'.format(
-            available, total_ram, m['pages_in_s']), 'Der Arbeitsspeicher reicht nicht; mehr RAM hilft direkt.')
-    elif short_of_ram or (commit and limit and commit > 0.9 * limit):
-        add('RAM-Kapazität', MEDIUM, 'verfügbar {:.0f} MB, Commit {:.0f} von {:.0f} MB'.format(
-            available or 0, commit or 0, limit or 0), 'Knapp; bei größeren Rechnungen droht Paging.')
-    elif paging:
-        add('Hard Page Faults ohne RAM-Mangel', LOW, '{:.0f} Seiten/s bei {:.0f} MB frei'.format(m['pages_in_s'], available or 0),
-            'Meist Dateizugriffe (Programm, Datenbank), kein RAM-Engpass.')
-    else:
-        add('RAM-Kapazität ausreichend', HIGH if total_ram else LOW,
-            'PowerFactory bis {:.0f} MB, verfügbar im Median {:.0f} MB'.format(
-                summary['max'].get('pf_private_mb') or 0, available or 0), 'Mehr RAM beschleunigt diese Rechnung nicht.')
-
-    busy_disk = (m.get('disk_busy_pct') or 0) > 80 or (m.get('disk_read_ms') or 0) > 20 or (m.get('disk_write_ms') or 0) > 20
-    if busy_disk and (cores is None or cores < 0.7 * max(n, 1)):
-        add('Datenträger', MEDIUM, 'Auslastung {:.0f} %, Lesen {:.1f} ms, Schreiben {:.1f} ms'.format(
-            m.get('disk_busy_pct') or 0, m.get('disk_read_ms') or 0, m.get('disk_write_ms') or 0),
-            'Die Rechnung wartet auf den Datenträger.')
-
-    if cores is None:
-        add('PowerFactory nicht gemessen', HIGH, 'keine Prozesswerte', 'Prozessname prüfen (-ProcessName).')
-        return found
-    evidence = '{:.2f} effektive Kerne von {} (Median), stärkster Thread {}, System-CPU {} %'.format(
-        cores, n, '-' if busiest is None else '{:.2f}'.format(busiest),
-        '-' if m.get('cpu_total') is None else '{:.0f}'.format(m['cpu_total']))
-    if cores < 0.7:
-        add('Software-, Solver- oder Wartezeit', MEDIUM, evidence,
-            'PowerFactory rechnet die meiste Zeit nicht: Warten auf Datenbank, Netzwerk, Lizenz oder Ausgabe.')
-    elif cores <= 1.3:
-        share = None if busiest is None else busiest / cores
-        add('Single-Core-Limit', HIGH if share is not None and share >= 0.7 else MEDIUM, evidence,
-            'Ein Thread bestimmt die Dauer. Mehr Kerne helfen nicht; höhere Single-Core-Leistung hilft.')
-    elif n and cores >= 0.85 * n:
-        add('Multi-Core-Limit', HIGH if (m.get('queue') or 0) >= 1 else MEDIUM,
-            evidence + ', Warteschlange {:.0f}'.format(m.get('queue') or 0),
-            'Alle verfügbaren Prozessoren rechnen. Mehr vCPUs können helfen (mit Skalierungsreihe prüfen).')
-    else:
-        add('Begrenzte Parallelisierung', MEDIUM, evidence,
-            'Ein Teil läuft parallel, der Rest seriell. Zusätzliche Kerne bringen wahrscheinlich wenig.')
-
-    virtual = (run['system'].get('computer') or {}).get('HypervisorPresent')
-    performance = [c['performance_pct'] for c in run['cores'] if c['performance_pct'] is not None and (c['util'] or 0) > 50]
-    if performance and statistics.median(performance) < 90:
-        add('CPU-Frequenz / Throttling', LOW if virtual else MEDIUM,
-            'ausgelastete Prozessoren bei {:.0f} % der Nennfrequenz'.format(statistics.median(performance)),
-            'Energieprofil „Höchstleistung“ und Kühlung prüfen' + (' (in der VM nur ein Hinweis).' if virtual else '.'))
-    if virtual:
-        add('Virtualisierung nicht ausschließbar', LOW, 'Hypervisor vorhanden',
-            'Vom Host entzogene CPU-Zeit ist im Gast nicht sicher messbar. Auf dem Host CPU Ready prüfen lassen '
-            '(VMware: Ready über 5 % je vCPU ist auffällig) und vCPU-Reservierung, Sockel/NUMA und Überbuchung erfragen.')
-    if len(run['system'].get('numa_nodes') or []) > 1:
-        add('NUMA möglich', LOW, '{} NUMA-Knoten'.format(len(run['system']['numa_nodes'])),
-            'Speicherzugriffe über Knotengrenzen können bremsen; aus Zählern allein nicht belegbar.')
-    if bench:
-        triad = sorted((k['threads'], k['median']) for k in bench.get('kernels', []) if k['kernel'] == 'triad')
-        if len(triad) > 1 and triad[-1][1] < 0.6 * triad[-1][0] / triad[0][0] * triad[0][1] and cores > 1.3:
-            add('Speicherbandbreite möglich', LOW, 'Triad {:.1f} GB/s bei 1, {:.1f} GB/s bei {} Threads'.format(
-                triad[0][1], triad[-1][1], triad[-1][0]),
-                'Die Bandbreite wächst nicht mit den Kernen; ob PowerFactory das spürt, zeigt nur die Skalierungsreihe.')
-    return found
-
-
-# ---- timings and scaling ----------------------------------------------------
-def timing_statistics(run):
-    """One row per calculation and processor count of one recording."""
-    groups = {}
-    for row in run['timings']:
-        count = int(number(row.get('affinity')) or 0)
-        key = (row['calculation'], count or logical_processors(run), 'Affinität' if count else 'vCPU')
-        groups.setdefault(key, []).append(row)
-    out = []
-    for (calculation, processors, kind), rows in groups.items():
-        times = [number(r['calc_s']) for r in rows if number(r['calc_s']) is not None]
-        if not times:
-            continue
-
-        def middle(column):
-            found = [number(r.get(column)) for r in rows if number(r.get(column)) is not None]
-            return statistics.median(found) if found else None
-
-        out.append({'run': run['name'], 'calculation': calculation, 'processors': processors, 'kind': kind,
-                    'n': len(times), 'median_s': statistics.median(times), 'min_s': min(times), 'max_s': max(times),
-                    'stdev_s': statistics.stdev(times) if len(times) > 1 else 0.0,
-                    'init_s': middle('init_s'), 'output_s': middle('output_s')})
+def vm_statistics(run, spans, processors):
+    """VMware guest counters inside the spans: stolen CPU share, ballooned and swapped memory; {} without them."""
+    series = {}
+    for row in run['vm']:
+        if row.get('value') is not None and row.get('epoch') and any(a <= row['epoch'] <= b for a, b in spans):
+            series.setdefault(row['counter'].split('.')[-1].lower(), []).append((row['epoch'], row['value']))
+    out = {}
+    for name, points in series.items():
+        points.sort()
+        if 'stolen' in name and len(points) > 1 and processors:
+            seconds = points[-1][0] - points[0][0]
+            if seconds > 0:
+                out['stolen_share'] = max(0.0, points[-1][1] - points[0][1]) / (seconds * 1000.0 * processors)
+        elif 'balloon' in name:
+            out['ballooned_mb'] = max(v for _, v in points)
+        elif 'swapped' in name:
+            out['swapped_mb'] = max(v for _, v in points)
     return out
 
 
-def amdahl(points):
-    """Fit T(n) = a + b/n to [(processors, seconds)]; (serial fraction, T1) or None with fewer than two counts."""
-    if len({n for n, _ in points}) < 2:
+# ---- diagnosis --------------------------------------------------------------
+def fmt(value, digits=1):
+    return '-' if value is None else '{:,.{}f}'.format(value, digits)
+
+
+def triad_saturates(bench, processors):
+    """True when the memory throughput stops growing well below the processor count; None without data."""
+    line = sorted((k['threads'], k['median']) for k in (bench or {}).get('kernels', []) if k.get('kernel') == 'triad')
+    if len(line) < 3 or (processors and line[-1][0] < processors):
         return None
+    return line[-1][1] < 1.15 * line[-2][1]
+
+
+def diagnose(run, stats, bench=None):
+    """One verdict per category for one phase: {category, status, confidence, evidence, meaning}."""
+    found = []
+
+    def add(category, status, confidence, evidence, meaning):
+        found.append({'category': category, 'status': status, 'confidence': confidence, 'evidence': evidence,
+                      'meaning': meaning})
+
+    categories = ('Single-Core', 'Multi-Core', 'RAM', 'Speicherbandbreite', 'Datenträger', 'Software/Parallelisierung')
+    if stats['samples'] < MIN_PHASE_SAMPLES or stats['covered_s'] < MIN_PHASE_S:
+        for category in categories:
+            add(category, UNKNOWN, '-', 'nur {:.0f} s mit {} Messwerten in dieser Phase'.format(
+                stats['covered_s'], stats['samples']), 'Länger messen (kleineres -IntervalSeconds, mehr Wiederholungen).')
+        return found
+    n = stats['processors']
+    cores, busiest = stats['pf_cores'], stats['pf_busiest_thread_cores']
+    queue, system_cpu = stats['queue'], stats['cpu_total']
+    latency = [v for v in (stats['disk_read_ms'], stats['disk_write_ms']) if v is not None]
+    disk_known = stats['disk_busy_pct'] is not None or bool(latency) or stats['disk_queue'] is not None
+    disk_high = disk_known and ((stats['disk_busy_pct'] or 0) > 80 or max(latency or [0]) > 20
+                                or (stats['disk_queue'] or 0) > 2)
+    paging = None if stats['pages_in_s'] is None else stats['pages_in_s'] > 100
+    share = None if busiest is None or not cores else busiest / cores
+    cpu_text = '{} effektive Kerne von {}, stärkster Thread {}, System-CPU {} %, Warteschlange {}'.format(
+        fmt(cores, 2), n or '?', fmt(busiest, 2), fmt(system_cpu, 0), fmt(queue, 1))
+
+    single = multi = False
+    if cores is None or not n:
+        for category in ('Single-Core', 'Multi-Core'):
+            add(category, UNKNOWN, '-', 'keine PowerFactory-CPU-Zeit oder Prozessorzahl', 'Prozessname prüfen (-ProcessName).')
+    else:
+        if 0.7 <= cores <= 1.3 and share is None:
+            add('Single-Core', MAYBE, LOW, cpu_text, 'Ohne Thread-Werte nicht sicher von verteilter Teillast zu trennen.')
+            single = True
+        elif 0.7 <= cores <= 1.3 and share >= 0.7:
+            single = True
+            add('Single-Core', YES, HIGH if queue is not None and queue < 2 else MEDIUM, cpu_text,
+                'Ein Thread bestimmt die Dauer. Höhere Single-Core-Leistung hilft, mehr Kerne nicht.')
+        else:
+            add('Single-Core', NO, MEDIUM, cpu_text, '-')
+        if n > 1 and cores >= 0.85 * n and (system_cpu is None or system_cpu >= 75):
+            multi = True
+            add('Multi-Core', YES, HIGH if system_cpu is not None and (queue or 0) >= 1 else MEDIUM, cpu_text,
+                'Alle verfügbaren Prozessoren rechnen. Mehr Kerne können helfen; die Skalierungsreihe entscheidet.')
+        else:
+            add('Multi-Core', NO, MEDIUM, cpu_text, '-')
+
+    total, available = stats['total_mb'], stats['avail_mb']
+    commit, limit = stats['commit_mb'], stats['commit_limit_mb']
+    if not total or available is None or paging is None:
+        add('RAM', UNKNOWN, '-', 'Speicherzähler fehlen', '-')
+    else:
+        short = available < 0.1 * total
+        tight = bool(commit and limit and commit > 0.9 * limit)
+        evidence = 'frei {} von {} MB, Commit {} von {} MB, {} Seiten/s von der Platte, PowerFactory bis {} MB'.format(
+            fmt(available, 0), fmt(total, 0), fmt(commit, 0), fmt(limit, 0), fmt(stats['pages_in_s'], 0),
+            fmt(stats['pf_private_peak_mb'], 0))
+        if short and paging:
+            add('RAM', YES, HIGH, evidence, 'Der Arbeitsspeicher reicht nicht.')
+        elif short or tight:
+            add('RAM', MAYBE, MEDIUM, evidence, 'Knapp; bei größeren Rechnungen droht Paging.')
+        else:
+            add('RAM', NO, HIGH if not paging else MEDIUM, evidence, 'Mehr RAM beschleunigt diese Phase nicht.')
+
+    saturates = triad_saturates(bench, n)
+    if multi and saturates:
+        add('Speicherbandbreite', MAYBE, LOW, 'alle Kerne rechnen; der synthetische Triad wächst am oberen Ende nicht mehr',
+            'Nur ein Indiz: Windows-Zähler messen die genutzte Bandbreite nicht. Prüfen mit Skalierungsreihe.')
+    else:
+        add('Speicherbandbreite', UNKNOWN, '-', 'aus Windows-Zählern nicht messbar'
+            + ('' if saturates is None else '; synthetischer Triad {}'.format('gesättigt' if saturates else 'wächst noch')),
+            'Belegbar nur mit Hersteller-Werkzeugen auf der Hardware (z. B. AMD uProf) oder Host-Messung.')
+
+    low_cpu = cores is not None and n and cores < 0.7 * n
+    evidence = 'Auslastung {} %, Lesen {} ms, Schreiben {} ms, Warteschlange {}, Korrelation mit CPU {}'.format(
+        fmt(stats['disk_busy_pct'], 0), fmt(stats['disk_read_ms']), fmt(stats['disk_write_ms']),
+        fmt(stats['disk_queue']), fmt(stats['disk_cpu_correlation'], 2))
+    if not disk_known:
+        add('Datenträger', UNKNOWN, '-', 'Datenträgerzähler fehlen', '-')
+    elif disk_high and low_cpu:
+        add('Datenträger', YES, HIGH if (stats['disk_cpu_correlation'] or 0) < -0.5 else MEDIUM, evidence,
+            'Die Rechnung wartet auf den Datenträger.')
+    elif disk_high:
+        add('Datenträger', MAYBE, LOW, evidence, 'Datenträger belastet, die CPU rechnet trotzdem.')
+    else:
+        add('Datenträger', NO, MEDIUM, evidence, '-')
+
+    if cores is None or not n:
+        add('Software/Parallelisierung', UNKNOWN, '-', 'keine PowerFactory-CPU-Zeit', '-')
+    elif cores < 0.7 and not disk_high and paging is False:
+        add('Software/Parallelisierung', YES, MEDIUM, cpu_text,
+            'PowerFactory rechnet die meiste Zeit nicht und wartet weder auf Platte noch Paging: Datenbank, Netzwerk, '
+            'Lizenz, Ausgabefenster oder Ergebnisschreiben prüfen.')
+    elif 1.3 < cores < 0.85 * n:
+        add('Software/Parallelisierung', YES, MEDIUM, cpu_text,
+            'Nur ein Teil läuft parallel. Mehr Kerne bringen wahrscheinlich wenig.')
+    elif single:
+        add('Software/Parallelisierung', YES, MEDIUM, cpu_text,
+            'Diese Phase läuft seriell. Prüfen, ob PowerFactory hierfür eine Parallelrechnung anbietet.')
+    elif cores < 0.7:
+        add('Software/Parallelisierung', UNKNOWN, '-', cpu_text, 'Platte oder Paging erklären die Wartezeit möglicherweise.')
+    else:
+        add('Software/Parallelisierung', NO, MEDIUM, cpu_text, '-')
+
+    virtual = (run['system'].get('computer') or {}).get('HypervisorPresent')
+    vm = stats['vm']
+    if vm:
+        stolen = vm.get('stolen_share')
+        taken = (stolen or 0) > 0.05 or (vm.get('ballooned_mb') or 0) > 0 or (vm.get('swapped_mb') or 0) > 0
+        add('Virtualisierung', YES if taken else NO, MEDIUM, 'VMware-Gastzähler: entzogene CPU-Zeit {}, '
+            'Balloon {} MB, ausgelagert {} MB'.format('-' if stolen is None else '{:.1%}'.format(stolen),
+                                                    fmt(vm.get('ballooned_mb'), 0), fmt(vm.get('swapped_mb'), 0)),
+            'Host nimmt der VM Ressourcen: mit der IT klären.' if taken else '-')
+    elif virtual:
+        add('Virtualisierung', UNKNOWN, '-', 'Hypervisor vorhanden, keine Gastzähler',
+            'CPU Ready, Überbuchung, Reservierung und NUMA-Zuteilung auf dem Host prüfen lassen.')
+    elif virtual is None:
+        add('Virtualisierung', UNKNOWN, '-', 'keine Systemangabe', '-')
+    else:
+        add('Virtualisierung', NO, MEDIUM, 'kein Hypervisor gemeldet', '-')
+
+    performance = stats['performance_pct']
+    if performance is None or virtual:
+        add('CPU-Frequenz', UNKNOWN, '-', 'in einer VM nicht verlässlich' if virtual else 'keine Frequenzzähler', '-')
+    else:
+        add('CPU-Frequenz', YES if performance < 90 else NO, MEDIUM,
+            'ausgelastete Prozessoren bei {:.0f} % der Nennfrequenz'.format(performance),
+            'Energieprofil „Höchstleistung“ und Kühlung prüfen.' if performance < 90 else '-')
+    return found
+
+
+# ---- timings, comparability, scaling ----------------------------------------
+def cpu_name(run):
+    cpu = (run['system'].get('cpu') or [{}])[0] or {}
+    return cpu.get('Name')
+
+
+def same_values(first, second):
+    if set(first) != set(second):
+        return False
+    return all(abs(second[k] - v) <= TOLERANCE_ABS + TOLERANCE_REL * abs(v) for k, v in first.items())
+
+
+def timing_rows(runs):
+    """(usable rows, excluded rows with 'reason') of all runs together."""
+    rows, excluded = [], []
+
+    def drop(row, reason):
+        excluded.append(dict(row, reason=reason))
+
+    for run in runs:
+        for raw in run['timings']:
+            row = dict(raw, run=run['name'], cpu=cpu_name(run))
+            for key in ('processors', 'repeat', 'init_s', 'calc_s', 'output_s', 'total_s', 'start_epoch', 'end_epoch'):
+                row[key] = number(raw.get(key))
+            row['processors'] = int(row['processors']) if row['processors'] else logical_processors(run)
+            if row.get('status') not in ('ok', 'partial') or row['calc_s'] is None:
+                drop(row, 'Status {}: {}'.format(row.get('status'), row.get('message') or ''))
+            elif row.get('affinity_verified') == 'no':
+                drop(row, 'Affinität weicht von der Angabe ab')
+            elif row.get('kind') == 'affinity' and row.get('affinity_verified') != 'yes':
+                drop(row, 'Affinität nicht nachgewiesen')
+            elif row.get('equivalent') == 'no':
+                drop(row, 'Ergebnisse weichen von der ersten Wiederholung ab')
+            else:
+                seen = [p['processors'] for p in run['processes'] if p.get('processors') and p.get('epoch')
+                        and row['start_epoch'] is not None and row['start_epoch'] <= p['epoch'] <= row['end_epoch']]
+                if row.get('kind') == 'affinity' and seen and max(seen) > row['processors']:
+                    drop(row, 'Monitor sah einen PowerFactory-Prozess mit {:.0f} Prozessoren'.format(max(seen)))
+                else:
+                    rows.append(row)
+    # Warm repetitions count; cold ones only where there is nothing else.
+    warm = {(r['run'], r['calculation'], r['processors']) for r in rows if r.get('state') == 'warm'}
+    for row in [r for r in rows if r.get('state') == 'cold' and (r['run'], r['calculation'], r['processors']) in warm]:
+        rows.remove(row)
+        drop(row, 'Kaltlauf')
+    # One model, one set of settings, one CPU model and the same results per calculation.
+    by_name = {run['name']: run for run in runs}
+    for calculation in sorted({r['calculation'] for r in rows}):
+        group = [r for r in rows if r['calculation'] == calculation]
+        keys = [(r.get('signature'), r['cpu']) for r in group]
+        reference = max(keys, key=keys.count)
+        values = next((by_name[r['run']]['results'].get(calculation) for r, k in zip(group, keys)
+                       if k == reference and by_name[r['run']]['results'].get(calculation)), None)
+        for row, key in zip(group, keys):
+            own = by_name[row['run']]['results'].get(calculation)
+            reason = None
+            if key[0] != reference[0]:
+                reason = 'anderes Netz, andere Einstellungen oder PowerFactory-Version'
+            elif key[1] != reference[1]:
+                reason = 'andere CPU ({})'.format(key[1])
+            elif values and own and not same_values(values, own):
+                reason = 'Ergebnisse weichen zwischen den Läufen ab'
+            if reason:
+                rows.remove(row)
+                drop(row, reason)
+    return rows, excluded
+
+
+def timing_statistics(rows):
+    """One line per run, calculation, processor count and kind."""
+    groups = {}
+    for row in rows:
+        groups.setdefault((row['run'], row['calculation'], row['processors'], row['kind']), []).append(row)
+    out = []
+    for (run, calculation, processors, kind), members in groups.items():
+        times = [r['calc_s'] for r in members]
+
+        def middle(column):
+            found = [r[column] for r in members if r.get(column) is not None]
+            return statistics.median(found) if found else None
+
+        notes = []
+        if any(r.get('status') == 'partial' for r in members):
+            notes.append('teilweise nicht konvergiert')
+        if any(r.get('converged') == 'unknown' for r in members):
+            notes.append('Konvergenz nicht prüfbar')
+        if any(r.get('equivalent') == 'unknown' for r in members):
+            notes.append('Ergebnisgleichheit nicht geprüft')
+        if all(r.get('state') == 'cold' for r in members):
+            notes.append('nur Kaltlauf')
+        out.append({'run': run, 'calculation': calculation, 'processors': processors, 'kind': kind, 'n': len(times),
+                    'median_s': statistics.median(times), 'min_s': min(times), 'max_s': max(times),
+                    'stdev_s': statistics.stdev(times) if len(times) > 1 else None, 'init_s': middle('init_s'),
+                    'output_s': middle('output_s'), 'total_s': middle('total_s'), 'notes': ', '.join(notes)})
+    return out
+
+
+def least_squares(points):
+    """(a, b) of T(n) = a + b / n."""
     x = [1.0 / n for n, _ in points]
     y = [t for _, t in points]
     mx, my = statistics.fmean(x), statistics.fmean(y)
     b = sum((i - mx) * (j - my) for i, j in zip(x, y)) / sum((i - mx) ** 2 for i in x)
-    a = my - b * mx
-    a, b = max(a, 0.0), max(b, 0.0)
-    if a + b <= 0:
-        return None
-    return a / (a + b), a + b
+    return my - b * mx, b
+
+
+def amdahl(times):
+    """Fit Amdahl's law to {processors: [seconds]}. Returns {'fit': ...} or {'rejected': reason}."""
+    if len(times) < 3:
+        return {'rejected': 'weniger als drei Prozessorzahlen: zwei Punkte passen immer, eine Güte gibt es nicht'}
+    points = sorted((n, statistics.median(t)) for n, t in times.items())
+    seconds = [t for _, t in points]
+    if max(seconds) < 1.05 * min(seconds):
+        return {'rejected': 'keine messbare Beschleunigung (Unterschiede unter 5 %)'}
+    a, b = least_squares(points)
+    if a + b <= 0 or not -0.05 <= a / (a + b) <= 1.05:
+        return {'rejected': 'Messwerte folgen nicht dem Modell (serieller Anteil außerhalb 0 bis 100 %)'}
+    mean = statistics.fmean(seconds)
+    residual = [t - (a + b / n) for n, t in points]
+    r2 = 1 - sum(r * r for r in residual) / sum((t - mean) ** 2 for t in seconds)
+    worst = max(abs(r) / t for r, (_, t) in zip(residual, points))
+    if r2 < 0.9 or worst > 0.10:
+        return {'rejected': 'Modellgüte zu gering (R² {:.2f}, größte Abweichung {:.0%})'.format(r2, worst)}
+    a = max(a, 0.0)
+    b = max(b, 0.0)
+    draw = random.Random(1)
+    serial, predicted = [], {n: [] for n in PREDICT}
+    for _ in range(1000):
+        sample = [(n, statistics.median(draw.choices(t, k=len(t)))) for n, t in times.items()]
+        x, y = least_squares(sample)
+        x, y = max(x, 0.0), max(y, 0.0)
+        if x + y > 0:
+            serial.append(x / (x + y))
+            for n in PREDICT:
+                predicted[n].append(x + y / n)
+
+    def band(values):
+        values = sorted(values)
+        return values[int(0.05 * (len(values) - 1))], values[int(0.95 * (len(values) - 1))]
+
+    largest = max(times)
+    return {'fit': {'serial': a / (a + b), 'serial_band': band(serial), 'r2': r2, 'worst_residual': worst,
+                    'repetitions': min(len(t) for t in times.values()),
+                    'predicted': {n: {'seconds': a + b / n, 'band': band(predicted[n]),
+                                      'far': n > 2 * largest} for n in PREDICT}}}
 
 
 def scaling(rows):
-    """Per calculation and kind (vCPU or affinity): measured speedup and efficiency against the smallest count."""
+    """Per calculation and kind ('vcpu' or 'affinity'): measured speedup, efficiency and the model."""
     out = []
     for calculation, kind in sorted({(r['calculation'], r['kind']) for r in rows}):
-        points = {}
+        times = {}
         for r in rows:
-            if r['calculation'] == calculation and r['kind'] == kind:
-                points.setdefault(r['processors'], []).append(r['median_s'])
-        points = sorted((n, statistics.median(t)) for n, t in points.items() if n)
-        if len(points) < 2:
+            if r['calculation'] == calculation and r['kind'] == kind and r['processors']:
+                times.setdefault(r['processors'], []).append(r['calc_s'])
+        if len(times) < 2:
             continue
+        points = sorted((n, statistics.median(t)) for n, t in times.items())
         base_n, base_t = points[0]
-        measured = [{'processors': n, 'seconds': t, 'speedup': base_t / t, 'efficiency': base_t / t / (n / base_n)}
-                    for n, t in points]
-        fit = amdahl(points)
-        model = None
-        if fit:
-            serial, one = fit
-            model = {'serial_fraction': serial, 'parallel_degree': 1.0 - serial,
-                     'predicted': {n: one * (serial + (1 - serial) / n) for n in (8, 16, 24, 32, 48)}}
-        # The last count that still brought at least 10 % is the sensible one.
+        measured = [{'processors': n, 'seconds': t, 'speedup': base_t / t, 'efficiency': base_t / t / (n / base_n),
+                     'n': len(times[n])} for n, t in points]
         useful = points[0][0]
         for (_, before), (n, after) in zip(points, points[1:]):
             if after < 0.9 * before:
                 useful = n
-        out.append({'calculation': calculation, 'kind': kind, 'measured': measured, 'amdahl': model, 'useful': useful})
+        out.append({'calculation': calculation, 'kind': kind, 'measured': measured, 'useful': useful,
+                    'largest': points[-1][0], 'model': amdahl(times)})
     return out
 
 
-def settings_differ(runs):
-    seen = {}
-    for run in runs:
-        for calculation, settings in run['pf'].get('settings', {}).items():
-            seen.setdefault(calculation, {})[json.dumps(settings, sort_keys=True)] = run['name']
-    return sorted(name for name, variants in seen.items() if len(variants) > 1)
-
-
-# ---- hardware recommendations (manufacturer data, not measured here) ---------
+# ---- hardware recommendation ------------------------------------------------
 CPUS = [
-    # name, cores, base GHz, boost GHz, L3 MB, memory channels, class
-    ('AMD EPYC 9475F (heute)', 48, 3.65, 4.8, 256, 12, 'Server'),
-    ('AMD EPYC 9175F', 16, 4.2, 5.0, 512, 12, 'Server'),
-    ('AMD EPYC 9575F', 64, 3.3, 5.0, 256, 12, 'Server'),
-    ('AMD Ryzen 9 9950X3D', 16, 4.3, 5.7, 128, 2, 'Desktop'),
-    ('AMD Threadripper 9960X', 24, 4.2, 5.4, 128, 4, 'HEDT'),
-    ('AMD Threadripper PRO 9975WX', 32, 4.0, 5.4, 128, 8, 'Workstation'),
-    ('Intel Core Ultra 9 285K', 24, 3.7, 5.7, 36, 2, 'Desktop (8P+16E)'),
-    ('Intel Xeon 600 (Workstation)', None, None, None, None, None, 'Daten beim Hersteller prüfen'),
+    # name, cores, boost GHz, L3 MB, memory channels, class rank (price order), class. Manufacturer data.
+    ('AMD Ryzen 7 9800X3D', 8, 5.2, 96, 2, 1, 'Desktop'),
+    ('AMD Ryzen 9 9950X3D', 16, 5.7, 128, 2, 1, 'Desktop'),
+    ('Intel Core Ultra 9 285K', 24, 5.7, 36, 2, 1, 'Desktop (8P+16E)'),
+    ('AMD Threadripper 9960X', 24, 5.4, 128, 4, 2, 'HEDT'),
+    ('AMD Threadripper 9970X', 32, 5.4, 128, 4, 2, 'HEDT'),
+    ('AMD Threadripper PRO 9955WX', 16, 5.4, 64, 8, 3, 'Workstation'),
+    ('AMD Threadripper PRO 9975WX', 32, 5.4, 128, 8, 3, 'Workstation'),
+    ('AMD Threadripper PRO 9985WX', 64, 5.4, 256, 8, 3, 'Workstation'),
+    ('AMD EPYC 9175F', 16, 5.0, 512, 12, 4, 'Server'),
+    ('AMD EPYC 9475F', 48, 4.8, 256, 12, 4, 'Server'),
+    ('AMD EPYC 9575F', 64, 5.0, 256, 12, 4, 'Server'),
 ]
-RECOMMENDATIONS = [
-    ('1. Preis-Leistung', 'Ryzen 9 9950X3D, 128 GB DDR5, NVMe-SSD, physisch (ohne VM)',
-     'Hoher Takt und großer Cache; 16 Kerne. Sinnvoll, wenn die Messung Single-Core-Limit oder wenig Parallelität zeigt. '
-     'Nur 2 Speicherkanäle; 128 GB laufen je nach Board mit reduziertem Speichertakt.'),
-    ('2. Engineering-Workstation', 'Threadripper PRO 9975WX (oder TR 9960X), 256 GB ECC DDR5, NVMe-SSD',
-     'Hoher Takt, 8 (bzw. 4) Speicherkanäle, Reserve für parallele Ausfallrechnungen.'),
-    ('3. Maximum', 'EPYC 9575F bzw. 9175F je nach Parallelität, alle 12 Kanäle bestückt, ohne Überbuchung',
-     '9175F: viel Cache und Takt je Kern (wenig Parallelität). 9575F: viele schnelle Kerne (viele Ausfallfälle).'),
-]
+
+
+def ram_step(gigabytes):
+    return next((s for s in (32, 64, 96, 128, 192, 256, 384, 512, 768) if s >= gigabytes), 1024)
+
+
+def recommend(runs, statistics_rows, scale, diagnoses):
+    """Requirements and three configurations derived from the measurements, or what is missing for them."""
+    nodes = max((run['pf'].get('elements', {}).get('ElmTerm') or 0 for run in runs), default=0)
+    calculations = sorted({r['calculation'] for r in statistics_rows})
+    # Per calculation the phases with the most processors; phases that only read results ('x:output') do not count.
+    chosen, verdicts = {}, {}
+    for label, items in diagnoses.items():
+        name, _, limit = label.split(' | ')[-1].partition('@')
+        if ':' in name or ':' in limit:
+            continue
+        size = int(limit) if limit.isdigit() else 10 ** 6
+        if size >= chosen.get(name, 0):
+            chosen[name] = size
+            for item in items:
+                if item['status'] != UNKNOWN or item['category'] not in verdicts.setdefault(name, {}):
+                    verdicts.setdefault(name, {})[item['category']] = item['status']
+    missing = []
+    if nodes < SMALL_MODEL_NODES:
+        missing.append('Messung mit dem großen Netz (gemessen: {} Knoten; ein kleines Netz passt in den '
+                       'CPU-Cache und sagt nichts über das große)'.format(nodes or 'unbekannt'))
+    if not calculations:
+        missing.append('gültige Berechnungszeiten aus pf_benchmark.py')
+    if not any(v.get('Single-Core') in (YES, NO, MAYBE) for v in verdicts.values()):
+        missing.append('Monitor-Aufzeichnung mit ausreichend langen Berechnungsphasen')
+    if missing:
+        return {'possible': False, 'missing': missing}
+
+    requirements, open_points = [], []
+    serial = [c for c in calculations if verdicts.get(c, {}).get('Single-Core') in (YES, MAYBE)]
+    parallel = [c for c in calculations if verdicts.get(c, {}).get('Multi-Core') == YES
+                or any(s['calculation'] == c and s['measured'][-1]['speedup'] >= 1.5 for s in scale)]
+    need = 8
+    for c in parallel:
+        series = sorted((s for s in scale if s['calculation'] == c), key=lambda s: s['kind'] != 'vcpu')
+        if not series:
+            open_points.append('{}: alle Kerne ausgelastet, aber keine Skalierungsreihe: die sinnvolle Kernzahl ist '
+                               'offen (mindestens die heutige).'.format(c))
+            need = max([need] + [r['processors'] for r in statistics_rows if r['calculation'] == c])
+            continue
+        best = series[0]
+        need = max(need, best['useful'])
+        requirements.append('{}: Zeitgewinn gemessen bis {} Prozessoren ({}){}.'.format(
+            c, best['useful'], 'echte vCPU-Reihe' if best['kind'] == 'vcpu' else 'nur Affinitätsreihe',
+            '; am Ende der Reihe noch steigend' if best['useful'] == best['largest'] else ''))
+    for c in serial:
+        requirements.append('{}: ein Thread begrenzt, Takt und Cache zählen.'.format(c))
+    requirements.insert(0, 'Physische Kerne: mindestens {} (in einer VM je vCPU ein reservierter Kern).'.format(need))
+
+    peaks = [run_peak for run_peak in (max((s.get('pf_private_mb') or 0 for s in run['samples']), default=0)
+                                       for run in runs) if run_peak]
+    ram = None
+    if peaks:
+        ram = ram_step((max(peaks) / 1024 + 8) * 1.3)
+        if any(v.get('RAM') == YES for v in verdicts.values()):
+            current = max(((run['system'].get('computer') or {}).get('TotalPhysicalMemory') or 0) / 2 ** 30 for run in runs)
+            ram = max(ram, ram_step(current * 1.5))
+        requirements.append('RAM: {} GB (gemessene Spitze PowerFactory {:.1f} GB, plus 8 GB System, plus 30 % Reserve).'
+                            .format(ram, max(peaks) / 1024))
+    else:
+        open_points.append('Speicherbedarf von PowerFactory wurde nicht gemessen.')
+    disk = {v.get('Datenträger') for v in verdicts.values()}
+    if YES in disk:
+        requirements.append('Datenträger: lokale NVMe-SSD (Warten auf den Datenträger gemessen).')
+    elif disk <= {NO}:
+        requirements.append('Datenträger: kein Engpass gemessen; eine vorhandene SSD genügt.')
+    else:
+        open_points.append('Datenträger nicht eindeutig beurteilbar.')
+    bandwidth = any(v.get('Speicherbandbreite') == MAYBE for v in verdicts.values())
+    channels = 4 if bandwidth else 2
+    if bandwidth:
+        requirements.append('Speicherkanäle: mindestens 4 (Indiz für Bandbreitengrenze, nicht belegt).')
+
+    serial_first = len(serial) > len(parallel)
+    fitting = [c for c in CPUS if c[1] >= need and c[4] >= channels]
+    options = []
+    if fitting:
+        cheap = min(fitting, key=lambda c: (c[5], c[1], -c[2]))
+        station = [c for c in fitting if c[5] in (2, 3)] or fitting
+        engineering = min(station, key=lambda c: (-c[2], c[1], c[5]))
+        big = [c for c in fitting if c[5] >= 3] or fitting
+        maximum = (max(big, key=lambda c: (c[2], c[3] / c[1])) if serial_first
+                   else max(big, key=lambda c: (c[1], c[4], c[2])))
+        for title, cpu, memory in (('1. Preis-Leistung', cheap, ram),
+                                   ('2. Engineering-Workstation', engineering, ram and ram_step(ram * 1.5)),
+                                   ('3. Maximum', maximum, ram and ram_step(ram * 2))):
+            options.append({'option': title, 'cpu': cpu[0], 'cores': cpu[1], 'boost_ghz': cpu[2], 'l3_mb': cpu[3],
+                            'channels': cpu[4], 'class': cpu[6],
+                            'ram_gb': memory or 'offen', 'storage': 'NVMe-SSD'})
+    else:
+        open_points.append('Keine CPU der Kandidatenliste erfüllt {} Kerne und {} Kanäle.'.format(need, channels))
+    sure = bool(scale) and all(any(s['calculation'] == c and s['kind'] == 'vcpu' and 'fit' in s['model'] for s in scale)
+                               for c in parallel)
+    return {'possible': True, 'confidence': 'durch Skalierungsreihe gestützt' if sure and parallel else 'vorläufig',
+            'requirements': requirements, 'options': options, 'open': open_points}
 
 
 # ---- HTML -------------------------------------------------------------------
@@ -297,12 +616,8 @@ def esc(value):
     return html.escape(str(value))
 
 
-def fmt(value, digits=1):
-    return '-' if value is None else '{:,.{}f}'.format(value, digits)
-
-
 def table(header, rows):
-    return '<table><tr>{}</tr>{}</table>'.format(
+    return '<div class="scroll"><table><tr>{}</tr>{}</table></div>'.format(
         ''.join('<th>{}</th>'.format(esc(h)) for h in header),
         ''.join('<tr>{}</tr>'.format(''.join('<td>{}</td>'.format(esc(c)) for c in row)) for row in rows))
 
@@ -311,7 +626,7 @@ def chart(title, series, unit, xlabel='Sekunden', marks=()):
     """An SVG line chart of {name: [(x, y)]}; `marks` are x positions of begin/end markers."""
     points = [p for line in series.values() for p in line]
     if not points:
-        return '<h3>{}</h3><p class="mut">keine Messwerte</p>'.format(esc(title))
+        return '<h3>{}</h3><p class="mut">nicht gemessen</p>'.format(esc(title))
     x0, x1 = min(x for x, _ in points), max(x for x, _ in points)
     top = max(y for _, y in points) or 1.0
     span = (x1 - x0) or 1.0
@@ -327,8 +642,8 @@ def chart(title, series, unit, xlabel='Sekunden', marks=()):
                esc(title), top, x0, x1, esc(xlabel))]
     for mark in marks:
         if x0 <= mark <= x1:
-            x = 60 + 820 * (mark - x0) / span
-            out.append('<line x1="{0:.1f}" y1="20" x2="{0:.1f}" y2="190" class="mk"/>'.format(x))
+            out.append('<line x1="{0:.1f}" y1="20" x2="{0:.1f}" y2="190" class="mk"/>'.format(
+                60 + 820 * (mark - x0) / span))
     for index, (name, line) in enumerate(series.items()):
         colour = colours[index % len(colours)]
         out.append('<polyline fill="none" stroke="{}" stroke-width="1.6" points="{}"/>'.format(
@@ -343,16 +658,16 @@ def chart(title, series, unit, xlabel='Sekunden', marks=()):
 
 def heatmap(cores):
     """Logical processors x time; at most 600 columns, each the mean of its samples."""
+    cores = [c for c in cores if c.get('epoch') is not None and c.get('util') is not None]
     if not cores:
-        return '<p class="mut">keine Messwerte je Prozessor</p>'
+        return '<p class="mut">nicht gemessen</p>'
     names = sorted({c['cpu'] for c in cores}, key=lambda n: [int(p) for p in n.split(':') if p.isdigit()])
     times = sorted({c['epoch'] for c in cores})
     width = min(600, len(times))
     column = {t: i * width // len(times) for i, t in enumerate(times)}
     cells = {}
     for c in cores:
-        if c['util'] is not None:
-            cells.setdefault((c['cpu'], column[c['epoch']]), []).append(c['util'])
+        cells.setdefault((c['cpu'], column[c['epoch']]), []).append(c['util'])
     out = ['<svg viewBox="0 0 900 {}">'.format(14 * len(names) + 4)]
     for row, name in enumerate(names):
         out.append('<text x="54" y="{}" text-anchor="end">CPU {}</text>'.format(14 * row + 11, esc(name)))
@@ -361,149 +676,218 @@ def heatmap(cores):
             if found:
                 out.append('<rect x="{:.2f}" y="{}" width="{:.2f}" height="13" fill="#0b6bcb" fill-opacity="{:.2f}"/>'.format(
                     60 + 820 * x / width, 14 * row + 1, 820 / width + 0.3, max(0.03, statistics.fmean(found) / 100)))
-    return ''.join(out) + '</svg><p class="mut">dunkel = ausgelastet. Wandert die Last zwischen den Zeilen, ist es ein wandernder Thread.</p>'
+    return ''.join(out) + '</svg><p class="mut">dunkel = ausgelastet</p>'
 
 
-def lines(samples, start, **keys):
-    return {name: [(s['epoch'] - start, s[key] * factor) for s in samples if s.get(key) is not None]
-            for name, (key, factor) in keys.items() if any(s.get(key) is not None for s in samples)}
+def lines(samples, start, keys):
+    out = {}
+    for name, (key, factor) in keys.items():
+        found = [(s['epoch'] - start, s[key] * factor) for s in samples
+                 if s.get(key) is not None and s.get('epoch') is not None]
+        if found:
+            out[name] = found
+    return out
 
 
-def run_section(run, summary, diagnoses):
+def run_section(run, stats):
     samples = run['samples']
     start = samples[0]['epoch'] if samples else 0
     marks = [t - start for _, a, b in phases(run['markers']) for t in (a, b)]
-    system, m = run['system'], summary['median']
-    computer, cpu = system.get('computer') or {}, (system.get('cpu') or [{}])[0]
-    overview = [('CPU', cpu.get('Name')), ('logische Prozessoren', summary['logical']),
+    system = run['system']
+    computer, cpu = system.get('computer') or {}, (system.get('cpu') or [{}])[0] or {}
+    pf = run['pf']
+    overview = [('CPU', cpu.get('Name')), ('logische Prozessoren', logical_processors(run)),
                 ('Sockel / Kerne', '{} / {}'.format(computer.get('NumberOfProcessors'),
                                                    sum(c.get('NumberOfCores') or 0 for c in system.get('cpu') or []))),
                 ('L2 / L3 (KB)', '{} / {}'.format(cpu.get('L2CacheSize'), cpu.get('L3CacheSize'))),
                 ('Takt max (MHz)', cpu.get('MaxClockSpeed')),
                 ('RAM (GB)', fmt((computer.get('TotalPhysicalMemory') or 0) / 2 ** 30)),
-                ('Speichertakt', ', '.join(sorted({str(x.get('ConfiguredClockSpeed')) for x in system.get('memory_modules') or []})) or '-'),
+                ('Speichertakt', ', '.join(sorted({str(x.get('ConfiguredClockSpeed'))
+                                                   for x in system.get('memory_modules') or [] if x})) or '-'),
                 ('NUMA-Knoten', len(system.get('numa_nodes') or []) or '-'),
-                ('Auslagerungsdatei', ', '.join('{} {} MB'.format(p.get('Name'), p.get('AllocatedBaseSize')) for p in system.get('pagefile') or []) or '-'),
-                ('Datenträger', ', '.join('{} ({})'.format(d.get('FriendlyName'), d.get('MediaType')) for d in system.get('disks') or []) or '-'),
+                ('Datenträger', ', '.join('{} ({})'.format(d.get('FriendlyName'), d.get('MediaType'))
+                                          for d in system.get('disks') or [] if d) or '-'),
                 ('Energieprofil', system.get('power_plan') or '-'),
                 ('Plattform', '{} {}'.format(computer.get('Manufacturer'), computer.get('Model'))),
-                ('PowerFactory', ', '.join(sorted({str(p.get('version')) for p in system.get('powerfactory') or []})) or '-'),
-                ('Projekt', '{} / {} {}'.format(run['pf'].get('project'), run['pf'].get('study_case'), run['pf'].get('elements') or ''))]
+                ('PowerFactory', pf.get('powerfactory_version') or ', '.join(sorted(
+                    {str(p.get('version')) for p in system.get('powerfactory') or []})) or '-'),
+                ('Projekt / Studienfall', '{} / {}'.format(pf.get('project'), pf.get('study_case'))),
+                ('Elemente', pf.get('elements') or '-'), ('Parallelrechnung', pf.get('parallel') or '-')]
     notes = ''.join('<li>{}</li>'.format(esc(n)) for n in system.get('notes') or [])
-    key_figures = [('Berechnungsdauer (s)', fmt(summary['duration_s'])), ('CPU-Zeit (s)', fmt(summary['cpu_seconds'])),
-                   ('effektive Kerne Median / max', '{} / {}'.format(fmt(m['pf_cores'], 2), fmt(summary['max']['pf_cores'], 2))),
-                   ('System-CPU % Mittel / max', '{} / {}'.format(fmt(summary['average']['cpu_total']), fmt(summary['max']['cpu_total']))),
-                   ('PowerFactory RAM MB Mittel / max', '{} / {}'.format(fmt(summary['average']['pf_ws_mb'], 0), fmt(summary['max']['pf_ws_mb'], 0))),
-                   ('Phasen aus', summary['phase_source']), ('Messaufwand je Sample (ms)', fmt(m['sample_ms'], 0))]
+    settings = ''.join('<h4>{} · {}</h4>'.format(esc(name), esc(kind)) + table(['Einstellung', 'Wert'], sorted(values.items()))
+                       for name, kinds in (pf.get('settings') or {}).items() for kind, values in kinds.items() if values)
+    phase_rows = [(s['label'], fmt(s['seconds'], 0), s['samples'], s['processors'] or '-', fmt(s['cpu_seconds']),
+                   fmt(s['pf_cores'], 2), fmt(s['pf_busiest_thread_cores'], 2), fmt(s['cpu_total'], 0),
+                   fmt(s['pf_private_peak_mb'], 0), fmt(None if s['monitor_cores'] is None else 100 * s['monitor_cores']))
+                  for s in stats]
+    vm = {}
+    for row in run['vm']:
+        if row.get('value') is not None:
+            vm.setdefault(row['counter'], []).append(row['value'])
     return ''.join([
         '<h2>Messung {}</h2>'.format(esc(run['name'])),
-        table(['Kennzahl', 'Wert'], key_figures),
-        '<h3>Diagnose</h3>', table(['Befund', 'Sicherheit', 'Messwerte', 'Bedeutung'],
-                                   [(d['name'], d['confidence'], d['evidence'], d['meaning']) for d in diagnoses]),
-        '<details><summary>Systemübersicht</summary>', table(['Eigenschaft', 'Wert'], overview), '<ul>', notes, '</ul></details>',
-        chart('PowerFactory: effektive Kerne', lines(samples, start, **{'alle Threads': ('pf_cores', 1), 'stärkster Thread': ('pf_busiest_thread_cores', 1)}), 'Kerne', marks=marks),
-        chart('CPU gesamt und Warteschlange', lines(samples, start, **{'CPU %': ('cpu_total', 1), 'Warteschlange': ('queue', 1)}), '% / Anzahl', marks=marks),
+        table(['Phase', 'Dauer s', 'Messwerte', 'Prozessoren', 'CPU-Zeit s', 'Kerne', 'stärkster Thread', 'System-CPU %',
+               'PF privat max MB', 'Monitor % eines Kerns'], phase_rows) if stats else '<p class="mut">keine Phasen</p>',
+        '<details><summary>Systemübersicht</summary>', table(['Eigenschaft', 'Wert'], overview), '<ul>', notes,
+        '</ul></details>',
+        '<details><summary>Berechnungseinstellungen</summary>', settings or '<p class="mut">keine pf.json</p>', '</details>',
+        '<details><summary>Gastzähler der Virtualisierung (vm.csv)</summary>',
+        table(['Zähler', 'Median', 'min', 'max'], [(k, fmt(statistics.median(v)), fmt(min(v)), fmt(max(v)))
+                                                  for k, v in sorted(vm.items())]) if vm else '<p class="mut">nicht gemessen</p>',
+        '</details>',
+        chart('PowerFactory: effektive Kerne', lines(samples, start, {'alle Threads': ('pf_cores', 1), 'stärkster Thread': ('pf_busiest_thread_cores', 1)}), 'Kerne', marks=marks),
+        chart('CPU gesamt und Warteschlange', lines(samples, start, {'CPU %': ('cpu_total', 1), 'Warteschlange': ('queue', 1)}), '% / Anzahl', marks=marks),
         '<h3>Heatmap je logischem Prozessor</h3>', heatmap(run['cores']),
-        chart('Arbeitsspeicher', lines(samples, start, **{'PowerFactory Working Set': ('pf_ws_mb', 1), 'Private Bytes': ('pf_private_mb', 1), 'verfügbar': ('avail_mb', 1), 'Commit': ('commit_mb', 1)}), 'MB', marks=marks),
-        chart('Paging', lines(samples, start, **{'Seiten von Platte/s': ('pages_in_s', 1)}), 'Seiten/s', marks=marks),
-        chart('Datenträger: Durchsatz', lines(samples, start, **{'Lesen': ('disk_read_bps', 1 / 2 ** 20), 'Schreiben': ('disk_write_bps', 1 / 2 ** 20), 'PowerFactory Lesen': ('pf_read_bps', 1 / 2 ** 20)}), 'MB/s', marks=marks),
-        chart('Datenträger: IOPS', lines(samples, start, **{'Lesen': ('disk_reads_s', 1), 'Schreiben': ('disk_writes_s', 1)}), 'IOPS', marks=marks),
-        chart('Datenträger: Latenz und Auslastung', lines(samples, start, **{'Lesen ms': ('disk_read_ms', 1), 'Schreiben ms': ('disk_write_ms', 1), 'Auslastung %': ('disk_busy_pct', 1)}), 'ms / %', marks=marks),
+        chart('Arbeitsspeicher', lines(samples, start, {'PowerFactory Working Set': ('pf_ws_mb', 1), 'Private Bytes': ('pf_private_mb', 1), 'verfügbar': ('avail_mb', 1), 'Commit': ('commit_mb', 1)}), 'MB', marks=marks),
+        chart('Paging', lines(samples, start, {'Seiten von Platte/s': ('pages_in_s', 1)}), 'Seiten/s', marks=marks),
+        chart('Physischer Datenträger: Durchsatz', lines(samples, start, {'Lesen': ('disk_read_bps', 1 / 2 ** 20), 'Schreiben': ('disk_write_bps', 1 / 2 ** 20)}), 'MB/s', marks=marks),
+        chart('Datenträger: Latenz und Auslastung', lines(samples, start, {'Lesen ms': ('disk_read_ms', 1), 'Schreiben ms': ('disk_write_ms', 1), 'Auslastung %': ('disk_busy_pct', 1)}), 'ms / %', marks=marks),
+        chart('PowerFactory Prozess-I/O (Datei, Netzwerk, Cache - nicht die Platte)', lines(samples, start, {'Lesen': ('pf_io_read_bps', 1 / 2 ** 20), 'Schreiben': ('pf_io_write_bps', 1 / 2 ** 20)}), 'MB/s', marks=marks),
     ])
 
 
-def measures(diagnoses):
-    """Optimisation steps, most important first, from the findings."""
-    names = {d['name'] for d in diagnoses}
-    steps = []
-    if names & {'Memory Paging', 'RAM-Kapazität'}:
-        steps.append('Mehr RAM zuweisen (mindestens so viel, dass 10 bis 20 % frei bleiben).')
-    if 'Datenträger' in names:
-        steps.append('Projekt-Datenbank und Ergebnisse auf eine lokale NVMe-SSD; Virenscanner-Ausnahmen mit der IT klären.')
-    if 'Software-, Solver- oder Wartezeit' in names:
-        steps.append('Ausgabefenster und Ergebnisumfang verringern, Datenbank/Lizenzserver/Netzlaufwerk prüfen.')
-    if 'Single-Core-Limit' in names:
-        steps.append('Höherer Takt je Kern statt mehr vCPUs; für Ausfallanalyse und EMT die Parallelrechnung in PowerFactory (Parallel Computing Manager) prüfen.')
-    if 'Multi-Core-Limit' in names:
-        steps.append('Skalierungsreihe messen (8, 16, 24 vCPUs) und vCPUs erhöhen, solange jeder Schritt mindestens 10 % bringt.')
-    if 'Virtualisierung nicht ausschließbar' in names:
-        steps.append('Mit der IT klären: CPU Ready, Überbuchung, Reservierung, vCPU-Sockelaufteilung (bei 8 vCPUs 1 Sockel), Energieprofil des Hosts.')
-    if 'CPU-Frequenz / Throttling' in names:
-        steps.append('Windows-Energieprofil „Höchstleistung“ (Gast und Host).')
-    return steps or ['Erst eine längere, repräsentative Berechnung aufzeichnen.']
+def bench_section(bench):
+    out = ['<h2>Synthetische Benchmarks: {} (nachrangig, kein PowerFactory)</h2>'.format(esc(bench.get('label')))]
+    environment = dict(bench.get('environment') or {}, **(bench.get('parameters') or {}))
+    out.append('<details><summary>Laufzeitumgebung und Konfiguration</summary>'
+               + table(['Eigenschaft', 'Wert'], sorted(environment.items())) + '</details>')
+    kernels = bench.get('kernels', [])
+    for mode, title in (('independent', 'Unabhängige Threads (Durchsatz der Maschine)'),
+                        ('shared', 'Ein gemeinsames Sparse-System (paralleler Löser)')):
+        chosen = [k for k in kernels if k.get('mode', 'independent') == mode]
+        if not chosen:
+            continue
+        out.append('<h3>{}</h3>'.format(title))
+        out.append(table(['Test', 'Threads', 'Median', 'Min', 'Max', 'Einheit'], [
+            (k['kernel'], k['threads'], fmt(k['median'], 4), fmt(k['min'], 4), fmt(k['max'], 4), k['unit']) for k in chosen]))
+        for kernel in sorted({k['kernel'] for k in chosen}):
+            line = sorted((k['threads'], k['median']) for k in chosen if k['kernel'] == kernel)
+            if mode == 'shared' and line[0][1]:
+                line = [(n, line[0][1] / t) for n, t in line]
+                out.append(chart(kernel + ': Speedup', {'gemessen': line}, 'Faktor gegen die kleinste Threadzahl', 'Threads'))
+            else:
+                out.append(chart(kernel, {kernel: line}, chosen[0]['unit'] if kernel != 'triad' else 'GB/s', 'Threads'))
+        if mode == 'shared' and any(k.get('same_result') is False for k in chosen):
+            out.append('<p class="warn">Der Löser lieferte mit verschiedenen Threadzahlen verschiedene Ergebnisse.</p>')
+    if bench.get('skipped'):
+        out.append(table(['Nicht gemessen', 'Threads', 'Grund'],
+                         [(s['kernel'], s['threads'], s['reason']) for s in bench['skipped']]))
+    out.append(table(['Datenmenge KB', 'Latenz ns'], [(x['kb'], fmt(x['ns'])) for x in bench.get('latency') or []]))
+    if bench.get('disk'):
+        out.append(table(['Datenträgertest', 'Wert'], [(k, v if isinstance(v, (str, bool)) else fmt(v, 2))
+                                                      for k, v in bench['disk'].items()]))
+    return ''.join(out)
+
+
+def scaling_section(scale):
+    body = ['<h2>Skalierung</h2>']
+    if not scale:
+        body.append('<p class="mut">Noch keine Reihe: dieselbe Berechnung mit mindestens zwei, für eine Prognose mit '
+                    'mindestens drei Prozessorzahlen messen.</p>')
+    for s in scale:
+        affinity = s['kind'] == 'affinity'
+        body.append('<h3>{} - {}</h3>'.format(esc(s['calculation']),
+                                              'Affinitätsreihe' if affinity else 'vCPU-Reihe'))
+        if affinity:
+            body.append('<p class="warn">Affinität begrenzt Prozessoren innerhalb der bestehenden VM. Das ist keine '
+                        'geänderte vCPU-Zuteilung und kein Nachweis dafür.</p>')
+        body.append(table(['Prozessoren', 'Sekunden (gemessen)', 'n', 'Speedup', 'Effizienz'], [
+            (p['processors'], fmt(p['seconds'], 4), p['n'], fmt(p['speedup'], 2), fmt(p['efficiency'], 2))
+            for p in s['measured']]))
+        body.append(chart('Speedup', {'gemessen': [(p['processors'], p['speedup']) for p in s['measured']],
+                                     'ideal': [(p['processors'], p['processors'] / s['measured'][0]['processors'])
+                                               for p in s['measured']]}, 'Faktor', 'Prozessoren'))
+        body.append('<p>Letzter Schritt mit mindestens 10 % Zeitgewinn: <b>{}</b> Prozessoren.</p>'.format(s['useful']))
+        if 'rejected' in s['model']:
+            body.append('<p class="mut">Keine Amdahl-Prognose: {}.</p>'.format(esc(s['model']['rejected'])))
+            continue
+        fit = s['model']['fit']
+        body.append('<p class="warn">Modellrechnung nach Amdahl, nicht gemessen: serieller Anteil {:.0%} (90-%-Bereich '
+                    '{:.0%} bis {:.0%}), R² {:.3f}, {} Wiederholung(en) je Punkt.</p>'.format(
+                        fit['serial'], fit['serial_band'][0], fit['serial_band'][1], fit['r2'], fit['repetitions']))
+        if not affinity:
+            body.append(table(['vCPUs', 'Prognose s', '90-%-Bereich s', 'Hinweis'], [
+                (n, fmt(v['seconds'], 4), '{} bis {}'.format(fmt(v['band'][0], 4), fmt(v['band'][1], 4)),
+                 'weit über die Messung hinaus, unbelastbar' if v['far'] else '')
+                for n, v in fit['predicted'].items()]))
+    return ''.join(body)
+
+
+def recommendation_section(result):
+    body = ['<h2>Hardwareempfehlung</h2>']
+    if not result['possible']:
+        body.append('<p class="warn">Aus diesen Messungen lässt sich keine Empfehlung ableiten. Es fehlt:</p><ul>{}</ul>'
+                    .format(''.join('<li>{}</li>'.format(esc(m)) for m in result['missing'])))
+        return ''.join(body)
+    body.append('<p>Stand: <b>{}</b>. Die Anforderungen folgen aus den Messungen; die CPU-Daten sind Herstellerangaben '
+                'ohne Preise (Reihenfolge Desktop, HEDT, Workstation, Server als grobe Preisordnung) und vor einem Kauf '
+                'zu prüfen. Ein Zeitgewinn ist nicht zugesagt.</p>'.format(esc(result['confidence'])))
+    body.append('<ul>{}</ul>'.format(''.join('<li>{}</li>'.format(esc(r)) for r in result['requirements'])))
+    body.append(table(['Option', 'CPU', 'Kerne', 'Boost GHz', 'L3 MB', 'Kanäle', 'Klasse', 'RAM GB', 'Datenträger'],
+                      [[o[k] for k in ('option', 'cpu', 'cores', 'boost_ghz', 'l3_mb', 'channels', 'class', 'ram_gb',
+                                       'storage')] for o in result['options']]))
+    if result['open']:
+        body.append('<p>Offen:</p><ul>{}</ul>'.format(''.join('<li>{}</li>'.format(esc(o)) for o in result['open'])))
+    return ''.join(body)
 
 
 def report(folders, bench_files=(), out=None):
     runs = [load_run(f) for f in folders]
-    benches = [read_json(Path(f)) for f in bench_files]
-    timing = [row for run in runs for row in timing_statistics(run)]
-    scale = scaling(timing)
-    summaries, findings, sections = [], {}, []
+    benches = [read_json(f) for f in bench_files]
+    rows, excluded = timing_rows(runs)
+    times = timing_statistics(rows)
+    scale = scaling(rows)
+    diagnoses, sections, all_stats = {}, [], {}
     for run in runs:
-        if not run['samples']:
-            continue
-        summary = summarize(run)
-        found = diagnose(run, summary, benches[0] if benches else None)
-        summaries.append(summary)
-        findings[run['name']] = found
-        sections.append(run_section(run, summary, found))
-    body = ['<h1>PowerFactory Performance-Report</h1><p class="mut">Gemessenes und Modellrechnungen sind getrennt '
-            'gekennzeichnet. Ein Ergebnis auf dem IEEE39-Netz gilt nicht für ein Netz mit 30.000 Knoten.</p>']
-    steps = measures([d for found in findings.values() for d in found])
-    body.append('<h2>Maßnahmen nach Priorität</h2><ol>{}</ol>'.format(''.join('<li>{}</li>'.format(esc(s)) for s in steps)))
-    differ = settings_differ(runs)
-    if differ:
-        body.append('<p class="warn">Achtung: unterschiedliche Berechnungseinstellungen zwischen den Läufen bei: {}. '
-                    'Diese Zeiten sind nicht vergleichbar.</p>'.format(esc(', '.join(differ))))
-    if timing:
-        body.append('<h2>Berechnungszeiten (gemessen)</h2>' + table(
-            ['Messung', 'Berechnung', 'Prozessoren', 'Art', 'n', 'Median s', 'Min s', 'Max s', 'Streuung s', 'Initialisierung s', 'Ergebnis laden s'],
+        stats = [phase_statistics(run, label, spans) for label, spans in phase_groups(run).items()]
+        for s in stats:
+            key = s['label'] if len(runs) == 1 else '{} | {}'.format(run['name'], s['label'])
+            diagnoses[key] = diagnose(run, s, benches[0] if benches else None)
+        all_stats[run['name']] = stats
+        sections.append(run_section(run, stats))
+    advice = recommend(runs, times, scale, diagnoses)
+    body = ['<h1>PowerFactory Performance-Report</h1><p class="mut">Gemessen, Modellrechnung und Vermutung sind '
+            'getrennt gekennzeichnet. „nicht beurteilbar“ heißt: die Messdaten reichen nicht.</p>']
+    body.append(recommendation_section(advice))
+    body.append('<h2>Engpässe je Berechnung und Phase</h2>')
+    if not diagnoses:
+        body.append('<p class="mut">keine Berechnungsphasen aufgezeichnet</p>')
+    for key, items in diagnoses.items():
+        body.append('<h3>{}</h3>'.format(esc(key)))
+        body.append(table(['Kategorie', 'Befund', 'Sicherheit', 'Messwerte', 'Bedeutung'], [
+            (d['category'], d['status'], d['confidence'], d['evidence'], d['meaning']) for d in items]))
+    if times:
+        body.append('<h2>Berechnungszeiten in PowerFactory (gemessen, vergleichbare Läufe)</h2>' + table(
+            ['Messung', 'Berechnung', 'Prozessoren', 'Art', 'n', 'Median s', 'Min s', 'Max s', 'Streuung s',
+             'Initialisierung s', 'Ergebnis lesen s', 'Gesamt je Wiederholung s', 'Hinweise'],
             [(r['run'], r['calculation'], r['processors'], r['kind'], r['n'], fmt(r['median_s'], 4), fmt(r['min_s'], 4),
-              fmt(r['max_s'], 4), fmt(r['stdev_s'], 4), fmt(r['init_s'], 4), fmt(r['output_s'], 4)) for r in timing]))
-    body.append('<h2>Skalierung</h2>')
-    if not scale:
-        body.append('<p class="mut">Noch keine Reihe: dieselbe Berechnung mit mindestens zwei Prozessorzahlen messen.</p>')
-    for s in scale:
-        body.append('<h3>{} ({})</h3>'.format(esc(s['calculation']), esc(s['kind'])))
-        if s['kind'] == 'Affinität':
-            body.append('<p class="warn">Affinität begrenzt Prozessoren innerhalb der bestehenden VM; das ist keine geänderte vCPU-Zuteilung.</p>')
-        body.append(table(['Prozessoren', 'Sekunden', 'Speedup', 'Effizienz'],
-                          [(p['processors'], fmt(p['seconds'], 4), fmt(p['speedup'], 2), fmt(p['efficiency'], 2)) for p in s['measured']]))
-        body.append(chart('Speedup', {'gemessen': [(p['processors'], p['speedup']) for p in s['measured']],
-                                     'ideal': [(p['processors'], p['processors'] / s['measured'][0]['processors']) for p in s['measured']]},
-                          'Faktor', 'Prozessoren'))
-        body.append(chart('Berechnungsdauer', {'gemessen': [(p['processors'], p['seconds']) for p in s['measured']]}, 's', 'Prozessoren'))
-        if s['amdahl']:
-            a = s['amdahl']
-            body.append('<p>Sinnvoller Einsatz (letzter Schritt mit mindestens 10 % Gewinn): <b>{}</b> Prozessoren.</p>'
-                        '<p class="warn">Prognose nach Amdahl (Modell, nicht gemessen): serieller Anteil {:.0%}, paralleler {:.0%}.</p>'.format(
-                            s['useful'], a['serial_fraction'], a['parallel_degree']))
-            body.append(table(['Konfiguration', 'Prognose s'], [('{} vCPUs'.format(n), fmt(t, 4)) for n, t in a['predicted'].items()]))
+              fmt(r['max_s'], 4), fmt(r['stdev_s'], 4), fmt(r['init_s'], 4), fmt(r['output_s'], 4), fmt(r['total_s'], 1),
+              r['notes']) for r in times]))
+    if excluded:
+        body.append('<h2>Nicht berücksichtigte Läufe</h2>' + table(
+            ['Messung', 'Berechnung', 'Prozessoren', 'Wiederholung', 'Grund'],
+            [(r['run'], r.get('calculation'), r['processors'], fmt(r['repeat'], 0), r['reason']) for r in excluded]))
+    body.append(scaling_section(scale))
     body.extend(sections)
-    for bench in benches:
-        body.append('<h2>Synthetische Benchmarks: {} ({} logische Prozessoren)</h2>'.format(esc(bench.get('label')), esc(bench.get('logical'))))
-        body.append(table(['Kern', 'Threads', 'Median', 'Min', 'Max', 'Einheit'],
-                          [(k['kernel'], k['threads'], fmt(k['median'], 2), fmt(k['min'], 2), fmt(k['max'], 2), k['unit']) for k in bench.get('kernels', [])]))
-        for kernel in sorted({k['kernel'] for k in bench.get('kernels', [])}):
-            line = sorted((k['threads'], k['median']) for k in bench['kernels'] if k['kernel'] == kernel)
-            body.append(chart(kernel, {kernel: line}, 'GB/s' if kernel == 'triad' else 'GFLOP/s', 'Threads'))
-        body.append(table(['Datenmenge KB', 'Latenz ns'], [(x['kb'], fmt(x['ns'])) for x in bench.get('latency') or []]))
-        if bench.get('disk'):
-            body.append(table(['Datenträgertest', 'Wert'], [(k, v if isinstance(v, str) else fmt(v, 2)) for k, v in bench['disk'].items()]))
-    body.append('<h2>Hardwarevergleich (Herstellerangaben, hier nicht gemessen; vor dem Kauf prüfen)</h2>' + table(
-        ['CPU', 'Kerne', 'Basis GHz', 'Boost GHz', 'L3 MB', 'Speicherkanäle', 'Klasse'],
-        [['-' if v is None else v for v in row] for row in CPUS]))
-    body.append(table(['Empfehlung', 'Konfiguration', 'Begründung und Bedingung'], RECOMMENDATIONS))
-    body.append('<p class="mut">Welche der drei passt, entscheidet die Messung am echten Netz. Ohne Messung ist kein Zeitgewinn zugesagt.</p>')
-    style = ('body{font:14px/1.5 system-ui,sans-serif;max-width:1000px;margin:24px auto;padding:0 16px;color:#17212b}'
-             'table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #cfd7de;padding:4px 8px;text-align:left;vertical-align:top}'
-             'svg{width:100%;height:auto}svg text{font-size:11px;fill:#5d6b78}.ax{stroke:#8795a1}.mk{stroke:#c0392b;stroke-dasharray:4 3}'
-             '.mut{color:#5d6b78;font-size:12.5px}.warn{background:#fdf1da;padding:6px 10px;border-radius:6px}summary{cursor:pointer}')
+    body.extend(bench_section(bench) for bench in benches)
+    style = ('body{font:14px/1.5 system-ui,sans-serif;max-width:1100px;margin:24px auto;padding:0 16px;color:#17212b}'
+             '.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;margin:8px 0}'
+             'th,td{border:1px solid #cfd7de;padding:4px 8px;text-align:left;vertical-align:top}'
+             'svg{width:100%;height:auto}svg text{font-size:11px;fill:#5d6b78}.ax{stroke:#8795a1}'
+             '.mk{stroke:#c0392b;stroke-dasharray:4 3}.mut{color:#5d6b78;font-size:12.5px}'
+             '.warn{background:#fdf1da;padding:6px 10px;border-radius:6px}summary{cursor:pointer}')
     out = Path(out or Path(folders[0]) / 'report.html')
     out.write_text('<!doctype html><html lang="de"><meta charset="utf-8"><title>PowerFactory Performance</title>'
                    '<style>{}</style><body>{}</body></html>'.format(style, ''.join(body)), encoding='utf-8')
-    out.with_suffix('.json').write_text(json.dumps({'summaries': summaries, 'diagnoses': findings, 'timings': timing,
-                                                    'scaling': scale, 'measures': steps}, indent=2), encoding='utf-8')
+    out.with_suffix('.json').write_text(json.dumps(
+        {'phases': all_stats, 'diagnoses': diagnoses, 'timings': times, 'excluded': excluded, 'scaling': scale,
+         'recommendation': advice}, indent=2, default=str), encoding='utf-8')
+    with open(out.with_suffix('.timings.csv'), 'w', newline='', encoding='utf-8') as handle:
+        columns = ['run', 'calculation', 'processors', 'kind', 'n', 'median_s', 'min_s', 'max_s', 'stdev_s', 'init_s',
+                   'output_s', 'total_s', 'notes']
+        writer = csv.DictWriter(handle, columns)
+        writer.writeheader()
+        writer.writerows(times)
     return out
 
 

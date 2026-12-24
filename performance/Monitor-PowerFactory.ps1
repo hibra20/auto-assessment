@@ -44,8 +44,12 @@ function Test-ProcessName([string]$name) {
     $false
 }
 
+# Start of a process in whole seconds. WMI cuts the start time to microseconds, .NET does not: both must give
+# the same key, or one process is counted twice.
+function Get-StartKey([datetime]$start) { [long][math]::Floor($start.ToUniversalTime().Ticks / 10000000) }
+
 # Ids of the PowerFactory processes: matching names, processes already tracked, and all their descendants at any
-# depth. $table: objects with Id, ParentId, Name, Start (ticks, $null if unknown).
+# depth. $table: objects with Id, ParentId, Name, Start (Get-StartKey, $null if unknown).
 function Get-RelatedIds($table, $tracked) {
     $byId = @{}
     foreach ($p in $table) { $byId[$p.Id] = $p }
@@ -112,7 +116,7 @@ function Get-ProcessTable {
         }
         if ($rows) {
             return @($rows | ForEach-Object {
-                $start = $null; if ($_.CreationDate) { $start = $_.CreationDate.ToUniversalTime().Ticks }
+                $start = $null; if ($_.CreationDate) { $start = Get-StartKey $_.CreationDate }
                 [pscustomobject]@{ Id = [int]$_.ProcessId; ParentId = [int]$_.ParentProcessId; Name = $_.Name; Start = $start
                     Cpu = ([double]$_.KernelModeTime + [double]$_.UserModeTime) / 1e7
                     Ws = [double]$_.WorkingSetSize / 1MB; Private = [double]$_.PrivatePageCount / 1MB
@@ -123,7 +127,7 @@ function Get-ProcessTable {
     }
     @(Get-Process | ForEach-Object {
         $p = $_
-        $start = $null; try { $start = $p.StartTime.ToUniversalTime().Ticks } catch { }
+        $start = $null; try { $start = Get-StartKey $p.StartTime } catch { }
         $cpu = $null; try { $cpu = $p.TotalProcessorTime.TotalSeconds } catch { }
         $parent = $null; if ($p.PSObject.Properties['Parent'] -and (Test-ProcessName $p.ProcessName) -eq $false) { try { $parent = $p.Parent.Id } catch { } }
         [pscustomobject]@{ Id = $p.Id; ParentId = $parent; Name = $p.ProcessName; Start = $start; Cpu = $cpu
@@ -135,13 +139,14 @@ function Get-ProcessTable {
 # Handles of the processes being followed: while a handle is open, the final CPU time of an exited process
 # can still be read.
 $handles = @{}
+$names = @{}        # read while the process runs: not readable afterwards
 $tracked = @{}
 function Add-Handle($id) {
     try {
         $p = [System.Diagnostics.Process]::GetProcessById($id)
         $null = $p.Handle
-        $key = "$($p.Id)|$($p.StartTime.ToUniversalTime().Ticks)"
-        if (-not $handles.ContainsKey($key)) { $handles[$key] = $p; $tracked[$key] = $true }
+        $key = "$($p.Id)|$(Get-StartKey $p.StartTime)"
+        if (-not $handles.ContainsKey($key)) { $handles[$key] = $p; $tracked[$key] = $true; $names[$key] = $p.ProcessName }
     } catch { }
 }
 # Between two samples: notice new PowerFactory processes, so that short-lived workers are not lost.
@@ -186,7 +191,7 @@ $columns = 'epoch,t_s,dt_s,cpu_total,queue,ctx_s,avail_mb,total_mb,commit_mb,com
 New-Table 'samples.csv' $columns
 New-Table 'cores.csv' 'epoch,cpu,util,mhz,performance_pct'
 New-Table 'vm.csv' 'epoch,counter,value'
-New-Table 'processes.csv' 'epoch,pid,parent_pid,name,start_ticks,cpu_s,affinity_mask,processors,ws_mb,private_mb,exited'
+New-Table 'processes.csv' 'epoch,pid,parent_pid,name,start_s,cpu_s,affinity_mask,processors,ws_mb,private_mb,exited'
 [System.IO.File]::WriteAllText((Join-Path $run 'markers.csv'), "epoch,event,label,source`r`n", $utf8)
 
 $vmClasses = @()
@@ -207,7 +212,7 @@ try {
         $sample = [System.Diagnostics.Stopwatch]::StartNew()
         $t = $watch.Elapsed.TotalSeconds          # monotonic: not affected by clock changes
         $now = Get-Epoch
-        $ticks = [DateTime]::UtcNow.Ticks
+        $ticks = Get-StartKey ([DateTime]::UtcNow)
         $dt = $null; if ($null -ne $previous.t) { $dt = $t - $previous.t }
         $row = @{ epoch = $now; t_s = $t; dt_s = $dt }
         if ($onWindows) {
@@ -261,10 +266,10 @@ try {
         foreach ($key in @($handles.Keys)) {
             $p = $handles[$key]
             $starts[$key] = [long]($key.Split('|')[1])
-            try { $p.Refresh(); $exited[$key] = $p.HasExited } catch { $exited[$key] = $false }
+            try { $exited[$key] = $p.HasExited } catch { $exited[$key] = $false }
             try { $cpuNow[$key] = $p.TotalProcessorTime.TotalSeconds } catch { $cpuNow[$key] = $null }
             if (-not $exited[$key]) {
-                try { $mask = [int64]$p.ProcessorAffinity; $masks[$key] = $mask; $processors[$key] = [Convert]::ToString($mask, 2).Replace('0', '').Length } catch { }
+                try { $mask = [int64]$p.ProcessorAffinity; if ($mask -ne 0) { $masks[$key] = $mask; $processors[$key] = [Convert]::ToString($mask, 2).Replace('0', '').Length } } catch { }
             }
         }
         # A process whose handle cannot be opened still counts with the value of the process table.
@@ -289,11 +294,14 @@ try {
             $previous.io[$key] = $p
             # Per thread: shows a single-thread limit even when Windows moves the thread between processors.
             if ($handles.ContainsKey($key) -and -not $exited[$key]) {
-                foreach ($thread in $handles[$key].Threads) {
+                $threadList = @(); try { $handles[$key].Refresh(); $threadList = @($handles[$key].Threads) } catch { }
+                foreach ($thread in $threadList) {
                     try { $used = $thread.TotalProcessorTime.TotalSeconds } catch { continue }
                     $threadKey = "$key/$($thread.Id)"; $threadNow[$threadKey] = $used
                     if ($dt -and $previous.thread.ContainsKey($threadKey)) {
                         $cores = ($used - $previous.thread[$threadKey]) / $dt
+                        # One thread cannot use more than one processor: then the id belongs to another thread now.
+                        if ($cores -lt 0 -or $cores -gt 1.1) { continue }
                         if ($null -eq $busiest -or $cores -gt $busiest) { $busiest = $cores }
                         if ($cores -gt 0.1) { $active++ }
                     }
@@ -307,8 +315,8 @@ try {
         # Exited processes: their last CPU time is now counted; forget them.
         foreach ($key in @($handles.Keys)) {
             if ($exited[$key]) {
-                Add-Row 'processes.csv' @($now, $key.Split('|')[0], $null, $handles[$key].ProcessName, $key.Split('|')[1], $cpuNow[$key], $null, $null, $null, $null, 1)
-                $handles[$key].Dispose(); $handles.Remove($key); $tracked.Remove($key); $cpuNow.Remove($key)
+                Add-Row 'processes.csv' @($now, $key.Split('|')[0], $null, $names[$key], $key.Split('|')[1], $cpuNow[$key], $null, $null, $null, $null, 1)
+                $handles[$key].Dispose(); $handles.Remove($key); $names.Remove($key); $tracked.Remove($key); $cpuNow.Remove($key)
             }
         }
         $previous.cpu = $cpuNow; $previous.t = $t; $previous.ticks = $ticks

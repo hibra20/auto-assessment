@@ -386,11 +386,15 @@ def execute(command):
         raise RuntimeError(message)
 
 
-def measure(app, commands, name):
-    """One repetition. Initialisation and calculation are seconds per execution."""
+def measure(app, commands, name, mark=lambda event, phase: None):
+    """One repetition. Initialisation and calculation are seconds per execution.
+
+    mark(event, phase) is called around the calculation ('') and around reading the results (':output').
+    """
     out = {'init_s': None, 'calc_s': None, 'output_s': None, 'executions': 0, 'status': 'ok', 'converged': 'unknown',
            'message': '', 'values': {}}
     init = calc = 0.0
+    mark('begin', '')
     try:
         while out['executions'] < MAX_EXECUTIONS:
             if RESET_BEFORE_EACH:
@@ -411,14 +415,19 @@ def measure(app, commands, name):
     except Exception as exc:
         out.update(status='error', message='{}: {}'.format(type(exc).__name__, exc))
         return out
+    finally:
+        mark('end', '')
     out['init_s'] = init / out['executions'] if len(commands) > 1 else None
     out['calc_s'] = calc / out['executions']
+    mark('begin', ':output')
     started = time.perf_counter()
     try:
         out['values'], out['converged'] = read_results(app, name, commands)
         out['output_s'] = time.perf_counter() - started
     except Exception as exc:
         out['message'] = 'results not readable: {}: {}'.format(type(exc).__name__, exc)
+    finally:
+        mark('end', ':output')
     if out['converged'] == 'partial':
         out['status'] = 'partial'
     return out
@@ -486,18 +495,20 @@ def run_series(app, folder, processes, name, commands, count, info, originals):
         cold = repeat == repeats[0]
         before = affinity_state(processes, own) if processes.available else []
         begin, clock = time.time(), time.perf_counter()
-        if repeat:
-            marker(folder, 'begin', name)
+        label = name if count is None else '{}@{}'.format(name, count)
+
+        def mark(event, phase, label=label, measured=bool(repeat)):
+            if measured:
+                marker(folder, event, label + phase)
+
         interrupted = None
         try:
-            result = measure(app, commands, name)
+            result = measure(app, commands, name, mark)
         except BaseException as exc:   # Ctrl+C / stop from outside: record it, then pass it on
             interrupted = exc
             result = {'init_s': None, 'calc_s': None, 'output_s': None, 'executions': 0, 'status': 'aborted',
                       'converged': 'unknown', 'message': type(exc).__name__, 'values': {}}
         total, end = time.perf_counter() - clock, time.time()
-        if repeat:
-            marker(folder, 'end', name)
         spent += total
         states = [before, affinity_state(processes, own) if processes.available else []]
         own_state = [p for p in states[1] if p['pid'] == own]
@@ -559,7 +570,15 @@ def run(app, processes=None):
                     'attribute_catalogue', 'processes'):
             app.PrintPlain('  {}: {}'.format(key, info.get(key)))
         return folder
-    save_json(folder / 'pf.json', info)
+    previous = folder / 'pf.json'
+    if previous.is_file():
+        earlier = json.loads(previous.read_text(encoding='utf-8'))
+        changed = [n for n in commands if n in earlier.get('settings', {}) and signature(earlier, n) != signature(info, n)]
+        if changed:
+            app.PrintError('This recording already holds timings of another model or other settings ({}). Restart the '
+                           'monitor and run again.'.format(', '.join(changed)))
+            return None
+    save_json(previous, info)
     originals = {}
     try:
         for name, objects in commands.items():
