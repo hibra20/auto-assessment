@@ -5,6 +5,9 @@ Before every execution it calls Application.ResetCalculation(), so that each one
 A calculation writes its results as it does from the GUI (quasi-dynamic simulation, contingency analysis and
 simulation overwrite their result objects), so use a copy of the project if those results matter.
 
+All files (pf.json, probe.json, results_*.json, timings.csv) go into a new sub-folder of the chosen folder,
+or into the folder of a monitor recording running there.
+
 Start Monitor-PowerFactory.ps1 first: this script then writes its begin/end markers into that recording.
 Set PROBE = True to only document what this PowerFactory offers (nothing is calculated).
 """
@@ -36,7 +39,8 @@ MAX_VALUES = 20000           # result values kept for the comparison between rep
 TOLERANCE_ABS = 1e-4         # results count as equal when |a-b| <= TOLERANCE_ABS + TOLERANCE_REL * |a|
 TOLERANCE_REL = 1e-6
 PROCESS_PATTERNS = ['powerfactory*', 'pfworker*']
-OUTPUT_ROOT = Path.home() / 'PFPerf'
+CHOOSE_FOLDER = True         # ask for the output folder when the script starts
+OUTPUT_ROOT = Path.home() / 'PFPerf'   # preselected in that dialog; used without asking if CHOOSE_FOLDER = False
 # ----------------------------------------------------------------------------
 
 # name -> (command classes; all but the last one are the initialisation)
@@ -434,15 +438,33 @@ def measure(app, commands, name, mark=lambda event, phase: None):
 
 
 # ---- recording --------------------------------------------------------------
-def recording_folder():
+def ask_folder(initial):
+    """The folder chosen in a dialog; None when cancelled. `initial` when no dialog can be shown."""
+    try:
+        import tkinter
+        from tkinter import filedialog
+        window = tkinter.Tk()
+    except Exception:
+        return initial
+    try:
+        initial.mkdir(parents=True, exist_ok=True)
+        window.withdraw()
+        window.attributes('-topmost', True)
+        chosen = filedialog.askdirectory(parent=window, initialdir=str(initial), title='Ausgabeordner für die Messung')
+    finally:
+        window.destroy()
+    return Path(chosen) if chosen else None
+
+
+def recording_folder(root):
     """The folder of a running monitor (current.txt and a recent heartbeat), else a new one."""
-    pointer = OUTPUT_ROOT / 'current.txt'
+    pointer = root / 'current.txt'
     if pointer.is_file():
         folder = Path(pointer.read_text(encoding='utf-8-sig').strip())
         beat = folder / 'heartbeat.txt'
         if beat.is_file() and time.time() - beat.stat().st_mtime < 200:
             return folder, True
-    folder = OUTPUT_ROOT / (datetime.now().strftime('%Y%m%d-%H%M%S') + '_pf')
+    folder = root / (datetime.now().strftime('%Y%m%d-%H%M%S') + '_pf')
     folder.mkdir(parents=True, exist_ok=True)
     return folder, False
 
@@ -553,7 +575,13 @@ def run(app, processes=None):
     if case is None:
         app.PrintError('Activate a study case first.')
         return None
-    folder, monitored = recording_folder()
+    root = ask_folder(OUTPUT_ROOT) if CHOOSE_FOLDER else OUTPUT_ROOT
+    if root is None:
+        app.PrintPlain('No folder chosen; nothing was calculated.')
+        return None
+    folder, monitored = recording_folder(root)
+    if not monitored and root != OUTPUT_ROOT and (OUTPUT_ROOT / 'current.txt').is_file():
+        app.PrintPlain('Note: a monitor only counts when it was started with -OutputRoot "{}".'.format(root))
     app.PrintPlain('PF benchmark {}: writing to {} ({})'.format(
         VERSION, folder, 'the running monitor' if monitored else 'no monitor is running, timings only'))
     commands = find_commands(app, case)
@@ -588,6 +616,7 @@ def run(app, processes=None):
         for pid, mask in originals.items():
             if not processes.set_affinity(pid, mask) and processes.get_affinity(pid) is not None:
                 app.PrintError('Affinity of process {} could not be restored; restart PowerFactory.'.format(pid))
+    app.PrintPlain('Files written to: {}'.format(folder))
     app.PrintPlain('Done. Report:  python perf_report.py "{}"'.format(folder))
     return folder
 
