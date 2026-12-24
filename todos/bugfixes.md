@@ -2,7 +2,7 @@
 
 Bekannte Fehler, ungeprüfte Korrekturen und Reste. Neue Befunde kommen hier dazu, mit Datum. Erledigtes wird gelöscht.
 
-Stand 24.12.2026, `main_qt.py` 8.11.0. Geprüft wird am IEEE39.
+Stand 24.12.2026, `main_qt.py` 8.11.1. Geprüft wird am IEEE39.
 
 ## Beobachtungen am IEEE39 (24.12., Lauf mit 8.10.2)
 
@@ -18,18 +18,14 @@ Stand 24.12.2026, `main_qt.py` 8.11.0. Geprüft wird am IEEE39.
       leer. Am IEEE39 mit 8.10.2 nicht aufgetreten. Wo er auftrat: `probe_qds_execute.py` ausführen. (24.12.)
 - [ ] **B9** DC screening scheitert in allen drei Fällen („no result at …“), das Skript rechnet dann Full AC. Der erste
       DC-Lauf der temporären Ausfallanalyse liefert Werte, der zweite (nächster Zeitblock oder (n-1)′) nicht. Messen mit
-      `probe_dc_screening.py`. (24.12.)
+      `probe_dc_screening.py`. Kostet am IEEE39 rund 1:20 je Lauf ohne jeden Nutzen. (24.12.)
 - [ ] **B10** Die n-1-Auswertung schweigt minutenlang (IEEE39, Fall mit 480 Zeitpunkten: je Schritt über 2 min), es
       sieht wie ein Hänger aus. Fortschritt je Zeitschritt melden. (24.12.)
-- [ ] **B11** Laufzeit am IEEE39 17 min, davon QDS 27 s und Ausfallanalyse 1 min 21 s. Der Rest ist unser Skript: n-1 lesen
-      3,5 min (5,3 Mio. Werte einzeln mit `GetValue`), zusammenfassen 2,3 min, (n-1)′ gegen n-1 vergleichen 3,8 min,
-      Bericht übergeben 1,6 min. Python läuft dort viel langsamer als auf dem Entwicklungsrechner:
-      Gemessen: 5,81 s in PowerFactory (Python 3.12.10) gegen 0,28 s hier, ohne Tracing, Profiler oder GC-Einfluss.
-      Außerhalb von PowerFactory 0,24 s. In PowerFactory reines Rechnen 52 s; ein eigener Python-Prozess startet von dort
-      aus und braucht für dieselbe Arbeit 0,25 s (samt Übergabe von 500 000 Werten 1,05 s), Matrix 200 × 200
-      42,12 s gegen 0,28 s. Seit 8.11.0 rechnen Vergleichen und Zusammenfassen in einem eigenen Prozess (Prüfung: P18).
-      Offen: n-1 lesen, Bericht übergeben, und vermutlich 480 Mal derselbe Netzzustand (keine Zeitprofile): jeden
-      Zustand nur einmal rechnen wäre der größte Hebel (Entscheidung offen). (24.12.)
+- [ ] **B11** Laufzeit am IEEE39 mit 8.11.0 ohne Spannungen 11:08 min (8.10.2: 17:00, gleiche Daten, gleiche
+  Statuszahlen). Größte Posten: n-1 lesen 3:31 (5,29 Mio. Werte einzeln mit `GetValue`), nicht einzeln gemessen 2:19
+  (darin rund 1:20 gescheitertes Screening, B9), Bericht übergeben 1:38 (darin 39 s Tabellen prüfen), Ausfallanalyse
+  1:20. Aufschlüsselung kommt mit 8.11.1 (P19). Vermutlich 480 Mal derselbe Netzzustand (keine Zeitprofile): jeden
+  Zustand nur einmal rechnen wäre der größte Hebel (Entscheidung offen). (24.12.)
 - [ ] **B7** Netzvariationen, Verdacht: n-1 legt die Ausfallliste einmal zum Studienzeitpunkt des Study Case an. Ein
       Betriebsmittel, das erst eine spätere Ausbaustufe in Betrieb nimmt, hätte dann keinen Ausfall. Auch: Der Bericht
       nennt die aktiven Variationen und Stufen nicht. In IEEE39 haben alle Stufen das Datum 1970 (immer wirksam), dort
@@ -51,9 +47,9 @@ Grundlauf mit 8.10.2 am 24.12. durchgelaufen, Bericht veröffentlicht (47 Tabell
 
 Ein Lauf mit n-0 und n-1 und Freischaltungen deckt diese Punkte zusammen ab.
 
-- [ ] **P18** 8.11.0: n-1-Auswertung im eigenen Python-Prozess. Im Log keine Warnung „second Python process … delivered
-  no result“, die Laufzeitübersicht zeigt „Hand the n-1/(n-1)' results to a second Python“, Vergleichen und
-  Zusammenfassen dauern Sekunden statt Minuten, die Berichtswerte entsprechen denen von 8.10. (24.12.)
+- [ ] **P19** 8.11.1: Jede Arbeit hat in der Übersicht eine eigene Zeile, je Schritt bleibt ein „Rest of STEP n“; die
+  Zeit für das Screening fehlte bisher ganz. Im nächsten Lauf die RUN SUMMARY schicken: große Reste weiter aufteilen.
+  Auch prüfen: kein doppeltes „WARNING WARNING“ mehr. (24.12.)
 - [ ] **P4** 8.3.25: Der QDS-Zeitraum folgt immer den Freischaltungen und steht danach wieder wie vorher.
 - [ ] **P13** 8.10.2: Die n-1-Berichtstabellen heißen jetzt `ScriptedNminusSummary`, `ScriptedNminusElement` und
   `ScriptedNminusHours`, das Feld der Fallübersicht `nminus_text` (Namen mit Ziffern fehlten früher in der

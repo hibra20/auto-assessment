@@ -166,6 +166,12 @@ def test_warnings_of_the_same_kind_are_grouped_below_detailed():
     assert len([line for line in app.lines if "WARNING" in line]) == 2, "one line each from detailed on"
 
 
+def test_a_warning_is_marked_only_once():
+    app = App()
+    gl.RunLogger(app, "standard").write("CALCULATION", "WARNING: the screening failed", 4, "WARNING")
+    assert "".join(app.lines).count("WARNING") == 1
+
+
 def test_a_fresh_run_has_no_run_time_yet():
     assert gl.RunStats().run_time() < 1.0
 
@@ -187,6 +193,38 @@ def test_parts_of_a_service_are_shown_below_it_and_not_counted_twice():
     assert other[2] == "2.0 s", "only the work counts, not its parts as well"
 
 
+def test_nested_work_counts_once_and_every_step_shows_its_rest(monkeypatch):
+    now = [100.0]
+    monkeypatch.setattr(gl.time, "monotonic", lambda: now[0])
+
+    def spend(seconds):
+        now[0] += seconds
+
+    gl.RUN_STATS = stats = gl.RunStats()
+
+    @gl.timed("n-1: screening")
+    def screening():
+        spend(5)
+
+    stats.start_step(4, "Calculation")
+    with stats.measure("n-1: other work of the calculation"):
+        spend(1)
+        screening()
+        stats.add("QDS calculation (PowerFactory)", 0.0)
+        with stats.wait():
+            spend(100)
+        spend(2)
+    spend(4)
+    stats.finish_step()
+    assert stats.services["n-1: screening"] == [1, 5.0]
+    assert stats.services["n-1: other work of the calculation"] == [1, 3.0]
+    shown = {row[0].strip(): row[2] for row in stats.rows()}
+    assert shown["Screen the n-1/(n-1)' contingencies (DC screening or Flow estimate)"] == "5.0 s"
+    assert shown["Rest of STEP 4/7 \u00b7 Calculation"] == "4.0 s"
+    assert shown["Not measured at all (outside the steps)"] == "0.0 s"
+    assert {group for group, _label in gl.RunStats.WORK_LABELS.values()} <= set(gl.RunStats.WORK_GROUPS)
+
+
 def test_durations_and_counts_read_like_a_clock():
     assert [gl.duration_text(value) for value in (0.04, 9.94, 12.4, 245.0, 3725.0)] == [
         "0.0 s", "9.9 s", "12 s", "4 min 05 s", "1 h 02 min"]
@@ -198,7 +236,7 @@ def test_durations_and_counts_read_like_a_clock():
     assert stats.work("a new piece of work") == ("Other work", "A new piece of work"), "unknown work keeps its name"
     # Every measured service of the script has a plain wording.
     source = open(gl.__file__, encoding="utf-8").read()
-    measured = set(gl.re.findall(r'RUN_STATS\.(?:measure|add)\("([^"]+)"', source)) | {gl.READ_SERVICE}
+    measured = set(gl.re.findall(r'(?:RUN_STATS\.(?:measure|add)|@timed)\("([^"]+)"', source)) | {gl.READ_SERVICE}
     assert measured <= set(gl.RunStats.WORK_LABELS), measured - set(gl.RunStats.WORK_LABELS)
     parts = {gl.READ_HEADERS, gl.READ_COLUMNS, gl.READ_CELLS, gl.READ_CONVERT, gl.READ_CHECK}
     assert parts <= set(gl.RunStats.PART_LABELS)

@@ -93,6 +93,6 @@ def test_every_value_written_and_object_created_in_the_project_is_explained():
 
 def test_every_step_named_in_the_run_log_is_explained():
     script = Path(delivered("main_qt.py")).read_text(encoding="utf-8")
-    steps = set(re.findall(r"RUN_STATS\.(?:measure|add)\([\"']([^\"']+)[\"']", script))
+    steps = set(re.findall(r"(?:RUN_STATS\.(?:measure|add)|@timed)\([\"']([^\"']+)[\"']", script))
     steps |= {gl.READ_SERVICE, gl.RESTORE_SERVICE}
     assert missing(steps) == []

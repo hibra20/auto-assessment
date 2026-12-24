@@ -105,7 +105,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <body class="full">
 <header>
   <h1>Outage Assessment: von den Fällen bis zum Bericht</h1>
-  <p class="sub">main_qt.py 8.11.0 · PowerFactory 2026 SP3 · Stand 24.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
+  <p class="sub">main_qt.py 8.11.1 · PowerFactory 2026 SP3 · Stand 24.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
   <div class="bar" id="views"></div>
   <div class="bar">
     <button id="full" aria-pressed="true">Details auf den Karten</button><span class="sep"></span>
@@ -173,33 +173,65 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <p class="note"><b>Nie geändert:</b> Netzmodell, Betriebsmitteldaten und Ratings, deine eigenen Ausfallanalysen, die Termine deiner Freischaltungen.</p>
 <p class="note warn">Wird PowerFactory während eines Laufs hart beendet, findet kein Zurückstellen statt. Dann Studienzeit, ComStatsim und „Ignored“ von Hand prüfen.</p>
 <h3>Die Arbeitsschritte, wie sie im Protokoll heißen</h3>
-<p>Am Ende jedes Laufs listet das Ausgabefenster die Zeit je Schritt. So liest du sie:</p>
+<p>Am Ende jedes Laufs listet das Ausgabefenster die Zeit je Arbeit. Jede Zeit zählt nur einmal: Liegt eine Arbeit in einer anderen, steht sie in ihrer eigenen Zeile und nicht noch in der äußeren. Was in einem der sieben Schritte keiner Zeile gehört, steht als „Rest of STEP n“ darunter. Der Name in der Übersicht steht oben, darunter klein der Name im Skript.</p>
 <div class="tbl"><table><thead><tr><th>Im Protokoll</th><th>Was dabei passiert</th></tr></thead><tbody>
-<tr><td><code>read planned outages</code></td><td>Freischaltungen mit Fenster und Betriebsmitteln lesen</td></tr>
-<tr><td><code>read grids and contingencies</code></td><td>Netze und mögliche Ausfälle für das Fenster lesen</td></tr>
-<tr><td><code>case manager: build window</code></td><td>Fenster aufbauen</td></tr>
-<tr><td><code>case manager: refresh after an edit</code></td><td>Fenster nach einer Eingabe aktualisieren</td></tr>
-<tr><td><code>check the size of the run</code></td><td>reicht der Arbeitsspeicher?</td></tr>
-<tr><td><code>keep a copy of each QDS result</code></td><td>Ergebnis sichern, bevor der nächste Lauf es überschreibt</td></tr>
-<tr><td><code>put the study time back after a run</code></td><td>Studienzeit zurücksetzen</td></tr>
-<tr><td><code>restore PowerFactory state</code></td><td>alle kurz geänderten Werte zurückstellen</td></tr>
-<tr><td><code>QDS calculation (PowerFactory)</code></td><td>die n-0/(n-0)′-Rechnung selbst (quasi-dynamische Simulation)</td></tr>
-<tr><td><code>classify (n-1)</code></td><td>n-1/(n-1)′-Werte den Status NEW, WORSENED usw. zuordnen</td></tr>
-<tr><td><code>read QDS results (ElmRes)</code></td><td>n-0/(n-0)′-Werte aus den Ergebnisobjekten lesen</td></tr>
-<tr><td><code>read switch states</code></td><td>geänderte Schalterstellungen feststellen</td></tr>
-<tr><td><code>check the effect of the outages</code></td><td>haben die Freischaltungen in den Ergebnissen gewirkt?</td></tr>
-<tr><td><code>compare case with REF</code></td><td>jeden Wert zum selben Zeitpunkt vergleichen</td></tr>
-<tr><td><code>judge the cases</code></td><td>Urteil je Fall</td></tr>
-<tr><td><code>n-1: define contingencies</code></td><td>Ausfallanalyse anlegen</td></tr>
-<tr><td><code>n-1: screening</code></td><td>Vorauswahl (DC screening oder Flow estimate)</td></tr>
-<tr><td><code>n-1 contingency analysis (PowerFactory)</code></td><td>die n-1/(n-1)′-Rechnung selbst</td></tr>
-<tr><td><code>read n-1 results</code></td><td>n-1/(n-1)′-Werte lesen</td></tr>
-<tr><td><code>n-1 statistics</code></td><td>Häufigkeiten, Dauern, Abdeckung</td></tr>
-<tr><td><code>n-0 statistics of REF for the report</code></td><td>Kennzahlen der Referenz</td></tr>
-<tr><td><code>critical time steps of each run for the report</code></td><td>auffällige Zeitschritte je Lauf</td></tr>
-<tr><td><code>log the results</code></td><td>Ergebnisse ins Ausgabefenster</td></tr>
-<tr><td><code>build report tables</code></td><td>Berichtstabellen aufbauen und prüfen</td></tr>
-<tr><td><code>publish report tables</code></td><td>in den IntReport schreiben</td></tr>
+<tr><td><code>Read the planned outages</code><br><small>read planned outages</small></td><td>Freischaltungen mit Fenster und Betriebsmitteln lesen</td></tr>
+<tr><td><code>Read the grids and contingencies</code><br><small>read grids and contingencies</small></td><td>Netze und mögliche Ausfälle für das Fenster lesen</td></tr>
+<tr><td><code>Open the case manager</code><br><small>case manager: build window</small></td><td>Fenster aufbauen</td></tr>
+<tr><td><code>Update the case manager after an edit</code><br><small>case manager: refresh after an edit</small></td><td>Fenster nach einer Eingabe aktualisieren</td></tr>
+<tr><td><code>Check that the run fits into the memory</code><br><small>check the size of the run</small></td><td>reicht der Arbeitsspeicher?</td></tr>
+<tr><td><code>Save a copy of each simulation result</code><br><small>keep a copy of each QDS result</small></td><td>Ergebnis sichern, bevor der nächste Lauf es überschreibt</td></tr>
+<tr><td><code>Put the study time back after each run</code><br><small>put the study time back after a run</small></td><td>Studienzeit zurücksetzen</td></tr>
+<tr><td><code>Put the PowerFactory settings back</code><br><small>restore PowerFactory state</small></td><td>alle kurz geänderten Werte zurückstellen</td></tr>
+<tr><td><code>Quasi-dynamic simulation (QDS)</code><br><small>QDS calculation (PowerFactory)</small></td><td>die n-0/(n-0)′-Rechnung selbst (quasi-dynamische Simulation)</td></tr>
+<tr><td><code>Compare (n-1)' with n-1</code><br><small>classify (n-1)' against n-1</small></td><td>n-1/(n-1)′-Werte den Status NEW, WORSENED usw. zuordnen</td></tr>
+<tr><td><code>Read the simulation results</code><br><small>read QDS results (ElmRes)</small></td><td>n-0/(n-0)′-Werte aus den Ergebnisobjekten lesen</td></tr>
+<tr><td><code>Read the switch positions</code><br><small>read switch states</small></td><td>geänderte Schalterstellungen feststellen</td></tr>
+<tr><td><code>Check that each planned outage took effect</code><br><small>check the effect of the outages</small></td><td>haben die Freischaltungen in den Ergebnissen gewirkt?</td></tr>
+<tr><td><code>Compare each case with the reference</code><br><small>compare case with REF</small></td><td>jeden Wert zum selben Zeitpunkt vergleichen</td></tr>
+<tr><td><code>Give each case its verdict</code><br><small>judge the cases</small></td><td>Urteil je Fall</td></tr>
+<tr><td><code>Set up the contingencies for n-1/(n-1)'</code><br><small>n-1: define contingencies</small></td><td>Ausfallanalyse anlegen</td></tr>
+<tr><td><code>Screen the n-1/(n-1)' contingencies (DC screening or Flow estimate)</code><br><small>n-1: screening</small></td><td>Vorauswahl (DC screening oder Flow estimate)</td></tr>
+<tr><td><code>Contingency analysis (n-1/(n-1)')</code><br><small>n-1 contingency analysis (PowerFactory)</small></td><td>die n-1/(n-1)′-Rechnung selbst</td></tr>
+<tr><td><code>Read the n-1/(n-1)' results</code><br><small>read n-1 results</small></td><td>n-1/(n-1)′-Werte lesen</td></tr>
+<tr><td><code>Summarise the n-1/(n-1)' results</code><br><small>n-1 statistics</small></td><td>Häufigkeiten, Dauern, Abdeckung</td></tr>
+<tr><td><code>Summarise the reference</code><br><small>n-0 statistics of REF for the report</small></td><td>Kennzahlen der Referenz</td></tr>
+<tr><td><code>Find the critical time steps</code><br><small>critical time steps of each run for the report</small></td><td>auffällige Zeitschritte je Lauf</td></tr>
+<tr><td><code>Write the results into this window</code><br><small>log the results</small></td><td>Ergebnisse ins Ausgabefenster</td></tr>
+<tr><td><code>Build the report tables</code><br><small>build report tables</small></td><td>Berichtstabellen aufbauen</td></tr>
+<tr><td><code>Hand the tables over to the report</code><br><small>publish report tables</small></td><td>in den IntReport schreiben</td></tr>
+<tr><td><code>Prepare the settings and planning cases (case manager not counted)</code><br><small>prepare the request</small></td><td>Einstellungen und Planungsfälle vorbereiten; die Zeit am offenen Case-Manager zählt nicht</td></tr>
+<tr><td><code>Read and describe the study case and QDS settings</code><br><small>describe the run</small></td><td>Study Case und QDS-Einstellungen lesen und beschreiben</td></tr>
+<tr><td><code>Follow the statuses of the planned outages</code><br><small>follow outage statuses</small></td><td>Status der Freischaltungen nachführen</td></tr>
+<tr><td><code>Find the kept results of an earlier run</code><br><small>find kept results</small></td><td>Ergebnisse eines früheren Laufs suchen</td></tr>
+<tr><td><code>Set up the QDS (variables, parallel computation, time step, period)</code><br><small>set up the QDS</small></td><td>Ergebnisgrößen, Parallelrechnung, Zeitschritt und Zeitraum setzen und zurückstellen</td></tr>
+<tr><td><code>Write and reset the own outage dates</code><br><small>write own outage dates</small></td><td>eigene Termine aus dem Fenster schreiben</td></tr>
+<tr><td><code>n-1: find or set up the contingency analysis</code><br><small>n-1: find the contingency analysis</small></td><td>vorhandene eigene Ausfallanalyse suchen oder anlegen lassen</td></tr>
+<tr><td><code>n-1: list the equipment for the contingencies</code><br><small>n-1: list the equipment</small></td><td>Betriebsmittel für die Kontingenzen sammeln</td></tr>
+<tr><td><code>n-1: read what each contingency switches off</code><br><small>n-1: read contingency definitions</small></td><td>lesen, was jede Kontingenz abschaltet</td></tr>
+<tr><td><code>n-1: apply the filters to the contingency list</code><br><small>n-1: filter contingencies</small></td><td>n-1-Filter und abgeschnittene Kontingenzen anwenden</td></tr>
+<tr><td><code>Prepare and check each QDS run (switching outages)</code><br><small>prepare the QDS runs</small></td><td>jeden QDS-Lauf schalten und prüfen (ohne die Simulation selbst)</td></tr>
+<tr><td><code>n-1: write, check and restore the settings of each run</code><br><small>n-1: settings of each run</small></td><td>Werte der Ausfallanalyse schreiben, prüfen, zurückstellen</td></tr>
+<tr><td><code>n-1: split the study times into runs</code><br><small>n-1: plan the runs</small></td><td>Zeitpunkte auf Läufe verteilen</td></tr>
+<tr><td><code>n-1: check which study times were calculated</code><br><small>n-1: check study times</small></td><td>prüfen, welche Zeitpunkte gerechnet wurden</td></tr>
+<tr><td><code>n-1: look for load flows without convergence</code><br><small>n-1: look for non-convergence</small></td><td>nicht konvergierte Lastflüsse suchen</td></tr>
+<tr><td><code>n-1: save a copy of each result</code><br><small>n-1: keep results</small></td><td>jedes n-1-Ergebnis als Kopie sichern</td></tr>
+<tr><td><code>n-1: other work of the calculation</code><br><small>n-1: other work of the calculation</small></td><td>übrige Skriptarbeit der n-1-Rechnung</td></tr>
+<tr><td><code>Arrange the read simulation results</code><br><small>take over QDS results</small></td><td>gelesene QDS-Werte aufbereiten</td></tr>
+<tr><td><code>n-1: join the read results and check the study times</code><br><small>n-1: take over results</small></td><td>gelesene n-1-Werte zusammenfügen und Zeitpunkte prüfen</td></tr>
+<tr><td><code>Other work of evaluating the runs</code><br><small>evaluate the runs</small></td><td>übrige Arbeit beim Auswerten der Läufe</td></tr>
+<tr><td><code>Other work of evaluating each case</code><br><small>evaluate each case</small></td><td>übrige Arbeit beim Auswerten je Fall</td></tr>
+<tr><td><code>Free the memory of compared results</code><br><small>free results</small></td><td>Arbeitsspeicher verglichener Ergebnisse freigeben</td></tr>
+<tr><td><code>n-1: apply the contingency filter to the results</code><br><small>n-1: apply filter to results</small></td><td>n-1-Filter auf die Ergebnisse anwenden</td></tr>
+<tr><td><code>n-1: state of every study time</code><br><small>n-1: state of every hour</small></td><td>Zustand je Zeitpunkt bestimmen</td></tr>
+<tr><td><code>n-1: describe what each result holds</code><br><small>n-1: describe results</small></td><td>beschreiben, was jedes Ergebnis enthält</td></tr>
+<tr><td><code>n-1: other work of the evaluation</code><br><small>n-1: other work of the evaluation</small></td><td>übrige Arbeit der n-1-Auswertung</td></tr>
+<tr><td><code>Hand the n-1/(n-1)' results to a second Python</code><br><small>hand the n-1 results to a second Python process</small></td><td>n-1-Werte an den eigenen Python-Prozess geben und zurückholen</td></tr>
+<tr><td><code>Collect the findings for this window</code><br><small>log the findings</small></td><td>Befunde für das Ausgabefenster zusammenstellen</td></tr>
+<tr><td><code>Write messages into the output window</code><br><small>write messages</small></td><td>Meldungen ins Ausgabefenster schreiben</td></tr>
+<tr><td><code>Check the report tables</code><br><small>check report tables</small></td><td>Berichtstabellen prüfen</td></tr>
+<tr><td><code>Empty the report database</code><br><small>empty the report</small></td><td>Berichtsdatenbank leeren</td></tr>
+<tr><td><code>Create the report tables and fields</code><br><small>create report tables</small></td><td>Tabellen und Felder im Bericht anlegen</td></tr>
 </tbody></table></div>
 </details>
 <details class="sec" id="begriffe"><summary>Begriffe: was die Wörter bedeuten</summary>

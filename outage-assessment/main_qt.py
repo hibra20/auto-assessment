@@ -69,7 +69,18 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.11.0'
+PUBLISHER_VERSION = '8.11.1'
+
+
+def timed(service):
+    """Decorator: the time of every call is added to `service` in the run summary."""
+    def decorate(function):
+        @functools.wraps(function)
+        def run(*args, **kwargs):
+            with RUN_STATS.measure(service):
+                return function(*args, **kwargs)
+        return run
+    return decorate
 
 
 def script_identity():
@@ -1850,6 +1861,7 @@ def settings_snapshot(overrides=None):
 _ACTIVE_SETTINGS = None
 
 
+@timed("prepare the request")
 def activate_settings(overrides=None):
     """Use these settings for the assessment that follows; returns the snapshot."""
     global _ACTIVE_SETTINGS
@@ -3912,6 +3924,7 @@ def critical_steps(result):
     return found
 
 
+@timed("free results")
 def release_values(result):
     """Drop the full-resolution arrays of a compared case; statistics, plot points and critical steps stay."""
     if result.get('id') == REFERENCE_ID and '_qds_statistics' not in result:
@@ -6213,6 +6226,7 @@ def _n1_value_texts(finding, quantity):
 N1_HOUR_STATES = ('all', 'part', 'open')
 
 
+@timed("n-1: filter contingencies")
 def analysed_contingencies(equipment, filtered):
     """Keys of the contingencies a run analyses: with equipment, not filtered out and not 'Not analysed'."""
     return {object_key(outage) for outage, elements in equipment
@@ -6235,6 +6249,7 @@ def n1_not_in_operation(defined, elements_of, off, moment):
     return found
 
 
+@timed("n-1: state of every hour")
 def n1_hour_states(level, data, defined, screened, not_in_operation=None):
     """[(level, study time, contingencies calculated in AC, state)] of one side.
 
@@ -6643,6 +6658,7 @@ def api_error_code(value):
 # ---------------------------------------------------------------------------
 
 
+@timed("check report tables")
 def validate_payload(payload):
     expected = {name for name, _ in TABLES}
     if set(payload) != expected:
@@ -6729,7 +6745,8 @@ def publish_report(report, payload, log=None):
     try:
         emit('Resetting report database.')
         reset_started = time.monotonic()
-        report.Reset()
+        with RUN_STATS.measure("empty the report"):
+            report.Reset()
         emit('Report database reset completed in {:.1f}s.'.format(
             time.monotonic() - reset_started))
         for table_index, (name, fields) in enumerate(TABLES, 1):
@@ -6743,16 +6760,17 @@ def publish_report(report, payload, log=None):
                      table_index, len(TABLES), native_name, name,
                      row_count, cell_count))
             table_started = time.monotonic()
-            context = 'CreateTable({})'.format(native_name)
-            _check(report.CreateTable(native_name), context)
-            emit('Table {} created in {:.1f}s; creating {} fields.'.format(
-                native_name, time.monotonic() - table_started, len(fields)))
-            fields_started = time.monotonic()
-            for field_index, (field, kind) in enumerate(fields, 1):
-                context = 'CreateField({}.{})'.format(native_name, field)
-                _check(report.CreateField(native_name, field, FIELD_TYPES[kind]), context)
-                heartbeat('CREATE FIELDS', native_name, field_index,
-                          len(fields), 'fields')
+            with RUN_STATS.measure("create report tables"):
+                context = 'CreateTable({})'.format(native_name)
+                _check(report.CreateTable(native_name), context)
+                emit('Table {} created in {:.1f}s; creating {} fields.'.format(
+                    native_name, time.monotonic() - table_started, len(fields)))
+                fields_started = time.monotonic()
+                for field_index, (field, kind) in enumerate(fields, 1):
+                    context = 'CreateField({}.{})'.format(native_name, field)
+                    _check(report.CreateField(native_name, field, FIELD_TYPES[kind]), context)
+                    heartbeat('CREATE FIELDS', native_name, field_index,
+                              len(fields), 'fields')
             emit('Table {} fields created in {:.1f}s; writing {} cells.'.format(
                 native_name, time.monotonic() - fields_started, cell_count))
             write_started = time.monotonic()
@@ -7016,6 +7034,7 @@ class RunLogger:
     def _hidden(self, level, verbosity):
         return level not in ("WARNING", "ERROR") and not self.shows(verbosity)
 
+    @timed("write messages")
     def _emit(self, line):
         printer = getattr(self.app, "PrintPlain", None)
         if callable(printer):
@@ -7035,6 +7054,8 @@ class RunLogger:
         # Clock time, and the run time without the time the case manager window stood open.
         clock = "{} {}".format(datetime.now().strftime("%H:%M:%S"), elapsed_text(RUN_STATS.run_time()))
         marker = stage if stage in self.MARKED_STAGES else level if level in ("WARNING", "ERROR") else ""
+        if marker and message.startswith(marker + ": "):
+            message = message[len(marker) + 2:]
         self._wrapped(clock.ljust(self.CLOCK) + " ", (marker + "  " if marker else "") + message)
 
     def _wrapped(self, head, text):
@@ -7170,7 +7191,7 @@ class RunStats:
         'check the size of the run': ('Preparation', 'Check that the run fits into the memory'),
         'read switch states': ('Preparation', 'Read the switch positions'),
         'n-1: define contingencies': ('Preparation', 'Set up the contingencies for n-1/(n-1)\''),
-        'n-1: screening': ('Calculation', 'Screen the n-1/(n-1)\' contingencies (DC screening or Flow estimate)'),
+        'n-1: screening': ('Simulation in PowerFactory', 'Screen the n-1/(n-1)\' contingencies (DC screening or Flow estimate)'),
         'QDS calculation (PowerFactory)': ('Simulation in PowerFactory', 'Quasi-dynamic simulation (QDS)'),
         'n-1 contingency analysis (PowerFactory)': ('Simulation in PowerFactory', 'Contingency analysis (n-1/(n-1)\')'),
         'keep a copy of each QDS result': ('Simulation in PowerFactory', 'Save a copy of each simulation result'),
@@ -7189,6 +7210,37 @@ class RunStats:
         'log the results': ('Report', 'Write the results into this window'),
         'build report tables': ('Report', 'Build the report tables'),
         'publish report tables': ('Report', 'Hand the tables over to the report'),
+        'prepare the request': ('Preparation', 'Prepare the settings and planning cases (case manager not counted)'),
+        'describe the run': ('Preparation', 'Read and describe the study case and QDS settings'),
+        'follow outage statuses': ('Preparation', 'Follow the statuses of the planned outages'),
+        'find kept results': ('Preparation', 'Find the kept results of an earlier run'),
+        'set up the QDS': ('Preparation', 'Set up the QDS (variables, parallel computation, time step, period)'),
+        'write own outage dates': ('Preparation', 'Write and reset the own outage dates'),
+        'n-1: find the contingency analysis': ('Preparation', 'n-1: find or set up the contingency analysis'),
+        'n-1: list the equipment': ('Preparation', 'n-1: list the equipment for the contingencies'),
+        'n-1: read contingency definitions': ('Preparation', 'n-1: read what each contingency switches off'),
+        'n-1: filter contingencies': ('Preparation', 'n-1: apply the filters to the contingency list'),
+        'prepare the QDS runs': ('Simulation in PowerFactory', 'Prepare and check each QDS run (switching outages)'),
+        'n-1: settings of each run': ('Simulation in PowerFactory', 'n-1: write, check and restore the settings of each run'),
+        'n-1: plan the runs': ('Simulation in PowerFactory', 'n-1: split the study times into runs'),
+        'n-1: check study times': ('Simulation in PowerFactory', 'n-1: check which study times were calculated'),
+        'n-1: look for non-convergence': ('Simulation in PowerFactory', 'n-1: look for load flows without convergence'),
+        'n-1: keep results': ('Simulation in PowerFactory', 'n-1: save a copy of each result'),
+        'n-1: other work of the calculation': ('Simulation in PowerFactory', 'n-1: other work of the calculation'),
+        'take over QDS results': ('Reading the results', 'Arrange the read simulation results'),
+        'n-1: take over results': ('Reading the results', 'n-1: join the read results and check the study times'),
+        'evaluate the runs': ('Assessment', 'Other work of evaluating the runs'),
+        'evaluate each case': ('Assessment', 'Other work of evaluating each case'),
+        'free results': ('Assessment', 'Free the memory of compared results'),
+        'n-1: apply filter to results': ('Assessment', 'n-1: apply the contingency filter to the results'),
+        'n-1: state of every hour': ('Assessment', 'n-1: state of every study time'),
+        'n-1: describe results': ('Assessment', 'n-1: describe what each result holds'),
+        'n-1: other work of the evaluation': ('Assessment', 'n-1: other work of the evaluation'),
+        'log the findings': ('Report', 'Collect the findings for this window'),
+        'write messages': ('Report', 'Write messages into the output window'),
+        'check report tables': ('Report', 'Check the report tables'),
+        'empty the report': ('Report', 'Empty the report database'),
+        'create report tables': ('Report', 'Create the report tables and fields'),
         'case manager: build window': ('Preparation', 'Open the case manager'),
         'case manager: refresh after an edit': ('Preparation', 'Update the case manager after an edit'),
     }
@@ -7218,6 +7270,11 @@ class RunStats:
         # Parts of a service ({service: {part: [calls, seconds]}}), shown indented below it; they are inside its
         # time and do not count twice.
         self.parts = {}
+        # Open measured blocks, innermost last: the seconds already counted inside each. `accounted` is the run
+        # time counted so far; what a step holds beyond it is listed as the rest of that step.
+        self._frames = []
+        self.accounted = 0.0
+        self.step_rest = []
 
     def run_time(self):
         """Seconds since the start without the time the case manager window stood open."""
@@ -7242,12 +7299,14 @@ class RunStats:
 
     def start_step(self, number, title):
         self.finish_step()
-        self._step = (number, title, self.run_time())
+        self._step = (number, title, self.run_time(), self.accounted)
 
     def finish_step(self):
         if self._step is not None:
-            number, title, began = self._step
-            self.steps.append((number, title, self.run_time() - began))
+            number, title, began, accounted = self._step
+            seconds = self.run_time() - began
+            self.steps.append((number, title, seconds))
+            self.step_rest.append((number, title, max(0.0, seconds - (self.accounted - accounted))))
             self._step = None
 
     def part(self, service, name, seconds, calls=1):
@@ -7265,24 +7324,44 @@ class RunStats:
         phases[phase] = phases.get(phase, 0.0) + max(0.0, seconds)
 
     def add(self, service, seconds, calls=1):
-        entry = (self.wait_services if self._wait_started is not None else self.services).setdefault(service, [0, 0.0])
+        waiting = self._wait_started is not None
+        entry = (self.wait_services if waiting else self.services).setdefault(service, [0, 0.0])
         entry[0] += calls
         entry[1] += max(0.0, seconds)
+        if not waiting:
+            self.accounted += max(0.0, seconds)
+            if self._frames:
+                self._frames[-1][0] += max(0.0, seconds)
 
     def count(self, name, number=1):
         self.counts[name] = self.counts.get(name, 0) + number
 
     def measure(self, service):
-        """with RUN_STATS.measure('...'): adds the time of the block to the service."""
+        """with RUN_STATS.measure('...'): adds the time of the block to the service.
+
+        Blocks may lie inside one another: each service gets its own time without that of the blocks inside, so
+        nothing counts twice. The open case manager window inside a block is left out.
+        """
         stats = self
 
         class _Block:
             def __enter__(self):
-                self.started = time.monotonic()
+                self.waiting = stats._wait_started is not None
+                self.started = time.monotonic() if self.waiting else stats.run_time()
+                self.frame = [0.0]
+                if not self.waiting:
+                    stats._frames.append(self.frame)
                 return self
 
             def __exit__(self, *_unused):
-                stats.add(service, time.monotonic() - self.started)
+                if self.waiting:
+                    stats.add(service, time.monotonic() - self.started)
+                    return False
+                elapsed = stats.run_time() - self.started
+                stats._frames.pop()
+                stats.add(service, elapsed - self.frame[0])
+                if stats._frames:
+                    stats._frames[-1][0] += self.frame[0]
                 return False
         return _Block()
 
@@ -7324,9 +7403,15 @@ class RunStats:
                 rows += [('      of which: ' + self.PART_LABELS.get(name, name), count_text(part_calls),
                           duration_text(part_seconds), self.share(part_seconds))
                          for name, (part_calls, part_seconds) in self.parts.get(service, {}).items()]
+        rest = [item for item in self.step_rest if item[2] >= 0.05]
+        if rest:
+            if not rows or all(row[0] != 'Other work' for row in rows):
+                rows.append(('Other work', '', '', ''))
+            rows += [('  Rest of STEP {}/{} \u00b7 {}'.format(number, TOTAL_STEPS, title), '', duration_text(seconds),
+                      self.share(seconds)) for number, title, seconds in rest]
         total = self.run_time()
-        measured = sum(seconds for _, seconds in self.services.values())
-        rows.append(('Not measured on its own (messages, small checks)', '', duration_text(max(0.0, total - measured)),
+        measured = sum(seconds for _, seconds in self.services.values()) + sum(item[2] for item in self.step_rest)
+        rows.append(('Not measured at all (outside the steps)', '', duration_text(max(0.0, total - measured)),
                      self.share(max(0.0, total - measured))))
         rows.append(('Total run time', '', duration_text(total), '100 %'))
         return rows
@@ -12368,6 +12453,7 @@ def qds_period_source(qds):
             "user-defined to compare the planned outages with it".format(kind))
 
 
+@timed("follow outage statuses")
 def follow_outage_statuses(records):
     """With the QDS period set from the outages, an outage outside the period of the ComStatsim is calculated too."""
     moved = [record for record in records if record.pop("outside_period", False)]
@@ -12384,6 +12470,7 @@ def span_grid(qds, plans):
     return (span[0], span[1], step) if span is not None else qds_grid(qds)
 
 
+@timed("set up the QDS")
 def set_qds_step(guard, qds, logger):
     """The time step of the setting 'qds_step_hours' in ComStatsim for this run; nothing when it stays as set.
 
@@ -12439,6 +12526,7 @@ def _write_qds_period(guard, qds, start, end):
     return None
 
 
+@timed("set up the QDS")
 def set_qds_span(guard, qds, plans, logger, before=None):
     """Phase 1: the QDS period of every run from the planned outages of `plans`; None when it stays as set.
 
@@ -12621,6 +12709,7 @@ DEFAULT_MONITOR_PREFIX = SNAPSHOT_PREFIX + 'default_'
 PARALLEL_OPTION = 'iEnableParal'
 
 
+@timed("set up the QDS")
 def enable_parallel_computation(guard, qds, logger):
     """Switch the parallel computation of the QDS on for the run (restored through `guard`); a warning when the
     ComStatsim has no such option or does not take the value."""
@@ -12708,6 +12797,7 @@ def _delete_monitors(monitors):
     return left
 
 
+@timed("set up the QDS")
 def ensure_default_variables(result, logger):
     """Before the first QDS: the bound result object records every default variable. Returns the IntMon added.
 
@@ -12765,6 +12855,7 @@ def _pairs_text(pairs):
     return ", ".join("{} {}".format(kind, variable) for kind, variable in pairs)
 
 
+@timed("set up the QDS")
 def restore_default_variables(monitors, logger):
     """Remove the default variables ensure_default_variables added; [problem] when one stays."""
     if not monitors:
@@ -13016,6 +13107,7 @@ def outage_component_lines(result, reference, plan):
     return lines
 
 
+@timed("take over QDS results")
 def evaluate_qds(run, description, plan, logger):
     """Phase 2 for one run: read and validate its kept ElmRes into a case result."""
     case_id, name, snapshot, elapsed = run["id"], run["name"], run["snapshot"], run.get("elapsed", 0.0)
@@ -13241,6 +13333,7 @@ def _restore_study_time(state, logger, stage="RESTORE", step=5):
     return errors
 
 
+@timed("describe the run")
 def _log_qds_settings(qds, result, study_time_state, logger):
     """Step 2: the settings of the quasi-dynamic simulation as one block; what Outage Assessment changes is said."""
     found, kind = _read_setting(qds, "calcPeriod")
@@ -13462,6 +13555,8 @@ def case_outages(plan, records, logger):
         yield records
         return
     replaced = {}
+    writing = RUN_STATS.measure("write own outage dates")
+    writing.__enter__()
     try:
         with StateGuard() as guard:
             for record in plan['overridden']:
@@ -13481,8 +13576,12 @@ def case_outages(plan, records, logger):
                                                                   _outage_parts(copy)[1].values()
                                                                   if item is not None)) or 'none'), 4,
                              verbosity=LOG_COMPACT)
+            writing.__exit__(None, None, None)
+            writing = None
             yield [replaced.get(record['key'], record) for record in records]
     finally:
+        if writing is not None:
+            writing.__exit__(None, None, None)
         for record in plan['overridden']:
             if record['key'] in replaced:
                 logger.write("RESTORE", "TEST outage dates: '{}' stays in the project ('Ignored'); the original "
@@ -13512,6 +13611,7 @@ def _active_text(plan, background):
     return text + "; every other planned outage Ignored"
 
 
+@timed("prepare the QDS runs")
 def _calculate_reference(app, study_case, qds, request, records, original_result, logger,
                          result_objects, study_time_state):
     """Phase 1 for REF: R0 without planned outages, or Rfix with exactly the fixed outages."""
@@ -13561,6 +13661,7 @@ def _case_info(plan):
                 ", ".join(record["name"] for record in plan["members"]))}
 
 
+@timed("prepare the QDS runs")
 def _calculate_case(app, study_case, qds, plan, request, records, original_result, logger, result_objects,
                     study_time_state):
     """Phase 1 for one planning case with all its outages: the run, or a failed run with its reason.
@@ -13598,6 +13699,7 @@ def _calculate_case(app, study_case, qds, plan, request, records, original_resul
     return run
 
 
+@timed("evaluate each case")
 def evaluate_case(run, reference, logger):
     """Phase 2 for one planning case: read its kept ElmRes and compare it with REF; a failure becomes a failed case."""
     plan = run["plan"]
@@ -13687,6 +13789,7 @@ def _reused_result(source, plan, request):
 # ---------------------------------------------------------------------------
 
 
+@timed("n-1: read contingency definitions")
 def contingency_equipment(command):
     """[(ComOutage, [equipment])] of the contingency analysis, read with ComOutage.GetObject(line)."""
     found = []
@@ -13746,6 +13849,7 @@ def contingency_candidates(app, grids):
     return found
 
 
+@timed("n-1: list the equipment")
 def contingency_targets(app, grids=None):
     """The elements Outage Assessment defines one contingency each for, in the order found: every candidate
     (contingency_candidates) in the n-1 grids, none selected: every grid."""
@@ -13895,6 +13999,7 @@ def sweep_parts(found):
     return found.get('parts') or [found]
 
 
+@timed("n-1: plan the runs")
 def run_n1_blocks(command, times, step, active_keys, records, excluded, label, keep=None, notify=None,
                   method=N1_METHOD_FULL, selection=None, chosen_by='the screening selected', retry=False):
     """run_n1_sweep for every block of `times`, so that nothing is calculated between windows far apart.
@@ -13944,6 +14049,7 @@ def run_n1_blocks(command, times, step, active_keys, records, excluded, label, k
             'calculated_times': [moment for part in parts for moment in part['calculated_times']]}
 
 
+@timed("n-1: look for non-convergence")
 def nonconverged_cases(found):
     """{study time inside the windows: keys of the contingencies without convergence} of a sweep; flags only."""
     failed = {}
@@ -14040,6 +14146,7 @@ def sweep_period(times, step):
     return [first + index * step for index in range(int(round((last - first) / step)) + 1)]
 
 
+@timed("n-1: check study times")
 def calculated_times(command):
     """The study times of the sub-results the last sweep wrote (cnttime), without loading them."""
     result = safe_attr(command, N1_RESULT_ATTRIBUTE)
@@ -14075,6 +14182,7 @@ def _write_sweep_period(guard, command, times, step, label):
     return period
 
 
+@timed("n-1: settings of each run")
 def run_n1_sweep(command, times, step, active_keys, records, excluded, label, keep=None, method=N1_METHOD_FULL,
                  retry=False):
     """Phase 1: one contingency analysis over the period of `times` with exactly `active_keys` applied.
@@ -14154,6 +14262,7 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
                 calculated_times=calculated)
 
 
+@timed("n-1: keep results")
 def keep_copy(study_case, obj, name, mark):
     """A copy of `obj` named `name` in the study case, kept after the run; None when PowerFactory refuses it."""
     if obj is None:
@@ -14246,6 +14355,7 @@ def _dead_end(element, terminal, switched_off):
     return True
 
 
+@timed("n-1: filter contingencies")
 def cut_off_contingencies(equipment, switched_off):
     """{contingency key: names} of the contingencies whose equipment the planned outages cut off without naming it,
     for example the compensation at the dead end of a switched-off line.
@@ -14265,6 +14375,7 @@ def cut_off_contingencies(equipment, switched_off):
     return found
 
 
+@timed("n-1: apply filter to results")
 def drop_contingencies(data, keys):
     """The n-1 data without the contingencies `keys`; (data, names of those actually dropped)."""
     keys = set(keys)
@@ -14301,6 +14412,7 @@ def _joined_n1(parts):
     return joined
 
 
+@timed("n-1: take over results")
 def load_n1(found):
     """Phase 2: the n-1 results of a sweep, read from its kept copy (or as read at once); checks the study times."""
     if 'parts' in found:
@@ -14330,6 +14442,7 @@ def load_n1(found):
     return data
 
 
+@timed("n-1: describe results")
 def n1_data_text(kind, found, data, qds_steps=None, reference=None):
     """What a kept n-1 result holds: study times, contingencies x equipment per time, values and code 3."""
     parts = sweep_parts(found)
@@ -15182,6 +15295,7 @@ def log_saved_cases(logger, saved, path, records, period):
             logger.write("CASES", "Case '{}': {}".format(plan["name"], plan["reason"]), 3, "WARNING")
 
 
+@timed("prepare the request")
 def obtain_case_request(app, records, candidates, period, logger, qds_info=None, grids=None,
                         contingencies=CONTINGENCIES_NOT_READ, kept=(), elements=(), stages=()):
     """The planning cases of this run: from the case manager, the saved configuration or one per outage."""
@@ -15245,6 +15359,7 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
     return request
 
 
+@timed("describe the run")
 def _log_plan(logger, request):
     """The planning cases as a table; source, reference and assessments are in the settings block above."""
     if request.get("disabled"):
@@ -15260,6 +15375,7 @@ def _log_plan(logger, request):
             logger.detail("{}: {} / {} -> {} ({})".format(plan["id"], left, right, code, INTERVAL_RELATIONS[code]), verbosity=LOG_DETAILED)
 
 
+@timed("describe the run")
 def _log_context(app, study_case, qds, original_result, logger):
     """Step 1: what the run works on, as one block."""
     try:
@@ -15370,6 +15486,7 @@ def _log_results(logger, results, request):
         logger.detail("Skipped '{}': {}".format(record["name"], record.get("skip_reason", "")), "WARNING")
 
 
+@timed("log the findings")
 def _log_findings(logger, payload):
     metrics = [row for row in payload["ScriptedCaseMetrics"] if row["case_order"]]
     if metrics:
@@ -15395,6 +15512,7 @@ def element_label(key):
     return key.split('\\')[-1].rsplit('.', 1)[0] if key else key
 
 
+@timed("n-1: filter contingencies")
 def excluded_contingencies(equipment, grids=None):
     """{contingency key: reason} of the contingencies the n-1 grid filter leaves out.
 
@@ -15416,6 +15534,7 @@ def n1_filter_text():
     return "n-1 filter: grids {}".format(', '.join(grids) if grids else 'every grid')
 
 
+@timed("n-1: find the contingency analysis")
 def _n1_command(app, study_case, grid, logger):
     """(contingency analysis, reason): always one with the contingencies of the n-1 filter, defined by Outage Assessment.
 
@@ -15472,6 +15591,7 @@ def _equipment_map(commands):
 # ---------------------------------------------------------------------------
 
 
+@timed("n-1: other work of the calculation")
 def calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state, result_objects, grid='qds'):
     """Phase 1 of n-1 and, if requested, (n-1)' for every ready planning case: {case id: entry}.
 
@@ -15560,6 +15680,7 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
     return entries
 
 
+@timed("n-1: other work of the evaluation")
 def evaluate_n1(entries, request, ready, results, logger):
     """Phase 2 of n-1: read every kept n-1 result and classify; the entry goes to result['n1']."""
     by_id = {result['id']: result for result in results}
@@ -15588,6 +15709,7 @@ def evaluate_n1(entries, request, ready, results, logger):
         result['n1'] = dict(done[id(entry)])
 
 
+@timed("evaluate the runs")
 def evaluate_runs(runs, request, logger):
     """Phase 2 of the QDS: REF first, then every case from its kept result object, compared with REF."""
     results, by_id, reference = [], {}, None
@@ -15660,6 +15782,7 @@ def _kept_sweep(objects, name, window_times):
     return sweep
 
 
+@timed("find kept results")
 def kept_runs(study_case, stamp, request, ready, logger, grid=None, n0=True):
     """Phase 1 without a calculation: the runs and n-1 entries from the result objects of an earlier run.
 
@@ -16054,18 +16177,17 @@ def execute_outage_assessment(app):
         run_mode = "REFERENCE ONLY - NO PLANNING CASE TO CALCULATE"
     else:
         run_mode = "NO CALCULATION - NO PLANNING CASE TO CALCULATE"
-    building = time.monotonic()
-    payload = build_cases_payload(
-        study_case, results,
-        object_name(project) if project else "Active PowerFactory model",
-        "{} result object(s) kept in study case '{}': {}".format(
-            len(result_objects), object_name(study_case), result_objects.name_for("*"))
-        if result_objects else "No calculation executed",
-        request, _generated_by(), run_mode)
-    # publish_report() validates before it writes; without a report the tables are checked here.
-    if report is None:
-        validate_payload(payload)
-    RUN_STATS.add("build report tables", time.monotonic() - building)
+    with RUN_STATS.measure("build report tables"):
+        payload = build_cases_payload(
+            study_case, results,
+            object_name(project) if project else "Active PowerFactory model",
+            "{} result object(s) kept in study case '{}': {}".format(
+                len(result_objects), object_name(study_case), result_objects.name_for("*"))
+            if result_objects else "No calculation executed",
+            request, _generated_by(), run_mode)
+        # publish_report() validates before it writes; without a report the tables are checked here.
+        if report is None:
+            validate_payload(payload)
     RUN_STATS.count("report_rows", sum(len(payload.get(name) or []) for name, _ in TABLES))
     _log_findings(logger, payload)
     if report is None:
