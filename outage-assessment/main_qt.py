@@ -11227,7 +11227,7 @@ class CaseManagerDialog:
         self.voltage_check = widgets.QCheckBox('Assess voltages')
         self.voltage_check.setChecked(self.editor.settings_overrides().get('assess_voltage', True))
         self.voltage_check.stateChanged.connect(lambda *_args: self.safe(self.apply_voltages)())
-        self.tip(self.voltage_check, HELP_TEXTS['assess_voltage'])
+        self.tip(self.voltage_check, setting_help('assess_voltage'))
         card.addWidget(self.voltage_check)
         self.method_box = widgets.QComboBox()
         self.method_box.addItems([label for _value, label in N1_METHOD_CHOICES])
