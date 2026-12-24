@@ -27,5 +27,10 @@ def test_the_window_is_built_and_the_voltage_check_box_follows_the_setting(tmp_p
         assert dialog.setting_value("assess_voltage") is False
         dialog.restore_default_settings()
         assert dialog.voltage_check.isChecked() and "assess_voltage" not in editor.settings_overrides()
+        full = dict(gl.N1_METHOD_CHOICES)[gl.N1_METHOD_FULL]
+        dialog.setting_inputs["n1_method"].setCurrentText(full)
+        assert dialog.apply_settings(quiet=True) and dialog.method_box.currentText() == full
+        dialog.restore_default_settings()
+        assert dialog.method_box.currentText() == dict(gl.N1_METHOD_CHOICES)[gl.N1_METHOD_P]
     finally:
         dialog.window.deleteLater()

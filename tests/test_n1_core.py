@@ -1152,7 +1152,7 @@ def test_study_time_page_names_every_hour_and_tells_full_screened_and_open_apart
     assert [(row[2], row[3]) for row in full] == [(1, "open"), (1, "open")]
     screened = gl.n1_hour_states(gl.N1_REFERENCE, data, {"a", "b"}, True)
     assert [row[3] for row in screened] == ["open", "part"]
-    cut = gl.n1_hour_states(gl.N1_PRIME, data, {"a", "b"}, False, {"b"})
+    cut = gl.n1_hour_states(gl.N1_PRIME, data, {"a", "b"}, False, lambda _moment: {"b"})
     assert cut[1][2:] == (1, "all"), "a contingency the planned outages switch off is not missing"
 
     rows = gl._n1_hour_rows(1, "Case A", {"hours": screened + cut, "defined_count": 2})
@@ -1160,4 +1160,15 @@ def test_study_time_page_names_every_hour_and_tells_full_screened_and_open_apart
         ("n-1", "2026-03-02", "2"), ("(n-1)'", "2026-03-02", "2")]
     assert (rows[0]["hour_h"], rows[0]["state_h"], rows[0]["hour_i"], rows[0]["state_i"]) == ("1", "open", "1", "part")
     assert (rows[0]["hour_a"], rows[0]["state_a"]) == ("", ""), "an hour that was not studied stays empty"
+
+
+def test_a_contingency_of_a_fixed_outage_is_not_a_missing_result_while_that_outage_lasts():
+    elements_of = {"a": {"L1"}, "b": {"L2"}}
+    off = [({"L2"}, (100.0, 200.0))]
+    assert gl.n1_not_in_operation({"a", "b"}, elements_of, off, 150.0) == {"b"}
+    assert gl.n1_not_in_operation({"a", "b"}, elements_of, off, 250.0) == set(), "after its window it is calculated"
+    data = {"times": {150.0: {}}, "present": {150.0: {"a"}}}
+    states = gl.n1_hour_states(gl.N1_REFERENCE, data, {"a", "b"}, False,
+                               lambda moment: gl.n1_not_in_operation({"a", "b"}, elements_of, off, moment))
+    assert states[0][2:] == (1, "all")
 

@@ -66,7 +66,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.10.0'
+PUBLISHER_VERSION = '8.10.1'
 
 
 def script_identity():
@@ -6212,14 +6212,30 @@ N1_HOUR_STATES = ('all', 'part', 'open')
 def analysed_contingencies(equipment, filtered):
     """Keys of the contingencies a run analyses: with equipment, not filtered out and not 'Not analysed'."""
     return {object_key(outage) for outage, elements in equipment
-            if elements and object_key(outage) not in filtered and safe_attr(outage, 'outserv', 0) in (0, False)}
+            if elements and object_key(outage) not in filtered and safe_attr(outage, 'outserv', 0) in (0, False)
+            and any(safe_attr(element, 'outserv', 0) != 1 for element in elements)}
 
 
-def n1_hour_states(level, data, defined, screened, cut_off=()):
+def n1_not_in_operation(defined, elements_of, off, moment):
+    """Contingencies of `defined` without anything to calculate at `moment`: `off` = [(component keys, window)] of the
+    planned outages applied there; equipment of an expansion or switching stage counts too (offline_at)."""
+    switched_off = set()
+    for components, (begin, end) in off:
+        if (begin is None or begin <= moment) and (end is None or moment < end):
+            switched_off.update(components)
+    found = set()
+    for key in defined:
+        elements = elements_of.get(key) or set()
+        if elements & switched_off or (elements and all(offline_at(element, moment) for element in elements)):
+            found.add(key)
+    return found
+
+
+def n1_hour_states(level, data, defined, screened, not_in_operation=None):
     """[(level, study time, contingencies calculated in AC, state)] of one side.
 
-    `cut_off` are the contingencies the planned outages of the case already switch off: without a result they
-    are not applicable, not missing. With `defined` None (a re-evaluated screened run) the number of all
+    `not_in_operation(study time)` names the contingencies with nothing to calculate then (planned outage, fixed
+    background, expansion stage): without a result they are not applicable, not missing. With `defined` None (a re-evaluated screened run) the number of all
     contingencies is unknown, so no hour counts as complete.
     """
     found = []
@@ -6229,7 +6245,10 @@ def n1_hour_states(level, data, defined, screened, cut_off=()):
             present = {key[0] for key in data['times'][moment]}
         present = set(present)
         failed = set((data.get('nonconverged') or {}).get(moment) or ())
-        missing = None if defined is None else set(defined) - present - set(cut_off)
+        missing = None
+        if defined is not None:
+            gone = not_in_operation(moment) if not_in_operation else set()
+            missing = set(defined) - present - set(gone)
         if failed or (missing and not screened):
             state = 'open'
         elif screened and (missing is None or missing):
@@ -11668,6 +11687,11 @@ class CaseManagerDialog:
 
     def fill_setting(self, key):
         widget, text = self.setting_inputs[key], self.setting_entry_text(key)
+        if key == 'n1_method':
+            self.method_box.blockSignals(True)
+            self.method_box.setCurrentIndex([value for value, _label in N1_METHOD_CHOICES].index(
+                self.editor.settings_overrides().get(key, N1_METHOD_P)))
+            self.method_box.blockSignals(False)
         if key == 'assess_voltage':
             self.voltage_check.blockSignals(True)
             self.voltage_check.setChecked(self.editor.settings_overrides().get(key, True))
@@ -14759,6 +14783,11 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
     entry = {'status': 'CALCULATED', 'times': len(times), 'reference': reference, 'scenario': None,
              'kind': N1_PRIME if prime else N1_REFERENCE,
              'method': method, 'qds_steps': int(round((grid[1] - grid[0]) / grid[2])) if grid[1] is not None else None}
+    windows = plan.get('windows') or {}
+    sides = {N1_REFERENCE: background, N1_PRIME: background | {record['key'] for record in plan['members']}}
+    entry['off'] = {level: [(set(record.get('component_keys') or ()),
+                             windows.get(record['key']) or record.get('window') or (None, None))
+                            for record in records if record['key'] in keys] for level, keys in sides.items()}
     if prime:
         active = background | {record['key'] for record in plan['members']}
         named = (keep[0], keep[1] + '_N1P', mark.format("(n-1)'")) if keep else None
@@ -14833,7 +14862,14 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
     if defined is not None:
         defined = set(defined) - set(entry.get('filtered_out') or ())
     result['defined_count'] = None if defined is None else len(defined)
-    result['hours'] = n1_hour_states(N1_REFERENCE, reference, defined, screened)
+    # A re-evaluated run has no list of the outages of each side; in (n-1)' the case's own ones then count.
+    members = {component for record in plan['members'] for component in record.get('component_keys') or ()}
+    off = entry.get('off') or {N1_REFERENCE: [], N1_PRIME: [(members, (None, None))]}
+
+    def gone(level):
+        return lambda moment: n1_not_in_operation(defined or (), elements_of, off[level], moment)
+
+    result['hours'] = n1_hour_states(N1_REFERENCE, reference, defined, screened, gone(N1_REFERENCE))
     step('statistics of the n-1 reference')
     requested = sorted(entry['reference'].get('window_times') or reference['times'])
     reference_source = LoadedSweep(reference)
@@ -14858,8 +14894,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
         result['details'].append(retry_text(N1_PRIME, scenario))
     step("comparing (n-1)' with n-1")
     switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
-    cut = {key for key in defined or () if (elements_of.get(key) or set()) & switched_off}
-    result['hours'] += n1_hour_states(N1_PRIME, scenario, defined, screened, cut)
+    result['hours'] += n1_hour_states(N1_PRIME, scenario, defined, screened, gone(N1_PRIME))
     with RUN_STATS.measure("classify (n-1)' against n-1"):
         result['comparison'] = compare_n1(reference, scenario, switched_off, elements_of)
     RUN_STATS.count("n1_classified", sum(result['comparison']['counts'].values()))
@@ -15423,6 +15458,9 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
                                     for key, elements in elements_of.items()}
             entry['filtered_out'] = dict(filtered)
             entry['defined'] = analysed_contingencies(equipment, filtered)
+            fixed = {component for record in request['background'] for component in record.get('component_keys') or ()}
+            for key in cut_off_contingencies(equipment, fixed):
+                entry['elements_of'][key] = entry['elements_of'][key] | fixed
             for kind, sweep in ((N1_REFERENCE, entry['reference']), (N1_PRIME, entry['scenario'])):
                 if sweep and sweep.get('applied'):
                     logger.detail("{}: {}".format(kind, sweep['applied']), verbosity=LOG_DETAILED)
