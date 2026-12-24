@@ -66,7 +66,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.10.3'
+PUBLISHER_VERSION = '8.10.4'
 
 
 def script_identity():
@@ -2863,7 +2863,7 @@ class ScenarioAggregate:
             self.events['NOT_EVALUATED'] += len(self.contingencies) * cells
             self._quality(moment, '*', 'NOT_EVALUATED', 'study time not calculated in the ' + side,
                           len(self.contingencies) * cells)
-            for contingency in self.contingencies:
+            for contingency in sorted(self.contingencies):
                 self._register(contingency)['missing'] += 1
             self._close_episodes(index)
             return
@@ -2871,7 +2871,7 @@ class ScenarioAggregate:
         ref_present, ref_values, ref_absent = reference
         scen_present, scen_values, scen_absent = scenario
         examined = ref_present & scen_present
-        for contingency in ref_present - scen_present:
+        for contingency in sorted(ref_present - scen_present):
             applicable = not (self.contingency_elements.get(contingency, set()) & self.switched_off)
             status = 'FAILED' if applicable else 'NOT_APPLICABLE'
             self.events[status] += cells
@@ -2886,17 +2886,17 @@ class ScenarioAggregate:
                               "planned outages", cells)
         # A screened sweep has no row for a contingency it did not select; that is not a failure.
         unexplained = () if self.screened else set(self.contingencies) - ref_present - scen_present
-        for contingency in unexplained:
+        for contingency in sorted(unexplained):
             self.events['FAILED'] += cells
             self.pairs_failed += 1
             self._register(contingency)['failed'] += 1
             self._quality(moment, contingency, 'FAILED', 'contingency without a result row in n-1 and (n-1)\'', cells)
-        for contingency in scen_present - ref_present:
+        for contingency in sorted(scen_present - ref_present):
             self.events['FAILED'] += cells
             self.pairs_failed += 1
             self._register(contingency)['failed'] += 1
             self._quality(moment, contingency, 'FAILED', 'contingency without a result row in the n-1 reference', cells)
-        for contingency in examined:
+        for contingency in sorted(examined):
             self._register(contingency)['examined'] += 1
         self.contingencies_applicable |= examined
         self.examined_pairs += len(examined)
@@ -2905,7 +2905,8 @@ class ScenarioAggregate:
         unreadable = (ref_absent | scen_absent)
         keys = set(ref_values) | set(scen_values) | unreadable
         seen = set()
-        for contingency, element, quantity in keys:
+        # In a fixed order: a set has another one in every process, and ties name the first found.
+        for contingency, element, quantity in sorted(keys):
             if contingency not in examined or element in self.switched_off or element not in self.meta['elements']:
                 continue
             for criterion in QUANTITY_CRITERIA[quantity]:
