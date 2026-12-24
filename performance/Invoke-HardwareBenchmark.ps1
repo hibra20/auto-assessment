@@ -1,45 +1,52 @@
 <#
-Synthetic benchmarks of this machine, independent of PowerFactory. Kernels are compiled C# (Add-Type).
+Synthetic benchmarks of this machine, independent of PowerFactory. This is a STRESS TEST: it loads processors
+and memory. It runs only when no PowerFactory is open, and stops at once when one is started.
 
 Two kinds of results, never to be mixed:
-  independent  every thread solves its OWN problem: throughput of the machine (like many contingencies at once)
+  independent  every thread solves its OWN problem: throughput of the machine
   shared       all threads solve ONE sparse system together (preconditioned CG): how one solve scales
 
-  .\Invoke-HardwareBenchmark.ps1 -Label vm8              # threads 1,2,4,8,... up to the usable processors
-  .\Invoke-HardwareBenchmark.ps1 -Seconds 10 -Repeats 5 -SkipDisk
+  .\Invoke-HardwareBenchmark.ps1 -Label vm8
+  .\Invoke-HardwareBenchmark.ps1 -Label vm8 -DiskTest        # also needs "allow_disk_test": true in policy.json
 
-Do not run it while a calculation is running. Threads run below normal priority.
-Keep this file pure ASCII: Windows PowerShell 5.1 reads a file without byte order mark as ANSI.
+The limits (threads, memory, free disk, run time) come from policy.json next to this file and are watched while
+every test runs. The kernels are C# compiled in memory (Add-Type); native Windows calls are compiled only for the
+disk test. Keep this file pure ASCII: Windows PowerShell 5.1 reads a file without byte order mark as ANSI.
 #>
 [CmdletBinding()]
 param(
-    [string]$Label = 'bench',
+    [ValidatePattern('^[A-Za-z0-9_-]{1,32}$')][string]$Label = 'bench',
     [string[]]$Threads = @('1', '2', '4', '8', '16', '32', '48'),   # also '1,2,4', as "powershell -File" passes it
-    [ValidateRange(1, 600)][int]$Seconds = 3,
-    [ValidateRange(1, 20)][int]$Repeats = 3,
-    [ValidateRange(50, 2000)][int]$GridSide = 245,          # sparse system with GridSide^2 unknowns
-    [ValidateRange(16, 4096)][int]$DiskMB = 512,
-    [ValidateRange(64, 1048576)][int]$MinFreeMB = 2048,     # stop a test when less memory than this is free
-    [ValidateRange(64, 1048576)][int]$MaxMemoryMB = 8192,   # upper limit for the memory of one test
-    [ValidateRange(1, 1440)][int]$MaxMinutes = 60,
-    [string]$OutputRoot = (Join-Path $HOME 'PFPerf'),
-    [switch]$SkipDisk,
-    [switch]$Force,              # run although PowerFactory is calculating
-    [switch]$DefineOnly          # only define the functions and compile (used by the tests)
+    [ValidateRange(1, 60)][int]$Seconds = 3,
+    [ValidateRange(1, 10)][int]$Repeats = 3,
+    [ValidateRange(50, 1000)][int]$GridSide = 245,          # sparse system with GridSide^2 unknowns
+    [ValidateRange(16, 2048)][int]$DiskMB = 512,
+    [switch]$DiskTest,
+    [string]$OutputFolder = '',          # must lie inside an approved folder of policy.json; empty: the first one
+    [switch]$DefineOnly                  # only define the functions (used by the tests)
 )
 $ErrorActionPreference = 'Stop'
+if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+    Write-Error 'PowerShell runs in Constrained Language Mode (application control). The benchmark does not run like this; ask IT to approve it.' -ErrorAction Continue
+    exit 2
+}
+$inv = [System.Globalization.CultureInfo]::InvariantCulture
+$utf8 = New-Object System.Text.UTF8Encoding($false)
 $onWindows = [Environment]::OSVersion.Platform -eq 'Win32NT'
-$version = '2.0'
+$version = '3.0'
+
+# Policy, path, access right and log functions are shared with the monitor.
+$labelKept = $Label; $outputKept = $OutputFolder; $defineKept = [bool]$DefineOnly
+. (Join-Path $PSScriptRoot 'Monitor-PowerFactory.ps1') -DefineOnly
+$Label = $labelKept; $OutputFolder = $outputKept; $DefineOnly = $defineKept; $version = '3.0'; $logSource = 'benchmark'
 
 $source = @'
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.IO;
-using System.Runtime.InteropServices;
 using System.Threading;
 
-public static class PFBench2
+public static class PFBench3
 {
     static volatile bool stop;
     static volatile bool go;
@@ -48,12 +55,20 @@ public static class PFBench2
     static double[] done;
     static double[] spent;
     public static double Sink;
+    public static double[] Result;
 
     public static void Stop() { stop = true; }
     public static string Error { get { return error; } }
     public static bool Running { get { foreach (Thread t in threads) if (t.IsAlive) return true; return false; } }
+    // True when every thread has ended within the time.
+    public static bool Wait(int milliseconds)
+    {
+        Stopwatch w = Stopwatch.StartNew();
+        foreach (Thread t in threads.ToArray()) if (!t.Join((int)Math.Max(1, milliseconds - w.ElapsedMilliseconds))) return false;
+        return true;
+    }
 
-    static void Fail(Exception e) { error = e.GetType().Name + ": " + e.Message; stop = true; }
+    static void Fail(Exception e) { error = e.GetType().Name; stop = true; }
 
     static Thread NewThread(ThreadStart body)
     {
@@ -63,12 +78,13 @@ public static class PFBench2
         return t;
     }
 
+    static void Reset() { stop = false; go = false; error = null; Result = null; threads = new List<Thread>(); }
+
     // ---- independent: every thread has its own data and works until the time is over ----
     public static void Start(string kernel, int count, double seconds, int side)
     {
-        stop = false; go = false; error = null;
+        Reset();
         done = new double[count]; spent = new double[count];
-        threads = new List<Thread>();
         CountdownEvent ready = new CountdownEvent(count);
         for (int i = 0; i < count; i++)
         {
@@ -78,7 +94,7 @@ public static class PFBench2
                 try
                 {
                     Func<double> unit = null;
-                    try { unit = Make(kernel, side); unit(); } finally { ready.Signal(); }   // one unmeasured unit
+                    try { if (!stop) { unit = Make(kernel, side); unit(); } } finally { ready.Signal(); }
                     while (!go && !stop) Thread.Sleep(1);
                     Stopwatch w = Stopwatch.StartNew();
                     double work = 0;
@@ -87,12 +103,9 @@ public static class PFBench2
                 }
                 catch (Exception e) { Fail(e); }
             }));
-            threads[i].Start();
         }
-        // The caller keeps watching memory while the threads set up their data.
-        Thread starter = NewThread(delegate() { ready.Wait(); go = true; });
-        threads.Add(starter);
-        starter.Start();
+        threads.Add(NewThread(delegate() { ready.Wait(); go = true; }));
+        foreach (Thread t in threads) t.Start();
     }
 
     public static double Rate()
@@ -102,10 +115,7 @@ public static class PFBench2
         return rate;
     }
 
-    class Matrix
-    {
-        public int n; public int[] rows; public int[] columns; public double[] values;
-    }
+    class Matrix { public int n; public int[] rows; public int[] columns; public double[] values; }
 
     // Five point stencil of a side x side grid: symmetric, positive definite, about 5 entries per row.
     static Matrix Grid(int side)
@@ -139,10 +149,20 @@ public static class PFBench2
     }
 
     // ---- shared: one system, fixed number of CG iterations, all threads together ----
-    // Returns {seconds for all solves, solves, residual norm of the last solve}.
-    public static double[] Shared(int count, double seconds, int side, int iterations)
+    // Result: {seconds for all solves, solves, residual norm of the last solve}.
+    public static void StartShared(int count, double seconds, int side, int iterations)
     {
-        stop = false; error = null;
+        Reset();
+        Thread coordinator = NewThread(delegate()
+        {
+            try { Result = Shared(count, seconds, side, iterations); } catch (Exception e) { Fail(e); }
+        });
+        threads.Add(coordinator);
+        coordinator.Start();
+    }
+
+    static double[] Shared(int count, double seconds, int side, int iterations)
+    {
         Matrix m = Grid(side);
         int n = m.n;
         double[] x = new double[n], r = new double[n], p = new double[n], q = new double[n], z = new double[n];
@@ -151,20 +171,20 @@ public static class PFBench2
         double[] partial = new double[blocks];
         double alpha = 0, beta = 0, rz = 0, residual = 0;
         int solves = 0, warm = 1;
-        bool more = true;
+        bool more = true, halt = false;
         Stopwatch watch = new Stopwatch();
         Barrier barrier = new Barrier(count);
-        threads = new List<Thread>();
+        List<Thread> team = new List<Thread>();
         for (int w = 0; w < count; w++)
         {
             int index = w;
             int first = blocks * index / count, last = blocks * (index + 1) / count;
             int from = first * Block, to = Math.Min(n, last * Block);
-            threads.Add(NewThread(delegate()
+            team.Add(NewThread(delegate()
             {
                 try
                 {
-                    while (more)
+                    while (more && !halt)
                     {
                         for (int b = first; b < last; b++)
                         {
@@ -177,9 +197,9 @@ public static class PFBench2
                             partial[b] = s;
                         }
                         barrier.SignalAndWait();
-                        if (index == 0) { rz = 0; for (int b = 0; b < blocks; b++) rz += partial[b]; }
+                        if (index == 0) { rz = 0; for (int b = 0; b < blocks; b++) rz += partial[b]; halt = stop; }
                         barrier.SignalAndWait();
-                        for (int step = 0; step < iterations; step++)
+                        for (int step = 0; step < iterations && !halt; step++)
                         {
                             Multiply(m, p, q, from, to);
                             for (int b = first; b < last; b++)
@@ -204,24 +224,25 @@ public static class PFBench2
                             if (index == 0) { double next = 0; for (int b = 0; b < blocks; b++) next += partial[b]; beta = next / rz; rz = next; }
                             barrier.SignalAndWait();
                             for (int i = from; i < to; i++) p[i] = z[i] + beta * p[i];
+                            if (index == 0) halt = stop;
                             barrier.SignalAndWait();
                         }
-                        if (index == 0)
+                        if (index == 0 && !halt)
                         {
                             double s = 0; for (int i = 0; i < n; i++) s += r[i] * r[i];
                             residual = Math.Sqrt(s);
                             if (warm > 0) { warm--; watch.Start(); }          // the first solve warms up the JIT
                             else solves++;
-                            more = !stop && (solves == 0 || watch.Elapsed.TotalSeconds < seconds);
+                            more = solves == 0 || watch.Elapsed.TotalSeconds < seconds;
                         }
                         barrier.SignalAndWait();
                     }
                 }
-                catch (Exception e) { Fail(e); more = false; barrier.RemoveParticipant(); }
+                catch (Exception e) { Fail(e); halt = true; barrier.RemoveParticipant(); }
             }));
         }
-        foreach (Thread t in threads) t.Start();
-        foreach (Thread t in threads) t.Join();
+        foreach (Thread t in team) t.Start();
+        foreach (Thread t in team) t.Join();
         watch.Stop();
         return new double[] { watch.Elapsed.TotalSeconds, solves, residual };
     }
@@ -300,26 +321,54 @@ public static class PFBench2
         return v;
     }
 
-    // Random pointer chase over `bytes`: nanoseconds per dependent load (one thread).
-    public static double Latency(int bytes, double seconds)
+    // Random pointer chase over `bytes`: nanoseconds per dependent load (one thread). Result: {ns}.
+    public static void StartLatency(int bytes, double seconds)
     {
-        stop = false;
-        int stride = 16, n = bytes / 4 / stride;   // one element per 64 byte cache line
-        int[] next = new int[n * stride];
-        int[] order = new int[n];
-        for (int i = 0; i < n; i++) order[i] = i;
-        Random random = new Random(1);
-        for (int i = n - 1; i > 0; i--) { int j = random.Next(i + 1); int t = order[i]; order[i] = order[j]; order[j] = t; }
-        for (int i = 0; i < n; i++) next[order[i] * stride] = order[(i + 1) % n] * stride;
-        int at = 0; long loads = 0;
-        for (int i = 0; i < n; i++) at = next[at];       // warm up
-        Stopwatch w = Stopwatch.StartNew();
-        while (!stop && w.Elapsed.TotalSeconds < seconds) { for (int i = 0; i < 100000; i++) at = next[at]; loads += 100000; }
-        Sink = at;
-        return w.Elapsed.TotalSeconds * 1e9 / loads;
+        Reset();
+        Thread t = NewThread(delegate()
+        {
+            try
+            {
+                int stride = 16, n = bytes / 4 / stride;   // one element per 64 byte cache line
+                int[] next = new int[n * stride];
+                int[] order = new int[n];
+                for (int i = 0; i < n; i++) order[i] = i;
+                Random random = new Random(1);
+                for (int i = n - 1; i > 0 && !stop; i--) { int j = random.Next(i + 1); int s = order[i]; order[i] = order[j]; order[j] = s; }
+                for (int i = 0; i < n; i++) next[order[i] * stride] = order[(i + 1) % n] * stride;
+                int at = 0; long loads = 0;
+                for (int i = 0; i < n && !stop; i++) at = next[at];       // warm up
+                Stopwatch w = Stopwatch.StartNew();
+                while (!stop && w.Elapsed.TotalSeconds < seconds) { for (int i = 0; i < 100000; i++) at = next[at]; loads += 100000; }
+                Sink = at;
+                if (loads > 0) Result = new double[] { w.Elapsed.TotalSeconds * 1e9 / loads };
+            }
+            catch (Exception e) { Fail(e); }
+        });
+        threads.Add(t);
+        t.Start();
     }
+}
+'@
 
-    // ---- disk (Windows only): unbuffered and write-through, so the file cache does not answer ----
+# Native calls, compiled only for the disk test: unbuffered and write-through, so the file cache does not answer.
+$diskSource = @'
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Threading;
+
+public static class PFDisk3
+{
+    static volatile bool stop;
+    static Thread thread;
+    public static double[] Result;
+    public static string Error;
+    public static void Stop() { stop = true; }
+    public static bool Running { get { return thread != null && thread.IsAlive; } }
+    public static bool Wait(int milliseconds) { return thread == null || thread.Join(milliseconds); }
+
     [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
     static extern IntPtr CreateFileW(string name, uint access, uint share, IntPtr sa, uint disposition, uint flags, IntPtr template);
     [DllImport("kernel32.dll", SetLastError = true)] static extern bool ReadFile(IntPtr h, IntPtr buffer, int count, out int done, IntPtr overlapped);
@@ -329,13 +378,12 @@ public static class PFBench2
     [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
 
     const int Chunk = 1 << 20;
-
     static IOException Win32(string what) { return new IOException(what + " failed, Windows error " + Marshal.GetLastWin32Error()); }
 
     static IntPtr Open(string path, uint access, uint disposition)
     {
         IntPtr h = CreateFileW(path, access, 0u, IntPtr.Zero, disposition, 0xA0000000u, IntPtr.Zero);  // NO_BUFFERING | WRITE_THROUGH
-        if (h.ToInt64() == -1) throw Win32("open " + path);
+        if (h.ToInt64() == -1) throw Win32("open");
         return h;
     }
 
@@ -352,14 +400,28 @@ public static class PFBench2
         {
             if (Marshal.ReadInt64(buffer, s) != offset + s ||
                 Marshal.ReadInt64(buffer, s + 2048) != BitConverter.ToInt64(random, (int)((offset + s) % Chunk) + 2048))
-                throw new IOException("data read back differs from data written at byte " + (offset + s));
+                throw new IOException("data read back differs from data written");
         }
     }
 
-    // {write MB/s, sequential read MB/s, random 4K read latency ms, random 4K IOPS, MB written and verified}
-    public static double[] Disk(string path, int megabytes, double seconds)
+    // Result: {write MB/s, sequential read MB/s, random 4K read latency ms, random 4K IOPS}
+    public static void Start(string path, int megabytes, double seconds)
     {
-        stop = false;
+        stop = false; Result = null; Error = null;
+        thread = new Thread(delegate()
+        {
+            try { Result = Run(path, megabytes, seconds); }
+            catch (Exception e) { Error = e is IOException ? e.Message : e.GetType().Name; }
+        });
+        thread.IsBackground = true;
+        thread.Priority = ThreadPriority.BelowNormal;
+        thread.Start();
+    }
+
+    static void Check() { if (stop) throw new IOException("stopped"); }
+
+    static double[] Run(string path, int megabytes, double seconds)
+    {
         byte[] random = new byte[Chunk], block = new byte[Chunk];
         new Random(2).NextBytes(random);
         IntPtr raw = Marshal.AllocHGlobal(Chunk + 4096);
@@ -370,11 +432,11 @@ public static class PFBench2
         {
             int moved; long written = 0;
             Stopwatch w = new Stopwatch();
-            h = Open(path, 0x40000000u, 1u);                                       // write, CREATE_NEW
+            h = Open(path, 0x40000000u, 1u);                                       // write, CREATE_NEW: never overwrites
             created = true;
             for (int i = 0; i < megabytes; i++)
             {
-                if (stop) throw new OperationCanceledException("disk test stopped");
+                Check();
                 Pattern(block, (long)i * Chunk, random);
                 Marshal.Copy(block, 0, buffer, Chunk);
                 w.Start();
@@ -392,6 +454,7 @@ public static class PFBench2
             long total = 0; w = new Stopwatch();
             while (true)
             {
+                Check();
                 w.Start();
                 if (!ReadFile(h, buffer, Chunk, out moved, IntPtr.Zero)) throw Win32("read");
                 w.Stop();
@@ -399,12 +462,13 @@ public static class PFBench2
                 Verify(buffer, moved, total, random);
                 total += moved;
             }
-            if (total != written) throw new IOException("file has " + total + " bytes instead of " + written);
+            if (total != written) throw new IOException("file size differs from the bytes written");
             double sequential = total / 1048576.0 / w.Elapsed.TotalSeconds;
             Random places = new Random(3); long operations = 0; w = new Stopwatch();
             Stopwatch limit = Stopwatch.StartNew();
-            while (limit.Elapsed.TotalSeconds < seconds && !stop)
+            while (limit.Elapsed.TotalSeconds < seconds)
             {
+                Check();
                 long offset = (long)places.Next(megabytes * 256) * 4096;
                 w.Start();
                 if (!SetFilePointerEx(h, offset, IntPtr.Zero, 0)) throw Win32("seek");
@@ -415,7 +479,7 @@ public static class PFBench2
             }
             if (operations == 0) throw new IOException("no random read completed");
             double elapsed = w.Elapsed.TotalSeconds;
-            return new double[] { write, sequential, 1000.0 * elapsed / operations, operations / elapsed, written / 1048576.0 };
+            return new double[] { write, sequential, 1000.0 * elapsed / operations, operations / elapsed };
         }
         finally
         {
@@ -426,7 +490,6 @@ public static class PFBench2
     }
 }
 '@
-if (-not ('PFBench2' -as [type])) { Add-Type -TypeDefinition $source }
 
 function Get-Median($values) {
     $sorted = @($values | Sort-Object)
@@ -434,160 +497,193 @@ function Get-Median($values) {
     $half = [int][math]::Floor($sorted.Count / 2)
     if ($sorted.Count % 2) { $sorted[$half] } else { ($sorted[$half - 1] + $sorted[$half]) / 2.0 }
 }
-function Get-FreeMB {
+function Get-FreeMemoryMB {
     if ($onWindows) { try { return [double](Get-CimInstance Win32_OperatingSystem -Property FreePhysicalMemory).FreePhysicalMemory / 1KB } catch { } }
     $null
 }
-# Estimated memory of one independent test in MB.
-function Get-KernelMB($kernel, $count, $side) {
-    $per = switch ($kernel) { 'triad' { 96 } 'spmv' { $side * $side * 90 / 1MB } default { 1 } }
-    [double]($per * $count)
+function Get-FreeDiskMB($path) {
+    try { [double](New-Object System.IO.DriveInfo([System.IO.Path]::GetPathRoot($path))).AvailableFreeSpace / 1MB } catch { $null }
 }
-function Test-Memory($neededMb) {
-    $free = Get-FreeMB
-    if ($neededMb -gt $MaxMemoryMB) { return "needs $([int]$neededMb) MB, limit -MaxMemoryMB $MaxMemoryMB" }
-    if ($null -ne $free -and $free - $neededMb -lt $MinFreeMB) { return "needs $([int]$neededMb) MB, only $([int]$free) MB free" }
+function Get-PowerFactoryCount { @(Get-Process -Name 'PowerFactory*', 'pfworker*' -ErrorAction SilentlyContinue).Count }
+function Get-OwnMemoryMB { $p = [System.Diagnostics.Process]::GetCurrentProcess(); $p.Refresh(); $p.PrivateMemorySize64 / 1MB }
+
+# Why no test may run now; $null when every limit is kept. A value that cannot be read forbids the test.
+# $neededMb: memory the next test will take, 0 while it runs.
+function Test-Limits($policy, $folder, $elapsedMinutes, $neededMb) {
+    if (Get-PowerFactoryCount) { return 'PowerFactory is running; a stress test must not run beside it' }
+    $free = Get-FreeMemoryMB
+    if ($null -eq $free) { return 'free memory cannot be read' }
+    if ($free - $neededMb -lt $policy.min_free_memory_mb) { return "less than $($policy.min_free_memory_mb) MB memory would remain free" }
+    if ($neededMb -gt $policy.max_memory_mb -or (Get-OwnMemoryMB) -gt $policy.max_memory_mb) { return "memory limit of $($policy.max_memory_mb) MB" }
+    $disk = Get-FreeDiskMB $folder
+    if ($null -eq $disk) { return 'free disk space cannot be read' }
+    if ($disk -lt $policy.min_free_disk_mb) { return "less than $($policy.min_free_disk_mb) MB free on the drive" }
+    if ($elapsedMinutes -ge $policy.max_benchmark_minutes) { return "time limit of $($policy.max_benchmark_minutes) minutes" }
     $null
+}
+# Thread counts to test: the requested ones up to the CPU limit, which keeps processors free for the system.
+function Get-ThreadCounts($requested, $usable, $policy) {
+    $cap = [math]::Min($usable - $policy.reserved_processors, $policy.max_threads)
+    $counts = @($requested -split '[,; ]+' | Where-Object { $_ } | ForEach-Object { [int]$_ })
+    if (@($counts | Where-Object { $_ -gt $cap }).Count) { $counts += $cap }
+    @($counts | Where-Object { $_ -ge 1 -and $_ -le $cap } | Sort-Object -Unique)
+}
+
+# Waits for a started test and watches the limits the whole time; aborts the whole benchmark when one is broken.
+function Wait-Guarded($engine, $policy, $folder, $clock) {
+    try {
+        while ($engine::Running) {
+            Start-Sleep -Milliseconds 500
+            $reason = Test-Limits $policy $folder $clock.Elapsed.TotalMinutes 0
+            if ($reason) { throw "LIMIT: $reason" }
+        }
+    } finally {
+        $engine::Stop()
+        if (-not $engine::Wait(30000)) { throw 'LIMIT: test threads did not end; close this PowerShell window.' }
+    }
+}
+function Assert-Limits($policy, $folder, $clock, $neededMb) {
+    $reason = Test-Limits $policy $folder $clock.Elapsed.TotalMinutes $neededMb
+    if ($reason) { throw "LIMIT: $reason" }
 }
 if ($DefineOnly) { return }
 
-$logical = [Environment]::ProcessorCount
-$usable = $logical
+$logRoot = $null
 try {
-    $mask = [int64][System.Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity
-    $allowed = [Convert]::ToString($mask, 2).Replace('0', '').Length
-    if ($allowed -ge 1 -and $allowed -lt $usable) { $usable = $allowed }
-} catch { }
-$counts = @($Threads -split '[,; ]+' | Where-Object { $_ } | ForEach-Object { [int]$_ } |
-    Where-Object { $_ -ge 1 -and $_ -le $usable } | Sort-Object -Unique)
-if (-not $counts) { throw "No usable thread count: this process may use $usable processors." }
-
-$busy = @(Get-Process -Name 'PowerFactory*', 'pfworker*' -ErrorAction SilentlyContinue)
-if ($busy -and -not $Force) {
-    $before = ($busy | ForEach-Object { try { $_.TotalProcessorTime.TotalSeconds } catch { 0 } } | Measure-Object -Sum).Sum
-    Start-Sleep -Seconds 2
-    $after = ($busy | ForEach-Object { $_.Refresh(); try { $_.TotalProcessorTime.TotalSeconds } catch { 0 } } | Measure-Object -Sum).Sum
-    if (($after - $before) / 2 -gt 0.5) { throw 'PowerFactory is calculating. Run the benchmark afterwards (or use -Force).' }
+    $policy = Read-Policy (Join-Path $PSScriptRoot 'policy.json')
+    if (-not $OutputFolder) { $OutputFolder = [Environment]::ExpandEnvironmentVariables(@($policy.approved_output_roots)[0]) }
+    $OutputFolder = Get-ApprovedFolder $OutputFolder $policy
+    $logRoot = $OutputFolder
+    if ($DiskTest -and -not $policy.allow_disk_test) { throw 'the disk test is not allowed by policy.json ("allow_disk_test")' }
+    if ($DiskTest -and -not $onWindows) { throw 'the disk test uses Windows functions' }
+    $logical = [Environment]::ProcessorCount
+    $usable = $logical
+    try {
+        $mask = [int64][System.Diagnostics.Process]::GetCurrentProcess().ProcessorAffinity
+        $allowed = [Convert]::ToString($mask, 2).Replace('0', '').Length
+        if ($allowed -ge 1 -and $allowed -lt $usable) { $usable = $allowed }
+    } catch { }
+    $counts = @(Get-ThreadCounts $Threads $usable $policy)
+    if (-not $counts) { throw "no thread count is allowed: $usable usable processors, $($policy.reserved_processors) reserved" }
+    $reason = Test-Limits $policy $OutputFolder 0 0
+    if ($reason) { throw $reason }
+    try {
+        if (-not ('PFBench3' -as [type])) { Add-Type -TypeDefinition $source }
+        if ($DiskTest -and -not ('PFDisk3' -as [type])) { Add-Type -TypeDefinition $diskSource }
+    } catch { throw 'compiling the test code is blocked (AppLocker, WDAC or antivirus). It is not worked around; ask IT.' }
+    # One benchmark at a time on this output folder.
+    Assert-PlainFile (Join-Path $OutputFolder 'benchmark.lock')
+    $lock = [System.IO.File]::Open((Join-Path $OutputFolder 'benchmark.lock'), [System.IO.FileMode]::OpenOrCreate, [System.IO.FileAccess]::ReadWrite, [System.IO.FileShare]::None)
+} catch {
+    if ($logRoot) { Write-SecurityLog $logRoot 'refused' $_.Exception.Message }
+    Write-Error "Not started: $($_.Exception.Message)" -ErrorAction Continue
+    exit 2
 }
 
-New-Item -ItemType Directory -Force -Path $OutputRoot | Out-Null
 $results = New-Object System.Collections.ArrayList
-$skipped = New-Object System.Collections.ArrayList
-$overall = [System.Diagnostics.Stopwatch]::StartNew()
-$startFree = Get-FreeMB
-if ($null -eq $startFree) { Write-Warning 'Free memory cannot be read here; only -MaxMemoryMB limits the tests.' }
-
-function Add-Skip($kernel, $count, $reason) {
-    [void]$skipped.Add([ordered]@{ kernel = $kernel; threads = $count; reason = $reason })
-    Write-Warning "$kernel with $count threads not measured: $reason"
-}
-function Test-Time { if ($overall.Elapsed.TotalMinutes -ge $MaxMinutes) { "time limit of $MaxMinutes minutes reached" } }
-
-# Runs one independent test and watches the memory while it runs; returns the rate or throws.
-function Invoke-Independent($kernel, $count) {
-    try {
-        [PFBench2]::Start($kernel, $count, $Seconds, $GridSide)
-        $check = [System.Diagnostics.Stopwatch]::StartNew()
-        while ([PFBench2]::Running) {
-            Start-Sleep -Milliseconds 100
-            if ($check.ElapsedMilliseconds -ge 1000) {
-                $check.Restart()
-                $free = Get-FreeMB
-                if ($null -ne $free -and $free -lt $MinFreeMB) { throw "stopped: only $([int]$free) MB free" }
-            }
+$latency = New-Object System.Collections.ArrayList
+$disk = $null
+$aborted = 'interrupted'
+$clock = [System.Diagnostics.Stopwatch]::StartNew()
+$startFree = Get-FreeMemoryMB
+Write-SecurityLog $OutputFolder 'stress test started' "up to $($counts[-1]) threads"
+try {
+    foreach ($kernel in 'float64', 'matmul', 'lu', 'spmv', 'triad') {
+        foreach ($count in $counts) {
+            $perThread = switch ($kernel) { 'triad' { 96 } 'spmv' { $GridSide * $GridSide * 90 / 1MB } default { 1 } }
+            $rates = @(for ($i = 0; $i -lt $Repeats; $i++) {
+                Assert-Limits $policy $OutputFolder $clock ($perThread * $count)
+                [PFBench3]::Start($kernel, $count, $Seconds, $GridSide)
+                Wait-Guarded ([PFBench3]) $policy $OutputFolder $clock
+                if ([PFBench3]::Error) { throw "test failed: $([PFBench3]::Error)" }
+                [PFBench3]::Rate() / 1e9
+            })
+            $unit = 'GFLOP/s'; if ($kernel -eq 'triad') { $unit = 'GB/s' }
+            $sorted = @($rates | Sort-Object)
+            $r = [ordered]@{ kernel = $kernel; mode = 'independent'; threads = $count; unit = $unit
+                median = (Get-Median $rates); min = $sorted[0]; max = $sorted[-1]; values = $rates }
+            [void]$results.Add($r)
+            Write-Host ('{0,-8} independent {1,3} threads: {2,9:N2} {3}' -f $kernel, $count, $r.median, $unit)
         }
-        if ([PFBench2]::Error) { throw [PFBench2]::Error }
-        [PFBench2]::Rate()
-    } finally {
-        [PFBench2]::Stop()
-        while ([PFBench2]::Running) { Start-Sleep -Milliseconds 20 }
     }
-}
-
-foreach ($kernel in 'float64', 'matmul', 'lu', 'spmv', 'triad') {
+    # One shared sparse system: time per solve of 200 preconditioned CG iterations.
+    $reference = $null
     foreach ($count in $counts) {
-        $reason = Test-Time
-        if (-not $reason) { $reason = Test-Memory (Get-KernelMB $kernel $count $GridSide) }
-        if ($reason) { Add-Skip $kernel $count $reason; continue }
-        try {
-            $rates = @(for ($i = 0; $i -lt $Repeats; $i++) { (Invoke-Independent $kernel $count) / 1e9 })
-        } catch { Add-Skip $kernel $count "$($_.Exception.Message)"; continue }
-        $unit = 'GFLOP/s'; if ($kernel -eq 'triad') { $unit = 'GB/s' }
-        $sorted = @($rates | Sort-Object)
-        $r = [ordered]@{ kernel = $kernel; mode = 'independent'; threads = $count; unit = $unit
-            median = (Get-Median $rates); min = $sorted[0]; max = $sorted[-1]; values = $rates }
-        [void]$results.Add($r)
-        Write-Host ('{0,-8} independent {1,3} threads: {2,9:N2} {3}' -f $kernel, $count, $r.median, $unit)
-    }
-}
-
-# One shared sparse system: time per solve of 200 preconditioned CG iterations.
-$reference = $null
-foreach ($count in $counts) {
-    $reason = Test-Time
-    if (-not $reason) { $reason = Test-Memory ($GridSide * $GridSide * 140 / 1MB) }
-    if ($reason) { Add-Skip 'pcg' $count $reason; continue }
-    $times = @(); $residual = $null
-    try {
+        $times = @(); $residual = $null
         for ($i = 0; $i -lt $Repeats; $i++) {
-            $v = [PFBench2]::Shared($count, $Seconds, $GridSide, 200)
-            if ([PFBench2]::Error) { throw [PFBench2]::Error }
-            if ($v[1] -lt 1) { throw 'no solve completed' }
+            Assert-Limits $policy $OutputFolder $clock ($GridSide * $GridSide * 140 / 1MB)
+            [PFBench3]::StartShared($count, $Seconds, $GridSide, 200)
+            Wait-Guarded ([PFBench3]) $policy $OutputFolder $clock
+            $v = [PFBench3]::Result
+            if ([PFBench3]::Error -or -not $v -or $v[1] -lt 1) { throw "shared solver failed: $([PFBench3]::Error)" }
             $times += $v[0] / $v[1]; $residual = $v[2]
         }
-    } catch { Add-Skip 'pcg' $count "$($_.Exception.Message)"; continue }
-    if ($null -eq $reference) { $reference = $residual }
-    $equal = [math]::Abs($residual - $reference) -le 1e-9 * [math]::Max(1.0, [math]::Abs($reference))
-    $sorted = @($times | Sort-Object)
-    $r = [ordered]@{ kernel = 'pcg'; mode = 'shared'; threads = $count; unit = 's per solve'; unknowns = $GridSide * $GridSide
-        median = (Get-Median $times); min = $sorted[0]; max = $sorted[-1]; values = $times; residual = $residual; same_result = $equal }
-    [void]$results.Add($r)
-    $note = ''; if (-not $equal) { $note = '  RESULT DIFFERS' }
-    Write-Host ('pcg      shared      {0,3} threads: {1,9:N4} s per solve{2}' -f $count, $r.median, $note)
-}
-
-$latency = @(foreach ($kb in 32, 256, 2048, 16384, 131072) {
-    if ((Test-Time) -or (Test-Memory (2 * $kb / 1KB))) { continue }
-    $values = @(for ($i = 0; $i -lt $Repeats; $i++) { [PFBench2]::Latency($kb * 1024, $Seconds) })
-    $ns = Get-Median $values
-    Write-Host ('latency {0,7} KB: {1,7:N1} ns' -f $kb, $ns)
-    [ordered]@{ kb = $kb; ns = $ns }
-})
-
-$disk = $null
-if (-not $SkipDisk) {
-    if (-not $onWindows) { $disk = [ordered]@{ status = 'not measured'; reason = 'the disk test uses Windows functions' } }
-    else {
-        $file = Join-Path $OutputRoot ('disktest_{0}.tmp' -f [guid]::NewGuid().ToString('N'))
+        if ($null -eq $reference) { $reference = $residual }
+        $equal = [math]::Abs($residual - $reference) -le 1e-9 * [math]::Max(1.0, [math]::Abs($reference))
+        $sorted = @($times | Sort-Object)
+        $r = [ordered]@{ kernel = 'pcg'; mode = 'shared'; threads = $count; unit = 's per solve'; unknowns = $GridSide * $GridSide
+            median = (Get-Median $times); min = $sorted[0]; max = $sorted[-1]; values = $times; residual = $residual; same_result = $equal }
+        [void]$results.Add($r)
+        $note = ''; if (-not $equal) { $note = '  RESULT DIFFERS' }
+        Write-Host ('pcg      shared      {0,3} threads: {1,9:N4} s per solve{2}' -f $count, $r.median, $note)
+    }
+    foreach ($kb in 32, 256, 2048, 16384, 131072) {
+        $values = @(for ($i = 0; $i -lt $Repeats; $i++) {
+            Assert-Limits $policy $OutputFolder $clock (2 * $kb / 1KB)
+            [PFBench3]::StartLatency($kb * 1024, $Seconds)
+            Wait-Guarded ([PFBench3]) $policy $OutputFolder $clock
+            if ([PFBench3]::Error -or -not [PFBench3]::Result) { throw "latency test failed: $([PFBench3]::Error)" }
+            [PFBench3]::Result[0]
+        })
+        $ns = Get-Median $values
+        Write-Host ('latency {0,7} KB: {1,7:N1} ns' -f $kb, $ns)
+        [void]$latency.Add([ordered]@{ kb = $kb; ns = $ns })
+    }
+    if ($DiskTest) {
+        $file = Join-Path $OutputFolder ('disktest_{0}.tmp' -f [guid]::NewGuid().ToString('N'))
         try {
-            $root = [System.IO.Path]::GetPathRoot([System.IO.Path]::GetFullPath($file))
-            if ($root.StartsWith('\\')) { throw 'network paths are not tested; choose a local -OutputRoot' }
-            if ((New-Object System.IO.DriveInfo($root)).AvailableFreeSpace -lt 4 * $DiskMB * 1MB) { throw 'not enough free disk space' }
-            $runs = @(for ($i = 0; $i -lt $Repeats; $i++) { , [PFBench2]::Disk($file, $DiskMB, $Seconds) })
-            $disk = [ordered]@{ status = 'ok'; path = $OutputRoot; megabytes = $DiskMB; verified = $true
+            if ((Get-FreeDiskMB $OutputFolder) - $DiskMB -lt $policy.min_free_disk_mb) { throw 'LIMIT: not enough free disk space for the test file' }
+            Write-SecurityLog $OutputFolder 'disk test started' "$DiskMB MB"
+            $runs = @(for ($i = 0; $i -lt $Repeats; $i++) {
+                Assert-Limits $policy $OutputFolder $clock 2
+                [PFDisk3]::Start($file, $DiskMB, $Seconds)
+                Wait-Guarded ([PFDisk3]) $policy $OutputFolder $clock
+                if ([PFDisk3]::Error -or -not [PFDisk3]::Result) { throw "disk test failed: $([PFDisk3]::Error)" }
+                , [PFDisk3]::Result
+            })
+            $disk = [ordered]@{ status = 'ok'; megabytes = $DiskMB; verified = $true
                 write_mb_s = (Get-Median @($runs | ForEach-Object { $_[0] })); read_mb_s = (Get-Median @($runs | ForEach-Object { $_[1] }))
                 random_4k_ms = (Get-Median @($runs | ForEach-Object { $_[2] })); random_4k_iops = (Get-Median @($runs | ForEach-Object { $_[3] })) }
             Write-Host ('disk: write {0:N0} MB/s, read {1:N0} MB/s, 4K {2:N2} ms' -f $disk.write_mb_s, $disk.read_mb_s, $disk.random_4k_ms)
-        } catch {
-            $disk = [ordered]@{ status = 'failed'; reason = "$($_.Exception.Message)" }
-            Write-Warning "Disk test failed: $($_.Exception.Message)"
+        } finally {
+            if (Test-Path -LiteralPath $file) { Remove-Item -LiteralPath $file -Force }
+            if (Test-Path -LiteralPath $file) { Write-Warning "The test file could not be removed: $file" }
         }
     }
+    $aborted = $null
+} catch {
+    $aborted = ("$($_.Exception.Message)" -replace '^LIMIT: ', '').Replace($OutputFolder, '<folder>')
+    Write-Warning "Benchmark stopped: $aborted"
+} finally {
+    if ('PFBench3' -as [type]) { [PFBench3]::Stop(); $null = [PFBench3]::Wait(30000) }
+    $environment = [ordered]@{ script_version = $version; powershell = $PSVersionTable.PSVersion.ToString(); clr = [Environment]::Version.ToString()
+        process_64bit = [Environment]::Is64BitProcess; logical = $logical; usable = $usable; cpu = $null; hypervisor = $null
+        free_mb_start = $startFree; duration_s = $clock.Elapsed.TotalSeconds; finished = (Get-Date -Format 's') }
+    if ($onWindows) {
+        try { $environment.cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name } catch { }
+        try { $environment.hypervisor = (Get-CimInstance Win32_ComputerSystem).HypervisorPresent } catch { }
+    }
+    $parameters = [ordered]@{ threads = $counts; seconds = $Seconds; repeats = $Repeats; grid_side = $GridSide; disk_test = [bool]$DiskTest
+        max_memory_mb = $policy.max_memory_mb; min_free_memory_mb = $policy.min_free_memory_mb; max_minutes = $policy.max_benchmark_minutes }
+    $out = Join-Path $OutputFolder ('bench_{0}_{1}_{2}.json' -f $Label, (Get-Date -Format 'yyyyMMdd-HHmmss'), [guid]::NewGuid().ToString('N').Substring(0, 6))
+    $data = [ordered]@{ label = $Label; logical = $logical; aborted = $aborted; environment = $environment; parameters = $parameters
+        kernels = @($results); latency = @($latency); disk = $disk }
+    $stream = New-Object System.IO.FileStream($out, [System.IO.FileMode]::CreateNew)     # never overwrites
+    $bytes = $utf8.GetBytes(($data | ConvertTo-Json -Depth 5))
+    try { $stream.Write($bytes, 0, $bytes.Length) } finally { $stream.Dispose() }
+    $why = $aborted; if (-not $why) { $why = 'complete' }
+    Write-SecurityLog $OutputFolder 'stress test ended' $why
+    $lock.Dispose()
+    Write-Host "Written: $out"
 }
-
-$environment = [ordered]@{ script_version = $version; powershell = $PSVersionTable.PSVersion.ToString(); clr = [Environment]::Version.ToString()
-    os = [Environment]::OSVersion.VersionString; process_64bit = [Environment]::Is64BitProcess; logical = $logical; usable = $usable
-    cpu = $env:PROCESSOR_IDENTIFIER; hypervisor = $null; power_plan = $null; free_mb_start = $startFree; free_mb_end = (Get-FreeMB)
-    duration_s = $overall.Elapsed.TotalSeconds; finished = (Get-Date -Format 's') }
-if ($onWindows) {
-    try { $environment.cpu = (Get-CimInstance Win32_Processor | Select-Object -First 1).Name } catch { }
-    try { $environment.hypervisor = (Get-CimInstance Win32_ComputerSystem).HypervisorPresent } catch { }
-    try { $environment.power_plan = (powercfg /getactivescheme | Out-String).Trim() } catch { }
-}
-$parameters = [ordered]@{ threads = $counts; seconds = $Seconds; repeats = $Repeats; grid_side = $GridSide; disk_mb = $DiskMB
-    min_free_mb = $MinFreeMB; max_memory_mb = $MaxMemoryMB; max_minutes = $MaxMinutes }
-$out = Join-Path $OutputRoot ('bench_{0}_{1}.json' -f ($Label -replace '[^\w-]', '_'), (Get-Date -Format 'yyyyMMdd-HHmmss'))
-$data = [ordered]@{ label = $Label; logical = $logical; environment = $environment; parameters = $parameters
-    kernels = @($results); skipped = @($skipped); latency = $latency; disk = $disk }
-[System.IO.File]::WriteAllText($out, ($data | ConvertTo-Json -Depth 5), (New-Object System.Text.UTF8Encoding($false)))
-Write-Host "Written: $out"
+if ($aborted) { exit 3 }

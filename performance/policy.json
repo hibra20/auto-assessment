@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "approved_output_roots": ["%LOCALAPPDATA%\\PFPerf"],
+  "approved_test_projects": [],
+  "allowed_calculations": ["ldf", "shc"],
+  "allow_affinity": false,
+  "allow_disk_test": false,
+  "max_threads": 48,
+  "reserved_processors": 1,
+  "max_memory_mb": 8192,
+  "min_free_memory_mb": 4096,
+  "min_free_disk_mb": 5120,
+  "max_benchmark_minutes": 30,
+  "max_pf_benchmark_minutes": 240,
+  "max_monitor_hours": 24,
+  "max_output_mb": 2048
+}

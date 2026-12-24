@@ -3,7 +3,8 @@
     python perf_report.py RUN_FOLDER [RUN_FOLDER ...] [--bench bench.json ...] [--out report.html]
 
 Several folders (for example 8 and 16 vCPUs) are compared; only comparable timings enter the scaling analysis.
-Writes report.html, report.json and report.timings.csv.
+Writes new files (.html, .json, .timings.csv) and never overwrites. Recordings, benchmark files and output must lie
+inside an approved folder of policy.json next to this script. The HTML loads nothing from anywhere.
 """
 import argparse
 import csv
@@ -11,15 +12,20 @@ import html
 import json
 import math
 import random
+import secrets
 import statistics
+import sys
+from datetime import datetime
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pf_benchmark as rules  # noqa: E402  (policy, path and file rules)
 
 HIGH, MEDIUM, LOW = 'hoch', 'mittel', 'niedrig'
 YES, NO, MAYBE, UNKNOWN = 'ja', 'nein', 'möglich', 'nicht beurteilbar'
 MIN_PHASE_S, MIN_PHASE_SAMPLES = 10.0, 3
 SMALL_MODEL_NODES = 5000           # below this a measurement is a function test, not a basis for buying hardware
 PREDICT = (8, 16, 24, 32, 48)
-TOLERANCE_ABS, TOLERANCE_REL = 1e-4, 1e-6
 
 
 # ---- reading ----------------------------------------------------------------
@@ -49,11 +55,10 @@ def load_run(folder):
     def numbers(name, text=()):
         return [{k: (v if k in text else number(v)) for k, v in row.items()} for row in read_csv(folder / name)]
 
-    results = {p.stem[len('results_'):]: read_json(p) for p in folder.glob('results_*.json')}
     return {'folder': folder, 'name': folder.name, 'samples': numbers('samples.csv'),
             'cores': numbers('cores.csv', ('cpu',)), 'vm': numbers('vm.csv', ('counter',)),
             'processes': numbers('processes.csv', ('name',)), 'markers': read_csv(folder / 'markers.csv'),
-            'timings': read_csv(folder / 'timings.csv'), 'results': results,
+            'timings': read_csv(folder / 'timings.csv'),
             'system': read_json(folder / 'system.json'), 'pf': read_json(folder / 'pf.json')}
 
 
@@ -330,10 +335,8 @@ def cpu_name(run):
     return cpu.get('Name')
 
 
-def same_values(first, second):
-    if set(first) != set(second):
-        return False
-    return all(abs(second[k] - v) <= TOLERANCE_ABS + TOLERANCE_REL * abs(v) for k, v in first.items())
+def powerfactory_version(run):
+    return ', '.join(sorted({str(p.get('version')) for p in run['system'].get('powerfactory') or [] if p}))
 
 
 def timing_rows(runs):
@@ -369,23 +372,28 @@ def timing_rows(runs):
     for row in [r for r in rows if r.get('state') == 'cold' and (r['run'], r['calculation'], r['processors']) in warm]:
         rows.remove(row)
         drop(row, 'Kaltlauf')
-    # One model, one set of settings, one CPU model and the same results per calculation.
-    by_name = {run['name']: run for run in runs}
+    # One model, one set of settings, one CPU model, one PowerFactory version and the same results per calculation.
+    # No result values are stored: runs are compared through the keyed fingerprint of each run's reference result.
+    versions = {run['name']: powerfactory_version(run) for run in runs}
     for calculation in sorted({r['calculation'] for r in rows}):
         group = [r for r in rows if r['calculation'] == calculation]
-        keys = [(r.get('signature'), r['cpu']) for r in group]
+        keys = [(r.get('signature'), r['cpu'], versions[r['run']]) for r in group]
         reference = max(keys, key=keys.count)
-        values = next((by_name[r['run']]['results'].get(calculation) for r, k in zip(group, keys)
-                       if k == reference and by_name[r['run']]['results'].get(calculation)), None)
+        prints = {}
+        for row in group:
+            if row.get('fingerprint') and row.get('equivalent') == 'yes':
+                prints.setdefault(row['run'], row['fingerprint'])
+        expected = next((prints[r['run']] for r, k in zip(group, keys) if k == reference and r['run'] in prints), None)
         for row, key in zip(group, keys):
-            own = by_name[row['run']]['results'].get(calculation)
             reason = None
             if key[0] != reference[0]:
-                reason = 'anderes Netz, andere Einstellungen oder PowerFactory-Version'
+                reason = 'anderes Netz oder andere Einstellungen'
+            elif key[2] != reference[2]:
+                reason = 'andere PowerFactory-Version ({})'.format(key[2])
             elif key[1] != reference[1]:
                 reason = 'andere CPU ({})'.format(key[1])
-            elif values and own and not same_values(values, own):
-                reason = 'Ergebnisse weichen zwischen den Läufen ab'
+            elif expected and prints.get(row['run'], expected) != expected:
+                reason = 'Ergebnisgleichheit zwischen den Läufen nicht nachweisbar (Prüfsumme weicht ab)'
             if reason:
                 rows.remove(row)
                 drop(row, reason)
@@ -705,14 +713,15 @@ def run_section(run, stats):
                 ('Speichertakt', ', '.join(sorted({str(x.get('ConfiguredClockSpeed'))
                                                    for x in system.get('memory_modules') or [] if x})) or '-'),
                 ('NUMA-Knoten', len(system.get('numa_nodes') or []) or '-'),
-                ('Datenträger', ', '.join('{} ({})'.format(d.get('FriendlyName'), d.get('MediaType'))
+                ('Datenträger', ', '.join('{} ({})'.format(d.get('MediaType'), d.get('BusType'))
                                           for d in system.get('disks') or [] if d) or '-'),
                 ('Energieprofil', system.get('power_plan') or '-'),
                 ('Plattform', '{} {}'.format(computer.get('Manufacturer'), computer.get('Model'))),
-                ('PowerFactory', pf.get('powerfactory_version') or ', '.join(sorted(
-                    {str(p.get('version')) for p in system.get('powerfactory') or []})) or '-'),
-                ('Projekt / Studienfall', '{} / {}'.format(pf.get('project'), pf.get('study_case'))),
-                ('Elemente', pf.get('elements') or '-'), ('Parallelrechnung', pf.get('parallel') or '-')]
+                ('PowerFactory', powerfactory_version(run) or '-'),
+                ('Projekt / Studienfall (Pseudonym)', '{} / {}'.format(pf.get('project'), pf.get('study_case'))),
+                ('Elemente (gerundet)', pf.get('elements') or '-'),
+                ('Worker konfiguriert / Benutzerprozesse', '{} / {}'.format(pf.get('workers_configured'),
+                                                                          pf.get('user_processes')))]
     notes = ''.join('<li>{}</li>'.format(esc(n)) for n in system.get('notes') or [])
     settings = ''.join('<h4>{} · {}</h4>'.format(esc(name), esc(kind)) + table(['Einstellung', 'Wert'], sorted(values.items()))
                        for name, kinds in (pf.get('settings') or {}).items() for kind, values in kinds.items() if values)
@@ -831,7 +840,36 @@ def recommendation_section(result):
     return ''.join(body)
 
 
+def checked_input(path, policy, folder=False):
+    """An approved recording folder or benchmark file whose files are plain and not larger than the limit."""
+    path = rules.approved_path(Path(path).absolute(), policy)
+    if folder and not path.is_dir():
+        raise rules.Refused('{} is not a folder.'.format(path.name))
+    files = [p for p in path.iterdir() if p.suffix in ('.csv', '.json')] if folder else [path]
+    for file in files:
+        if rules.safe_file(file).stat().st_size > policy['max_output_mb'] * 2 ** 20:
+            raise rules.Refused('{} is larger than the size limit.'.format(file.name))
+    return path
+
+
+def output_names(folder, out, policy):
+    """(.html, .json, .timings.csv): approved, and none of them exists."""
+    if out is None:
+        out = folder / 'report_{}_{}.html'.format(datetime.now().strftime('%Y%m%d-%H%M%S'), secrets.token_hex(3))
+    out = rules.approved_path(Path(out).absolute(), policy)
+    names = (out, out.with_suffix('.json'), out.with_suffix('.timings.csv'))
+    if out.suffix != '.html' or not out.parent.is_dir():
+        raise rules.Refused('--out must be a .html file in an existing approved folder.')
+    if any(name.exists() or name.is_symlink() for name in names):
+        raise rules.Refused('The report files exist already; nothing is overwritten.')
+    return names
+
+
 def report(folders, bench_files=(), out=None):
+    policy = rules.load_policy()
+    folders = [checked_input(f, policy, folder=True) for f in folders]
+    bench_files = [checked_input(f, policy) for f in bench_files]
+    html_file, json_file, csv_file = output_names(folders[0], out, policy)
     runs = [load_run(f) for f in folders]
     benches = [read_json(f) for f in bench_files]
     rows, excluded = timing_rows(runs)
@@ -876,19 +914,20 @@ def report(folders, bench_files=(), out=None):
              'svg{width:100%;height:auto}svg text{font-size:11px;fill:#5d6b78}.ax{stroke:#8795a1}'
              '.mk{stroke:#c0392b;stroke-dasharray:4 3}.mut{color:#5d6b78;font-size:12.5px}'
              '.warn{background:#fdf1da;padding:6px 10px;border-radius:6px}summary{cursor:pointer}')
-    out = Path(out or Path(folders[0]) / 'report.html')
-    out.write_text('<!doctype html><html lang="de"><meta charset="utf-8"><title>PowerFactory Performance</title>'
-                   '<style>{}</style><body>{}</body></html>'.format(style, ''.join(body)), encoding='utf-8')
-    out.with_suffix('.json').write_text(json.dumps(
+    csp = "default-src 'none'; style-src 'unsafe-inline'"
+    rules.write_new(html_file, '<!doctype html><html lang="de"><meta charset="utf-8">'
+                    '<meta http-equiv="Content-Security-Policy" content="{}"><title>PowerFactory Performance</title>'
+                    '<style>{}</style><body>{}</body></html>'.format(csp, style, ''.join(body)))
+    rules.write_new(json_file, json.dumps(
         {'phases': all_stats, 'diagnoses': diagnoses, 'timings': times, 'excluded': excluded, 'scaling': scale,
-         'recommendation': advice}, indent=2, default=str), encoding='utf-8')
-    with open(out.with_suffix('.timings.csv'), 'w', newline='', encoding='utf-8') as handle:
+         'recommendation': advice}, indent=2, default=str))
+    with open(csv_file, 'x', newline='', encoding='utf-8') as handle:
         columns = ['run', 'calculation', 'processors', 'kind', 'n', 'median_s', 'min_s', 'max_s', 'stdev_s', 'init_s',
                    'output_s', 'total_s', 'notes']
-        writer = csv.DictWriter(handle, columns)
-        writer.writeheader()
-        writer.writerows(times)
-    return out
+        writer = csv.writer(handle)
+        writer.writerow(columns)
+        writer.writerows([rules.csv_value(row[c]) for c in columns] for row in times)
+    return html_file
 
 
 if __name__ == '__main__':
@@ -897,4 +936,7 @@ if __name__ == '__main__':
     parser.add_argument('--bench', nargs='*', default=[])
     parser.add_argument('--out')
     arguments = parser.parse_args()
-    print(report(arguments.folders, arguments.bench, arguments.out))
+    try:
+        print(report(arguments.folders, arguments.bench, arguments.out))
+    except rules.Refused as exc:
+        sys.exit('Not done: {}'.format(exc))
