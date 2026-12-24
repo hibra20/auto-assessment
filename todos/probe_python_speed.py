@@ -6,8 +6,11 @@ then outside on the same computer (py -3.12 probe_python_speed.py) and send
 both outputs. It reads and changes nothing.
 """
 import gc
+import inspect
 import os
+import pickle
 import platform
+import subprocess
 import sys
 import time
 
@@ -31,6 +34,33 @@ def arithmetic():
     for number in range(20_000_000):
         total = (total + number) & 1023
     return total
+
+
+def own_process(say):
+    """Whether a separate Python can be started from here, and what handing over data costs."""
+    program = os.path.join(sys.base_prefix, 'python.exe') if os.name == 'nt' else sys.executable
+    table = {('contingency %d' % c, 'element %d' % e, 'loading'): float(c + e)
+             for c in range(100) for e in range(5000)}
+    child = 'import pickle, sys, time\n' + inspect.getsource(work) + (
+        'table = pickle.load(sys.stdin.buffer)\n'
+        'began = time.perf_counter()\n'
+        'work()\n'
+        'print(len(table), round(time.perf_counter() - began, 2))\n')
+    try:
+        began = time.perf_counter()
+        data = pickle.dumps(table, protocol=pickle.HIGHEST_PROTOCOL)
+        packed = time.perf_counter() - began
+        done = subprocess.run([program, '-I', '-c', child], input=data, capture_output=True, timeout=120,
+                              creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        total = time.perf_counter() - began
+        if done.returncode:
+            say('SPEED PROBE: own process failed: ' + done.stderr.decode(errors='replace')[-400:])
+            return
+        cells, seconds = done.stdout.decode().split()
+        say('SPEED PROBE: own process: packing {} cells ({:.0f} MB) {:.2f} s, the work there {} s, all together '
+            '{:.2f} s'.format(cells, len(data) / 1e6, packed, seconds, total))
+    except Exception as exc:
+        say('SPEED PROBE: own process not possible with {}: {!r}'.format(program, exc))
 
 
 def environment(say):
@@ -57,6 +87,7 @@ def report(say):
     began = time.perf_counter()
     arithmetic()
     say('SPEED PROBE: processor only: {:.2f} s'.format(time.perf_counter() - began))
+    own_process(say)
 
 
 try:
