@@ -7,7 +7,7 @@ from ..values import element_label
 from ..settings import NUMERIC_TOLERANCE, loading_limit, loading_warning, voltage_limits
 from ..pf.objects import element_grid_name
 from ..core.criteria import CRITERIA, STATUS_RANK, criterion_violation
-from ..core.cases import CONVERGED, find_reference
+from ..core.cases import CASE_N0_SKIPPED, CONVERGED, find_reference
 from .texts import (
     CATEGORY_TYPES, CRITERION_LABELS, _count_text, _element_type, _n1_cases, _n1_failed, _names, _source_text,
     _time_text, change_amount_text, criterion_limit_text, criterion_value_text, n1_status_text, planning_results,
@@ -284,7 +284,7 @@ def _quality_register(payload, results):
             'violation': 2,
         })
     for case_order, case in planning_results(results):
-        if case['status'] != CONVERGED:
+        if case['status'] not in (CONVERGED, CASE_N0_SKIPPED):
             order += 1
             payload['ScriptedQualityRegister'].append({
                 'row_order': order, 'case_order': case_order, 'case_name': case['name'], 'level': LEVEL_N0,

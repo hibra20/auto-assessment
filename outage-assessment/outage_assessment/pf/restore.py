@@ -7,25 +7,19 @@ import time
 from .. import state as run_state
 from ..values import finite_number
 from ..state import RUN_CONTEXT
+from ..config import SNAPSHOT_PREFIX
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
-from ..runtime.logger import LOG_DETAILED, LOG_STANDARD
+from ..runtime.logger import LOG_DETAILED
 from .objects import (
-    _format_setting_value, _read_setting, _same_object, _same_setting, _set_scalar_attribute, object_name, safe_attr)
+    _as_objects, _format_setting_value, _read_setting, _same_object, _same_setting, _set_scalar_attribute, class_name,
+    delete_object, object_key, object_name, safe_attr)
 
 RESTORE_SERVICE = "restore PowerFactory state"
 RESTORE_STUDY_TIME = "Put the study time back"
 RESTORE_VARIABLES = "Remove the default variables added for the run"
 RESTORE_OPTION = "Switch the 'Planned Outages' option back"
 RESTORE_PERIOD = "Put the QDS period and parallel computation back"
-
-
-def _restore_part(name, restore):
-    """Run one restore and count its time as a part of RESTORE_SERVICE in the run summary."""
-    started = time.monotonic()
-    try:
-        return restore()
-    finally:
-        run_state.RUN_STATS.part(RESTORE_SERVICE, name, time.monotonic() - started)
+RESTORE_LEFT = "Put back what a calculation left changed"
 
 
 def _log_kept_results(results_store, logger):
@@ -91,23 +85,14 @@ def _capture_study_time(app):
 def _restore_study_time_after_run(state, logger):
     """Put the study time back after one run (PowerFactory leaves it on the last QDS step), timed on its own: on a
     large model PowerFactory recalculates the time-dependent data for the new time."""
-    with run_state.RUN_STATS.measure("put the study time back after a run"):
-        return _restore_study_time(state, logger, "CALCULATION", 4)
-
-
-def _restore_study_time(state, logger, stage="RESTORE", step=5):
     errors = []
-    study_time = state["object"]
-    if not _set_scalar_attribute(study_time, "cDate", state["date"]):
-        errors.append("SetTime.cDate could not be restored and verified.")
-    if not _set_scalar_attribute(study_time, "cTime", state["time"]):
-        errors.append("SetTime.cTime could not be restored and verified.")
+    with run_state.RUN_STATS.measure("put the study time back after a run"):
+        for attribute, value in (("cDate", state["date"]), ("cTime", state["time"])):
+            if not _set_scalar_attribute(state["object"], attribute, value):
+                errors.append("SetTime.{} could not be restored and verified.".format(attribute))
     if not errors:
-        logger.write(
-            stage,
-            "Restored Study Case time to {}.".format(
-                _format_study_time(state["date"], state["time"])), step,
-            verbosity=LOG_STANDARD if stage == "RESTORE" else LOG_DETAILED)
+        logger.write("CALCULATION", "Restored Study Case time to {}.".format(
+            _format_study_time(state["date"], state["time"])), 4, verbosity=LOG_DETAILED)
     return errors
 
 
@@ -115,48 +100,201 @@ class StateRestoreError(OutageAssessmentError):
     """A setting changed by Outage Assessment could not be put back."""
 
 
-class StateGuard:
-    """Change PowerFactory settings temporarily and always put them back.
+class _Setting:
+    """A written attribute and its value before."""
 
-    Every value is recorded before it is written. Leaving the block restores
-    all of them in reverse order and reads each one back; a setting that cannot
-    be restored raises StateRestoreError naming the expected and the found value.
+    def __init__(self, obj, attribute, original, label, part):
+        self.obj, self.attribute, self.original, self.label, self.part = obj, attribute, original, label, part
+
+    def undo(self):
+        """Put the value back and read it back; the problem when that fails, else None."""
+        known, current = _read_setting(self.obj, self.attribute)
+        if known and _same_setting(current, self.original):
+            return None
+        if _set_scalar_attribute(self.obj, self.attribute, self.original):
+            return None
+        known, current = _read_setting(self.obj, self.attribute)
+        return "{}: expected {}, read back {}".format(
+            self.label, _format_setting_value(self.original),
+            _format_setting_value(current) if known else "unreadable")
+
+
+class _Added:
+    """An object made for the run. `obj` stays None when the run was stopped while PowerFactory made it; it is then
+    the object of class `kind` in `owner` that is not among `known` and whose name starts with `name`."""
+
+    def __init__(self, owner, kind, name, known, label, part):
+        self.owner, self.kind, self.name, self.known, self.label, self.part = owner, kind, name, known, label, part
+        self.obj, self.tried = None, False
+
+    def undo(self):
+        """Delete the object; the problem when it stays, else None."""
+        found = [self.obj]
+        if self.obj is None:
+            now = _keyed_contents(self.owner, self.kind)
+            if now is None or self.known is None:
+                return "{}: whether it was made could not be read".format(self.label)
+            found = [obj for key, obj in now.items() if key not in self.known and object_name(obj).startswith(self.name)]
+        left = [obj for obj in found if not self._delete(obj)]
+        return "{}: {} could not be deleted".format(
+            self.label, ", ".join("'{}'".format(object_name(obj)) for obj in left)) if left else None
+
+    def _delete(self, obj):
+        if self.tried and finite_number(_call(obj, "IsDeleted")) == 1.0:
+            return True  # a stop may arrive after PowerFactory has deleted the object
+        self.tried = True
+        return delete_object(obj)
+
+
+def _call(obj, method):
+    try:
+        return getattr(obj, method)()
+    except Exception:
+        return None
+
+
+def _keyed_contents(owner, kind):
+    """{key: object} of the objects of class `kind` in `owner`; None when they cannot be read."""
+    try:
+        return {object_key(obj): obj for obj in owner.GetContents("*." + kind) or ()}
+    except Exception:
+        return None
+
+
+class StateGuard:
+    """Change PowerFactory temporarily and always put it back.
+
+    Every value is recorded before it is written, every object before it is made. Leaving the block puts everything
+    back in reverse order, each on its own: neither a problem nor a stop by the user leaves the others as they are.
+    Something is forgotten only once it is back. What cannot be put back raises StateRestoreError and is left to
+    restore_run(), which tries again at the end of the run; a stop is raised again after everything is back.
     """
 
-    def __init__(self):
+    # A write or deletion the user stops is repeated; after this many stops it counts as not put back.
+    ATTEMPTS = 3
+
+    def __init__(self, part=RESTORE_LEFT):
         self._changes = []
+        self._part = part
+        self.stopped = None
 
     def set(self, obj, attribute, value, label):
         """Write `value`; False when it cannot be written and read back."""
         known, original = _read_setting(obj, attribute)
         if not known:
             return False
-        self._changes.append((obj, attribute, original, label))
+        self.remember(obj, attribute, original, label, self._part)
         return _set_scalar_attribute(obj, attribute, value)
 
-    def restore(self):
-        errors = []
-        for obj, attribute, original, label in reversed(self._changes):
-            known, current = _read_setting(obj, attribute)
-            if known and _same_setting(current, original):
-                continue
-            if not _set_scalar_attribute(obj, attribute, original):
-                known, current = _read_setting(obj, attribute)
-                errors.append("{}: expected {}, read back {}".format(
-                    label, _format_setting_value(original),
-                    _format_setting_value(current) if known else "unreadable"))
+    def remember(self, obj, attribute, original, label, part):
+        """Put `original` back at the end, whoever changes the attribute until then."""
+        self._changes.append(_Setting(obj, attribute, original, label, part))
+
+    def create(self, owner, kind, name, label, part=None):
+        """A new object in `owner`, deleted at the end; None when PowerFactory makes none."""
+        # Names with the prefix of this tool are never the user's own, so what else is there need not be read.
+        known = () if name.startswith(SNAPSHOT_PREFIX) else _keyed_contents(owner, kind)
+        return self._add(_Added(owner, kind, name, known, label, part or self._part), lambda: owner.CreateObject(kind, name))
+
+    def copy(self, owner, source, label, make=None):
+        """A copy of `source` in `owner`, deleted at the end unless keep() follows; None when PowerFactory makes none."""
+        kind = class_name(source)
+        return self._add(_Added(owner, kind, "", _keyed_contents(owner, kind), label, self._part),
+                         make or (lambda: owner.AddCopy(source)))
+
+    def _add(self, change, make):
+        self._changes.append(change)
+        try:
+            made = _as_objects(make())
+        except Exception:
+            self._changes.remove(change)
+            raise
+        if not made:
+            self._changes.remove(change)
+            return None
+        change.obj = made[0]
+        return change.obj
+
+    def delete(self, obj):
+        """Delete an object of create() or copy() now; False when it stays, the end then tries again."""
+        change = next(change for change in reversed(self._changes) if isinstance(change, _Added) and change.obj is obj)
+        if change.undo() is not None:
+            return False
+        self._changes.remove(change)
+        return True
+
+    def keep(self):
+        """Everything done so far stays."""
         self._changes = []
-        return errors
+
+    def restore(self, service=None):
+        """Put everything back; the problems. With `service` the time of each part counts in the run summary."""
+        problems = []
+        for index in range(len(self._changes) - 1, -1, -1):
+            started = time.monotonic()
+            problem = self._undo(self._changes[index])
+            if service:
+                run_state.RUN_STATS.part(service, self._changes[index].part, time.monotonic() - started)
+            if problem is None:
+                del self._changes[index]
+            else:
+                problems.append(problem)
+        return problems
+
+    def _undo(self, change):
+        for _attempt in range(self.ATTEMPTS):
+            try:
+                return change.undo()
+            except Exception as exc:
+                return "{}: {}".format(change.label, _friendly_exception(exc))
+            except BaseException as exc:
+                self.stopped = self.stopped or exc
+        return "{}: stopped by the user while it was put back".format(change.label)
 
     def __enter__(self):
         return self
 
     def __exit__(self, kind, failure, _unused):
-        errors = self.restore()
-        if errors:
+        try:
+            problems = self.restore()
+        finally:
+            RUN_CONTEXT.setdefault('left_changed', []).extend(self._changes)
+        if self.stopped is not None:
+            raise self.stopped
+        if problems:
             message = ("PowerFactory state restoration failed. Verify the Study Case manually: "
-                       + "; ".join(errors))
+                       + "; ".join(problems))
             if failure is not None:
                 message += ". The calculation had stopped before with: " + _friendly_exception(failure)
             raise StateRestoreError(message) from failure
         return False
+
+
+def restore_run(guard, said, logger):
+    """The end of the calculations: put back what `guard` holds and what a calculation left changed; the problems.
+
+    `said` is (part, message, verbosity) of what the log tells once a part is back. Every problem is an ERROR in the
+    log, however the run ends, and RUN_CONTEXT['restore'] says the outcome for the failure report.
+    """
+    started = time.monotonic()
+    RUN_CONTEXT['restore'] = "NOT verified: the restoration was stopped"
+    left = RUN_CONTEXT.pop('left_changed', [])
+    guard._changes.extend(left)
+    parts = {change.part for change in guard._changes}
+    problems = guard.restore(RESTORE_SERVICE)
+    if problems:
+        RUN_CONTEXT['restore'] = "NOT fully restored: " + "; ".join(problems)
+    else:
+        RUN_CONTEXT['restore'] = ("restored and verified (Study Case time, 'Planned Outages' option, QDS period, every value "
+                                  "Outage Assessment wrote)")
+        if left:
+            RUN_CONTEXT['restore'] += "; only the second attempt succeeded for: " + "; ".join(
+                sorted({change.label for change in left}))
+    parts -= {change.part for change in guard._changes}
+    for part, message, verbosity in said:
+        if part in parts:
+            logger.write("RESTORE", message, 5, verbosity=verbosity)
+    for problem in problems:
+        logger.write("RESTORE", "PowerFactory state could not be restored: {}.".format(problem), 5, "ERROR")
+    run_state.RUN_STATS.add(RESTORE_SERVICE, time.monotonic() - started)
+    return problems

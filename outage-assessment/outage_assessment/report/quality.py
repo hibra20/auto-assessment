@@ -11,7 +11,8 @@ from ..settings import (
 from ..pf.objects import grid_scope_text
 from ..core.series import convergence_unknown_rows, has_time_variation, nonconverged_rows, unvalued_rows
 from ..core.classification import N1_SEVERITY
-from ..core.cases import CONVERGED, converged, critical_keys, evaluated_keys, find_reference, outage_cases
+from ..core.cases import (
+    CASE_N0_SKIPPED, CONVERGED, N0_SKIPPED_TEXT, converged, critical_keys, evaluated_keys, find_reference, outage_cases)
 from ..core.compare import STATUS_DEENERGIZED
 from ..qds.effects import OUTAGE_APPLIED, OUTAGE_EFFECT, OUTAGE_NO_EFFECT, OUTAGE_UNCHECKED
 from ..n1.describe import n1_steps_label
@@ -32,10 +33,14 @@ def _model_quality(payload, results, request=None):
     request = request or {}
     ok = converged(results)
     total_series = sum((len(r['by_category'][c]) for r in ok for c, _, _, _ in CATEGORY_LABELS))
-    cases_ok = bool(results) and len(ok) == len(results) and all((any((result['by_category'][category] for category, _, _, _ in CATEGORY_LABELS)) for result in ok))
-    _quality(payload, 'cases', 'Evaluated cases', 'PASS' if cases_ok else 'FAIL',
-             '{} of {} calculation(s) converged; {} result series.'.format(len(ok), len(results), total_series))
-    for result in results:
+    simulated = [result for result in results if result['status'] != CASE_N0_SKIPPED]
+    cases_ok = bool(simulated) and len(ok) == len(simulated) and all((any((result['by_category'][category] for category, _, _, _ in CATEGORY_LABELS)) for result in ok))
+    if results and not simulated:
+        _quality(payload, 'cases', 'Evaluated cases', 'INFO', N0_SKIPPED_TEXT)
+    else:
+        _quality(payload, 'cases', 'Evaluated cases', 'PASS' if cases_ok else 'FAIL',
+                 '{} of {} calculation(s) converged; {} result series.'.format(len(ok), len(simulated), total_series))
+    for result in simulated:
         if result['status'] != CONVERGED:
             _quality(payload, 'case_' + result['id'], 'Calculation ' + result['id'], 'FAIL',
                      result['message'] or 'Calculation did not converge.', result['name'])

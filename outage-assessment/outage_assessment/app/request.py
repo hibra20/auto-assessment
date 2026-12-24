@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import getpass
+import json
 import os
 import time
 
@@ -68,6 +69,15 @@ def log_saved_cases(logger, saved, path, records, period):
             logger.write("CASES", "Case '{}': {}".format(plan["name"], plan["reason"]), 3, "WARNING")
 
 
+def _as_saved(config):
+    """What decides about the calculation, as the file holds it: a selection is a list there, a missing field its default."""
+    found = {name: config.get(name) or empty for name, empty in (
+        ("cases", []), ("background", []), ("rules", []), ("settings", {}), ("assessments", ["n-0"]))}
+    found["assessments"] = sorted(found["assessments"])
+    return json.loads(json.dumps(dict(found, log_level=normalized_log_level(config.get("log_level")),
+                                      **{name: bool(config.get(name)) for name in ("html_report", "html_open")})))
+
+
 @timed("prepare the request")
 def obtain_case_request(app, records, candidates, period, logger, qds_info=None, grids=None,
                         contingencies=CONTINGENCIES_NOT_READ, kept=(), elements=(), stages=()):
@@ -79,7 +89,13 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
     path = case_config_path(project_key)
     if script_config.CASE_SOURCE == "per_outage":
         return per_outage_request(records, candidates, period, project_key)
-    saved = load_case_config(path)
+    damage = None
+    try:
+        saved = load_case_config(path)
+    except OutageAssessmentError as exc:
+        if script_config.CASE_SOURCE != "gui":
+            raise
+        saved, damage = None, exc
     if script_config.CASE_SOURCE == "saved":
         if saved is None:
             raise OutageAssessmentError("CASE_SOURCE is 'saved' but there is no saved case configuration at {}. Open the case "
@@ -88,7 +104,11 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
                                "saved configuration revision {} ({})".format(saved.get("revision"), path))
     if script_config.CASE_SOURCE != "gui":
         raise OutageAssessmentError("CASE_SOURCE must be 'gui', 'saved' or 'per_outage', not {!r}.".format(script_config.CASE_SOURCE))
-    log_saved_cases(logger, saved, path, records, period)
+    if damage is None:
+        log_saved_cases(logger, saved, path, records, period)
+    else:
+        logger.write("CASES", "{} The case manager opens without cases; the file stays as it is until you save.".format(
+            damage), 3, "WARNING")
     if callable(contingencies):
         # Reading every element takes long in a large model and only the n-1 preview shows it.
         wanted = n1_wanted((saved or {}).get("assessments"))
@@ -104,8 +124,11 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
             config = gui_window.run_case_manager(records, saved or empty_case_config(project_key), period, path, _generated_by(),
                                       qds_text=qds_period_text(period), qds_info=qds_info, grids=grids,
                                       contingencies=contingencies, kept=kept, elements=elements,
-                                      stages=stages)
+                                      stages=stages, damage=str(damage or ""))
     except CaseManagerUnavailable as exc:
+        if damage is not None:
+            # Without the window nobody can decide; another set of cases must not be calculated instead.
+            raise OutageAssessmentError("{} {}".format(exc, damage)) from None
         if saved is not None:
             logger.write("CASES", "{} Using the saved configuration revision {} instead.".format(exc, saved.get("revision")), 3, "WARNING")
             return planning_requests.resolve_request(saved, records, period, "saved",
@@ -121,9 +144,7 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
         latest = load_case_config(path)
     except OutageAssessmentError:
         latest = None
-    unsaved = latest is None or any(latest.get(name) != config.get(name)
-                                    for name in ("cases", "background", "rules", "settings")) or (
-        normalized_log_level(latest.get("log_level")) != normalized_log_level(config.get("log_level")))
+    unsaved = latest is None or _as_saved(latest) != _as_saved(config)
     config = dict(config)
     stamp = config.pop("evaluate_stamp", None)
     request = planning_requests.resolve_request(config, records, period, "gui", "case manager, configuration revision {}{}".format(

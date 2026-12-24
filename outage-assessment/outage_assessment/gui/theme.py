@@ -49,21 +49,43 @@ def stylesheet(zoom=1.0, family='', images=None):
     font = 'font-family: "{}";'.format(family) if family else ''
     return '''
     QDialog#OutageAssessmentCaseManager, QWidget#page, QWidget#scrollBody {{ background: {bg}; }}
+    QFrame#card QWidget#scrollBody {{ background: {surface}; }}
     QWidget {{ color: {text}; font-size: {body}; {font} }}
     QFrame#masthead {{ background: {mast}; border: none; }}
     QLabel#brand {{ color: {mast_text}; font-size: {brand}; font-weight: 700; }}
-    QLabel#version {{ color: {mast_muted}; border: 1px solid #23395B; border-radius: {r9}; padding: 1px 8px;
-                      font-size: {small}; }}
-    QLabel#pageTitle {{ color: {mast_text}; font-size: {title}; font-weight: 600; }}
     QLabel#pageHint {{ color: {mast_muted}; }}
-    QPushButton#navTab {{ background: transparent; color: {mast_muted}; border: none; border-radius: {r8};
-                          padding: {p6} {p16}; font-weight: 600; }}
-    QPushButton#navTab:hover {{ background: #17304F; color: {mast_text}; }}
-    QPushButton#navTab:checked {{ background: {surface}; color: {mast}; }}
+    QPushButton#masthead {{ background: transparent; color: {mast_text}; border: 1px solid #3B5476; }}
+    QPushButton#masthead:hover {{ background: #17304F; border-color: {mast_muted}; }}
+    QPushButton#masthead:focus {{ border-color: {mast_text}; }}
+    QFrame#rail {{ background: {surface}; border: none; border-right: 1px solid {border}; }}
+    QPushButton#step {{ background: transparent; border: 1px solid transparent; border-radius: {r8}; padding: 0; }}
+    QPushButton#step:hover {{ background: {subtle}; }}
+    QPushButton#step:focus {{ border-color: {border_strong}; }}
+    QPushButton#step:checked {{ background: {selected}; }}
+    QLabel#stepNumber {{ background: {neutral_soft}; color: {neutral}; border-radius: {r12}; font-weight: 700; }}
+    QLabel#stepNumber[active="true"] {{ background: {primary}; color: #FFFFFF; }}
+    QLabel#stepTitle {{ background: transparent; font-weight: 600; }}
+    QLabel#stepStatus {{ background: transparent; color: {muted}; font-size: {small}; }}
+    QLabel#stepStatus[tone="warning"] {{ color: {warning}; }}
+    QLabel#stepStatus[tone="danger"] {{ color: {danger}; }}
+    QFrame#segments {{ background: {surface}; border: 1px solid {border_strong}; border-radius: {r6}; }}
+    QPushButton#segment {{ background: transparent; border: none; border-radius: {r5}; padding: {p4} {p10}; }}
+    QPushButton#segment:hover {{ background: {subtle}; }}
+    QPushButton#segment:focus {{ color: {primary}; }}
+    QPushButton#segment:checked {{ background: {primary}; color: #FFFFFF; font-weight: 600; }}
+    QFrame#choice {{ background: {surface}; border: 1px solid {border_strong}; border-radius: {r10}; }}
+    QFrame#choice:hover {{ border-color: {primary}; }}
+    QFrame#choice[on="true"] {{ background: {primary_soft}; border-color: {primary}; }}
+    QCheckBox#choiceTitle {{ font-size: {h}; font-weight: 600; }}
+    QMenu {{ background: {surface}; border: 1px solid {border_strong}; padding: {p4}; }}
+    QMenu::item {{ padding: {p6} {p20}; border-radius: {r4}; }}
+    QMenu::item:selected {{ background: {selected}; color: {text}; }}
+    QMenu::item:disabled {{ color: {faint}; }}
     QFrame#card {{ background: {surface}; border: 1px solid {border}; border-radius: {r10}; }}
     QFrame#card QLabel, QFrame#card QCheckBox, QFrame#card QRadioButton {{ background: transparent; }}
     QLabel#cardTitle {{ font-size: {h}; font-weight: 600; }}
     QLabel#sectionTitle {{ font-weight: 600; }}
+    QLabel:disabled, QCheckBox:disabled, QRadioButton:disabled {{ color: {faint}; }}
     QLabel#muted, QLabel#hint, QLabel#caption {{ color: {muted}; }}
     QLabel#caption {{ font-size: {small}; font-weight: 600; }}
     QLabel#hint {{ font-size: {small}; }}
@@ -76,8 +98,6 @@ def stylesheet(zoom=1.0, family='', images=None):
     QLabel#pill[tone="warning"] {{ color: {warning}; background: {warning_soft}; }}
     QLabel#pill[tone="danger"] {{ color: {danger}; background: {danger_soft}; }}
     QLabel#pill[tone="success"] {{ color: {success}; background: {success_soft}; }}
-    QFrame#inset {{ background: {primary_soft}; border: none; border-radius: {r8}; }}
-    QLabel#insetTitle {{ color: {primary}; font-weight: 600; }}
     QFrame#legendSwatch {{ border: none; border-radius: {r3}; }}
     QFrame#footer {{ background: {surface}; border: none; border-top: 1px solid {border}; }}
     QPushButton {{ background: {surface}; border: 1px solid {border_strong}; border-radius: {r6};
@@ -131,10 +151,6 @@ def stylesheet(zoom=1.0, family='', images=None):
     QListWidget::item:hover {{ background: {subtle}; }}
     QListWidget::item:selected {{ background: {selected}; color: {text}; }}
     QListWidget:disabled {{ background: {neutral_soft}; color: {muted}; }}
-    QListWidget#settingsNav {{ background: transparent; border: none; padding: 0; }}
-    QListWidget#settingsNav::item {{ padding: {p8} {p12}; margin: 1px 0; border-radius: {r6}; color: {neutral}; }}
-    QListWidget#settingsNav::item:hover {{ background: #E8EDF4; }}
-    QListWidget#settingsNav::item:selected {{ background: {surface}; color: {primary}; border: 1px solid {border}; }}
     QTextBrowser {{ background: {surface}; border: none; }}
     QScrollArea {{ background: transparent; border: none; }}
     QToolTip {{ background: {surface}; color: {text}; border: 1px solid {border}; padding: {p6}; }}
@@ -145,8 +161,8 @@ def stylesheet(zoom=1.0, family='', images=None):
         mast=t.MASTHEAD, mast_text=t.MASTHEAD_TEXT, mast_muted=t.MASTHEAD_MUTED, success=t.SUCCESS,
         success_soft=t.SUCCESS_SOFT, warning=t.WARNING, warning_soft=t.WARNING_SOFT, danger=t.DANGER,
         danger_soft=t.DANGER_SOFT, danger_field=t.DANGER_FIELD, neutral=t.NEUTRAL, neutral_soft=t.NEUTRAL_SOFT,
-        body=size(10), small=size(9), h=size(11.5), title=size(13), brand=size(17), font=font,
-        r3=pixels(3), r4=pixels(4), r5=pixels(5), r6=pixels(6), r8=pixels(8), r9=pixels(9), r10=pixels(10),
+        body=size(10), small=size(9), h=size(11.5), brand=size(17), font=font,
+        r3=pixels(3), r4=pixels(4), r5=pixels(5), r6=pixels(6), r8=pixels(8), r9=pixels(9), r10=pixels(10), r12=pixels(12),
         p2=pixels(2), p4=pixels(4), p5=pixels(5), p6=pixels(6), p8=pixels(8), p10=pixels(10), p12=pixels(12),
         p16=pixels(16), p20=pixels(20)) + (_indicator_rules(images, pixels) if images else '')
 

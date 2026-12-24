@@ -105,7 +105,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <body class="full">
 <header>
   <h1>Outage Assessment: von den Fällen bis zum Bericht</h1>
-  <p class="sub">main_qt.py 8.15.0 · PowerFactory 2026 SP3 · Stand 24.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
+  <p class="sub">Outage Assessment 9.0.0 · PowerFactory 2026 SP3 · Stand 25.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
   <div class="bar" id="views"></div>
   <div class="bar">
     <button id="full" aria-pressed="true">Details auf den Karten</button><span class="sep"></span>
@@ -200,6 +200,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <tr><td><code>Write the results into this window</code><br><small>log the results</small></td><td>Ergebnisse ins Ausgabefenster</td></tr>
 <tr><td><code>Build the report tables</code><br><small>build report tables</small></td><td>Berichtstabellen aufbauen</td></tr>
 <tr><td><code>Hand the tables over to the report</code><br><small>publish report tables</small></td><td>in den IntReport schreiben</td></tr>
+<tr><td><code>Start the HTML report</code><br><small>hand over the HTML report</small></td><td>Tabellen für den HTML-Bericht speichern und dessen Programm starten; nur mit Haken</td></tr>
 <tr><td><code>Prepare the settings and planning cases (case manager not counted)</code><br><small>prepare the request</small></td><td>Einstellungen und Planungsfälle vorbereiten; die Zeit am offenen Case-Manager zählt nicht</td></tr>
 <tr><td><code>Read and describe the study case and QDS settings</code><br><small>describe the run</small></td><td>Study Case und QDS-Einstellungen lesen und beschreiben</td></tr>
 <tr><td><code>Follow the statuses of the planned outages</code><br><small>follow outage statuses</small></td><td>Status der Freischaltungen nachführen</td></tr>
@@ -260,7 +261,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <tr data-also="improved"><td><b>IMPROVED</b></td><td>Noch verletzt, aber kleiner als ohne die Freischaltung.</td><td></td></tr>
 <tr data-also="resolved"><td><b>RESOLVED</b></td><td>Ohne Freischaltung verletzt, mit ihr nicht mehr.</td><td></td></tr>
 <tr data-also="exceeded"><td><b>EXCEEDED</b></td><td>Grenze überschritten, ohne Vergleichswert: in REF selbst oder bei einem Lauf nur mit n-1-Referenz.</td><td></td></tr>
-<tr data-also="de-energised"><td><b>DE-ENERGISED</b></td><td>Der Knoten ist im Fall spannungslos.</td><td>Prüfen, ob die Freischaltung ihn abtrennen soll.</td></tr>
+<tr data-also="de-energised"><td><b>DE-ENERGISED</b></td><td>Der Knoten ist im Fall spannungslos, oder der Fall trennt die Leitung oder den Trafo ab.</td><td>Prüfen, ob die Freischaltung ihn abtrennen soll.</td></tr>
 <tr data-also=""><td><b>FAILED</b></td><td>Die Rechnung für diesen Ausfall ist fehlgeschlagen oder hat keine Ergebniszeile.</td><td>Nicht als sicher lesen.</td></tr>
 <tr data-also="NOT_APPLICABLE"><td><b>NOT-APPLICABLE</b></td><td>Den Ausfall gibt es hier nicht: Die Freischaltung hat das Betriebsmittel schon abgeschaltet.</td><td>Normal, kein Fehler.</td></tr>
 <tr data-also="NOT_COMPARABLE|not comparable"><td><b>NOT-COMPARABLE</b></td><td>Die beiden Werte passen nicht zusammen (z. B. andere Grenze oder Zeitachse).</td><td>Nicht als sicher lesen.</td></tr>
@@ -277,50 +278,63 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <p>Das Fenster heißt <b>Outage Assessment - Case Manager</b>. Bis <b>Start calculation</b> wird im Projekt nichts geändert.</p>
 <h3>Immer sichtbar</h3>
 <div class="tbl"><table><thead><tr><th>Im Fenster</th><th>Was es tut</th></tr></thead><tbody>
-<tr><td><b>Case Manager</b> / <b>Settings</b></td><td>die beiden Seiten des Fensters</td></tr>
+<tr><td>Links: <b>Cases</b>, <b>Calculation</b>, <b>Evaluation and report</b>, <b>Check and start</b></td><td>die vier Schritte, in jeder Reihenfolge zu öffnen. Die Zeile darunter sagt, wie der Schritt steht</td></tr>
+<tr><td><b>Advanced</b></td><td>selten Nötiges: Toleranzen, Regeln, Log</td></tr>
 <tr><td><b>?</b></td><td>geführte Tour</td></tr>
-<tr><td><b>Save configuration</b> (Ctrl+S)</td><td>Fälle, feste Freischaltungen, Regeln und Einstellungen in die JSON-Datei des Projekts schreiben</td></tr>
-<tr><td><b>Load saved configuration</b> (Ctrl+O)</td><td>gespeicherte Datei neu laden; Ungespeichertes geht verloren</td></tr>
-<tr><td>Statuszeile unten</td><td>Zeitraum, Fälle, Probleme; Klick öffnet den Case Manager</td></tr>
+<tr><td><b>Save</b> (Ctrl+S)</td><td>Fälle, feste Freischaltungen, Regeln und Einstellungen in die JSON-Datei des Projekts schreiben. Oben steht, ob alles gespeichert ist</td></tr>
+<tr><td><b>Load</b> (Ctrl+O)</td><td>gespeicherte Datei neu laden; Ungespeichertes geht verloren</td></tr>
+<tr><td>Statuszeile unten</td><td>Fälle, Berechnungen, Probleme; Klick öffnet <b>Check and start</b></td></tr>
+<tr><td><b>Back</b> / <b>Next</b></td><td>voriger und nächster Schritt</td></tr>
 <tr><td><b>Cancel</b> (Esc)</td><td>schließen, nichts rechnen, nichts speichern</td></tr>
-<tr><td><b>Start calculation</b></td><td>prüfen, Fenster schließen, rechnen und die Tabellen veröffentlichen</td></tr>
+<tr><td><b>Start calculation</b> (Ctrl+Enter)</td><td>prüfen, Fenster schließen, rechnen; geht von jedem Schritt aus</td></tr>
 </tbody></table></div>
-<h3>Seite Case Manager: Fälle zusammenstellen</h3>
+<h3>Schritt 1, Cases: Fälle zusammenstellen</h3>
 <div class="tbl"><table><thead><tr><th>Im Fenster</th><th>Was es tut</th></tr></thead><tbody>
 <tr><td><b>Planning cases</b></td><td>Liste der Fälle. Haken <b>Run</b>: wird gerechnet. Ohne Haken bleibt der Fall gespeichert.</td></tr>
-<tr><td><b>New</b> (Ctrl+N) / <b>Copy</b> / <b>Delete</b></td><td>Fall anlegen, kopieren, löschen. Die Freischaltungen in PowerFactory bleiben unberührt.</td></tr>
-<tr><td><b>One case per planned outage</b></td><td>ersetzt alle Fälle durch je einen Fall pro Freischaltung (fragt vorher)</td></tr>
-<tr><td>Name und Beschreibung</td><td>Doppelklick auf den Fall benennt ihn um; <b>Add a description...</b> ist die Notiz zum Fall</td></tr>
-<tr><td><b>Timeline of the case</b></td><td>welche Freischaltungen wann gleichzeitig wirken. <b>Case outage</b>: gehört zum Fall, <b>Shared</b>: fest, <b>Overlap</b>: gleichzeitig, <b>Shortened gap</b>: lange Pause verkürzt gezeichnet</td></tr>
-<tr><td><b>Remove from case</b></td><td>nur die Zuordnung zum Fall beenden</td></tr>
-<tr><td><b>Available planned outages</b></td><td>alle Freischaltungen aus PowerFactory. Haken: gehört zum gewählten Fall</td></tr>
-<tr><td><b>Add to case</b> (Enter)</td><td>alle markierten Freischaltungen zum Fall</td></tr>
-<tr><td><b>Set as fixed background</b></td><td>als feste Freischaltung: in REF und jedem Fall</td></tr>
-<tr><td><b>Details</b></td><td>Objekt, Betriebsmittel, Fenster, Status; hier auch eigene Termine nur für diesen Fall</td></tr>
-<tr><td><b>Topology</b></td><td>Balken der geplanten Netzzustände; Klick auf einen Block zeigt, was sich ändert</td></tr>
-<tr><td><b>Clear filters</b></td><td>setzt die Filterzeilen über der Tabelle zurück</td></tr>
+<tr><td><b>New case</b> (Ctrl+N) / <b>Copy</b></td><td>Fall anlegen oder kopieren</td></tr>
+<tr><td><b>More</b>: <b>Rename</b>, <b>Delete</b>, <b>One case per planned outage</b></td><td>umbenennen (auch Doppelklick), löschen, alle Fälle durch je einen pro Freischaltung ersetzen (fragt vorher)</td></tr>
+<tr><td><b>Add a description...</b></td><td>Notiz zum Fall</td></tr>
+<tr><td>Liste rechts</td><td>alle Freischaltungen aus PowerFactory. Haken: gehört zum gewählten Fall</td></tr>
+<tr><td><b>All</b> / <b>In this case</b> / <b>Fixed in every case</b></td><td>schränkt die Liste ein</td></tr>
+<tr><td><b>Add to case</b> (Enter) / <b>Remove from case</b> (Entf)</td><td>alle markierten Freischaltungen zuordnen oder die Zuordnung beenden</td></tr>
+<tr><td><b>Fix in every case</b> / <b>No longer fixed</b></td><td>feste Freischaltung: wirkt in REF und jedem Fall; oder wieder lösen</td></tr>
+<tr><td><b>Details and own dates</b> (Doppelklick)</td><td>Objekt, Betriebsmittel, Fenster, Status; hier auch eigene Termine nur für diesen Fall</td></tr>
+<tr><td><b>Timeline</b>: <b>This case</b></td><td>welche Freischaltungen wann gleichzeitig wirken. <b>Case outage</b>: gehört zum Fall, <b>Fixed in every case</b>: fest, <b>Overlap</b>: gleichzeitig, <b>Shortened gap</b>: lange Pause verkürzt gezeichnet</td></tr>
+<tr><td><b>Timeline</b>: <b>Network states</b></td><td>Balken der geplanten Netzzustände; Klick auf einen Block zeigt, was abgeschaltet ist</td></tr>
+<tr><td><b>Clear filters</b></td><td>setzt die Filterzeile der Tabelle zurück</td></tr>
 </tbody></table></div>
-<h3>Seite Case Manager: was gerechnet wird</h3>
+<h3>Schritt 2, Calculation: was gerechnet wird</h3>
 <div class="tbl"><table><thead><tr><th>Im Fenster</th><th>Was es tut</th></tr></thead><tbody>
-<tr><td><b>Assess voltages</b></td><td>Haken weg: nur Auslastungen werden bewertet. Keine Spannungsgrenzen, keine Meldung spannungsloser Knoten; der Bericht schreibt „not assessed“. Aufgezeichnet werden die Spannungen trotzdem, „Neu bewerten“ kann sie später dazunehmen.</td></tr>
-<tr><td><b>n-0/(n-0)' - quasi-dynamic simulation (reference and one run per case)</b></td><td>QDS für REF und jeden Fall</td></tr>
-<tr><td><b>n-1 - reference contingency analysis</b></td><td>n-1 ohne Freischaltungen</td></tr>
-<tr><td><b>(n-1)' - contingency analysis with planned-outage scenarios</b></td><td>mit den Freischaltungen; auch ohne n-1 wählbar, dann wird nicht verglichen</td></tr>
-<tr><td><b>n-1/(n-1)' method</b></td><td>DC screening (vorausgewählt), Flow estimate oder Full AC; <b>i</b> erklärt den Unterschied</td></tr>
+<tr><td><b>n-0/(n-0)'</b></td><td>QDS für REF und jeden Fall</td></tr>
+<tr><td><b>n-1</b></td><td>n-1 ohne Freischaltungen</td></tr>
+<tr><td><b>(n-1)'</b></td><td>mit den Freischaltungen; auch ohne n-1 wählbar, dann wird nicht verglichen</td></tr>
+<tr><td><b>Method</b></td><td>DC screening (vorausgewählt), Flow estimate oder Full AC; <b>How the methods work</b> erklärt den Unterschied</td></tr>
 <tr><td><b>n-1 only where (n-1)' is critical</b></td><td>Aus (Vorgabe): n-1 rechnet jeden Ausfall. Haken: zuerst (n-1)′, dann n-1 nur dort, wo (n-1)′ eine Verletzung hat oder nicht konvergiert; <a href="#nurkritisch">was das bedeutet</a>. Nur mit (n-1)′ wählbar.</td></tr>
 <tr><td><b>Parallel computation of the n-1 time sweep</b></td><td>Aus (Vorgabe). Haken: PowerFactory verteilt die Zeitschritte jeder Ausfallanalyse auf mehrere Prozesse (<code>iEnableParalTS</code>), danach wird zurückgestellt. Der Start der Prozesse kostet in jedem Lauf Sekunden: am IEEE39 dauerte eine Woche 14,9 s statt 5,1 s, bei gleichen Auslastungen (gemessen 24.12.2026, ohne Freischaltungen). Bei großen Netzen möglicherweise schneller, nicht gemessen.</td></tr>
+<tr><td><b>Contingencies from</b></td><td><b>Every grid</b> oder <b>Selected grids</b>: aus welchen Netzen Betriebsmittel ausfallen</td></tr>
 <tr><td><b>Results</b></td><td><b>Calculate now</b>: neu rechnen. Früheren Lauf wählen: nichts rechnen, nur neu bewerten.</td></tr>
-<tr><td><b>Log</b></td><td>wie ausführlich das Ausgabefenster ist: Compact, Standard, Detailed, Diagnostic</td></tr>
-<tr><td><b>Show calculation preview</b></td><td>zeigt <b>What will be calculated (no results)</b>: Cases selected, Valid cases, Reference, QDS period, Calculation runs</td></tr>
-<tr><td><b>Problems and warnings</b></td><td>alles, was vor dem Start auffällt. <b>error</b>: der Fall wird so nicht gerechnet</td></tr>
 </tbody></table></div>
-<h3>Seite Settings</h3>
-<p><b>Restore defaults</b> stellt die Vorgaben her, <b>Apply settings</b> übernimmt die Eingaben für diesen Lauf, <b>Save settings</b> speichert sie in der Konfigurationsdatei. <b>A · evaluation</b> ändert nur die Bewertung, <b>B · calculation</b> kann die Rechnung ändern.</p>
-<p>Weitere Bereiche: <b>QDS time base</b> (nur Anzeige: QDS start, QDS end, QDS time step, Time definition, Calculated period) und <b>Fixed background &amp; rules</b>: <b>Fixed background outages</b> (entfernen mit <b>Remove from fixed background</b>) und <b>Rules between planned outages</b> mit <b>First outage</b>, <b>Rule</b>, <b>Second outage</b>, <b>Add rule</b>, <b>Remove rule</b>. Regeln: <b>must not overlap</b> (nicht gleichzeitig), <b>second only after the first</b> (nur danach), <b>only together</b> (nur gemeinsam). Ein Fall, der eine Regel bricht, wird gemeldet und nicht gerechnet. <b>Select all grids</b> und <b>Clear selection</b> wählen die Netze.</p>
+<h3>Schritt 3, Evaluation and report: Grenzen und Bericht</h3>
+<div class="tbl"><table><thead><tr><th>Im Fenster</th><th>Was es tut</th></tr></thead><tbody>
+<tr><td><b>Assess voltages</b></td><td>Haken weg: nur Auslastungen werden bewertet. Keine Spannungsgrenzen, keine Meldung spannungsloser Knoten; der Bericht schreibt „not assessed“. Aufgezeichnet werden die Spannungen trotzdem, „Neu bewerten“ kann sie später dazunehmen.</td></tr>
+<tr><td><b>Equipment in the report</b></td><td><b>Every grid</b> oder <b>Selected grids</b>: welche Netze im Bericht stehen. Ändert die Rechnung nicht.</td></tr>
+<tr><td><b>Output</b></td><td>Die Tabellen für den PowerFactory-Bericht werden immer geschrieben; das PDF entsteht in PowerFactory als eigener Schritt.</td></tr>
+<tr><td><b>Interactive HTML report</b></td><td>Aus (Vorgabe). Haken: Nach dem Lauf entsteht zusätzlich eine HTML-Datei für den Browser unter <code>OutageAssessment/reports</code> im Benutzerordner, mit Übersicht, Verletzungen über der Zeit, n-1-Ergebnissen und allen Tabellen zum Suchen und Filtern. Sie braucht kein Internet. Geschrieben wird sie von einem eigenen Programm neben PowerFactory, der Lauf wartet nicht darauf. Beim ersten Mal legt es seine Python-Umgebung <code>report_env</code> neben dem Programmordner an; das Python von PowerFactory bleibt unverändert. Geht etwas schief, steht der Grund in der <code>.log</code>-Datei daneben; Rechnung und PDF sind davon nicht betroffen.</td></tr>
+<tr><td><b>Open when finished</b></td><td>Öffnet den HTML-Bericht im Browser, sobald er fertig ist.</td></tr>
+</tbody></table></div>
+<h3>Schritt 4, Check and start: prüfen und starten</h3>
+<div class="tbl"><table><thead><tr><th>Im Fenster</th><th>Was es tut</th></tr></thead><tbody>
+<tr><td><b>This will be calculated</b></td><td>Fälle, Berechnungen, Verfahren, Zeitraum, Referenz, geänderte Einstellungen. <b>Change</b> führt zum passenden Schritt, <b>Show details</b> zeigt den Plan je Fall</td></tr>
+<tr><td><b>Problems and warnings</b></td><td>alles, was vor dem Start auffällt. <b>error</b>: der Fall wird so nicht gerechnet. Doppelklick zeigt den ganzen Text</td></tr>
+</tbody></table></div>
+<h3>Advanced</h3>
+<p><b>Classification</b> (Toleranzen), <b>Log</b> (wie ausführlich das Ausgabefenster ist: Compact, Standard, Detailed, Diagnostic) und <b>Rules between planned outages</b> mit <b>First outage</b>, <b>Rule</b>, <b>Second outage</b>, <b>Add rule</b>, <b>Remove rule</b>. Regeln: <b>must not overlap</b> (nicht gleichzeitig), <b>second only after the first</b> (nur danach), <b>only together</b> (nur gemeinsam). Nur Anzeige: <b>QDS time base</b> und <b>Not adjustable yet</b>. <b>Restore all defaults</b> setzt die Einstellungen aller Schritte zurück (fragt vorher).</p>
+<h3>Die Einstellungen im Einzelnen</h3>
+<p>Ein gültiger Wert gilt, sobald man das Feld verlässt. <b>changed</b> markiert Abweichungen vom Standard. Ein ungültiger Wert wird rot; Speichern und Starten führen dann zu diesem Feld.</p>
 <h4>Network scope</h4>
 <div class="tbl"><table><thead><tr><th>Einstellung</th><th>Bedeutung</th></tr></thead><tbody>
 <tr><td><b>Report filter: assessed equipment, grids</b></td><td>Welche Netze im Bericht bewertet werden. Keine Auswahl = alle. Ändert die Rechnung nicht.</td></tr>
-<tr><td><b>n-1/(n-1)' filter: grids of the outaged equipment</b></td><td>Aus welchen Netzen Betriebsmittel ausfallen (<b>n-1/(n-1)' filter: contingencies by grid</b>, <b>Every grid (no filter)</b> oder <b>Own selection</b>).</td></tr>
+<tr><td><b>n-1/(n-1)' filter: grids of the outaged equipment</b></td><td>Aus welchen Netzen Betriebsmittel ausfallen.</td></tr>
 </tbody></table></div>
 <h4>Thermal limits</h4>
 <div class="tbl"><table><thead><tr><th>Einstellung</th><th>Bedeutung</th></tr></thead><tbody>
@@ -545,9 +559,23 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 </ul>
 <h3>Einmalige Einrichtung</h3>
 <ol>
-<li>Im Projekt einen Bericht (<code>IntReport</code>) anlegen und darunter ein <code>ComPython</code> mit <code>main_qt.py</code>.</li>
+<li>Den Ordner <code>outage-assessment</code> vollständig kopieren, zum Beispiel nach <code>C:\Tools\outage-assessment</code>. Er enthält das Startskript und den Programmordner <code>outage_assessment</code>.</li>
+<li>Im Projekt einen Bericht (<code>IntReport</code>) anlegen und darunter ein <code>ComPython</code>. Als Skriptdatei <code>start_outage_assessment.py</code> eintragen. Wird stattdessen der Text eingefügt, den Ordner oben in <code>PACKAGE_FOLDER</code> schreiben.</li>
+<li>Wer prüfen will, ob alles da ist: <code>setup_outage_assessment.py</code> als eigenes <code>ComPython</code> ausführen. Es prüft Python-Version, PyQt, numpy, scipy und die Dateien und ändert am Python von PowerFactory nichts. Auf Wunsch holt es den Code aus Azure DevOps (Vorlage <code>setup_outage_assessment.ini</code>).</li>
 <li>Im Stimulsoft-Designer zuerst das Dictionary <code>MASTER_OUTAGE_ASSESSMENT_TABLES.dct</code> laden, dann die Seiten <code>00_Cover.pg</code> bis <code>10_Settings.pg</code> in Dateinamenreihenfolge (Ordner <code>designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES</code>).</li>
 </ol>
+</details>
+<details class="sec" id="html-bericht"><summary>HTML-Bericht</summary>
+<p>Zusätzlich zum PDF und nur, wenn der Haken <b>Interactive HTML report</b> in Schritt 3 gesetzt ist.</p>
+<div class="flow">
+<div class="n script"><b>Tabellen fertig und übergeben</b><small>dieselben Tabellen wie im PowerFactory-Bericht</small></div><div class="a"></div>
+<div class="n script"><b>Tabellen speichern</b><small>OutageAssessment/reports/Projekt_Lauf.json im Benutzerordner</small></div><div class="a"></div>
+<div class="n script"><b>Eigenes Programm starten</b><small>der Lauf endet, ohne darauf zu warten</small></div><div class="a"></div>
+<div class="n dec"><b>Gibt es die Umgebung report_env?</b><small>neben dem Programmordner outage_assessment</small></div>
+<div class="split"><div class="branch"><div class="lbl">ja</div><div class="n system"><b>Verwenden</b></div></div><div class="branch"><div class="lbl">nein</div><div class="n system"><b>Einmal anlegen</b><small>geht das nicht (z. B. kein Schreibrecht), schreibt das installierte Python den Bericht</small></div></div></div><div class="a"></div>
+<div class="n ok"><b>HTML-Datei fertig</b><small>erscheint erst, wenn sie vollständig ist; die gespeicherten Tabellen werden gelöscht</small></div>
+</div>
+<p>Scheitert etwas, bleiben die gespeicherten Tabellen liegen und die <code>.log</code>-Datei daneben nennt den Grund. Rechnung und PDF sind nie betroffen. Es werden keine zusätzlichen Python-Pakete gebraucht und keine Daten ins Internet geschickt. Die Datei enthält alle Ergebnisse: beim Weitergeben wie das PDF behandeln.</p>
 </details>
 <details class="sec" id="einstellungen"><summary>Einstellungen (Auswahl mit Vorgabe)</summary>
 <div class="tbl"><table>
@@ -580,6 +608,9 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <div class="tbl"><table>
 <tr><th>Meldung / Symptom</th><th>Ursache und Abhilfe</th></tr>
 <tr><td><code>Scripted… not found</code> in ReportsNet.log</td><td>Bericht erzeugt, ohne dass veröffentlicht wurde. Zuerst einen Lauf bis „Report published successfully“ durchführen.</td></tr>
+<tr><td>„The case manager opens without cases“</td><td>Die gespeicherte Falldatei ist beschädigt; die Meldung nennt Datei und Grund. Die Datei bleibt unverändert, bis im Fenster gespeichert wird; dann entsteht vorher eine Kopie <code>….damaged-Datum-Uhrzeit</code>.</td></tr>
+<tr><td>„Outage Assessment cannot start, its files … are incomplete“</td><td>Den Ordner <code>outage_assessment</code> vollständig neu kopieren.</td></tr>
+<tr><td>HTML-Bericht fehlt</td><td>Die <code>.log</code>-Datei in <code>OutageAssessment/reports</code> ansehen.</td></tr>
 <tr><td>Ergebnisobjekt eines früheren Laufs gebunden</td><td><code>ComStatsim.results</code> auf ein anderes Objekt binden.</td></tr>
 <tr><td>Speicherbedarf zu hoch</td><td>Weniger Netze oder Fälle, größerer QDS-Schritt.</td></tr>
 <tr><td><code>n-1/(n-1)' is not evaluated: …</code></td><td>Zeitraster oder Kontingenzen; der Grund steht in der Zeile.</td></tr>
@@ -589,7 +620,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 </table></div>
 </details>
 <details class="sec" id="code"><summary>Code-Wegweiser</summary>
-<div class="tbl"><table><tr><th>Aufgabe</th><th>Funktion in main_qt.py</th></tr><tr><td>Einstieg und Ablauf</td><td><code>main</code>, <code>execute_outage_assessment</code></td></tr><tr><td>Freischaltungen und Fälle</td><td><code>classify_planned_outages</code>, <code>resolve_request</code>, <code>CaseEditor</code>, <code>CaseManagerDialog</code></td></tr><tr><td>QDS</td><td><code>set_qds_step</code>, <code>set_qds_span</code>, <code>_calculate_reference</code>, <code>_calculate_case</code>, <code>case_outages</code></td></tr><tr><td>n-1/(n-1)′ rechnen</td><td><code>calculate_n1</code>, <code>calculate_n1_case</code>, <code>run_n1_blocks</code>, <code>cut_off_contingencies</code></td></tr><tr><td>Bewerten</td><td><code>compare_case</code>, <code>compare_element</code>, <code>compare_n1</code>, <code>evaluate_n1</code></td></tr><tr><td>Bericht</td><td><code>build_cases_payload</code>, <code>validate_payload</code>, <code>publish_report</code></td></tr></table></div>
+<div class="tbl"><table><tr><th>Aufgabe</th><th>Funktion im Ordner outage_assessment</th></tr><tr><td>Einstieg und Ablauf</td><td><code>main</code>, <code>execute_outage_assessment</code></td></tr><tr><td>Freischaltungen und Fälle</td><td><code>classify_planned_outages</code>, <code>resolve_request</code>, <code>CaseEditor</code>, <code>CaseManagerDialog</code></td></tr><tr><td>QDS</td><td><code>set_qds_step</code>, <code>set_qds_span</code>, <code>_calculate_reference</code>, <code>_calculate_case</code>, <code>case_outages</code></td></tr><tr><td>n-1/(n-1)′ rechnen</td><td><code>calculate_n1</code>, <code>calculate_n1_case</code>, <code>run_n1_blocks</code>, <code>cut_off_contingencies</code></td></tr><tr><td>Bewerten</td><td><code>compare_case</code>, <code>compare_element</code>, <code>compare_n1</code>, <code>evaluate_n1</code></td></tr><tr><td>Bericht</td><td><code>build_cases_payload</code>, <code>validate_payload</code>, <code>publish_report</code></td></tr></table></div>
 </details>
 </section>
 <script>

@@ -85,6 +85,12 @@ def test_worsened_and_improved_tolerances_are_inclusive_bounds_of_pre_existing()
     assert classify(side(1.07, "voltage"), side(1.0705, "voltage"))["status"] == "PRE_EXISTING"
 
 
+@pytest.mark.parametrize("reference, scenario, status", [
+    (0.93, 1.07, "NEW"), (1.07, 0.93, "NEW"), (0.90, 1.06, "NEW"), (0.93, 0.90, "WORSENED"), (1.07, 1.07, "PRE_EXISTING")])
+def test_a_voltage_that_changes_to_the_other_end_of_the_band_is_new(reference, scenario, status):
+    assert classify(side(reference, "voltage"), side(scenario, "voltage"))["status"] == status
+
+
 def test_user_tolerances_change_the_decision():
     values = dict(settings.default_settings(), worsened_tolerance_loading=5.0, improved_tolerance_loading=5.0,
                   limit_tolerance_loading=2.0)

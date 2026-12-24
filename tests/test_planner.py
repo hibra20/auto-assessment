@@ -287,7 +287,7 @@ def test_v13_overlapping_outages_are_normal_planning_not_a_warning():
 
 def test_the_check_box_adds_and_removes_one_outage(editor):
     edit, outages = editor
-    marks = lambda: {key: cells[0] for key, cells in edit.available_rows("B")}
+    marks = lambda: {key: cells[0] for key, cells in edit.outage_rows("B")}
 
     assert marks()[outages[0]["key"]] == gui_texts.MARK_FREE
     assert edit.toggle_outage("B", outages[0]["key"]) is None
@@ -354,6 +354,34 @@ def test_damaged_configuration_is_reported_not_ignored(tmp_path):
         planning_case_config.load_case_config(str(path))
 
 
+@pytest.mark.parametrize("content", ["{ not json", json.dumps({"schema": "other"}), ""])
+def test_saving_keeps_a_damaged_file_beside_the_new_one(tmp_path, content):
+    path = tmp_path / "cases.v2.json"
+    path.write_text(content, encoding="utf-8")
+    data = config([case("A")])
+
+    stored = planning_case_config.save_case_config(str(path), data)
+
+    copies = [item for item in tmp_path.iterdir() if item != path]
+    assert [str(item) for item in copies] == [stored["damaged_copy"]] and copies[0].read_text(encoding="utf-8") == content
+    assert "damaged_copy" not in planning_case_config.load_case_config(str(path))
+    assert "damaged_copy" not in planning_case_config.save_case_config(str(path), data), "a sound file needs no copy"
+    assert len(list(tmp_path.iterdir())) == 2
+
+
+def test_a_damaged_file_that_cannot_be_kept_is_not_replaced(tmp_path, monkeypatch):
+    path = tmp_path / "cases.v2.json"
+    path.write_text("{ not json", encoding="utf-8")
+
+    def refuse(*_args):
+        raise OSError("disk full")
+    monkeypatch.setattr(planning_case_config.shutil, "copy2", refuse)
+
+    with pytest.raises(runtime_errors.OutageAssessmentError, match="was not saved: disk full"):
+        planning_case_config.save_case_config(str(path), config([case("A")]))
+    assert [item.name for item in tmp_path.iterdir()] == [path.name] and path.read_text(encoding="utf-8") == "{ not json"
+
+
 # ---------------------------------------------------------------------------
 # Per-step classification, durations, coverage
 # ---------------------------------------------------------------------------
@@ -370,6 +398,9 @@ NODE = {"category": "voltage", "key": "N", "element_name": "N", "limits": (0.95,
     (LINE, 90.0, 100.0, core_compare.STATUS_OK),
     (NODE, 1.0, 0.94, core_compare.STATUS_NEW),
     (NODE, 1.0, None, core_compare.STATUS_DEENERGIZED),
+    (NODE, 0.90, 1.06, core_compare.STATUS_NEW),
+    (NODE, 1.06, 0.90, core_compare.STATUS_NEW),
+    (NODE, 0.90, 0.94, core_compare.STATUS_IMPROVED),
     (NODE, 1.0, 1.05, core_compare.STATUS_OK),
 ])
 def test_every_time_step_is_classified(item, ref, value, status):
@@ -694,7 +725,7 @@ def editor():
 
 
 def members(edit, case_id):
-    return [row[1][0] for row in edit.member_rows(case_id)]
+    return [row[1][1] for row in edit.outage_rows(case_id, gui_texts.OUTAGE_FILTERS[1])]
 
 
 def test_gui_01_to_03_each_case_shows_its_own_outages_and_switching_back_changes_nothing(editor):
@@ -713,7 +744,7 @@ def test_gui_04_and_06_adding_updates_the_case_and_an_outage_may_be_in_several_c
     assert edit.add_outage("A", outages[2]["key"]) is None
 
     assert members(edit, "A") == ["FS1", "FS2", "FS3"]
-    marks = dict((key, cells[0]) for key, cells in edit.available_rows("A"))
+    marks = dict((key, cells[0]) for key, cells in edit.outage_rows("A"))
     assert marks[outages[2]["key"]] == gui_texts.MARK_IN_CASE
     assert members(edit, "B") == ["FS3"]
 
@@ -737,7 +768,7 @@ def test_gui_05_and_09_removing_and_deleting_never_touch_the_planned_outages(edi
     assert members(edit, "A") == ["FS2"]
     assert edit.case_ids() == ["A"]
     assert outages == before and len(edit.records) == 5
-    assert [cells[1] for _, cells in edit.available_rows("A")] == ["FS1", "FS2", "FS3", "FS4 Ignored", "FS0 Background"]
+    assert [cells[1] for _, cells in edit.outage_rows("A")] == ["FS1", "FS2", "FS3", "FS4 Ignored", "FS0 Background"]
 
 
 def test_gui_07_copying_a_case_copies_its_assignments_and_stays_independent(editor):
@@ -783,25 +814,25 @@ def test_gui_10_fixed_outages_stay_apart_from_case_outages(editor):
     assert edit.set_fixed(background, True) is None
     assert "fixed background outage" in edit.add_outage("A", background)
     assert "remove it from that case first" in edit.set_fixed(outages[0]["key"], True)
-    assert edit.counts_text("A") == "2 case outages · 1 fixed background outage"
+    assert edit.outage_counts("A") == (len(outages), 2, 1)
     assert dict(edit.summary()[0])["Reference"].startswith("Rfix")
     edit.set_fixed(background, False)
     assert dict(edit.summary()[0])["Reference"].startswith("R0")
 
 
-def test_gui_11_and_12_search_and_filters_cope_with_many_outages(editor):
+def test_gui_11_and_12_the_list_copes_with_many_outages(editor):
     _, outages = editor
     many = outages + [record("FS{:04d}".format(i), kw(10), kw(11), ["Project\\X{}.ElmLne".format(i)]) for i in range(5000)]
     edit = gui_editor.CaseEditor(many, config([case("A", many[0])]), PERIOD)
 
     started = time.perf_counter()
-    found = edit.available_rows("A", "transformer")
+    found = edit.outage_rows("A")
     elapsed = time.perf_counter() - started
 
-    assert [cells[1] for _, cells in found] == ["FS3"]
+    assert len(found) == len(many)
     assert elapsed < 0.5
-    assert [cells[1] for _, cells in edit.available_rows("A", "", gui_texts.OUTAGE_FILTERS[3])] == ["FS4 Ignored"]
-    assert outages[0]["key"] not in [key for key, _ in edit.available_rows("A", "", gui_texts.OUTAGE_FILTERS[1])]
+    assert [cells[1] for _, cells in edit.outage_rows("A") if cells[6] == "Ignored in PowerFactory"] == ["FS4 Ignored"]
+    assert outages[0]["key"] in [key for key, _ in edit.outage_rows("A", gui_texts.OUTAGE_FILTERS[1])]
 
 
 def test_gui_13_timeline_shows_overlaps_and_keeps_far_apart_outages_readable(editor):
@@ -859,6 +890,24 @@ def test_gui_15_preview_names_the_comstatsim_period_and_the_runs(editor):
     assert values["Valid cases"] == "2"
     assert values["Calculation runs"] == "1 reference + 2 case run(s)"
     assert values["Assessment"] == "n-0/(n-0)' quasi-dynamic simulation"
+
+
+def test_gui_preview_and_overview_announce_no_simulation_that_will_not_run(editor):
+    edit, _ = editor
+    edit.set_assessments(False, True, True)
+
+    preview = edit.calculation_preview()
+    assert "separate QDS run" not in preview and "(n-0)'" not in preview
+    assert "QDS period: none, no quasi-dynamic simulation in this run" in preview
+    assert "n-1 and (n-1)'; study times in the outage windows; no QDS run" in preview
+    assert dict(edit.summary()[0])["Calculation runs"] == "no QDS run, only n-1 and (n-1)'"
+
+    edit.set_assessments(True, True)
+    assert edit.calculation_preview().count("separate QDS run") == 2
+    edit.kept_stamps = ["261220-101400"]
+    edit.set_evaluate_stamp("261220-101400")
+    assert "separate QDS run" not in edit.calculation_preview()
+    assert dict(edit.summary()[0])["Calculation runs"].startswith("none, the kept run of ")
 
 
 def test_gui_preview_lists_problems_instead_of_hiding_them(editor):
@@ -919,7 +968,7 @@ def test_gui_own_dates_are_checked_and_removable(editor):
     assert edit.set_own_dates("A", key, "01.10.2026", "x") == "Use the format YYYY-MM-DD HH:MM."
     assert edit.set_own_dates("A", key, "2026-10-02 00:00", "2026-10-01 00:00") == "The end must lie after the start."
     assert edit.set_own_dates("A", key, "2026-10-01 00:00", "2026-10-02 00:00") is None
-    assert dict(edit.member_rows("A"))[key][2].endswith(" *")
+    assert dict(edit.outage_rows("A", gui_texts.OUTAGE_FILTERS[1]))[key][3].endswith(" *")
     assert edit.set_own_dates("A", key, "", "") is None and edit.case("A")["overrides"] == {}
 
 
@@ -1146,7 +1195,7 @@ def test_gui_20_saved_assignments_come_back_unchanged(editor, tmp_path):
     planning_case_config.save_case_config(path, edit.config, "operator")
     again = gui_editor.CaseEditor(outages, planning_case_config.load_case_config(path), PERIOD)
 
-    assert members(again, "A") == ["FS1", "FS2"] and members(again, "B") == ["FS3", "FS1"]
+    assert members(again, "A") == ["FS1", "FS2"] and members(again, "B") == ["FS1", "FS3"]
     assert again.case("A")["enabled"] is False and again.config["assessments"] == ["n-0"]
 
 
@@ -1321,6 +1370,35 @@ def test_own_dates_are_calculated_with_a_kept_outage_and_leave_the_original(monk
         assert own[0]["_object"] is copy, "the next run uses it again"
         assert (copy.starttime, copy.endtime) == (int(kw(20)), int(kw(21)))
     assert len(folder.children) == 2
+
+
+@pytest.mark.parametrize("failure", [RuntimeError("no write access"), KeyboardInterrupt()])
+def test_a_copy_for_own_dates_that_cannot_be_finished_does_not_stay(monkeypatch, failure):
+    monkeypatch.setattr(pf_outages, "_outage_parts", lambda outage: ([], {"line": None}))
+    flags = []
+
+    class Refusing(_Outage):
+        def __setattr__(self, name, value):
+            if name == "loc_name" and "loc_name" in self.__dict__:
+                flags.append(self.outserv)
+                raise failure
+            super().__setattr__(name, value)
+
+    class Folder(_Folder):
+        def AddCopy(self, original):
+            self.children.append(Refusing(self, original.loc_name + "(1)", original.components))
+            return self.children[-1]
+    folder = Folder()
+    original = _Outage(folder, "FS1", ["line"])
+    folder.children.append(original)
+    record = {"name": "FS1", "_object": original, "component_keys": ["line"]}
+
+    expected = runtime_errors.OutageAssessmentError if isinstance(failure, Exception) else KeyboardInterrupt
+    with pytest.raises(expected):
+        qds_outages._own_dates_outage(record, kw(40), kw(41), "C1")
+
+    assert folder.children == [original], "an active copy would act in every further case"
+    assert flags == [1], "the copy is 'Ignored' before anything else is written"
 
 
 def test_the_time_step_of_the_setting_is_written_and_restored():

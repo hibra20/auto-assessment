@@ -8,12 +8,13 @@ from ..values import (
     _result_name, delta_text, format_absolute_time, format_clock, hours_text, loading_text, voltage_text)
 from ..settings import change_tolerance
 from ..core.series import row_steps
-from ..core.cases import find_reference, is_critical, outage_cases
+from ..core.cases import find_reference, is_critical
 from ..core.compare import (
     CAUSED_STATUSES, EPISODE_TYPES, STATUS_DEENERGIZED, STATUS_EXCEEDED, STATUS_IMPROVED, STATUS_NEW,
     STATUS_NOT_COMPARABLE, STATUS_OUT_OF_SERVICE, STATUS_PRECEDENCE, STATUS_PREEXISTING, STATUS_RESOLVED,
     STATUS_WORSENED)
 from .overview import worst_voltage
+from .texts import calculated_cases
 
 
 def _time_after(result, row, steps):
@@ -76,34 +77,26 @@ def _episode_row(case_order, result, item, episode, steps, is_reference):
 def _n0_episodes(payload, results):
     """ScriptedEpisodes: REF, then every calculated case; a case row ('ID · name') before the episodes of each.
 
-    Only sections with an episode are written; every episode is published.
+    Only sections with an episode are written; every episode is published. `case_order` counts every planning case,
+    also those without an episode or without a result.
     """
     sections = []
     reference = find_reference(results)
     if reference is not None and reference.get('episodes'):
-        sections.append((reference, _ordered_episodes(reference['episodes']), True))
-    for case in outage_cases(results):
+        sections.append((0, reference, _ordered_episodes(reference['episodes'])))
+    for case_order, case in calculated_cases(results):
         found = [(record['item'], episode) for records in (case.get('comparison') or {}).values()
                  for record in records for episode in record.get('episodes') or ()]
         if found:
-            sections.append((case, _ordered_episodes(found), False))
-    rows = []
-    for case_order, (result, found, is_reference) in enumerate(sections, 0 if reference is not None else 1):
+            sections.append((case_order, case, _ordered_episodes(found)))
+    table = []
+    for case_order, result, found in sections:
         steps = row_steps(result['hours']) if result.get('hours') else []
-        order = 0 if is_reference else case_order
-        rows.extend(dict(_episode_row(order, result, item, episode, steps, is_reference), rank=rank)
-                    for rank, (item, episode) in enumerate(found))
-    names = {(0 if is_reference else case_order): '{} \u00b7 {}'.format(result['id'], _result_name(result))
-             for case_order, (result, _found, is_reference) in enumerate(sections, 0 if reference is not None else 1)}
-    table, seen = [], set()
-    for row in rows:
-        if row['case_order'] not in seen:
-            seen.add(row['case_order'])
-            table.append(dict({field: '' for field in row}, case_order=row['case_order'], row_kind='case',
-                              case_name=names[row['case_order']], violation=0))
-        table.append(row)
+        rows = [_episode_row(case_order, result, item, episode, steps, result is reference) for item, episode in found]
+        table.append(dict({field: '' for field in rows[0]}, case_order=case_order, row_kind='case',
+                          case_name='{} \u00b7 {}'.format(result['id'], _result_name(result)), violation=0))
+        table.extend(rows)
     for position, row in enumerate(table, 1):
-        row.pop('rank', None)
         row['row_order'] = position
     payload['ScriptedEpisodes'][:] = table
 
@@ -183,7 +176,7 @@ def _change_tables(payload, results):
     if reference is None:
         return
     for category, table in CHANGE_TABLES:
-        for case_order, case in enumerate(outage_cases(results), 1):
+        for case_order, case in calculated_cases(results):
             # Without a single compared step (nothing converged in the windows) there is no status to list.
             if case.get('comparison') is None or not (case.get('assessment') or {}).get('rows'):
                 continue

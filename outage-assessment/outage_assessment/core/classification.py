@@ -84,6 +84,11 @@ def violation_size(quantity, value, limit):
     return max(0.0, lower - value, value - upper)
 
 
+def opposite_edges(reference, scenario, lower, upper):
+    """True when one value lies below the voltage band and the other above it."""
+    return (reference < lower and scenario > upper) or (reference > upper and scenario < lower)
+
+
 def _reserve(quantity, value, limit):
     if quantity == 'loading':
         return limit['max'] - value
@@ -108,6 +113,7 @@ def classify_comparison(reference, scenario, parameters=None):
     5. the violation sizes V of both sides decide:
        violated when V > limit tolerance + numeric tolerance;
        NEW, RESOLVED or OK when only one or neither side is violated;
+       NEW when a voltage changes from below the band to above it or back;
        both violated: WORSENED when V_s - V_r > worsened tolerance + numeric,
        IMPROVED when V_r - V_s > improved tolerance + numeric, else PRE_EXISTING.
     Every non-numeric finding is kept in 'reasons', so the precedence never
@@ -169,7 +175,9 @@ def classify_comparison(reference, scenario, parameters=None):
     in_scenario = sizes['scenario'] > tolerance['limit'] + numeric
     result['delta'] = float(scenario['value']) - float(reference['value'])
     change = sizes['scenario'] - sizes['reference']
-    if in_scenario and not in_reference:
+    changed_edge = quantity == 'voltage' and in_reference and in_scenario and opposite_edges(
+        float(reference['value']), float(scenario['value']), scenario['limit']['min'], scenario['limit']['max'])
+    if in_scenario and (not in_reference or changed_edge):
         status = 'NEW'
     elif in_scenario:
         status = ('WORSENED' if change > tolerance['worsened'] + numeric else

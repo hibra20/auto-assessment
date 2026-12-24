@@ -1,209 +1,106 @@
 # Outage Assessment Fallmanager – Bedienungsanleitung
 
-Englische Fassung: [../CASE_MANAGER.md](../CASE_MANAGER.md)
-
-Der Fallmanager ist das Fenster, das Outage Assessment öffnet, wenn das ComPython mit
-`CASE_SOURCE = 'gui'` läuft. Es **konfiguriert** nur die Rechnung: welche
-Planungsfälle, welche festen Hintergrund-Außerbetriebnahmen und Regeln, welche
-Bewertungen und welche Einstellungen. Es zeigt keine Ergebnisse; die stehen im
-Bericht. PowerFactory wartet, solange das Fenster offen ist, und vor **Start
-calculation** wird im Projekt nichts gerechnet oder geändert.
-
-`main.py` zeichnet das Fenster mit tkinter/ttk, `main_qt.py` mit PyQt6 oder
-PyQt5 (wählbar mit `QT_BINDING`). Beide bieten dieselben Funktionen und
-übergeben Outage Assessment dieselbe Konfiguration.
+Der Fallmanager ist das Fenster, das Outage Assessment öffnet, wenn das ComPython mit `CASE_SOURCE = 'gui'` läuft.
+Er **konfiguriert** nur die Rechnung und zeigt keine Ergebnisse; die stehen im Bericht. PowerFactory wartet, solange das
+Fenster offen ist. Vor **Start calculation** wird im Projekt nichts gerechnet oder geändert.
 
 ## Aufbau
 
-Zwei Seiten, *Case Manager* und *Settings*. Eine Statuszeile und die
-Aktionsleiste (*Save configuration*, *Load saved configuration*, *Cancel*,
-*Start calculation*) bleiben auf beiden sichtbar.
-
 ```
- [ Case Manager (1) ] [ Settings ]
-+--------------------------------------+------------------------------------+------------------------+
-| Available planned outages            | Case C1 - Sommermaßnahmen          | Planning cases  2 of 5 |
-| In case  Planned outage Equip. Start | 2 case outages · 1 fixed backgr.   | Run Planning case Stat.|
-| ☑        FS Bedarf 1    NE_L1  ...   | FS Bedarf 1    NE_L1  ...          | ☑   Sommer       ready |
-| ☐        FS Bedarf 3    NE_L7  ...   | FS Bedarf 2    NE_L2  ...          | ☑   Nordost      ready |
-| [Add to case] [Set as fixed] [Det.]  | [Remove from case] [Details]       | [New][Copy][Delete]    |
-|                                      | Timeline of the case               |                        |
-+--------------------------------------+------------------------------------+------------------------+
-| Calculation                                  | Problems and warnings                                 |
-| n-0 always                                   | Where        Problem                                  |
-| [ ] n-1 - reference contingency analysis     | C3           Not calculated: no planned outage ...    |
-| [ ] (n-1)' - ... planned-outage scenarios    |                                                       |
-| QDS ...   Results: Calculate now             |                                                       |
-| Show calculation preview                     |                                                       |
-+----------------------------------------------+-------------------------------------------------------+
- QDS ... · n-0 · 2 of 3 cases ready · 1 problem or warning · default settings
- [Save configuration] [Load saved configuration]                       [Cancel] [Start calculation]
++----------------------------------------------------------------------------------+
+| Outage Assessment   Saved configuration, revision 4          [Save] [Load] [?]   |
++--------------------------+-------------------------------------------------------+
+| 1 Cases                  |                                                       |
+|   2 of 2 ready           |                                                       |
+| 2 Calculation            |                                                       |
+|   n-0/(n-0)' + n-1       |              Inhalt des gewählten Schritts            |
+| 3 Evaluation and report  |                                                       |
+|   all defaults           |                                                       |
+| 4 Check and start        |                                                       |
+|   no problems            |                                                       |
+|                          |                                                       |
+| + Advanced               |                                                       |
++--------------------------+-------------------------------------------------------+
+| [Cancel]  Cases: 2 of 2 ready · no problems     [Back] [Next] [Start calculation]|
++----------------------------------------------------------------------------------+
 ```
 
-### Seite *Case Manager*
+Die Schritte lassen sich in jeder Reihenfolge öffnen. Die Zeile unter jedem Namen sagt, wie der Schritt steht: bereite
+Fälle, gewählte Berechnungen, geänderte Einstellungen, Probleme. *Start calculation* geht von jedem Schritt aus.
+Oben steht, ob die Konfiguration gespeichert ist. Ruht die Maus auf einem Element, erscheint, was es bewirkt; *?* öffnet
+die geführte Tour.
 
-Die drei Bereiche folgen dem Weg einer Außerbetriebnahme: aus der Bibliothek
-(links) in den gewählten Fall (Mitte), der rechts ausgewählt wird. Die Trenner
-lassen sich ziehen.
+## Schritt 1: Cases
 
-- **Available planned outages** (links): jede `IntPlannedout` des Projekts mit
-  *In case, Planned outage, Equipment, Start, End, Status*.
-  - *In case* ist ein Kontrollkästchen: ankreuzen (Klick oder Leertaste), und
-    die Außerbetriebnahme gehört zum gewählten Fall; Haken entfernen, und die
-    Zuordnung endet. Eine feste Hintergrund-Außerbetriebnahme zeigt *fixed*
-    und lässt sich nicht ankreuzen.
-  - *Status*: *in simulated period*, *outside simulated period* (in diesem
-    Lauf ohne Wirkung; nur bei *QDS period* = *as set in ComStatsim*, sonst
-    folgt der Zeitraum den Außerbetriebnahmen) oder *Ignored in PowerFactory*
-    (nur in einem Fall angewendet, der sie enthält).
-  - *Add to case* (oder Enter) ordnet alle markierten Zeilen zu, *Set as fixed
-    background* macht sie fest, *Details* (oder Doppelklick) öffnet das
-    Detailfenster.
-  - Lastverlagerungen (`IntOutage`) werden nicht gelistet: sie verschieben
-    Last und schalten keine Betriebsmittel.
-- **Der gewählte Fall** (Mitte): sein Name, die Beschreibung (Doppelklick in
-  `main.py`, Klick in `main_qt.py`), die Zählzeile *n case outages · m fixed
-  background outages*, seine Außerbetriebnahmen mit *Planned outage,
-  Equipment, Start, End, Priority*, *Remove from case*, *Details* und die
-  Zeitleiste.
-- **Planning cases** (rechts): höchstens so viele, wie *Settings → Report and
-  run → Planning cases, at most* erlaubt (Standard 5, bis 20); der Zähler *2 of
-  5 cases* wird an der Grenze rot, *New*/*Copy* sind dann gesperrt.
-  - *Run* (erste Spalte): angekreuzt = gerechnet und berichtet; leer =
-    ausgeschlossen, bleibt in der Konfiguration, wird aber weder gerechnet noch
-    berichtet.
-  - *Planning case*: der Name; Doppelklick, F2 oder Enter bearbeitet ihn direkt
-    in der Zeile.
-  - *Outages*: die Zahl der zugeordneten Außerbetriebnahmen.
-  - *Status*: *ready*, *not calculated* (der Grund steht unter *Problems and
-    warnings*) oder *excluded*.
-  - *New*, *Copy*, *Delete*, *One case per planned outage*.
-  - IDs (`C1`, `C2`, …) werden erzeugt, nie eingetippt. Sie benennen die
-    Ergebnisobjekte (`OA_<stamp>_C1`) und bleiben beim Umbenennen.
-- **Calculation** (unten links):
-  - *n-0 – quasi-dynamic simulation*: die QDS von REF und jedem Fall,
-    standardmäßig angekreuzt. Abgewählt ist der Lauf **nur n-1**: keine
-    QDS läuft, kein ComStatsim wird gebraucht; der n-1-Zeit-Sweep tastet die
-    Fenster der Außerbetriebnahmen mit *n-1 time step without n-0* ab
-    (Settings → Run, Standard 60 min). Solange n-1 nicht angekreuzt ist,
-    bleibt n-0 angekreuzt.
-  - *n-1 – reference contingency analysis* und *(n-1)' – contingency analysis
-    with planned-outage scenarios*. (n-1)' braucht n-1: Ankreuzen von (n-1)'
-    kreuzt n-1 an, Abwählen von n-1 wählt (n-1)' ab.
-  - Der QDS-Zeitraum des Laufs: standardmäßig *first to last planned outage
-    of the cases* (dazu ein QDS-Schritt danach, für den Lauf gesetzt
-    und zurückgesetzt), daneben der Zeitraum des aktiven ComStatsim;
-    Settings → Run → *QDS period* stellt auf *as set in ComStatsim* um.
-  - *Results*: *Calculate now* oder *Re-evaluate the kept run of <Datum Zeit>*.
-    Die Neuauswertung rechnet nichts; sie liest die Ergebnisobjekte dieses
-    Laufs mit den aktuellen Einstellungen. Die Auswahl wird nicht gespeichert.
-  - *Log*: wie viel das PowerFactory-Ausgabefenster während des Laufs zeigt –
-    *Compact*, *Standard* (Vorgabe), *Detailed* oder *Diagnostic*. Wird mit den
-    Fällen des Projekts gespeichert, damit schon Schritt 1 bis 3 des nächsten
-    Laufs sie verwenden. Warnungen und Fehler erscheinen immer.
-  - *Show calculation preview*: die schreibgeschützte Vorschau dessen, was
-    gerechnet wird.
-- **Problems and warnings** (unten rechts): alles, was die Rechnung stoppt oder
-  einschränkt, mit dem Ort. Der Seitenreiter zeigt die Zahl, z. B. *Case
-  Manager (1)*.
+**Links die Planungsfälle**, höchstens fünf.
 
-### Seite *Settings*
+- *Run* angekreuzt: der Fall wird gerechnet und berichtet. Leer: er bleibt gespeichert, wird aber ausgelassen.
+- *Status*: *ready*, *not calculated* (der Grund steht in Schritt 4) oder *excluded*.
+- *New case*, *Copy* und unter *More*: *Rename*, *Delete*, *One case per planned outage*.
+- Die IDs (`C1`, `C2`, …) werden erzeugt. Sie benennen die Ergebnisobjekte und bleiben beim Umbenennen.
 
-Eine Aktionsleiste (*Restore defaults*, *Apply settings*, *Save settings*, der
-Zustand der Einstellungen) und sieben Bereiche:
+**Rechts alle Planned Outages** des Projekts in einer Liste. Der Haken in *In case* gehört zum links gewählten Fall.
 
-| Bereich | Inhalt |
-|---|---|
-| Network scope | *Report filter: assessed equipment* (Netze, deren Leitungen, Transformatoren und Knoten bewertet werden; keine Auswahl = jedes Netz; ohne Wirkung auf die Rechnung); *n-1 filter: contingencies by grid* (*Every grid* oder *Own selection*, mit der Zahl der Fehlerfälle, die Outage Assessment dort anlegt: je einer pro Leitung, Zweig, Transformator, Drossel, Kompensation, FACTS-Element, Erzeuger und Last). Einen anderen n-1-Filter gibt es nicht. Eine Auswahl wirkt sofort. |
-| Limits | Warnschwellen und n-0-Grenzen (Leitungen und Transformatoren getrennt), die n-1-Grenzbehandlung, das Spannungsband in p.u. für jede Spannungsebene, die Spannungslos-Schwelle; Post-Fault-Spannungsgrenzen nur lesend |
-| Classification | n-0-Änderungstoleranzen und die Klassifikationsparameter für n-1 / (n-1)' |
-| Report and run | Top-N-Zeilen, Punkte je Zeitplot, Berichtsprofil (compact oder detailed), *Chapters of the decision report* (je Kapitel eine Checkbox, *Every chapter*, *Summary only*; Deckblatt und Zusammenfassung werden immer gedruckt, ein abgewähltes Kapitel wird nicht gedruckt und seine Tabellen werden ohne Zeilen geschrieben), REF an/aus, die Fallgrenze, n-1-Studienzeitpunkte je Fall |
-| Contingency analysis | Contingency Set, Kategorien, überwachter Umfang, AC/DC, Inselbildung, nicht versorgte Last, Lastabwurf, Post-Fault-Phasen, Abhilfemaßnahmen – nur lesend |
-| QDS time base | Beginn, Ende, Zeitschritt des aktiven ComStatsim, nur lesend |
-| Fixed background & rules | die festen Hintergrund-Außerbetriebnahmen und die Regeln zwischen Planned Outages |
+- *All*, *In this case* und *Fixed in every case* schränken die Liste ein.
+- *Add to case* (Enter) und *Remove from case* (Entf) wirken auf alle markierten Zeilen.
+- *Fix in every case* macht eine Außerbetriebnahme fest: Sie wirkt in der Referenz (dann Rfix) und in jedem Fall. Das geht
+  nicht, solange sie einem Fall zugeordnet ist. Sind nur feste markiert, heißt der Knopf *No longer fixed* und löst sie.
+- *Details and own dates* (oder Doppelklick) zeigt, was PowerFactory dazu hält. Gehört sie zum Fall, lassen sich dort
+  eigene Termine eingeben. Für die Rechnung bekommt der Fall eine eigene Planned Outage mit diesen Terminen (`OA_OWN_…`);
+  das Original bleibt unverändert. Eigene Termine sind in der Liste mit * markiert.
+- Lastverlagerungen (`IntOutage`) stehen nicht in der Liste: Sie schalten keine Betriebsmittel.
 
-Jede Einstellungszeile zeigt *Setting, Value, Unit, Source, Category* und eine
-Meldung:
+**Unten die Zeitleiste.** *This case* zeigt, wann die Außerbetriebnahmen des Falls wirken und wo sie sich überlappen; lange
+Pausen sind verkürzt gezeichnet. *Network states* zeigt, wann sich die geplante Topologie ändert; ein Klick auf einen Block
+nennt, was dann abgeschaltet ist. Beides ist eine Planungsansicht ohne Lastfluss.
 
-- *Source*: `Outage Assessment` (Standard), `PowerFactory` (aus dem Modell gelesen),
-  `user` (eine übernommene Abweichung) oder `edited, not applied`.
-- *Category*: `A · evaluation` interpretiert Ergebnisse und ändert nie einen
-  Lastfluss, eine Bemessung oder das Modell. `B · calculation` würde ändern,
-  was PowerFactory rechnet, und ist nur lesend.
+Kein Fall erbt von einem anderen. Für eine Variante den Fall kopieren und die Kopie ändern.
 
-Jeder Wert wird beim Tippen geprüft: endliche Zahl, positive Grenzen,
-nicht-negative Toleranzen, ein Wert aus der Liste. *Apply* prüft zusätzlich
-Spannungslos-Schwelle < Minimum < Maximum und Warnung ≤ Grenze. Ein ungültiges
-Feld wird rot mit seiner Meldung, der Seitenreiter zeigt *Settings (!)*;
-*Start calculation* und *Save* lehnen ab, bis es behoben ist. *Start
-calculation* und *Save* übernehmen bearbeitete Werte zuerst. *Restore
-defaults* entfernt jede Abweichung. Standardwerte und Bedeutung jeder
-Einstellung: [ARCHITEKTUR.md, Abschnitt 9](ARCHITEKTUR.md#9-einstellungen).
+## Schritt 2: Calculation
 
-### Statuszeile
+- **What should be calculated?** *n-0/(n-0)'*, *n-1* und *(n-1)'* werden einzeln angekreuzt; mindestens eines bleibt
+  gewählt. Ohne *n-0/(n-0)'* läuft keine QDS. *(n-1)'* ohne *n-1* wird gerechnet, aber mit nichts verglichen.
+- **Contingency analysis** ist aktiv, sobald *n-1* oder *(n-1)'* angekreuzt ist: Verfahren (*How the methods work* erklärt
+  sie), *n-1 only where (n-1)' is critical*, parallele Rechnung, Zeitschritt für Läufe ohne QDS und die Netze, aus denen
+  Betriebsmittel ausfallen.
+- **Time and results**: *Results* rechnet neu oder bewertet einen erhaltenen Lauf mit den aktuellen Einstellungen, ohne zu
+  rechnen. Dazu der Zeitschritt (0 = wie im ComStatsim) und die Referenz. Der Zeitraum folgt den Außerbetriebnahmen der
+  Fälle; er wird für den Lauf gesetzt und danach zurückgestellt.
 
-QDS-Zeitraum, Bewertungen, bereite Fälle, Zahl der Probleme (rot) und
-Einstellungsabweichungen. Ein Klick öffnet die Seite *Case Manager*.
+## Schritt 3: Evaluation and report
 
-## Mit Fällen arbeiten
+- **Limits**: Auslastung, Auslastung nach einem Ausfall und Spannungsband. Sie entscheiden nur, ab wann ein Ergebnis als
+  Verletzung gilt; Bemessungswerte und Netzmodell bleiben unverändert.
+- **Equipment in the report**: jedes Netz oder ausgewählte Netze. Ohne Wirkung auf die Rechnung.
+- **Output**: Die Ergebnistabellen werden immer für den PowerFactory-Bericht geschrieben; das PDF entsteht in PowerFactory
+  als eigener Schritt. *Interactive HTML report* schreibt zusätzlich eine HTML-Datei für den Browser nach
+  `~/OutageAssessment/reports`, *Open when finished* öffnet sie danach. Beides ist aus, bis man es anhakt, und wird mit der
+  Konfiguration gespeichert.
 
-Jeder Fall enthält nur die ihm direkt zugeordneten Außerbetriebnahmen.
-Dieselbe Außerbetriebnahme kann in mehreren Fällen stehen. Beispiel:
+## Schritt 4: Check and start
 
-- C1: FS Nord.
-- C2: FS Süd.
-- C3: FS Nord und FS Süd, beide direkt zugeordnet – die gemeinsame Planung.
+Oben steht in Kurzform, was gerechnet wird; *Change* führt zum passenden Schritt, *Show details* zeigt den ganzen Plan je
+Fall. Darunter stehen alle Probleme und Warnungen. *error*: Der Fall wird so nicht gerechnet. *warning*: Das sollte man
+wissen. Ein Doppelklick zeigt den vollen Text.
 
-Kein Fall erbt von einem anderen, hängt von ihm ab oder schließt eine
-Kombination aus. Für eine Variante einen Fall kopieren und die Kopie ändern;
-Löschen oder Ausschließen von C1 lässt C2 und C3 unverändert.
+## Advanced
 
-**Feste Hintergrund-Außerbetriebnahmen** (*Settings → Fixed background &
-rules*) sind in der Referenz (dann Rfix) und in jedem Fall aktiv. Eine
-Außerbetriebnahme, die einem Fall zugeordnet ist, kann nicht fest werden; so
-wirkt sie nie doppelt.
+Selten nötig: Toleranzen der Einstufung, Schwelle für spannungslose Knoten, Regeln zwischen Außerbetriebnahmen, Umfang des
+Logs, dazu nur lesend die Zeitbasis des ComStatsim und Größen, die noch nicht einstellbar sind. *Restore all defaults*
+setzt die Einstellungen aller Schritte zurück (fragt vorher).
 
-**Regeln** gelten in jedem Fall: *must not overlap* (Fenster dürfen sich nicht
-überlappen), *second only after the first* (die zweite beginnt erst, wenn die
-erste geendet hat), *only together* (ein Fall mit einer enthält die andere,
-zeitlich überlappend). Ein Fall, der eine Regel verletzt, wird nicht gerechnet
-und berichtet.
+Regeln gelten in jedem Fall: *must not overlap* (Fenster dürfen sich nicht überlappen), *second only after the first* (die
+zweite beginnt erst nach dem Ende der ersten), *only together* (beide gehören zum Fall und überlappen sich). Ein Fall, der
+eine Regel verletzt, wird nicht gerechnet, aber berichtet.
 
-**Eigene Termine je Außerbetriebnahme** lassen sich im Detailfenster eingeben.
-Sie werden nur erfasst, nicht angewendet; ein solcher Fall wird NOT EVALUATED
-berichtet. Für einen anderen Termin in PowerFactory eine Planned Outage mit
-diesem Termin anlegen.
+## Eingaben
 
-## Jede Tabelle: filtern und sortieren
+Ein gültiger Wert gilt, sobald man das Feld verlässt; *changed* markiert, was vom Standard abweicht. Ein ungültiger Wert
+wird rot und nennt den Grund, die Zeile links zeigt *invalid entry*. Speichern und Starten führen dann zu diesem Feld.
+Werte, die nur gemeinsam passen (Minimum und Maximum), dürfen nacheinander geändert werden. Standardwerte und Bedeutung:
+[ARCHITEKTUR.md, Abschnitt 9](ARCHITEKTUR.md#9-einstellungen).
 
-- Eine Filterzeile direkt unter den Spaltenköpfen: ein Textfeld je Textspalte
-  (enthält den Text, Groß-/Kleinschreibung egal) und eine Auswahlliste je
-  Kategoriespalte (*All* schaltet sie ab). Filter mehrerer Spalten wirken
-  zusammen.
-- Unter der Tabelle: *12 of 48 shown · Clear filters*, solange ein Filter
-  aktiv ist.
-- Ein Klick auf einen Spaltenkopf sortiert nach dieser Spalte; ein zweiter
-  kehrt die Reihenfolge um. Zahlen sortieren nach Wert.
-- Filtern und Sortieren ändern nur die Anzeige, nie die Konfiguration. Eine
-  ausgefilterte Zeile wird von der Leertaste nie geändert.
-
-## Hover-Hilfe
-
-Ruht die Maus etwa eine halbe Sekunde auf einem Element, erscheint, was es an
-der Rechnung bewirkt: jede Schaltfläche, *Run*, Name und Beschreibung, der
-Fallzähler, die Spaltenköpfe, jeder Filter, die Zeitleiste, die Regelfelder,
-n-0, n-1, (n-1)', der QDS-Zeitraum, die Statuszeile und jede Einstellung. Die
-Texte stehen in `HELP_TEXTS`, `SETTING_HELP` und `COLUMN_HELP` im Skript.
-
-## Zeitleiste
-
-Nur eine Planungsprüfung, ohne Lastfluss oder Ergebnis. Eine Zeile je
-Außerbetriebnahme des Falls (blau) und je fester Außerbetriebnahme (grau);
-Schattierung markiert Zeiten, in denen mehr als eine aktiv ist. Überlappende
-Außerbetriebnahmen sind normale Planung, weder Warnung noch Fehler. Ein langer
-leerer Zeitraum (z. B. zwischen KW 10 und KW 40) wird kurz gezeichnet, damit
-weit auseinanderliegende Außerbetriebnahmen lesbar bleiben; Balkenlängen über
-eine solche Lücke sind nicht maßstäblich.
+Tabellen sortieren per Klick auf den Spaltenkopf; die Zeile darunter filtert. Beides ändert nur die Anzeige.
 
 ## Tastatur
 
@@ -212,90 +109,42 @@ Unter macOS wirkt Command wie Ctrl.
 | Taste | Wo | Was |
 |---|---|---|
 | Entf / Rücktaste | Fallliste | gewählten Fall löschen (fragt vorher) |
-| Entf / Rücktaste | Außerbetriebnahmen des Falls | gewählte aus dem Fall entfernen |
-| Entf / Rücktaste | feste Hintergrund-Außerbetriebnahmen | aus dem festen Hintergrund entfernen |
+| Entf / Rücktaste | Planned Outages | gewählte aus dem Fall entfernen |
 | Entf / Rücktaste | Regeln | gewählte Regeln entfernen |
-| Leertaste | Fallliste | Flag *Run* des fokussierten Falls umschalten |
-| Leertaste | verfügbare Außerbetriebnahmen | fokussierte ankreuzen oder abwählen |
-| Enter | verfügbare Außerbetriebnahmen | alle markierten dem Fall zuordnen |
-| F2 / Enter | Fallliste | Fall direkt umbenennen |
-| Ctrl+A | jede Tabelle | jede angezeigte Zeile markieren |
+| Leertaste | Fallliste | *Run* des Falls umschalten |
+| Leertaste | Planned Outages | ankreuzen oder abwählen |
+| Enter | Planned Outages | alle markierten dem Fall zuordnen |
+| F2 / Enter | Fallliste | Fall umbenennen |
+| Ctrl+A | jede Tabelle | alle angezeigten Zeilen markieren |
 | Ctrl+N | Fenster | neuer Fall |
-| Ctrl+F | Fenster | verfügbare Außerbetriebnahmen durchsuchen |
-| Ctrl+S | Fenster | Konfiguration speichern |
-| Ctrl+O | Fenster | gespeicherte Konfiguration laden |
+| Ctrl+F | Fenster | Planned Outages durchsuchen |
+| Ctrl+S / Ctrl+O | Fenster | Konfiguration speichern / laden |
 | Ctrl+Enter | Fenster | Rechnung starten |
-| Ctrl + / Ctrl − / Ctrl 0 | Fenster | Fenster für diese Sitzung zoomen |
-| Escape | Fenster | eine direkte Bearbeitung beenden (in `main_qt.py` auch ein Filterfeld leeren), sonst abbrechen |
-
-## Was ein Klick bewirkt
-
-| Aktion | Wirkung |
-|---|---|
-| rechts einen Fall wählen | die Mitte zeigt seine Außerbetriebnahmen, links werden sie markiert; Beschreibung, Zeitleiste, Vorschau und Statuszeile folgen |
-| links ankreuzen / abwählen | diese Außerbetriebnahme wird sofort dem gewählten Fall hinzugefügt oder aus ihm entfernt; eine feste wird mit Grund abgelehnt |
-| *Add to case* / Enter | alle markierten werden zugeordnet; eine schon zugeordnete oder feste wird mit Grund abgelehnt |
-| *Remove from case* / Entf in der Mitte | nur die Zuordnung endet; die Planned Outage in PowerFactory bleibt unberührt |
-| *Details* / Doppelklick auf eine Außerbetriebnahme | was PowerFactory dazu hält (Objekt, Klasse, Betriebsmittel, Schalthandlungen, Fenster, Priorität, Status, Fälle, die sie nutzen) und ihre eigenen Termine in diesem Fall |
-| *Set as fixed background* | die Außerbetriebnahme kommt in die Referenz und jeden Fall; abgelehnt, solange sie in einem Fall steht |
-| *New* | legt *Case n* mit der nächsten freien ID an und wählt ihn |
-| *Copy* | neue ID, Name *… (copy)*, dieselben Außerbetriebnahmen und eigenen Termine; völlig unabhängig |
-| *Delete* | fragt einmal und entfernt nur den gewählten Fall |
-| *One case per planned outage* | fragt, ersetzt dann alle Fälle durch je einen pro Außerbetriebnahme im simulierten Zeitraum, bis zur Fallgrenze; *Ignored* und feste erhalten keinen |
-| *Show calculation preview* | öffnet oder schließt die schreibgeschützte Vorschau |
-| *Apply settings* / *Save settings* / *Restore defaults* | prüft und übernimmt die Werte / speichert zusätzlich die Datei / entfernt jede Abweichung |
-| *Save configuration* / *Load saved configuration* | schreibt / liest die Konfigurationsdatei des Projekts; *Load* fragt, bevor es die Anzeige ersetzt |
-| *Cancel*, Escape, Fenster schließen | beendet den Lauf: nichts gerechnet, gespeichert oder veröffentlicht, nichts im Projekt geändert; der Abbruch wird an den Aufrufer weitergegeben |
-| *Start calculation* | übernimmt bearbeitete Einstellungen, führt die Prüfungen unten aus, schließt das Fenster und übergibt die Konfiguration an Outage Assessment |
+| Ctrl + / Ctrl − / Ctrl 0 | Fenster | für diese Sitzung zoomen |
+| Escape | Fenster | direkte Bearbeitung oder Filter beenden, sonst abbrechen |
 
 ## Prüfungen bei *Start calculation*
 
-1. Jede Einstellung ist gültig; sonst öffnet sich die Seite *Settings* mit der
-   Liste der Probleme, und nichts startet.
-2. Die Bewertungen sind stimmig ((n-1)' nur mit n-1).
-3. Die Konfiguration ist gültig (IDs, Pfade der Außerbetriebnahmen, Regeln,
-   Termine).
-4. Kann kein Fall gerechnet werden, fragt Outage Assessment, ob nur die Referenz
-   gerechnet werden soll.
-5. Fälle, die nicht gerechnet werden können, werden mit Grund gelistet;
-   Outage Assessment fragt, ob es weitergehen soll, und berichtet sie als NOT EVALUATED
-   oder NOT SIMULATED.
+1. Jede Einstellung ist gültig.
+2. Die Konfiguration ist gültig (IDs, Pfade der Außerbetriebnahmen, Regeln, Termine).
+3. Kann kein Fall gerechnet werden, fragt Outage Assessment, ob nur die Referenz gerechnet werden soll.
+4. Fälle, die nicht gerechnet werden können, werden mit Grund gelistet. Nach Rückfrage laufen die übrigen, und die
+   blockierten stehen im Bericht als NOT EVALUATED oder NOT SIMULATED.
 
-## Vorschau der Rechnung
-
-*Show calculation preview* öffnet unter den Problemen eine schreibgeschützte,
-scrollbare Zusammenfassung. Sie aktualisiert sich bei jeder Änderung und
-nennt: die Ergebnisauswahl, die Bewertungen, den QDS-Zeitraum, die Referenz
-(R0, Rfix oder aus), die festen Außerbetriebnahmen mit ihren Fenstern, den
-Berichtsfilter, die Fehlerfälle im Umfang, die Regeln, die
-Einstellungsabweichungen und für jeden bereiten Fall Name, Beschreibung,
-Außerbetriebnahmen mit wirksamen Fenstern und ob er einen eigenen QDS-Lauf
-erhält oder einen gleichen Fall wiederverwendet. Blockierte Fälle zeigen ihren
-Grund, ausgeschlossene Fälle stehen getrennt. Die Vorschau rechnet nie.
+*Cancel*, Escape und Schließen beenden den Lauf: nichts gerechnet, gespeichert oder veröffentlicht.
 
 ## Woher die Fälle kommen
 
 | `CASE_SOURCE` | Verhalten |
 |---|---|
-| `'gui'` (Standard) | das Fenster, vorbelegt mit der gespeicherten Konfiguration. Kann es nicht öffnen oder nicht aufgebaut werden: die gespeicherte Konfiguration; ohne sie je Außerbetriebnahme ein Fall. Der Bericht nennt die Quelle. |
+| `'gui'` (Standard) | das Fenster, vorbelegt mit der gespeicherten Konfiguration. Kann es nicht öffnen: die gespeicherte Konfiguration; ohne sie je Außerbetriebnahme ein Fall. Der Bericht nennt die Quelle. |
 | `'saved'` | die gespeicherte Konfiguration, ohne Fenster |
-| `'per_outage'` | je Planned Outage im simulierten Zeitraum ein Fall, ohne Fenster, ohne Fallgrenze |
+| `'per_outage'` | je Planned Outage ein Fall, ohne Fenster, ohne Fallgrenze |
 
-Konfigurationsdatei: `~/OutageAssessment/cases/<Projekt>_<Hash>.v2.json` (Ordner
-`CASE_CONFIG_DIR`). Sie enthält `cases` (jeweils `id`, `name`,
-`description`, `enabled`, `outages`, `overrides`), `background`, `rules`,
-`assessments` und `settings` (nur Abweichungen), mit Schema, Revision, Benutzer
-und Zeit. Eine Datei mit mehr Fällen als die Grenze öffnet trotzdem, zeigt den
-Zähler rot und den Grund, damit sich Fälle löschen lassen; Rechnen, Speichern
-und `CASE_SOURCE = 'saved'` lehnen sie ab.
+Konfigurationsdatei: `~/OutageAssessment/cases/<Projekt>_<Hash>.v2.json` (Ordner `CASE_CONFIG_DIR`). Sie enthält Fälle,
+feste Außerbetriebnahmen, Regeln, gewählte Berechnungen, Log-Stufe und die geänderten Einstellungen, mit Revision,
+Benutzer und Zeit.
 
 ## Das Fenster ausprobieren, ohne zu rechnen
 
-`ui/preview_case_manager.py` ist ein eigenes Skript mit einer eigenen Kopie
-des Fallmanagers. Allein in ein ComPython eingefügt, öffnet es dasselbe
-Fenster mit den echten Planned Outages des aktiven Projekts, nur lesend, und
-gibt aus, was *Start calculation* übergeben würde, statt zu rechnen. Speichern
-und Laden arbeiten auf einer temporären Kopie der Konfiguration. Nach einer
-Änderung am Fallmanager in `main.py` aktualisiert
-`python3 ui/sync_case_manager_copy.py` die Kopie; ein Test schlägt fehl, solange
-sie veraltet ist.
+`.venv/bin/python ui/preview_case_manager_qt.py` öffnet dasselbe Fenster mit erfundenen Daten, ohne PowerFactory.

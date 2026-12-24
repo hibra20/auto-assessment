@@ -11,7 +11,7 @@ from _paths import PACKAGE, package_files
 
 # From the bottom to the top; a module imports only from its own group or from groups to its left.
 BASE = ("config", "contract", "version", "values", "state", "settings", "runtime")
-LAYERS = {**dict.fromkeys(BASE, 0), "pf": 1, "core": 2, "planning": 3, "qds": 3, "n1": 4, "report": 5, "gui": 5, "app": 6}
+LAYERS = {**dict.fromkeys(BASE, 0), "pf": 1, "core": 2, "planning": 3, "qds": 3, "n1": 4, "report": 5, "gui": 5, "html_report": 5, "app": 6}
 # Read through their module everywhere, because a run or a test replaces them.
 REPLACED = {"RUN_STATS", "COLUMN_BUFFER", "_ACTIVE_SETTINGS", "OFFLINE", "LOG_LEVEL", "CASE_SOURCE", "CASE_CONFIG_DIR",
             "RUN_REFERENCE_CASE"}

@@ -95,7 +95,7 @@ def test_every_value_written_and_object_created_in_the_project_is_explained():
                   "outserv", n1_contingencies.N1_PARALLEL_SWEEP_OPTION, "cDate", "cTime", "stepUnit", "stepSize", "stepNumber", "calcPeriod", "startTime", "endTime"}
     attributes |= {name for name, _value in n1_sweep.N1_RETRY_SETTINGS}
     script = package_source()
-    classes = set(re.findall(r"CreateObject\('(\w+)'", script)) | {n1_results.N1_COMMAND_CLASS}
+    classes = set(re.findall(r"(?:CreateObject\(|\.create\(\w+, )'(\w+)'", script)) | {n1_results.N1_COMMAND_CLASS}
     assert missing(attributes | classes) == []
 
 

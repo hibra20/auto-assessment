@@ -1,0 +1,1347 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:"
+    />
+    <title>Outage Assessment</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f3f5f9;
+        --card: #fff;
+        --line: #e2e8f0;
+        --line2: #cbd5e1;
+        --text: #0f172a;
+        --mut: #5b6b80;
+        --acc: #1e40af;
+        --soft: #eef3ff;
+        --sel: #dce6fd;
+        --head: #0b1f3a;
+        --s1: #257de0;
+        --s2: #f47230;
+        --new: #d03b3b;
+        --worse: #d9641e;
+        --pre: #e0a100;
+        --good: #0b8a4b;
+        --better: #4aa77a;
+        --open: #8794a6;
+        --newbg: #fde8e8;
+        --worsebg: #fde6d5;
+        --prebg: #fdf3d3;
+        --goodbg: #dcf5e7;
+        --openbg: #eef1f5;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+        --bg: #10151d;
+        --card: #191f29;
+        --line: #2a3341;
+        --line2: #3b4658;
+        --text: #e8edf4;
+        --mut: #9caabd;
+        --acc: #8fb0ff;
+        --soft: #1d2a45;
+        --sel: #26375c;
+        --head: #0a1424;
+        --s1: #338ced;
+        --s2: #e76624;
+        --new: #ef6464;
+        --worse: #e98144;
+        --pre: #d8a522;
+        --good: #2fb573;
+        --better: #6cc79a;
+        --open: #8794a6;
+        --newbg: #43201f;
+        --worsebg: #432a18;
+        --prebg: #3b3113;
+        --goodbg: #143625;
+        --openbg: #28303c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.45 'Segoe UI',
+          system-ui,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      header {
+        background: var(--head);
+        color: #f8fafc;
+        padding: 14px 24px;
+        display: flex;
+        gap: 18px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      header h1 {
+        font-size: 20px;
+        margin: 0;
+      }
+      header p {
+        margin: 0;
+        color: #9fb3cc;
+        flex: 1;
+        min-width: 260px;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+        background: var(--card);
+        border: 1px solid var(--line2);
+        border-radius: 6px;
+        padding: 5px 11px;
+      }
+      button {
+        cursor: pointer;
+      }
+      button:hover {
+        border-color: var(--acc);
+      }
+      :focus-visible {
+        outline: 2px solid var(--s1);
+        outline-offset: 1px;
+      }
+      header button {
+        background: none;
+        color: #f8fafc;
+        border-color: #3b5476;
+      }
+      nav {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        background: var(--card);
+        border-bottom: 1px solid var(--line);
+        padding: 8px 24px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      nav [role='tab'] {
+        border-color: transparent;
+        background: none;
+        font-weight: 600;
+        color: var(--mut);
+      }
+      nav [aria-selected='true'] {
+        background: var(--sel);
+        color: var(--text);
+      }
+      nav label {
+        margin-left: auto;
+        color: var(--mut);
+      }
+      main {
+        padding: 18px 24px 60px;
+        max-width: 1700px;
+        margin: auto;
+      }
+      section {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 16px;
+        margin: 0 0 14px;
+        min-width: 0;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 0 0 4px;
+      }
+      .hint {
+        color: var(--mut);
+        margin: 0 0 10px;
+        font-size: 13px;
+      }
+      .grid {
+        display: grid;
+        gap: 14px;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 460px), 1fr));
+        align-items: start;
+      }
+      .grid > section {
+        margin: 0;
+      }
+      .grid {
+        margin-bottom: 14px;
+      }
+      .cases {
+        display: grid;
+        gap: 12px;
+        grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+        margin-bottom: 14px;
+      }
+      .case {
+        display: flex;
+        flex-direction: column;
+        text-align: left;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-left: 5px solid var(--open);
+        border-radius: 10px;
+        padding: 13px 15px;
+        white-space: normal;
+      }
+      .case[data-v='1'] {
+        border-left-color: var(--new);
+      }
+      .case[data-v='0'] {
+        border-left-color: var(--good);
+      }
+      .case[aria-pressed='true'] {
+        background: var(--sel);
+      }
+      .case b {
+        font-size: 15px;
+      }
+      .case dl {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 2px 12px;
+        margin: 9px 0 0;
+      }
+      .case dt {
+        color: var(--mut);
+      }
+      .case dd {
+        margin: 0;
+      }
+      .pill {
+        display: inline-block;
+        border-radius: 9px;
+        padding: 1px 9px;
+        font-size: 12px;
+        font-weight: 600;
+        background: var(--openbg);
+        white-space: nowrap;
+      }
+      .pill.new {
+        background: var(--newbg);
+      }
+      .pill.worse {
+        background: var(--worsebg);
+      }
+      .pill.pre {
+        background: var(--prebg);
+      }
+      .pill.good {
+        background: var(--goodbg);
+      }
+      .bar {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+        margin: 6px 0 8px;
+      }
+      .bar .n {
+        color: var(--mut);
+        margin-left: auto;
+      }
+      .bar input {
+        min-width: 220px;
+      }
+      .tbl {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: auto;
+        max-height: 560px;
+        position: relative;
+      }
+      .row {
+        display: grid;
+        min-width: 100%;
+        width: max-content;
+      }
+      .row > div {
+        padding: 6px 9px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        border-bottom: 1px solid var(--line);
+        height: 33px;
+      }
+      .hd {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+      }
+      .hd > div {
+        background: var(--bg);
+        font-weight: 600;
+        color: var(--mut);
+        cursor: pointer;
+        user-select: none;
+      }
+      .body {
+        position: relative;
+      }
+      .body .row {
+        position: absolute;
+        left: 0;
+        cursor: pointer;
+      }
+      .body .row:hover > div {
+        background: var(--soft);
+      }
+      .empty {
+        padding: 22px;
+        color: var(--mut);
+        text-align: center;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+        font:
+          12px 'Segoe UI',
+          system-ui,
+          sans-serif;
+      }
+      svg text {
+        fill: var(--text);
+      }
+      svg .m {
+        fill: var(--mut);
+      }
+      svg .g {
+        stroke: var(--line);
+      }
+      .leg {
+        display: flex;
+        gap: 14px;
+        flex-wrap: wrap;
+        color: var(--mut);
+        font-size: 13px;
+        margin: 4px 0;
+      }
+      .leg i {
+        display: inline-block;
+        width: 11px;
+        height: 11px;
+        border-radius: 3px;
+        margin-right: 6px;
+        vertical-align: -1px;
+      }
+      #tip {
+        position: fixed;
+        z-index: 20;
+        pointer-events: none;
+        background: var(--card);
+        border: 1px solid var(--line2);
+        border-radius: 7px;
+        padding: 7px 10px;
+        box-shadow: 0 6px 20px #0003;
+        white-space: pre-line;
+        max-width: 380px;
+        font-size: 13px;
+      }
+      dialog {
+        border: 1px solid var(--line2);
+        border-radius: 10px;
+        background: var(--card);
+        color: var(--text);
+        max-width: 760px;
+        width: 90vw;
+        padding: 18px;
+      }
+      dialog::backdrop {
+        background: #0b182c99;
+      }
+      dialog dl {
+        display: grid;
+        grid-template-columns: 210px 1fr;
+        gap: 5px 14px;
+        margin: 12px 0;
+      }
+      dialog dt {
+        color: var(--mut);
+      }
+      dialog dd {
+        margin: 0;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+      }
+      .scroll {
+        overflow-x: auto;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media print {
+        nav,
+        .bar,
+        header button {
+          display: none;
+        }
+        .tbl {
+          max-height: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>Outage Assessment</h1>
+      <p id="meta"></p>
+      <button id="theme" type="button">Dark / light</button>
+    </header>
+    <nav role="tablist" id="tabs"></nav>
+    <main id="main"></main>
+    <div id="tip" hidden></div>
+    <dialog id="detail"></dialog>
+    <script type="application/json" id="data">
+      __DATA__
+    </script>
+    <script>
+      'use strict';
+      const RAW = JSON.parse(document.getElementById('data').textContent),
+        T = {};
+      for (const [name, t] of Object.entries(RAW.tables))
+        T[name] = t.rows.map((r) => Object.fromEntries(t.fields.map((f, i) => [f, r[i]])));
+      const rows = (n) => T[n] || [],
+        by = (n, f) => rows(n).filter(f),
+        $ = (tag, attrs, ...kids) => {
+          const e = document.createElement(tag);
+          for (const [k, v] of Object.entries(attrs || {}))
+            k.startsWith('on')
+              ? e.addEventListener(k.slice(2), v)
+              : v === false || v == null || e.setAttribute(k, v === true ? '' : v);
+          e.append(...kids.flat().filter((k) => k != null));
+          return e;
+        };
+      const NS = 'http://www.w3.org/2000/svg',
+        S = (tag, attrs, ...kids) => {
+          const e = document.createElementNS(NS, tag);
+          for (const [k, v] of Object.entries(attrs || {}))
+            k === 'tip' ? hover(e, v) : k.startsWith('on') ? e.addEventListener(k.slice(2), v) : e.setAttribute(k, v);
+          e.append(...kids);
+          return e;
+        };
+      const tip = document.getElementById('tip');
+      function hover(e, text) {
+        e.addEventListener('pointermove', (v) => {
+          tip.hidden = false;
+          tip.textContent = text;
+          const w = tip.offsetWidth,
+            h = tip.offsetHeight;
+          tip.style.left = Math.min(v.clientX + 14, innerWidth - w - 8) + 'px';
+          tip.style.top = (v.clientY + h + 24 > innerHeight ? v.clientY - h - 12 : v.clientY + 16) + 'px';
+        });
+        e.addEventListener('pointerleave', () => (tip.hidden = true));
+      }
+      const STATUS = [
+        ['NEW', '--new'],
+        ['WORSENED', '--worse'],
+        ['PRE_EXISTING', '--pre'],
+        ['EXCEEDED', '--new'],
+        ['IMPROVED', '--better'],
+        ['RESOLVED', '--good'],
+        ['OPEN', '--open'],
+      ];
+      const norm = (s) =>
+        String(s || '')
+          .toUpperCase()
+          .replace(/[- ]/g, '_')
+          .replace('PREEXISTING', 'PRE_EXISTING');
+      const colour = (s) => 'var(' + (STATUS.find((x) => x[0] === norm(s)) || ['', '--open'])[1] + ')';
+      const pillClass = (s) => {
+        s = norm(s);
+        return s === 'WORSENED'
+          ? 'worse'
+          : /^(NEW|EXCEEDED|FAIL|OVERLOAD|VOLTAGE_BAND)/.test(s)
+            ? 'new'
+            : /^(PRE_EXISTING|WARNING|NO_ADDITIONAL|DE_ENERGI|INCOMPLETE)/.test(s)
+              ? 'pre'
+              : /^(IMPROVED|RESOLVED|PASS|NO_LIMIT|OK|CONVERGED|EVALUATED$)/.test(s)
+                ? 'good'
+                : '';
+      };
+      const pill = (s) => $('span', { class: 'pill ' + pillClass(s) }, String(s).replace(/_/g, ' '));
+      const cases = rows('ScriptedCaseSummary'),
+        names = new Map(cases.map((c) => [c.case_order, c.case_name]));
+      let chosen = '';
+      // The tables number the cases differently (some count only the calculated ones), so a row is matched by the name of its case.
+      const orderOf = new Map(cases.map((c) => [c.case_name, c.case_order])),
+        CASE = Symbol('case');
+      for (const c of cases) orderOf.set(`${c.case_id} · ${c.case_name}`, c.case_order);
+      for (const [name, list] of Object.entries(T)) {
+        let heading = '';
+        for (const r of list) {
+          if (r.row_kind === 'case') heading = r.case_name;
+          const name = r.case_name || heading,
+            known = names.get(r.case_order) === name ? r.case_order : orderOf.get(name);
+          r[CASE] = known ?? (r.case_name || heading ? null : r.case_order);
+        }
+      }
+      const mine = (r) => chosen === '' || r[CASE] == null || r[CASE] === +chosen;
+      const nice = (f) =>
+        ({
+          ref_text: 'Reference',
+          case_order: 'Case no.',
+          case_name: 'Case',
+          case_text: 'Case value',
+          scenario_text: 'Case value',
+          reference_text: 'Reference value',
+          element_name: 'Element',
+          row_order: 'No.',
+          time_label: 'Time',
+          contingency_name: 'Contingency',
+        })[f] ||
+        f
+          .replace(/_text$/, '')
+          .replace(/_/g, ' ')
+          .replace(/^./, (c) => c.toUpperCase());
+
+      function table(data, cols, o = {}) {
+        // sortable, searchable; only visible rows are in the page, every row is in the table
+        if (!cols) cols = RAW.tables[o.name].fields.filter((f) => data.some((r) => r[f] != null && r[f] !== ''));
+        cols = cols.filter((f) => data.length === 0 || data.some((r) => r[f] != null && r[f] !== ''));
+        const H = 33,
+          box = $('div', { class: 'tbl', tabindex: 0, role: 'table', 'aria-label': o.title || o.name }),
+          body = $('div', { class: 'body' }),
+          count = $('span', { class: 'n' }),
+          find = $('input', { type: 'search', placeholder: 'Search every column', 'aria-label': 'Search' }),
+          pick = $('select', { 'aria-label': 'Status' });
+        const width = cols.map((f) =>
+          Math.max(
+            80,
+            Math.min(
+              430,
+              24 + 7.4 * Math.max(nice(f).length + 2, ...data.slice(0, 300).map((r) => String(r[f] ?? '').split('\n')[0].length)),
+            ),
+          ),
+        );
+        const tpl = width.map((w, i) => (i === width.length - 1 ? `minmax(${w}px,1fr)` : w + 'px')).join(' ');
+        let sort = null,
+          down = false,
+          view = data;
+        const statuses = cols.includes('status') ? [...new Set(data.map((r) => r.status).filter(Boolean))] : [];
+        pick.append(
+          $('option', { value: '' }, 'Every status'),
+          ...statuses.map((s) => $('option', { value: s }, String(s).replace(/_/g, ' '))),
+        );
+        const head = $('div', { class: 'row hd', role: 'row' }),
+          heads = cols.map((f) =>
+            $(
+              'div',
+              {
+                role: 'columnheader',
+                tabindex: 0,
+                onclick: () => order(f),
+                onkeydown: (e) => {
+                  if (e.key === 'Enter') order(f);
+                },
+              },
+              nice(f),
+            ),
+          );
+        head.style.gridTemplateColumns = tpl;
+        head.append(...heads);
+        box.append(head, body);
+        const num = (v) => {
+          const m = String(v)
+            .replace(/\s/g, '')
+            .match(/^[+-]?\d+(\.\d+)?/);
+          return m && !/^\d{4}-\d\d/.test(v) ? +m[0] : null;
+        };
+        function order(f) {
+          if (sort === f) down = !down;
+          else {
+            sort = f;
+            down = false;
+          }
+          heads.forEach((h, i) => (h.textContent = nice(cols[i]) + (cols[i] === sort ? (down ? ' ↓' : ' ↑') : '')));
+          update();
+        }
+        function update() {
+          const q = find.value.trim().toLowerCase();
+          view = data.filter(
+            (r) =>
+              (!pick.value || r.status === pick.value) &&
+              (!q ||
+                cols.some((f) =>
+                  String(r[f] ?? '')
+                    .toLowerCase()
+                    .includes(q),
+                )),
+          );
+          if (sort)
+            view = view.slice().sort((a, b) => {
+              const x = a[sort],
+                y = b[sort];
+              if (x == null || x === '-') return 1;
+              if (y == null || y === '-') return -1;
+              const n = num(x),
+                m = num(y);
+              const c = n != null && m != null ? n - m : String(x).localeCompare(String(y), 'en', { numeric: true });
+              return down ? -c : c;
+            });
+          count.textContent =
+            (view.length === data.length ? '' : view.length.toLocaleString('en') + ' of ') +
+            data.length.toLocaleString('en') +
+            (data.length === 1 ? ' row' : ' rows');
+          body.style.height = Math.max(view.length * H, view.length ? 0 : 64) + 'px';
+          box.scrollTop = 0;
+          draw();
+        }
+        function draw() {
+          body.replaceChildren();
+          if (!view.length) {
+            body.append($('div', { class: 'empty' }, data.length ? 'No matching rows' : o.empty || 'No entries'));
+            return;
+          }
+          const a = Math.max(0, Math.floor(box.scrollTop / H) - 6),
+            z = Math.min(view.length, a + Math.ceil((box.clientHeight || 560) / H) + 14);
+          for (let i = a; i < z; i++) {
+            const r = view[i],
+              e = $(
+                'div',
+                { class: 'row', role: 'row', onclick: () => detail(r) },
+                cols.map((f) => {
+                  const v =
+                    r[f] == null || r[f] === ''
+                      ? '-'
+                      : typeof r[f] === 'number' && !Number.isInteger(r[f])
+                        ? +r[f].toFixed(3)
+                        : r[f];
+                  return $('div', { role: 'cell', title: String(v) }, /^(status|assessment)$/.test(f) ? pill(v) : String(v));
+                }),
+              );
+            e.style.top = i * H + 'px';
+            e.style.gridTemplateColumns = tpl;
+            body.append(e);
+          }
+        }
+        box.addEventListener('scroll', draw, { passive: true });
+        find.addEventListener('input', update);
+        pick.addEventListener('change', update);
+        requestAnimationFrame(draw);
+        const csv = $(
+          'button',
+          {
+            type: 'button',
+            onclick: () => {
+              const cell = (v) => {
+                v = String(v ?? '');
+                if (/^[=+\-@]/.test(v) && !/^[+-]?[\d.]/.test(v) && v !== '-') v = "'" + v;
+                return '"' + v.replace(/"/g, '""') + '"';
+              };
+              const u = URL.createObjectURL(
+                new Blob(
+                  [
+                    '\ufeff' +
+                      [cols.map(nice), ...view.map((r) => cols.map((f) => r[f]))].map((l) => l.map(cell).join(';')).join('\r\n'),
+                  ],
+                  { type: 'text/csv' },
+                ),
+              );
+              $('a', { href: u, download: (o.name || 'table') + '.csv' }).click();
+              setTimeout(() => URL.revokeObjectURL(u), 1e4);
+            },
+          },
+          'Save as CSV',
+        );
+        const wrap = $('div', {}, $('div', { class: 'bar' }, find, statuses.length > 1 ? pick : null, csv, count), box);
+        box.style.height = Math.min(560, (data.length || 2) * H + H + 18) + 'px';
+        update();
+        return wrap;
+      }
+      const dlg = document.getElementById('detail');
+      function detail(r) {
+        dlg.replaceChildren(
+          $('h2', {}, String(r.element_name || r.contingency_name || r.case_name || 'Details')),
+          $(
+            'dl',
+            {},
+            Object.entries(r)
+              .filter(([, v]) => v != null && v !== '')
+              .flatMap(([k, v]) => [$('dt', {}, nice(k)), $('dd', {}, String(v))]),
+          ),
+          $('button', { type: 'button', onclick: () => dlg.close() }, 'Close'),
+        );
+        dlg.showModal();
+      }
+      dlg.addEventListener('click', (e) => {
+        if (e.target === dlg) dlg.close();
+      });
+      const card = (title, hint, ...kids) =>
+          $('section', {}, $('h2', {}, title), hint ? $('p', { class: 'hint' }, hint) : null, ...kids),
+        none = (t) => $('p', { class: 'empty' }, t);
+      const legend = (l) =>
+        $(
+          'div',
+          { class: 'leg' },
+          l.map(([n, c]) => {
+            const i = $('i');
+            i.style.background = c;
+            return $('span', {}, i, n);
+          }),
+        );
+      const cut = (s, n) => {
+          s = String(s);
+          return s.length > n ? s.slice(0, n - 1) + '…' : s;
+        },
+        ms = (t) => {
+          const m = String(t).match(/(\d{4})-(\d\d)-(\d\d)(?: (\d\d):(\d\d))?/);
+          return m ? Date.UTC(m[1], m[2] - 1, m[3], m[4] || 0, m[5] || 0) : null;
+        },
+        stamp = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+
+      function loading() {
+        const d = rows('ScriptedLineLoadingBars')
+          .slice()
+          .sort((a, b) => b.max_value - a.max_value);
+        if (!d.length) return none('No line loading available.');
+        const W = 640,
+          L = 170,
+          max = Math.max(100, ...d.map((r) => r.max_value)) * 1.08,
+          x = (v) => L + (v / max) * (W - L - 60),
+          h = 26,
+          H = d.length * h + 30,
+          s = S('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Highest line loading' });
+        s.append(
+          S('line', { x1: x(100), x2: x(100), y1: 16, y2: H - 6, stroke: 'var(--mut)', 'stroke-dasharray': '4 3' }),
+          S('text', { x: x(100), y: 11, 'text-anchor': 'middle', class: 'm' }, '100 %'),
+        );
+        d.forEach((r, i) => {
+          const y = 20 + i * h,
+            c = r.value_over > 0 ? '--new' : r.value_warning > 0 ? '--pre' : '--s1';
+          s.append(
+            S('text', { x: L - 8, y: y + 14, 'text-anchor': 'end' }, cut(r.element_name, 24)),
+            S('rect', {
+              x: L,
+              y: y + 3,
+              width: Math.max(1, x(r.max_value) - L),
+              height: 16,
+              rx: 4,
+              fill: `var(${c})`,
+              tip: `${r.element_name}\n${r.max_value.toFixed(1)} % · ${r.case_name || ''}`,
+            }),
+            S(
+              'text',
+              { x: x(r.max_value) + 6, y: y + 15, style: 'paint-order:stroke;stroke:var(--card);stroke-width:4px' },
+              r.max_value.toFixed(1) + ' %',
+            ),
+          );
+        });
+        return $(
+          'div',
+          {},
+          legend([
+            ['within the warning threshold', 'var(--s1)'],
+            ['above the warning threshold', 'var(--pre)'],
+            ['above the limit', 'var(--new)'],
+          ]),
+          s,
+        );
+      }
+      const NCOLS = [
+        ['new_count', 'NEW'],
+        ['worsened_count', 'WORSENED'],
+        ['preexisting_count', 'PRE_EXISTING'],
+        ['improved_count', 'IMPROVED'],
+        ['resolved_count', 'RESOLVED'],
+        ['open_count', 'OPEN'],
+      ];
+      function statuses() {
+        const d = by('ScriptedNminusSummary', mine).filter((r) => NCOLS.some(([f]) => +r[f] > 0));
+        if (!d.length)
+          return none("No finding of n-1 or (n-1)' to show, or it was not calculated. See the table below for the reason.");
+        const W = 640,
+          L = 190,
+          max = Math.max(...d.map((r) => NCOLS.reduce((a, [f]) => a + (+r[f] || 0), 0))),
+          h = 34,
+          s = S('svg', { viewBox: `0 0 ${W} ${d.length * h + 6}`, role: 'img', 'aria-label': 'Findings per case' });
+        d.forEach((r, i) => {
+          let x = L;
+          s.append(
+            S('text', { x: L - 8, y: i * h + 20, 'text-anchor': 'end' }, cut(r.case_name + ' ' + (r.level_text || ''), 29)),
+          );
+          for (const [f, n] of NCOLS) {
+            const v = +r[f] || 0;
+            if (!v) continue;
+            const w = (v / max) * (W - L - 12);
+            s.append(
+              S('rect', {
+                x,
+                y: i * h + 5,
+                width: Math.max(2, w - 2),
+                height: 22,
+                rx: 3,
+                fill: colour(n),
+                tip: `${r.case_name}\n${n.replace('_', ' ')}: ${v}`,
+              }),
+            );
+            if (w > 26)
+              s.append(
+                S(
+                  'text',
+                  {
+                    x: x + w / 2 - 1,
+                    y: i * h + 21,
+                    'text-anchor': 'middle',
+                    style: 'fill:#fff;font-weight:600;pointer-events:none;paint-order:stroke;stroke:#0008;stroke-width:2px',
+                  },
+                  v,
+                ),
+              );
+            x += w;
+          }
+        });
+        return $(
+          'div',
+          {},
+          legend(NCOLS.map(([, n]) => [n === 'OPEN' ? 'not assessable' : n.replace('_', ' ').toLowerCase(), colour(n)])),
+          s,
+        );
+      }
+      function gantt(d, start, end, label, fill, tipText, empty) {
+        d = d.map((r) => ({ r, a: start(r), b: end(r) })).filter((x) => x.a != null && x.b != null);
+        if (!d.length) return none(empty);
+        const W = 1200,
+          L = 230,
+          lo = Math.min(...d.map((x) => x.a)),
+          hi = Math.max(...d.map((x) => x.b), lo + 36e5),
+          x = (t) => L + ((t - lo) / (hi - lo)) * (W - L - 16),
+          h = 24,
+          H = d.length * h + 34,
+          s = S('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img' });
+        for (let i = 0; i <= 5; i++) {
+          const t = lo + ((hi - lo) * i) / 5;
+          s.append(
+            S('line', { x1: x(t), x2: x(t), y1: 20, y2: H, class: 'g' }),
+            S('text', { x: x(t), y: 13, class: 'm', 'text-anchor': i === 0 ? 'start' : i === 5 ? 'end' : 'middle' }, stamp(t)),
+          );
+        }
+        d.forEach(({ r, a, b }, i) => {
+          const y = 24 + i * h;
+          s.append(
+            S('text', { x: L - 8, y: y + 15, 'text-anchor': 'end' }, cut(label(r), 32)),
+            S('rect', {
+              x: x(a),
+              y: y + 4,
+              width: Math.max(4, x(b) - x(a)),
+              height: 15,
+              rx: 4,
+              fill: fill(r),
+              tip: tipText(r),
+              onclick: () => detail(r),
+            }),
+          );
+        });
+        return $('div', { class: 'tbl', style: 'padding:8px' }, s);
+      }
+      function course() {
+        const d = rows('ScriptedTimeCriticality');
+        if (!d.length) return none("No study time of n-1 or (n-1)' available.");
+        const W = 1200,
+          H = 250,
+          L = 44,
+          B = 28,
+          keys = [
+            ['value_ref', d[0].series_ref_name, '--s1'],
+            ['value_a', d[0].series_a_name, '--s2'],
+          ].filter((k) => k[1] && d.some((r) => r[k[0]] != null)),
+          max = Math.max(1, ...d.flatMap((r) => keys.map((k) => r[k[0]] ?? 0))),
+          lo = d[0].timestamp,
+          hi = Math.max(d[d.length - 1].timestamp, lo + 1),
+          x = (t) => L + ((t - lo) / (hi - lo)) * (W - L - 16),
+          y = (v) => 12 + (1 - v / max) * (H - B - 12),
+          s = S('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': d[0].chart_title || '' });
+        const step = Math.max(1, Math.ceil(max / 4));
+        for (let v = 0; v <= max; v += step) {
+          s.append(
+            S('line', { x1: L, x2: W - 16, y1: y(v), y2: y(v), class: 'g' }),
+            S('text', { x: L - 7, y: y(v) + 4, 'text-anchor': 'end', class: 'm' }, v),
+          );
+        }
+        s.append(
+          S('text', { x: L, y: H - 6, class: 'm' }, d[0].time_label),
+          S('text', { x: W - 16, y: H - 6, class: 'm', 'text-anchor': 'end' }, d[d.length - 1].time_label),
+        );
+        for (const [k, , c] of keys) {
+          let path = '',
+            pen = false;
+          for (const r of d) {
+            if (r[k] == null) {
+              pen = false;
+              continue;
+            }
+            path += (pen ? 'L' : 'M') + x(r.timestamp).toFixed(1) + ' ' + y(r[k]).toFixed(1);
+            pen = true;
+          }
+          s.append(S('path', { d: path, fill: 'none', stroke: `var(${c})`, 'stroke-width': 2 }));
+          if (d.length <= 80)
+            for (const r of d)
+              if (r[k] != null)
+                s.append(
+                  S('circle', {
+                    cx: x(r.timestamp),
+                    cy: y(r[k]),
+                    r: 4,
+                    fill: `var(${c})`,
+                    stroke: 'var(--card)',
+                    'stroke-width': 2,
+                  }),
+                );
+        }
+        const line = S('line', { y1: 12, y2: H - B, stroke: 'var(--mut)', visibility: 'hidden' });
+        s.append(line);
+        s.addEventListener('pointermove', (e) => {
+          const b = s.getBoundingClientRect(),
+            t = lo + ((((e.clientX - b.left) / b.width) * W - L) / (W - L - 16)) * (hi - lo),
+            r = d.reduce((a, c) => (Math.abs(c.timestamp - t) < Math.abs(a.timestamp - t) ? c : a));
+          line.setAttribute('x1', x(r.timestamp));
+          line.setAttribute('x2', x(r.timestamp));
+          line.setAttribute('visibility', 'visible');
+          tip.hidden = false;
+          tip.textContent =
+            r.time_label + '\n' + keys.map((k) => `${k[1]}: ${r[k[0]] == null ? 'no value' : r[k[0]]}`).join('\n');
+          tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+          tip.style.top = e.clientY + 16 + 'px';
+        });
+        s.addEventListener('pointerleave', () => {
+          tip.hidden = true;
+          line.setAttribute('visibility', 'hidden');
+        });
+        return $('div', {}, legend(keys.map((k) => [k[1], `var(${k[2]})`])), s);
+      }
+      function sankey() {
+        const d = by('ScriptedNminusElement', mine);
+        if (!d.length) return none('No element beyond its limit after a contingency.');
+        const group = (f, n) => {
+          const c = new Map();
+          d.forEach((r) => c.set(r[f], (c.get(r[f]) || 0) + 1));
+          const top = [...c].sort((a, b) => b[1] - a[1]);
+          const keep = new Set(top.slice(0, n).map((t) => t[0]));
+          return (r) => (top.length <= n + 1 || keep.has(r[f]) ? String(r[f] || '-') : `${top.length - n} others`);
+        };
+        const k = [group('contingency_name', 14), group('element_name', 14), (r) => norm(r.status)],
+          title = ['Contingency', 'Element', 'Status'],
+          W = 1200,
+          bw = 14,
+          X = [190, 610, 1010],
+          cols = [0, 1, 2].map(() => new Map()),
+          links = new Map();
+        d.forEach((r) => {
+          const p = k.map((f) => f(r));
+          p.forEach((n, i) => cols[i].set(n, (cols[i].get(n) || 0) + 1));
+          for (const i of [0, 1]) {
+            const id = JSON.stringify([i, p[i], p[i + 1], p[2]]);
+            links.set(id, (links.get(id) || 0) + 1);
+          }
+        });
+        const most = Math.max(...cols.map((c) => c.size)),
+          H = Math.max(200, most * 30 + 40),
+          unit = Math.min(26, ...cols.map((c) => (H - 40 - 8 * (c.size - 1)) / d.length)),
+          rest = (n) => /^\d+ others$/.test(n),
+          pos = cols.map((c, i) => {
+            let y = 30;
+            const m = new Map();
+            for (const [n, v] of [...c].sort((a, b) => (i < 2 && rest(a[0]) - rest(b[0])) || b[1] - a[1])) {
+              m.set(n, { y, v, out: 0, in: 0 });
+              y += Math.max(14, v * unit) + 8;
+            }
+            return m;
+          });
+        const height = Math.max(...pos.map((m) => Math.max(...[...m.values()].map((p) => p.y + Math.max(14, p.v * unit))))) + 10,
+          s = S('svg', { viewBox: `0 0 ${W} ${height}`, role: 'img', 'aria-label': 'Contingency, element and status' });
+        title.forEach((t, i) => s.append(S('text', { x: X[i], y: 16, class: 'm', 'font-weight': 600 }, t)));
+        for (const [id, v] of links) {
+          const [i, a, b, st] = JSON.parse(id),
+            p = pos[i].get(a),
+            q = pos[i + 1].get(b),
+            w = Math.max(1.5, v * unit),
+            y1 = p.y + p.out + w / 2,
+            y2 = q.y + q.in + w / 2;
+          p.out += v * unit;
+          q.in += v * unit;
+          const x1 = X[i] + bw,
+            x2 = X[i + 1],
+            m = (x1 + x2) / 2,
+            e = S('path', {
+              d: `M${x1} ${y1}C${m} ${y1} ${m} ${y2} ${x2} ${y2}`,
+              fill: 'none',
+              stroke: colour(st),
+              'stroke-width': w,
+              'stroke-opacity': 0.4,
+              tip: `${a} → ${i === 1 ? b.replace('_', ' ') : b}\n${v} finding(s), ${st.replace('_', ' ')}`,
+            });
+          e.addEventListener('pointerenter', () => e.setAttribute('stroke-opacity', 0.8));
+          e.addEventListener('pointerleave', () => e.setAttribute('stroke-opacity', 0.4));
+          s.append(e);
+        }
+        pos.forEach((m, i) => {
+          for (const [n, p] of m) {
+            const h = Math.max(14, p.v * unit);
+            s.append(
+              S('rect', {
+                x: X[i],
+                y: p.y,
+                width: bw,
+                height: h,
+                rx: 3,
+                fill: i === 2 ? colour(n) : 'var(--mut)',
+                tip: `${i === 2 ? n.replace('_', ' ') : n}\n${p.v} finding(s)`,
+              }),
+              S(
+                'text',
+                {
+                  x: i === 0 ? X[i] - 8 : X[i] + bw + 8,
+                  y: p.y + h / 2 + 4,
+                  'text-anchor': i === 0 ? 'end' : 'start',
+                  style: 'paint-order:stroke;stroke:var(--card);stroke-width:4px',
+                },
+                `${cut(i === 2 ? n.replace('_', ' ') : n, 24)} (${p.v})`,
+              ),
+            );
+          }
+        });
+        return s;
+      }
+
+      const TABS = {
+        Overview: () => [
+          $(
+            'div',
+            { class: 'cases' },
+            cases.map((c) =>
+              $(
+                'button',
+                {
+                  type: 'button',
+                  class: 'case',
+                  'data-v': /NOT (EVAL|SIM)|INCOMPLETE/.test(c.assessment) ? '' : c.violation,
+                  'aria-pressed': String(c.case_order) === String(chosen),
+                  onclick: () => choose(String(c.case_order) === String(chosen) ? '' : c.case_order),
+                },
+                $('b', {}, c.case_name),
+                $(
+                  'dl',
+                  {},
+                  [
+                    [c.case_order ? "(n-0)'" : 'n-0', pill(c.assessment)],
+                    ['n-1', String(c.nminus_text || '').replace(/^n-1: /, '')],
+                    ['Highest loading', `${c.max_loading_text || '-'} · ${c.max_loading_element || '-'}`],
+                    ['Voltage', c.voltage_range_text],
+                    ['Violation time', c.violation_hours_text],
+                    ['Outage time covered', c.coverage_text],
+                  ]
+                    .filter((x) => x[1] && x[1] !== '-')
+                    .flatMap(([k, v]) => [$('dt', {}, k), $('dd', {}, v)]),
+                ),
+              ),
+            ),
+          ),
+          $(
+            'div',
+            { class: 'grid' },
+            card('Highest line loading', 'Highest value of each line over all cases.', loading()),
+            card(
+              "n-1 and (n-1)' findings per case",
+              'Elements and quantities by their status against the reference.',
+              statuses(),
+            ),
+          ),
+          card(
+            'Cases in detail',
+            'A click on a row shows everything about it.',
+            table(
+              cases.filter(mine),
+              [
+                'case_name',
+                'assessment',
+                'assessment_reason',
+                'max_loading_text',
+                'max_loading_element',
+                'max_loading_time',
+                'coincident_delta_text',
+                'coincident_delta_element',
+                'lines_text',
+                'transformers_text',
+                'nodes_text',
+                'violation_hours_text',
+                'voltage_range_text',
+                'coverage_text',
+                'nminus_text',
+              ],
+              { name: 'cases' },
+            ),
+          ),
+        ],
+        "n-0/(n-0)'": () => [
+          card(
+            'When a limit is violated',
+            'One bar per violation. A click shows the details.',
+            gantt(
+              by('ScriptedEpisodes', (r) => mine(r) && r.row_kind === 'episode'),
+              (r) => ms(r.start_text),
+              (r) => ms(r.end_text),
+              (r) => `${r.element_name} · ${names.get(r[CASE]) ?? ''}`,
+              (r) => colour(r.status),
+              (r) =>
+                `${r.element_name} (${r.criterion})\n${r.start_text} to ${r.end_text}\nPeak ${r.peak_text}, reference ${r.reference_text}\n${r.status}`,
+              'No violation in the simulated period.',
+            ),
+            legend(STATUS.slice(0, 3).map(([n, c]) => [n.replace('_', ' ').toLowerCase(), `var(${c})`])),
+          ),
+          ...[
+            ['Lines', 'ScriptedChangeLine'],
+            ['Transformers', 'ScriptedChangeTransformer'],
+            ['Nodes', 'ScriptedChangeVoltage'],
+          ].map(([t, n]) =>
+            card(
+              t + ' beyond their limit',
+              'Reference against case.',
+              table(
+                by(n, mine),
+                [
+                  'case_name',
+                  'element_name',
+                  'location_text',
+                  'status',
+                  'reference_text',
+                  'case_text',
+                  'change_text',
+                  'change_time',
+                  'reference_hours_text',
+                  'case_hours_text',
+                ],
+                { name: n, empty: 'None.' },
+              ),
+            ),
+          ),
+        ],
+        "n-1/(n-1)'": () => [
+          card(
+            'From the contingency to the finding',
+            'Width: number of findings (element, quantity and case) of the worst contingency each. Rare names are joined as "others"; the table below lists all of them.',
+            $('div', { class: 'scroll' }, sankey()),
+          ),
+          card('Critical elements over time', 'Different elements beyond their limit per study time, all cases.', course()),
+          card(
+            'Elements beyond their limit after a contingency',
+            null,
+            table(
+              by('ScriptedNminusElement', mine),
+              [
+                'case_name',
+                'element_name',
+                'element_type',
+                'criterion',
+                'status',
+                'contingency_name',
+                'time_label',
+                'reference_text',
+                'case_text',
+                'change_text',
+                'limit_text',
+              ],
+              { name: 'nminus_elements', empty: 'None, or not calculated.' },
+            ),
+          ),
+          card(
+            'Every single finding',
+            'One row per contingency, study time and element.',
+            table(
+              by('ScriptedContingencyEvents', mine),
+              [
+                'case_name',
+                'level',
+                'time_label',
+                'contingency_name',
+                'element_name',
+                'element_type',
+                'criterion',
+                'reference_text',
+                'scenario_text',
+                'limit_text',
+                'violation_text',
+                'change_text',
+                'status',
+              ],
+              { name: 'nminus_events', empty: 'None, or not calculated.' },
+            ),
+          ),
+          card(
+            'Contingencies',
+            null,
+            table(
+              by('ScriptedContingencyRegister', mine),
+              [
+                'case_name',
+                'level',
+                'contingency_name',
+                'equipment_name',
+                'examined_times',
+                'critical_times',
+                'failed_times',
+                'missing_times',
+                'affected_elements',
+                'worst_text',
+              ],
+              { name: 'contingencies', empty: 'Not calculated.' },
+            ),
+          ),
+          card(
+            'Summary per case',
+            null,
+            table(
+              by('ScriptedNminusSummary', mine),
+              [
+                'case_name',
+                'level_text',
+                'new_count',
+                'worsened_count',
+                'preexisting_count',
+                'improved_count',
+                'resolved_count',
+                'open_count',
+                'basis_text',
+              ],
+              { name: 'nminus_summary' },
+            ),
+          ),
+        ],
+        'Planned outages': () => [
+          card(
+            'Planned outages of the cases',
+            null,
+            gantt(
+              by('ScriptedOutageWindows', mine),
+              (r) => ms(r.start_text),
+              (r) => ms(r.end_text),
+              (r) => `${r.outage_name} · ${r.case_name}`,
+              () => 'var(--s1)',
+              (r) => `${r.outage_name}\n${r.equipment_name || ''}\n${r.start_text} to ${r.end_text}\n${r.duration_text || ''}`,
+              'No planned outage with a readable window.',
+            ),
+          ),
+          card(
+            'List',
+            null,
+            table(
+              by('ScriptedOutageWindows', mine),
+              ['case_name', 'outage_name', 'equipment_name', 'start_text', 'end_text', 'duration_text'],
+              { name: 'outages' },
+            ),
+          ),
+        ],
+        'Quality and settings': () => [
+          card(
+            'Checks',
+            'What was checked, and what limits the statement.',
+            table(rows('ScriptedModelQuality'), ['check_name', 'status', 'message', 'affected_element'], { name: 'checks' }),
+          ),
+          card(
+            'Not assessable',
+            null,
+            table(
+              by('ScriptedQualityRegister', mine),
+              ['case_name', 'level', 'status', 'cause', 'contingency_name', 'time_text', 'cells'],
+              { name: 'open', empty: 'Everything was assessable.' },
+            ),
+          ),
+          card(
+            'Settings of the run',
+            null,
+            table(rows('ScriptedAssessmentSettings'), ['section', 'label', 'value_text', 'unit', 'origin', 'status'], {
+              name: 'settings',
+            }),
+          ),
+          card(
+            'Result objects',
+            null,
+            table(
+              rows('ScriptedResultProvenance'),
+              ['level', 'case_name', 'object_name', 'object_path', 'content_text', 'status'],
+              { name: 'objects' },
+            ),
+          ),
+        ],
+        'All tables': () => {
+          const list = Object.keys(T).filter((n) => T[n].length),
+            pick = $(
+              'select',
+              { 'aria-label': 'Table' },
+              list.map((n) =>
+                $('option', { value: n }, `${n.replace('Scripted', '').replace(/([a-z])([A-Z])/g, '$1 $2')} (${T[n].length})`),
+              ),
+            ),
+            place = $('div'),
+            show = () => place.replaceChildren(table(by(pick.value, mine), null, { name: pick.value }));
+          pick.addEventListener('change', show);
+          show();
+          return [card('All tables', 'Exactly the tables of the PowerFactory report, complete.', pick, place)];
+        },
+      };
+      let tab = 'Overview';
+      const main = document.getElementById('main'),
+        nav = document.getElementById('tabs');
+      const filter = $(
+        'select',
+        { 'aria-label': 'Case', onchange: (e) => choose(e.target.value) },
+        $('option', { value: '' }, 'Every case'),
+        cases.map((c) => $('option', { value: c.case_order }, c.case_name)),
+      );
+      function render() {
+        tip.hidden = true;
+        nav.querySelectorAll('[role=tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.t === tab));
+        main.replaceChildren(...TABS[tab]());
+      }
+      function choose(v) {
+        chosen = String(v);
+        filter.value = chosen;
+        render();
+      }
+      nav.append(
+        ...Object.keys(TABS).map((t) =>
+          $(
+            'button',
+            {
+              type: 'button',
+              role: 'tab',
+              'data-t': t,
+              onclick: () => {
+                tab = t;
+                render();
+                scrollTo(0, 0);
+              },
+            },
+            t,
+          ),
+        ),
+        $('label', {}, 'Case ', filter),
+      );
+      const meta = rows('ScriptedReportMeta')[0] || {};
+      document.getElementById('meta').textContent = [
+        meta.study_name,
+        meta.model_name,
+        meta.simulation_start && `${meta.simulation_start} to ${meta.simulation_end}`,
+        'created ' + meta.generation_date,
+      ]
+        .filter(Boolean)
+        .join('  ·  ');
+      document.title = 'Outage Assessment · ' + (meta.study_name || '');
+      const root = document.documentElement;
+      root.dataset.theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      document
+        .getElementById('theme')
+        .addEventListener('click', () => (root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'));
+      render();
+    </script>
+  </body>
+</html>

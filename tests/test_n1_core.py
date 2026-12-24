@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import datetime
 
 import inspect
+import sys
+import types
 
 import pytest
 
@@ -1414,6 +1416,28 @@ def test_n0_flows_are_recorded_in_the_result_object_powerfactory_writes_into():
     assert qds.results is None and qds.calcPeriod == 0 and qds.endTime == int(START + 24 * H)
 
 
+def test_one_refused_deletion_leaves_only_that_object_of_the_flow_estimate(run_state, monkeypatch):
+    monkeypatch.setitem(sys.modules, "numpy", types.ModuleType("numpy"))  # not used before the simulation ends
+    result = SimulationResult("Result")
+    create = result.CreateObject
+
+    def with_a_locked_one(kind, name):
+        monitor = create(kind, name)
+        if name.endswith("1"):
+            monitor.Delete = lambda: 1
+        return monitor
+    result.CreateObject = with_a_locked_one
+    qds = OwnResultSimulation()
+    qds.results = qds.own = result
+    qds.Execute = lambda: 1
+    lines = [Obj(name, "ElmLne") for name in ("L0", "L1", "L2")]
+
+    with pytest.raises(n1_run.StateRestoreError, match="'OA_screen_00001' could not be deleted"):
+        n1_screening._n0_flows(None, qds, lines, [START, START + H], H, set(), [])
+
+    assert [monitor.loc_name for monitor in result.monitors] == ["OA_screen_00001"]
+
+
 class Stubborn(Analysis):
     """C1 converges only with the settings of the repetition, or never with `hopeless`."""
 
@@ -2014,6 +2038,16 @@ def test_a_setting_that_cannot_be_restored_still_stops_the_n1_calculation(run_st
     monkeypatch.setattr(n1_run, "calculate_n1_case", broken)
     with pytest.raises(n1_run.StateRestoreError):
         _screened_cases("ab")
+
+
+def test_an_empty_contingency_that_cannot_be_deleted_is_not_calculated():
+    outage = NewOutage("L1", "ComOutage")
+    outage.SetObjs, outage.Delete, outage.outserv = (lambda elements: 1), (lambda: 1), 0
+    command = Obj("OA_N1", "ComSimoutage", iEnableTS=0, CreateObject=lambda kind, name: outage)
+    study = Obj("Study", "IntCase", CreateObject=lambda kind, name: command)
+    with pytest.raises(runtime_errors.OutageAssessmentError, match="refused all 1 elements"):
+        n1_contingencies.create_contingency_analysis(study, [Obj("L1", "ElmLne")], "OA_N1")
+    assert outage.outserv == 1
 
 
 def test_a_refused_element_leaves_no_empty_contingency_and_is_named():

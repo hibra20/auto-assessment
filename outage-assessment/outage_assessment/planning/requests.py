@@ -200,6 +200,8 @@ def resolve_request(config, records, period=(None, None), source='gui', source_t
         'assessments': list(config.get('assessments') or ['n-0']),
         'settings': current_overrides(config.get('settings')),
         'log_level': normalized_log_level(config.get('log_level')),
+        'html_report': config.get('html_report', False),
+        'html_open': config.get('html_open', False),
     }
 
 

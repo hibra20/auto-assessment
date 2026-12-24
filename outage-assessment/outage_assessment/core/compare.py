@@ -8,7 +8,8 @@ from ..settings import change_tolerance, loading_limit, voltage_limits
 from .series import (
     MISSING, UNUSABLE_COUNTS, array_value, axis_gap_rows, convergence_unknown_rows, merge_intervals,
     nonconverged_rows, row_statistics, row_steps, unusable_rows, unvalued_rows, window_coverage, window_rows)
-from .cases import AXIS_MISMATCH, CONVERGED, _same_time_axis, find_reference, is_critical
+from .cases import AXIS_MISMATCH, CONVERGED, _same_time_axis, find_reference, is_critical, violates_new_edge
+from .classification import opposite_edges
 
 # Each element is only ever compared with itself (same full PowerFactory path).
 STATUS_NEW = 'NEW'
@@ -78,18 +79,29 @@ def _tolerance(item):
 def step_status(item, ref_value, case_value):
     """Classify one time step; both values belong to the same element at the same instant."""
     measure = excess_function(item)
-    return _classify(item['category'] == 'voltage', None if ref_value is None else measure(ref_value),
-                     None if case_value is None else measure(case_value), _tolerance(item))
+    in_ref = None if ref_value is None else measure(ref_value)
+    in_case = None if case_value is None else measure(case_value)
+    return _classify(in_ref, in_case, _tolerance(item), _changes_edge(item, in_ref, in_case, ref_value, case_value))
 
 
-def _classify(is_voltage, in_ref, in_case, tolerance):
-    """Status of one time step from the two excesses; None stands for a missing value."""
+def _changes_edge(item, in_ref, in_case, ref_value, case_value):
+    """True when both values violate the voltage band, one below and the other above it."""
+    return bool(in_ref and in_case) and item['category'] == 'voltage' and opposite_edges(
+        ref_value, case_value, *voltage_limits(item))
+
+
+def _classify(in_ref, in_case, tolerance, changed_edge=False):
+    """Status of one time step from the two excesses; None stands for a missing value.
+
+    `changed_edge`: an undervoltage in REF is an overvoltage in the case or the other way round; the case causes
+    that violation, so it is NEW whatever the two excesses are.
+    """
     if in_case is None:
         # A value only in REF: the case cuts the element off (or switches it off, which compare_element marks).
         return STATUS_DEENERGIZED if in_ref is not None else None
     if in_ref is None:
         return STATUS_EXCEEDED if in_case > 0 else STATUS_OK
-    if in_case > 0 and in_ref == 0:
+    if in_case > 0 and (in_ref == 0 or changed_edge):
         return STATUS_NEW
     if in_case > 0:
         if in_case > in_ref + tolerance:
@@ -128,7 +140,7 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
             continue
         in_case = None if case_value is None else measure(case_value)
         in_ref = None if ref_value is None else measure(ref_value)
-        status = _classify(not is_loading, in_ref, in_case, tolerance)
+        status = _classify(in_ref, in_case, tolerance, _changes_edge(item, in_ref, in_case, ref_value, case_value))
         if status is None:
             continue
         statuses.append(status)
@@ -165,12 +177,20 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
             'episodes': [] if status == STATUS_OUT_OF_SERVICE else build_episodes(item, findings, steps, gaps)}
 
 
+def _ever_violates(item):
+    """True when the series is beyond its limit at any time step."""
+    stats = item.get('statistics') or row_statistics(item['values'], range(len(item['values'])), range(len(item['values'])))
+    return is_critical(item, stats)
+
+
 def _spill_rows(case_items, ref_items, inside, row_count):
     """Rows outside the outage windows where the case differs from the reference.
 
     In a case only its own outages differ from the reference, so a difference
     outside their windows means PowerFactory applied them elsewhere (a shifted
     window, a switching state that outlasts the outage) and is assessed too.
+    So is every row where the case violates a limit REF never violates, however
+    small the difference: the case is over the limit there and REF is not.
     """
     outside = []
     start = None
@@ -185,9 +205,14 @@ def _spill_rows(case_items, ref_items, inside, row_count):
     spill = set()
     for key, item in case_items.items():
         reference = ref_items.get(key)
+        case_values = item['values']
+        if _ever_violates(item) and not (reference and _ever_violates(reference)):
+            measure = excess_function(item)
+            spill.update(row for lo, hi in outside for row in range(lo, hi)
+                         if case_values[row] != MISSING and measure(case_values[row]) > 0)
         if reference is None:
             continue
-        case_values, ref_values = item['values'], reference['values']
+        ref_values = reference['values']
         tolerance = _tolerance(item)
         for lo, hi in outside:
             if case_values[lo:hi] == ref_values[lo:hi]:
@@ -204,14 +229,15 @@ def element_status(item, status, ref_stats, case_stats):
 
     NEW is an element that Reference never violates. An element that Reference violates at another time and the
     case violates anew is WORSENED, so that the counts add up: the elements of Reference, without the resolved
-    ones, plus the new ones are the elements of the case.
+    ones, plus the new ones are the elements of the case. The one exception is a node whose voltage the case moves
+    beyond an end of the band Reference never violates: an overvoltage is NEW beside an undervoltage in Reference.
     """
     if status in (STATUS_OUT_OF_SERVICE, STATUS_DEENERGIZED):
         return status
     in_ref = ref_stats is not None and is_critical(item, ref_stats)
     in_case = case_stats is not None and is_critical(item, case_stats)
     if status == STATUS_NEW:
-        return STATUS_WORSENED if in_ref else STATUS_NEW
+        return STATUS_WORSENED if in_ref and not violates_new_edge(item, ref_stats, case_stats) else STATUS_NEW
     if in_ref and not in_case:
         return STATUS_RESOLVED
     if in_ref and in_case and status == STATUS_RESOLVED:

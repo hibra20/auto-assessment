@@ -9,11 +9,13 @@ import pytest
 from outage_assessment import config as oa_config
 from outage_assessment import contract
 from outage_assessment import settings
+from outage_assessment import state as oa_state
 from outage_assessment import values as oa_values
 from outage_assessment.core import cases as core_cases
 from outage_assessment.core import compare as core_compare
 from outage_assessment.core import judgement as core_judgement
 from outage_assessment.core import series as core_series
+from outage_assessment.pf import objects as pf_objects
 from outage_assessment.pf import outages as pf_outages
 from outage_assessment.pf import restore as pf_restore
 from outage_assessment.planning import case_config as planning_case_config
@@ -96,6 +98,113 @@ def test_state_guard_names_the_value_it_could_not_put_back():
 def test_state_guard_refuses_an_attribute_it_cannot_read():
     with pf_restore.StateGuard() as guard:
         assert guard.set(Obj("x", "IntPlannedout"), "outserv", 1, "flag") is False
+
+
+class Deletable(Obj):
+    """Made in `folder`; Delete() returns `code` (0 or None: done) or raises it."""
+
+    def __init__(self, name, folder, kind="IntMon", code=0):
+        super().__init__(name, kind)
+        self.folder, self.code = folder, code
+        folder.children.append(self)
+
+    def Delete(self):
+        if isinstance(self.code, Exception):
+            raise self.code
+        if not self.code:
+            self.folder.children.remove(self)
+        return self.code
+
+    def IsDeleted(self):
+        return int(self not in self.folder.children)
+
+
+class Owner(Obj):
+    def __init__(self, code=0, stop=None):
+        super().__init__("Owner", "ElmRes")
+        self.children, self.code, self.stop = [], code, stop
+
+    def GetContents(self, pattern="*"):
+        return [child for child in self.children if pattern in ("*", "*." + child.kind)]
+
+    def _made(self, name, kind):
+        made = Deletable(name, self, kind, self.code)
+        if self.stop:
+            raise self.stop
+        return made
+
+    def CreateObject(self, kind, name):
+        taken = name in [child.loc_name for child in self.children]
+        return self._made(name + "(1)" if taken else name, kind)
+
+    def AddCopy(self, source):
+        return self._made(source.loc_name + "(1)", source.kind)
+
+
+@pytest.mark.parametrize("code, gone", [(0, True), (None, True), (1, False), (RuntimeError("locked"), False)])
+def test_a_deletion_counts_only_when_powerfactory_reports_no_error(code, gone):
+    assert pf_objects.delete_object(Deletable("Object", Owner(), code=code)) is gone
+
+
+def test_state_guard_deletes_what_was_made_and_names_what_stays():
+    folder = Owner()
+    with pf_restore.StateGuard() as guard:
+        guard.create(folder, "IntMon", "OA_one", "variables")
+        assert guard.delete(guard.create(folder, "IntMon", "OA_two", "variables"))
+        assert [child.loc_name for child in folder.children] == ["OA_one"]
+    assert folder.children == []
+    with pf_restore.StateGuard() as guard:
+        kept = guard.create(folder, "IntMon", "OA_one", "variables")
+        guard.keep()
+    assert folder.children == [kept]
+
+    refusing = Owner(code=1)
+    with pytest.raises(pf_restore.StateRestoreError, match="variables: 'OA_two' could not be deleted; variables: 'OA_one'"):
+        with pf_restore.StateGuard() as guard:
+            guard.create(refusing, "IntMon", "OA_one", "variables")
+            guard.create(refusing, "IntMon", "OA_two", "variables")
+
+
+def test_an_object_powerfactory_was_making_when_the_run_was_stopped_is_deleted_too():
+    folder = Owner()
+    users = Deletable("Result", folder, "ElmRes")
+    for make in (lambda guard: guard.create(folder, "IntMon", "OA_one", "variables"),
+                 lambda guard: guard.create(folder, "ElmRes", "Result", "result object"),
+                 lambda guard: guard.copy(folder, users, "copy")):
+        folder.stop = KeyboardInterrupt()
+        with pytest.raises(KeyboardInterrupt):
+            with pf_restore.StateGuard() as guard:
+                make(guard)
+        assert folder.children == [users], "the user's own object of the same name stays"
+
+
+@pytest.mark.parametrize("stops", [1, 3])
+def test_a_stop_while_state_is_put_back_leaves_nothing_else_changed(stops):
+    class Stopping(Obj):
+        left = 0
+
+        def __setattr__(self, name, value):
+            super().__setattr__(name, value)
+            if name == "outserv" and self.__dict__.get("left", 0) > 0:
+                self.__dict__["left"] -= 1
+                self.__dict__["outserv"] = 1  # stopped before the value was taken
+                raise KeyboardInterrupt
+
+    oa_state.RUN_CONTEXT.pop("left_changed", None)
+    first, second = Obj("A", "IntPlannedout", outserv=0), Stopping("B", "IntPlannedout", outserv=0)
+    with pytest.raises(KeyboardInterrupt):
+        with pf_restore.StateGuard() as guard:
+            guard.set(first, "outserv", 1, "flag of A")
+            guard.set(second, "outserv", 1, "flag of B")
+            second.left = stops
+    assert first.outserv == 0
+    # One stop: written again. After the third the value is left to the end of the run, which tries again.
+    left = oa_state.RUN_CONTEXT["left_changed"]
+    assert (second.outserv, len(left)) == ((0, 0) if stops == 1 else (1, 1))
+    logger = Logger()
+    assert pf_restore.restore_run(pf_restore.StateGuard(), (), logger) == []
+    assert second.outserv == 0 and oa_state.RUN_CONTEXT["restore"].startswith("restored and verified")
+    assert ("only the second attempt succeeded for: flag of B" in oa_state.RUN_CONTEXT["restore"]) is (stops == 3)
 
 
 # ---------------------------------------------------------------------------

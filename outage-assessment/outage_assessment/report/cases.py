@@ -12,7 +12,7 @@ from ..core.cases import AXIS_MISMATCH, CASE_N0_SKIPPED, CONVERGED, find_referen
 from ..core.compare import (
     CAUSED_STATUSES, EXCEEDED_STATUSES, STATUS_DEENERGIZED, STATUS_IMPROVED, STATUS_NEW, STATUS_PREEXISTING,
     STATUS_WORSENED)
-from ..core.judgement import judged
+from ..core.judgement import judged, verdict_violation
 from .overview import _matrix_tables
 
 
@@ -60,6 +60,9 @@ def assessment_detail(values):
             _violation_text(values.get('voltage_statuses', []), 'node outside the band', 'nodes outside the band', both)))
     if values.get('deenergized'):
         parts.append("{} de-energised by the case".format(_counted(values['deenergized'], 'node', 'nodes')))
+    if values.get('cut_off'):
+        parts.append("{} cut off by the case".format(
+            _counted(values['cut_off'], 'line or transformer', 'lines or transformers')))
     if values.get('caused_hours'):
         parts.append("Caused violations during {}".format(hours_text(values['caused_hours'])))
     if values.get('spill_hours'):
@@ -126,7 +129,7 @@ def _case_rows(payload, results, request):
             'equipment_name': 'No planned outage' if not background else 'Fixed outages: ' + ', '.join(record['name'] for record in background),
             'assessment': 'BASELINE' if reference is not None else ASSESSMENT_NO_DATA,
             'assessment_detail': _reference_detail(reference) if reference is not None else reference_result['message'],
-            'violation': 0,
+            'violation': 0 if reference is not None else verdict_violation(ASSESSMENT_NO_DATA),
             'case_description': 'Comparison basis of every case.',
             'outage_names': ', '.join(record['name'] for record in background) or '-',
             'reference_text': ref_text,
@@ -140,7 +143,7 @@ def _case_rows(payload, results, request):
     for plan in request.get('cases') or ():
         order += 1
         result = by_case.get(plan['id'])
-        values = {'assessment': ASSESSMENT_NOT_EVALUATED, 'violation': 0}
+        values = {'assessment': ASSESSMENT_NOT_EVALUATED}
         detail = plan.get('reason', '')
         status = plan['status']
         coverage = '-'
@@ -149,16 +152,16 @@ def _case_rows(payload, results, request):
             status = result['status']
             provenance = result.get('provenance', 'CALCULATED')
             if result['status'] == CASE_N0_SKIPPED:
-                values = {'assessment': ASSESSMENT_SKIPPED, 'violation': 0}
+                values = {'assessment': ASSESSMENT_SKIPPED}
                 detail = result['message']
                 provenance = 'n-1 ONLY'
             elif result['status'] != CONVERGED:
-                values = {'assessment': AXIS_MISMATCH if result['status'] == AXIS_MISMATCH else ASSESSMENT_NOT_EVALUATED, 'violation': 0}
+                values = {'assessment': AXIS_MISMATCH if result['status'] == AXIS_MISMATCH else ASSESSMENT_NOT_EVALUATED}
                 detail = result['message']
             else:
                 verdict = judged(results, result)
                 if verdict is None:
-                    values = {'assessment': ASSESSMENT_NO_DATA, 'violation': 0}
+                    values = {'assessment': ASSESSMENT_NO_DATA}
                     detail = 'No result rows fall inside the outage windows of this case, so it was not assessed.'
                 else:
                     values = verdict
@@ -175,7 +178,7 @@ def _case_rows(payload, results, request):
             'equipment_name': _plan_equipment(plan),
             'assessment': values['assessment'],
             'assessment_detail': detail,
-            'violation': values.get('violation', 0),
+            'violation': verdict_violation(values['assessment']),
             'case_description': plan.get('description') or '-',
             'outage_names': ', '.join(record['name'] for record in plan['members']) or '-',
             'reference_text': ref_text,

@@ -14,7 +14,7 @@ from ..pf.objects import grid_scope_text, object_description, object_name
 from ..core.cases import converged, enforce_common_time_axis, find_reference, outage_cases
 from ..n1.contingencies import n1_filter_text
 from ..n1.describe import N1_ONLY_DETAIL, n1_steps_label
-from .texts import planning_results
+from .texts import number_cases, planning_results
 from .overview import (
     _case_counts, _case_metrics, _line_bars, _loading_appendix, _pies, _time_share, _top_lines_by_case,
     _voltage_appendix)
@@ -118,12 +118,13 @@ def empty_tables(payload):
 
 def n1_meta_text(results):
     """What the n-1 chapter shows, for the report; ('1' or '0', text)."""
-    kinds = {case['n1'].get('kind') for case in outage_cases(results) if case.get('n1', {}).get('status') == 'EVALUATED'}
+    cases = [case for _order, case in planning_results(results)]     # also those without an n-0 result
+    kinds = {case['n1'].get('kind') for case in cases if case.get('n1', {}).get('status') == 'EVALUATED'}
     if not kinds:
-        assessed = any(case.get('n1') for _order, case in planning_results(results))
+        assessed = any(case.get('n1') for case in cases)
         return '0', ('n-1 was requested but could not be evaluated; see the quality register and the model quality page.'
                      if assessed else 'n-1 was not assessed in this run (tick n-1 in the case manager).')
-    partial = any(case.get('n1', {}).get('only_critical') for case in outage_cases(results))
+    partial = any(case.get('n1', {}).get('only_critical') for case in cases)
     return '1', ("Contingency analysis with one contingency per branch element, generator and load of the n-1 grids, at the {} inside "
                  "each case's outage windows. ".format(n1_steps_label())
                  + ("(n-1)' (with the case's planned outages) is classified against n-1 (without them) per study time, "
@@ -162,6 +163,7 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
     payload = empty_payload()
     request = request or {}
     enforce_common_time_axis(results)
+    number_cases(results, request)
     ok = converged(results)
     labels = ok[0]['labels'] if ok else results[0]['labels'] if results else []
     plot_times = ok[0]['plot_times'] if ok else []

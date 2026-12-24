@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import tempfile
 from datetime import datetime
 
@@ -39,7 +40,8 @@ RULE_KINDS = ('not_overlap', 'order', 'together')
 def empty_case_config(project_key=''):
     return {'schema': CASE_CONFIG_SCHEMA, 'schema_version': CASE_CONFIG_SCHEMA_VERSION, 'revision': 0,
             'project': project_key, 'saved_at': '', 'saved_by': '', 'assessments': ['n-0'], 'background': [],
-            'cases': [], 'rules': [], 'settings': {}, 'log_level': normalized_log_level(script_config.LOG_LEVEL)}
+            'cases': [], 'rules': [], 'settings': {}, 'log_level': normalized_log_level(script_config.LOG_LEVEL),
+            'html_report': False, 'html_open': False}
 
 
 def _occurrence_window(record, plan_case):
@@ -146,6 +148,8 @@ def validate_case_config(config, max_cases=MAX_CASES):
         problems.append('assessments must name at least one of {}'.format(', '.join(ASSESSMENTS)))
     if config.get('log_level', LOG_STANDARD) not in LOG_LEVELS:
         problems.append('log_level must be one of {}'.format(', '.join(LOG_LEVELS)))
+    problems += ['{} must be true or false'.format(name) for name in ('html_report', 'html_open')
+                 if type(config.get(name, False)) is not bool]
     if not _is_text_list(config.get('background', [])):
         problems.append('background must be a list of planned outage paths')
     problems += ['settings: ' + problem for _, problem in validate_settings(config.get('settings', {}))]
@@ -277,8 +281,29 @@ def load_case_config(path):
     return config
 
 
+def _keep_damaged_file(path):
+    """Copy a saved file that cannot be read to a name of its own beside it; the name, or None when there is no damage."""
+    if not os.path.isfile(path):
+        return None
+    try:
+        load_case_config(path)
+        return None
+    except OutageAssessmentError:
+        name = '{}.damaged-{}'.format(path, datetime.now().strftime('%Y%m%d-%H%M%S'))
+    copy, number = name, 1
+    while os.path.exists(copy):
+        number += 1
+        copy = '{}-{}'.format(name, number)
+    shutil.copy2(path, copy)
+    return copy
+
+
 def save_case_config(path, config, user=''):
-    """Write the configuration with the next revision; the project itself is not touched."""
+    """Write the configuration with the next revision; the project itself is not touched.
+
+    A damaged file is never lost: it is copied before it is replaced, and nothing is saved when that fails.
+    Returns what was written; 'damaged_copy' (not in the file) names such a copy.
+    """
     path = os.fspath(path)
     problems = validate_case_config(config)
     if problems:
@@ -291,7 +316,7 @@ def save_case_config(path, config, user=''):
     folder = os.path.dirname(path)
     if folder:
         os.makedirs(folder, exist_ok=True)
-    temporary = None
+    temporary = damaged = None
     try:
         with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=folder or '.',
                                          prefix=os.path.basename(path) + '.', suffix='.tmp', delete=False) as handle:
@@ -299,6 +324,7 @@ def save_case_config(path, config, user=''):
             json.dump(stored, handle, indent=2, sort_keys=True, allow_nan=False)
             handle.flush()
             os.fsync(handle.fileno())
+        damaged = _keep_damaged_file(path)
         os.replace(temporary, path)
     except (OSError, TypeError, ValueError) as exc:
         raise OutageAssessmentError('The case configuration {} was not saved: {}'.format(path, exc)) from exc
@@ -307,4 +333,4 @@ def save_case_config(path, config, user=''):
             os.remove(temporary)
     config['revision'] = stored['revision']
     config.pop('migration_note', None)
-    return stored
+    return dict(stored, damaged_copy=damaged) if damaged else stored

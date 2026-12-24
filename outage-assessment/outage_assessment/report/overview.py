@@ -9,6 +9,7 @@ from ..settings import change_tolerance, loading_limit, loading_warning, voltage
 from ..core.cases import case_blocks, converged, find_reference, is_critical, outage_cases, period_hours
 from ..core.compare import paired, primary
 from ..core.judgement import _by_name, _loading_delta, _maxima_difference, highlight, limit_status
+from .texts import calculated_cases
 
 
 def _voltage_excess(record):
@@ -192,8 +193,7 @@ SHARE_BANDS = (('share_low', 0.10), ('share_mid', 0.25), ('share_high', 0.50), (
 def _time_share(payload, results):
     """Per result: lines and transformers over their limit, counted by the share of the period they are over it."""
     reference = find_reference(results)
-    ordered = ([reference] if reference else []) + outage_cases(results)
-    for order, result in enumerate(ordered):
+    for order, result in ([(0, reference)] if reference else []) + calculated_cases(results):
         row = {'case_order': order, 'case_name': _result_name(result)}
         row.update({field: 0 for field, _ in SHARE_BANDS})
         period = period_hours(result)
@@ -210,8 +210,7 @@ def _time_share(payload, results):
 
 def _case_counts(payload, results):
     reference = find_reference(results)
-    ordered = ([reference] if reference else []) + outage_cases(results)
-    for order, result in enumerate(ordered):
+    for order, result in ([(0, reference)] if reference else []) + calculated_cases(results):
         lines, transformers, nodes = _violation_counts(result)
         payload['ScriptedCaseCounts'].append({
             'case_order': order,
@@ -274,7 +273,7 @@ def _case_metrics(payload, results):
             'coverage': None,
             'voltage': voltages and (min(s['min'] for s in voltages), max(s['max'] for s in voltages)),
         })
-    for order, case in enumerate(outage_cases(results), 1):
+    for order, case in calculated_cases(results):
         pairs = _line_pairs(results, case)
         lines = [record for record in paired(results, 'line', case, True) if record['outage'] is not None]
         top = max(lines, key=lambda record: (record['outage']['max'], -len(_by_name(record))), default=None)

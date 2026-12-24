@@ -12,7 +12,8 @@ from ..values import _format_pf_time, finite_number
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
 from ..runtime.logger import LOG_COMPACT
 from ..pf.objects import (
-    _as_objects, _format_setting_value, _read_setting, _set_scalar_attribute, object_name, safe_attr)
+    _as_objects, _format_setting_value, _read_setting, _set_scalar_attribute, delete_object, object_name,
+    safe_attr)
 from ..pf.restore import StateGuard
 
 
@@ -45,39 +46,43 @@ def _own_dates_outage(record, start, end, case_id):
     failure = "The planned outage with the own dates of '{}' could not be created".format(record['name'])
     wanted = own_dates_name(case_id, record['name'])
     equipment = sorted(record.get('component_keys') or ())
-    try:
-        folder = original.GetParent()
-        copy = next((item for item in _as_objects(folder.GetContents('*')) if object_name(item) == wanted), None)
-        if copy is not None and sorted(pf_outages._outage_parts(copy)[1]) != equipment:
-            copy.Delete()
-            copy = None
-        if copy is None:
-            copies = _as_objects(folder.AddCopy(original))
-            if not copies:
-                raise OutageAssessmentError(failure + ": PowerFactory made no copy.")
-            copy = copies[0]
-            copy.loc_name = wanted
-    except OutageAssessmentError:
-        raise
-    except Exception as exc:
-        raise OutageAssessmentError("{}: {}.".format(failure, _friendly_exception(exc))) from None
-    problem = None if object_name(copy) == wanted else 'the copy could not be named ' + wanted
-    start_name, end_name = OUTAGE_START_ATTRIBUTES[0], OUTAGE_END_ATTRIBUTES[0]
-    writes = [(start_name, int(round(start))), (end_name, int(round(end)))]
-    # PowerFactory checks every single write, so a window after the old end gets its end first.
-    if start > (finite_number(safe_attr(copy, end_name)) or 0):
-        writes.reverse()
-    for attribute, value in [('outserv', 1)] + writes:
-        if problem is None and not _set_scalar_attribute(copy, attribute, value):
-            problem = "[{}] did not take the value".format(attribute)
-    if problem is None and sorted(pf_outages._outage_parts(copy)[1]) != equipment:
-        problem = 'the copy does not hold the same equipment'
-    if problem:
+    with StateGuard() as guard:
         try:
-            copy.Delete()
-        except Exception:
-            problem += "; delete '{}' by hand".format(object_name(copy))
-        raise OutageAssessmentError("{}: {}.".format(failure, problem))
+            folder = original.GetParent()
+            copy = next((item for item in _as_objects(folder.GetContents('*')) if object_name(item) == wanted), None)
+            if copy is not None and sorted(pf_outages._outage_parts(copy)[1]) != equipment:
+                if not delete_object(copy):
+                    raise OutageAssessmentError("{}: '{}' of an earlier run holds other equipment and could not be "
+                                                "deleted.".format(failure, wanted))
+                copy = None
+            found = copy is not None
+            if not found:
+                copy = guard.copy(folder, original, "copy of the planned outage '{}'".format(record['name']))
+                if copy is None:
+                    raise OutageAssessmentError(failure + ": PowerFactory made no copy.")
+                # First of all, so that the copy acts in no calculation, whatever fails next.
+                _set_scalar_attribute(copy, 'outserv', 1)
+                copy.loc_name = wanted
+        except OutageAssessmentError:
+            raise
+        except Exception as exc:
+            raise OutageAssessmentError("{}: {}.".format(failure, _friendly_exception(exc))) from None
+        problem = None if object_name(copy) == wanted else 'the copy could not be named ' + wanted
+        start_name, end_name = OUTAGE_START_ATTRIBUTES[0], OUTAGE_END_ATTRIBUTES[0]
+        writes = [(start_name, int(round(start))), (end_name, int(round(end)))]
+        # PowerFactory checks every single write, so a window after the old end gets its end first.
+        if start > (finite_number(safe_attr(copy, end_name)) or 0):
+            writes.reverse()
+        for attribute, value in [('outserv', 1)] + writes:
+            if problem is None and not _set_scalar_attribute(copy, attribute, value):
+                problem = "[{}] did not take the value".format(attribute)
+        if problem is None and sorted(pf_outages._outage_parts(copy)[1]) != equipment:
+            problem = 'the copy does not hold the same equipment'
+        if problem:
+            if found and not delete_object(copy):
+                problem += "; delete '{}' by hand".format(object_name(copy))
+            raise OutageAssessmentError("{}: {}.".format(failure, problem))
+        guard.keep()
     return copy
 
 

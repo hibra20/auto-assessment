@@ -12,7 +12,10 @@ n-1-Sicherheit, Versorgungssicherheit, Schutzkoordination oder sichere elektrisc
 
 | Was | Wo |
 |---|---|
-| Skript (Publisher 8.11.3, Datenvertrag 7.5) | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
+| Startskript für PowerFactory | [outage-assessment/start_outage_assessment.py](outage-assessment/start_outage_assessment.py) |
+| Programm (Package 9.0.0, Datenvertrag 7.5) | [outage-assessment/outage_assessment/](outage-assessment/outage_assessment) |
+| Einrichtung prüfen, Code holen | [outage-assessment/setup_outage_assessment.py](outage-assessment/setup_outage_assessment.py) |
+| Archiv: letzter Stand als ein Skript (8.15.0), wird nicht mehr geändert | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
 | Bericht, nur Tabellen | [designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES](designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES), Quelle: [designer-pages/EXPORT/ex.pg](designer-pages/EXPORT/ex.pg) |
 | Tests | [tests/](tests) |
 | Proben für PowerFactory | [powerfactory_tests/](powerfactory_tests) |
@@ -20,17 +23,23 @@ n-1-Sicherheit, Versorgungssicherheit, Schutzkoordination oder sichere elektrisc
 
 ## Dokumentation
 
-Die Dokumente unter [docs/de/](docs/de) wurden für den neueren, zurückgenommenen Stand (Publisher 8.9) geschrieben.
-Formeln und PowerFactory-Grundlagen gelten weitgehend, Versionsangaben und einzelne Regeln nicht.
-[CHANGELOG.md](CHANGELOG.md), [DEV.md](DEV.md) und [todos/](todos/README.md) beschreiben ebenfalls den 8.9-Stand und die
-offenen Ideen.
+- [docs/tool-dokumentation.html](docs/tool-dokumentation.html): was das Programm tut, Schritt für Schritt, mit Prozesslandkarte.
+- [docs/callflow.html](docs/callflow.html): Aufrufablauf mit allen Funktionen, Ein- und Ausgaben.
+- [docs/best-practices.html](docs/best-practices.html): gemessene Laufzeiten und Empfehlungen.
+- [CHANGELOG.md](CHANGELOG.md): Änderungen je Version. [todos/](todos/README.md): offene Punkte.
+
+Die übrigen Dokumente unter [docs/de/](docs/de) sind teils älter (Publisher 8.9), außer
+[FALLMANAGER.md](docs/de/FALLMANAGER.md) und [UI_DESIGN.md](docs/de/UI_DESIGN.md). Formeln und PowerFactory-Grundlagen gelten
+weitgehend, Versionsangaben und einzelne Regeln nicht.
 
 ## In PowerFactory einrichten
 
 1. Projekt und Studienfall aktivieren; `ComStatsim` mit Zeitraum, Zeitschritt und Ergebnisvariablen für
    Auslastungen und Spannungen konfigurieren.
-2. `main_qt.py` als `ComPython` unter dem zugehörigen `IntReport` ausführen. PyQt6 oder PyQt5 muss in der
-   Python-Umgebung von PowerFactory installiert sein.
+2. Den Ordner `outage-assessment` vollständig kopieren, zum Beispiel nach `C:\Tools\outage-assessment`.
+   `start_outage_assessment.py` daraus als Skriptdatei eines `ComPython` unter dem zugehörigen `IntReport` eintragen und
+   ausführen. PyQt6 oder PyQt5 muss in der Python-Umgebung von PowerFactory installiert sein;
+   `setup_outage_assessment.py` prüft das und ändert nichts daran.
 3. Im Fallmanager Planungsfälle, Referenz, Berechnungsarten und Netzfilter prüfen und starten.
 4. Vorlage laden. Am schnellsten als eine Datei: `.venv/bin/python ui/pack_report.py` packt Dictionary und alle Seiten
    nach `output/report/MASTER_OUTAGE_ASSESSMENT_TABLES.mrt`; im Stimulsoft-Designer diese Datei öffnen. Das ersetzt die
@@ -40,6 +49,9 @@ offenen Ideen.
 5. Nach erfolgreicher Veröffentlichung den Bericht über `IntReport` erzeugen.
 
 Das Protokoll steht im Ausgabefenster von PowerFactory; Fallkonfigurationen liegen unter `~/OutageAssessment/cases`.
+Der HTML-Bericht (im Fallmanager in Schritt 3 einschaltbar) liegt unter `~/OutageAssessment/reports`. Ihn schreibt ein
+eigenes Programm neben PowerFactory; dessen Python-Umgebung `report_env` entsteht beim ersten Mal im Ordner
+`outage-assessment`. Das Python von PowerFactory bleibt unverändert.
 Berechnete `ElmRes`-Kopien bleiben im Studienfall (Präfix `OA_<Zeitstempel>_`).
 
 ## Vorschau und Tests
@@ -56,8 +68,7 @@ Berechnete `ElmRes`-Kopien bleiben im Studienfall (Präfix `OA_<Zeitstempel>_`).
 
 Unter Windows: `.\run_tests.ps1` (nutzt `..\.venv`). Die Testwerkzeuge stehen als Gruppe `dev` in
 [pyproject.toml](pyproject.toml). Die CI ([azure-pipelines.yml](azure-pipelines.yml)) führt Ruff und die Tests ohne
-Desktop aus. Einige Tests schlagen derzeit fehl, weil sie Funktionen aus dem 8.9-Stand prüfen, die `main_qt.py`
-nicht hat.
+Desktop aus.
 
 ## Hilfsskripte für PowerFactory
 
@@ -131,11 +142,10 @@ Einstellungen belegen allein noch keine tatsächliche parallele Ausführung.
 
 ## Grenzen der Aussage
 
-- Eigene Termine je Außerbetriebnahme werden erfasst, aber nicht angewendet;
-  ein solcher Fall wird NOT EVALUATED berichtet.
-- Bei n-1 gelten die Betriebsmittel eines Planungsfalls für den ganzen Fall als
-  freigeschaltet; bei unterschiedlichen Fenstern ist das bei der Interpretation
-  zu berücksichtigen.
+- Eigene Termine eines Falls gelten nur für den Lauf: Gerechnet wird mit einer vorübergehenden Kopie der geplanten
+  Außerbetriebnahme, das Original bleibt unverändert.
+- Bei (n-1)′ ist ein Betriebsmittel nur in seinem eigenen Fenster freigeschaltet, nicht im ganzen Fall.
+- Ein Zeitschritt ohne Ergebnis zählt nie als eingehalten. Er steht als offen im Bericht, der Fall ist unvollständig.
 - n-1-Ergebnisse werden vollständig eingelesen; Speicherbedarf und Laufzeit
   hängen vom Modell ab.
 - Tabellenbegrenzungen werden im Bericht ausgewiesen; die Statistik wird vor

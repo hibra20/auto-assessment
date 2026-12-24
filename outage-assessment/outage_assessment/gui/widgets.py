@@ -230,7 +230,8 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
 
         def sizeHint(self):
             hint = super().sizeHint()
-            hint.setHeight(self.label_height() + self.input_height() + round(6 * self.table.dialog.zoom))
+            hint.setHeight(self.label_height() + (self.input_height() + round(6 * self.table.dialog.zoom)
+                                                  if self.table.filters else 0))
             return hint
 
         def paintSection(self, painter, rect, logical):
@@ -263,16 +264,18 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
         `columns`: (id, heading, width, stretch, choices); choices None for text,
         else labels or (label, value) pairs. A text column filters by "contains"
         (any case), a column with choices by an exact value. Filtering and
-        sorting change only what is shown, never the rows.
+        sorting change only what is shown, never the rows. `filters=False` leaves
+        the filter line out, for a table that is always short.
         """
 
         ALL = 'All'
 
         def __init__(self, dialog, columns, selection='extended', tips=None, empty_text='No entries',
-                     check_column=None, pill_columns=(), editable=(), tint=None, muted=None):
+                     check_column=None, pill_columns=(), editable=(), tint=None, muted=None, filters=True):
             super().__init__()
             self.dialog = dialog
             self.columns = columns
+            self.filters = filters
             self.rows = []
             self.shown = None
             self.sort_column, self.descending = None, False
@@ -322,7 +325,7 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
                     self.view.setItemDelegateForColumn(index, delegate)
                     self.delegates.append(delegate)
             self.choice_values = []
-            for index, (name, heading, _, _, choices) in enumerate(columns):
+            for index, (name, heading, _, _, choices) in enumerate(columns if filters else ()):
                 if choices:
                     pairs = [item if isinstance(item, tuple) else (item, item) for item in choices]
                     widget = QtWidgets.QComboBox(self.header)
@@ -360,6 +363,7 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
             footer.addWidget(self.clear)
             footer.addStretch(1)
             layout.addLayout(footer)
+            self.count.setVisible(filters)
             self.empty = QtWidgets.QLabel(self.view.viewport())
             self.empty.setObjectName('muted')
             self.empty.setAlignment(align_centre)

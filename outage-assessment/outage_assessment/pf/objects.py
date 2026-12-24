@@ -91,7 +91,7 @@ def element_location(obj):
 
 
 def grid_in_scope(grid_name):
-    """Whether equipment of this grid is assessed: the grids chosen in Settings -> Network scope, else every grid."""
+    """Whether equipment of this grid is assessed: the grids chosen under "Equipment in the report", else every grid."""
     grids = current_setting('monitoring_grids')
     return grid_name in grids if grids else True
 
@@ -293,6 +293,14 @@ def _set_scalar_attribute(obj, attribute, value):
     if left is not None and right is not None:
         return left == right
     return restored == value
+
+
+def delete_object(obj):
+    """Delete `obj`; False when PowerFactory refuses it, by an exception or by a return value other than 0."""
+    try:
+        return return_code(obj.Delete()) == 0.0
+    except Exception:
+        return False
 
 
 def _same_setting(current, original):

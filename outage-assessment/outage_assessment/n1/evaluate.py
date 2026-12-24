@@ -17,7 +17,7 @@ from .describe import (
 from .sweep import N1_SCREEN_STEP, _all_parts, _screening_limit, retry_text
 from .load import _rows_of, load_n1, load_sides
 from .screening import n1_targets
-from .worker import run_n1_calculations
+from .worker import N1Calculation
 
 
 def _matched_rows(data, other):
@@ -76,7 +76,7 @@ def _expected(defined, names, gone):
     return {key: names.get(key, key) for key in sorted(defined) if key not in never}
 
 
-def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
+def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True):
     """Phase 2 for one planning case: read the kept n-1 results and classify (n-1)' against n-1.
 
     Besides the comparison used by logs and model quality, the entry carries the
@@ -84,6 +84,9 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
     case, or of n-1 with itself when only n-1 was calculated) and
     'reference_statistics' (level_statistics of the n-1 reference), both over
     the study times inside the case's outage windows.
+
+    With wait=False a case whose results are read comes back as a PendingCase: its comparison runs in a second process
+    while the next case is read.
     """
     if entry.get('status') != 'CALCULATED':
         return entry
@@ -193,7 +196,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
                 (scenario or {}).get('contingencies') or (), *(targets or {}).values())
         expected = _expected(defined, entry.get('names') or {}, gone[side])
     step('comparing and summarising the results')
-    found, seconds = run_n1_calculations({'reference': reference, 'scenario': scenario, 'run_id': run_id,
+    calculation = N1Calculation({'reference': reference, 'scenario': scenario, 'run_id': run_id,
                                           'case_id': plan['id'], 'requested': requested,
                                           'screened': screened or bool(partial and scenario is None),
                                           'targets': targets, 'level': result['kind'],
@@ -202,10 +205,31 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
                                           'contingencies': expected,
                                           'gone': {'reference': gone[side], 'scenario': gone[side if scenario is None
                                                                                              else N1_PRIME]}}, notify)
+    texts = {'alone': alone, 'compared': scenario is not None, 'screened': screened, 'partial': partial, 'method': method}
+    pending = PendingCase(calculation, result, texts, step)
+    return pending.result() if wait else pending
+
+
+class PendingCase:
+    """A planning case whose n-1 results are read; result() waits for the comparison and completes the entry."""
+
+    def __init__(self, calculation, entry, texts, step):
+        self.calculation, self.entry, self.texts, self.step = calculation, entry, texts, step
+
+    def stop(self):
+        self.calculation.stop()
+
+    def result(self):
+        found, seconds = self.calculation.result()
+        return _completed(self.entry, found, seconds, self.step, **self.texts)
+
+
+def _completed(result, found, seconds, step, alone, compared, screened, partial, method):
+    """The entry with what the comparison found and its summary."""
     for name, spent in seconds.items():
         run_state.RUN_STATS.add(name, spent)
     result.update(found)
-    if scenario is None:
+    if not compared:
         result['summary'] = ("(n-1)' without n-1: " if alone else 'n-1 reference: ') + _n1_reference_text(
             result['comparison'])
     else:

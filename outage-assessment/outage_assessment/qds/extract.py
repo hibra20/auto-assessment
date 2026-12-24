@@ -131,13 +131,13 @@ def collect_series(elmres, counters=None):
     if not chosen and out_of_scope:
         raise RuntimeError(
             'No result series belongs to the assessed equipment ({}; {} series were out of scope). Grids in the '
-            'result: {}. Choose one of these grids in Settings -> Network scope, or clear the selection to assess '
-            'every element.'.format(grid_scope_text(), out_of_scope, _grid_listing(grids)))
+            'result: {}. Choose one of these grids under "Equipment in the report" (step 3), or "Every grid" '
+            'to assess every element.'.format(grid_scope_text(), out_of_scope, _grid_listing(grids)))
     needed = len(chosen) * (8 * rows + RESULT_SERIES_BYTES)
     problem = memory_problem(needed)
     if problem:
         raise RuntimeError('Reading this result object needs about {} for {} series x {} time steps, {}. Choose fewer '
-                           'grids in Settings -> Network scope, or a shorter period or larger QDS step.'.format(
+                           'grids under "Equipment in the report" (step 3), or a shorter period or larger QDS step.'.format(
                                memory_text(needed), len(chosen), rows, problem))
     # Convergence comes from PowerFactory's flag only, never from the values: b:noconv not 0 is a load flow that did
     # not converge; a step whose flag has no value - or every step when the flag is not recorded - has an unknown
@@ -205,6 +205,7 @@ def collect_series(elmres, counters=None):
             if missing == len(values) - left_out:
                 if counters is not None:
                     counters['unvalued_branches'] += 1
+                    counters['dark_keys'].add(object_key(obj))
                 continue
             branches += 1
             if counters is not None:

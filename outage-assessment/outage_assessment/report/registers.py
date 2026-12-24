@@ -11,6 +11,7 @@ from ..settings import (
 from ..pf.objects import object_key, object_name
 from ..core.cases import find_reference, outage_cases
 from ..core.judgement import critical_steps
+from ..core.series import unusable_rows, unvalued_rows
 from .texts import _n1_cases, _time_text
 from .elements import _block_rows, _prime_columns
 
@@ -22,7 +23,8 @@ def _time_criticality(payload, results, notes):
     critical elements, C = critical contingencies, at every assessed study
     time. n-0 (no n-1 in the run): Reference and every case over the QDS time
     steps; the table lists the steps where a case changes the critical
-    elements against Reference, the chart the whole period.
+    elements against Reference, the chart the whole period. A step without a
+    usable result has no number of critical elements: it is not assessed.
     """
     if _n1_cases(results):
         _n1_time_criticality(payload, results, notes)
@@ -74,32 +76,38 @@ def _n0_time_criticality(payload, results, notes):
     # Kept before the value arrays were released; computed here when they are still in memory.
     steps = {case['id']: case['critical_steps'] if 'critical_steps' in case else critical_steps(case)
              for case in [reference] + cases}
+    unusable = {case['id']: unusable_rows(case) for case in [reference] + cases}
+    unvalued = {case['id']: unvalued_rows(case) for case in [reference] + cases}
     labels, hours = reference['labels'], reference.get('hours') or []
     count = len(labels)
 
-    def union(row):
-        found = set()
-        for case in cases:
-            found |= steps[case['id']].get(row, set())
-        return found
+    def critical(result_id, row):
+        """The critical elements of a time step; None where they are not known."""
+        found = steps[result_id].get(row, set())
+        return None if row in unusable[result_id] or (not found and row in unvalued[result_id]) else found
+
+    def number(found):
+        return None if found is None else float(len(found))
     # The chart: one point for every time step of the period.
     for row in range(count):
+        found = [critical(case['id'], row) for case in cases]
         payload['ScriptedTimeCriticality'].append({
             'time_label': labels[row], 'timestamp': float(hours[row] * 3600.0 if row < len(hours) else row),
             'chart_title': 'Distinct critical elements per QDS time step (n-0)', 'unit': 'elements',
-            series_name_field(0): 'Reference (n-0)', series_value_field(0): float(len(steps[REFERENCE_ID].get(row, ()))),
-            series_name_field(1): 'all cases (n-0)', series_value_field(1): float(len(union(row)))})
-    # The table: every time step where a case has other critical elements than Reference.
+            series_name_field(0): 'Reference (n-0)', series_value_field(0): number(critical(REFERENCE_ID, row)),
+            series_name_field(1): 'all cases (n-0)', series_value_field(1): None if None in found else number(set().union(*found))})
+    # The table: every time step where a case has other critical elements than Reference, or only one of them is known.
     columns = [(case['id'], case['name']) for case in cases]
     entries = []
     for row in range(count):
-        ref = steps[REFERENCE_ID].get(row, set())
-        changed = [case for case in cases if steps[case['id']].get(row, set()) != ref]
-        if not changed:
+        ref = critical(REFERENCE_ID, row)
+        found = {case['id']: critical(case['id'], row) for case in cases}
+        if all(elements == ref for elements in found.values()):
             continue
-        caused = any(steps[case['id']].get(row, set()) - ref for case in cases)
-        texts = {case['id']: 'E {}'.format(len(steps[case['id']].get(row, ()))) for case in cases}
-        entries.append((labels[row], str(len(ref)), texts, 1 if caused else 2))
+        caused = ref is not None and any(elements and elements - ref for elements in found.values())
+        texts = {case_id: 'not assessed' if elements is None else 'E {}'.format(len(elements))
+                 for case_id, elements in found.items()}
+        entries.append((labels[row], 'not assessed' if ref is None else str(len(ref)), texts, 1 if caused else 2))
     _block_rows(payload, 'ScriptedTimeMatrix', columns, entries, CASE_SLOTS)
     notes['times'] = count
 

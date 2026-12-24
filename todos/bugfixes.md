@@ -14,6 +14,12 @@ Stand 24.12.2026, `main_qt.py` 8.14.0. Geprüft wird am IEEE39.
 
 ## Offene Fehler
 
+- [ ] **B18** HTML-Bericht (Schritt 3, *Interactive HTML report*), unter Windows und in PowerFactory ungeprüft. Einmal mit
+      beiden Haken rechnen: Das Log nennt die HTML-Datei, `report_env` entsteht neben dem Package, der Browser öffnet die
+      Datei, es erscheint kein Konsolenfenster, PowerFactory wartet nicht. Danach PowerFactory während des Schreibens
+      schließen: Der Bericht muss trotzdem fertig werden. Fehlt er, die `.log`-Datei daneben ansehen. (25.12.)
+- [ ] **B19** `main_qt.py` (Archiv): `case_order` zählt je Tabelle verschieden, wenn ein Fall nicht gerechnet wird oder keine
+      Verletzung hat. Im Package behoben, das Archiv bleibt so. Das PDF druckt die Nummer nicht. (25.12.)
 - [ ] **B8** REF bricht in `qds.Execute()` ab („method call failed“, 8.8.1); Warnung davor: `ComStatsim.results` war
       leer. Am IEEE39 mit 8.10.2 nicht aufgetreten. Wo er auftrat: `probe_qds_execute.py` ausführen. (24.12.)
 - [ ] **B13** Flow estimate wählt am IEEE39 alles aus (Lauf mit 8.11.2: C1 3450, C2 4200, C3 36000 Paare, jeweils

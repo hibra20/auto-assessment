@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import getpass
+import json
 import time
 import re
 import sqlite3
+import sys
+import types
 from datetime import datetime
 from pathlib import Path
 
@@ -29,6 +32,7 @@ from outage_assessment.core import series as core_series
 from outage_assessment.gui import editor as gui_editor
 from outage_assessment.gui import qt as gui_qt
 from outage_assessment.gui import window as gui_window
+from outage_assessment.html_report import launch as html_launch
 from outage_assessment.pf import columns as pf_columns
 from outage_assessment.pf import objects as pf_objects
 from outage_assessment.pf import outages as pf_outages
@@ -421,6 +425,28 @@ def test_reference_runs_without_and_every_outage_runs_as_its_own_case(monkeypatc
     assert cases[3, "assessment"] == oa_config.ASSESSMENT_SKIPPED
 
 
+def test_the_html_report_shows_the_tables_of_a_complete_run(monkeypatch, tmp_path):
+    """From the calculation to the finished file; the PowerFactory report stays the same."""
+    app = App((PlannedOutage("Outage A"),))
+    monkeypatch.setattr(oa_config, "RUN_REFERENCE_CASE", True)
+    monkeypatch.setattr(html_launch, "report_folder", lambda: str(tmp_path))
+    monkeypatch.setattr(html_launch, "ENVIRONMENT", str(tmp_path / "report_env"))
+    ask = app_request.obtain_case_request
+    monkeypatch.setattr(app_request, "obtain_case_request", lambda *values: dict(ask(*values), html_report=True))
+
+    counts = app_run.execute_outage_assessment(app)
+
+    assert counts["ScriptedCases"] == 2 and app.report.reset_calls == 1
+    deadline = time.monotonic() + 60
+    # The program removes the saved tables last.
+    while time.monotonic() < deadline and not (list(tmp_path.glob("*.html")) and not list(tmp_path.glob("*.json"))):
+        time.sleep(0.05)
+    report, = tmp_path.glob("*.html")
+    assert any(report.name in line for line in app.messages)
+    data = re.search(r'id="data">(.*?)</script>', report.read_text(encoding="utf-8"), re.S).group(1)
+    assert {name: len(table["rows"]) for name, table in json.loads(data)["tables"].items()} == counts
+
+
 def test_direct_mode_with_no_outage_in_scope_does_not_calculate(monkeypatch):
     app = App((PlannedOutage("Disabled", disabled=True),))
     monkeypatch.setattr(oa_config, "RUN_REFERENCE_CASE", False)
@@ -496,6 +522,104 @@ def test_ignored_flag_that_cannot_be_restored_stops_the_run(monkeypatch):
 
     with pytest.raises(pf_restore.StateRestoreError, match="expected 0, read back 1"):
         app_run.execute_outage_assessment(app)
+
+
+def test_the_failure_report_names_an_outage_that_stays_ignored(monkeypatch):
+    class Stubborn(PlannedOutage):
+        def __setattr__(self, name, value):
+            if name == "outserv" and self.__dict__.get("locked"):
+                return
+            super().__setattr__(name, value)
+
+    stubborn = Stubborn("Outage B")
+    app = App((PlannedOutage("Outage A"), stubborn))
+    original = app.qds.Execute
+
+    def execute():
+        stubborn.locked = app.qds.execute_calls > 0
+        return original()
+    app.qds.Execute = execute
+    monkeypatch.setitem(sys.modules, "powerfactory", types.SimpleNamespace(GetApplication=lambda: app))
+
+    assert app_main.main() is False
+
+    state = "\n".join(app.messages).split("PowerFactory state:")[1]
+    assert "NOT fully restored: 'Ignored' flag of outage 'Outage B': expected 0, read back 1" in state
+    assert "restored and verified" not in "\n".join(app.messages)
+
+
+def test_after_a_stop_the_log_names_what_could_not_be_put_back(monkeypatch):
+    class Locked(QDS):
+        def __setattr__(self, name, value):
+            if name == "iopt_maint" and value == 0 and self.__dict__.get("execute_calls", 0) > 1:
+                raise RuntimeError("no write access")
+            super().__setattr__(name, value)
+    app = App((PlannedOutage("Outage A"),))
+    app.qds = Locked(app.original_result, app.study_time)
+    original = app.qds.Execute
+
+    def execute():
+        original()
+        if app.qds.execute_calls > 1:
+            raise KeyboardInterrupt
+        return 0
+    app.qds.Execute = execute
+    monkeypatch.setitem(sys.modules, "powerfactory", types.SimpleNamespace(GetApplication=lambda: app))
+
+    assert app_main.main() is False
+
+    assert app.qds.iopt_maint == 1
+    assert any("ERROR  PowerFactory state could not be restored: the 'Planned Outages' option [iopt_maint]: expected 0, "
+               "read back 1." in line for line in app.messages)
+    assert any("ABORTED" in line for line in app.messages)
+
+
+def test_a_stop_after_any_write_leaves_the_project_as_it_was(monkeypatch):
+    """KeyboardInterrupt right after the k-th change of a PowerFactory object, for every k of a run."""
+    class Count:
+        seen, at = 0, None
+
+    def counted():
+        Count.seen += 1
+        if Count.seen == Count.at:
+            raise KeyboardInterrupt
+
+    def written(obj, name, value):
+        object.__setattr__(obj, name, value)
+        if name in ("outserv", "iopt_maint", "iEnableParal", "calcPeriod", "startTime", "endTime", "cDate", "cTime", "classnm"):
+            counted()
+    delete = Monitor.Delete
+
+    def deleted(monitor):
+        delete(monitor)
+        counted()
+    monkeypatch.setattr(Monitor, "Delete", deleted)
+    monkeypatch.setattr(Monitor, "IsDeleted", lambda monitor: int(monitor not in monitor.owner.monitors), raising=False)
+
+    def run(stop_at):
+        Count.at = None
+        app = App((PlannedOutage("Outage A"), PlannedOutage("Outage B", starttime=OUTAGE_START + 86400,
+                                                            endtime=OUTAGE_END + 86400)))
+        result = app.original_result = app.qds.results = MonitoredResult([])
+
+        def state():
+            return ([outage.outserv for outage in app.outages], app.study_time.cDate, app.study_time.cTime, list(result.monitors),
+                    [getattr(app.qds, name) for name in ("iopt_maint", "iEnableParal", "calcPeriod", "startTime", "endTime")])
+        before, stopped = state(), False
+        Count.seen, Count.at = 0, stop_at
+        with monkeypatch.context() as patch:
+            patch.setattr(PFObject, "__setattr__", written)
+            try:
+                app_run.execute_outage_assessment(app)
+            except KeyboardInterrupt:
+                stopped = True
+        assert state() == before, stop_at
+        return stopped
+
+    assert not run(None)
+    total = Count.seen
+    assert total > 30
+    assert all(run(number) for number in range(1, total + 1))
 
 
 def test_production_script_has_no_obsolete_runtime_dependencies():
@@ -1400,7 +1524,7 @@ class ScopedElmRes(ElmRes):
 
 
 def _scope(monkeypatch, grid):
-    """The grid chosen in Settings -> Network scope, for direct calls and for a whole run; undone after the test."""
+    """The grid chosen for the report, for direct calls and for a whole run; undone after the test."""
     monkeypatch.setattr(settings, "_ACTIVE_SETTINGS", settings._ACTIVE_SETTINGS)
     settings.activate_settings({"monitoring_grids": [grid]})
     original = app_request.obtain_case_request
@@ -1454,7 +1578,7 @@ def test_foreign_elements_are_neither_assessed_nor_read(monkeypatch):
 def test_no_element_in_scope_names_the_filter(monkeypatch):
     _scope(monkeypatch, "D9")
 
-    with pytest.raises(RuntimeError, match="Settings -> Network scope") as failure:
+    with pytest.raises(RuntimeError, match="Equipment in the report") as failure:
         qds_extract.collect_series(ScopedElmRes())
     # The message says which grids the result file does hold.
     assert "Grids in the result:" in str(failure.value)
@@ -1678,6 +1802,18 @@ def test_a_loading_never_valued_is_left_out_and_counted():
 
     assert "Line B" not in [item["element_name"] for item in series]
     assert counters["unvalued_branches"] == 1
+
+
+def test_a_branch_a_case_cuts_off_for_the_whole_period_is_de_energised():
+    def read(identifier, elmres):
+        counters = {}
+        series, labels, plot_times, unit, hours = qds_extract.collect_series(elmres, counters=counters)[:5]
+        return core_cases.case_result({"id": identifier, "name": identifier, "hours": hours, "counters": counters},
+                                      series, labels, plot_times, unit)
+    reference, case = read("REF", StagedElmRes(line_b=(50.0,) * 4)), read("A", StagedElmRes(line_b=(NAN,) * 4))
+    core_compare.compare_case(case, reference, [])
+    statuses = {record["item"]["element_name"]: record["status"] for record in case["comparison"]["line"]}
+    assert statuses["Line B"] == core_compare.STATUS_DEENERGIZED
 
 
 def test_a_converged_time_step_without_any_loading_value_is_unvalued_not_non_converged():
@@ -2259,6 +2395,57 @@ def test_v31_without_tkinter_and_without_configuration_falls_back_to_one_case_pe
     assert "case manager unavailable" in meta[0, "case_source_text"]
 
 
+def _damaged_cases():
+    path = Path(planning_case_config.case_config_path(_key(App().project)))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("{ not json", encoding="utf-8")
+    return path
+
+
+def test_the_case_manager_opens_when_the_saved_cases_are_damaged(monkeypatch):
+    outage = PlannedOutage("FS1")
+    app, path = App((outage,)), _damaged_cases()
+    monkeypatch.setattr(oa_config, "CASE_SOURCE", "gui")
+    opened = {}
+
+    def window(_records, config, *_args, **kwargs):
+        opened.update(kwargs, cases=list(config["cases"]))
+        return dict(config, cases=[{"id": "A", "name": "A", "outages": [_key(outage)]}])
+    monkeypatch.setattr(gui_window, "run_case_manager", window)
+
+    app_run.execute_outage_assessment(app)
+
+    assert opened["cases"] == [] and str(path) in opened["damage"] and "cannot be read" in opened["damage"]
+    assert path.read_text(encoding="utf-8") == "{ not json" and list(path.parent.glob(path.name + "*")) == [path]
+    assert any("WARNING" in line and str(path) in line for line in app.messages)
+    assert "with unsaved changes" in app.report.tables["ReportMeta"]["values"][0, "case_source_text"]
+
+
+@pytest.mark.parametrize("source", ["gui", "saved"])
+def test_without_the_window_damaged_cases_stop_the_run_before_any_calculation(monkeypatch, source):
+    app, path = App((PlannedOutage("FS1"),)), _damaged_cases()
+    monkeypatch.setattr(oa_config, "CASE_SOURCE", source)
+
+    def unavailable(*_args, **_kwargs):
+        raise gui_qt.CaseManagerUnavailable("no display")
+    monkeypatch.setattr(gui_window, "run_case_manager", unavailable)
+
+    with pytest.raises(runtime_errors.OutageAssessmentError, match="cannot be read") as error:
+        app_run.execute_outage_assessment(app)
+    assert str(path) in str(error.value) and app.qds.execute_calls == 0
+
+
+@pytest.mark.parametrize("change, unsaved", [
+    ({}, False), ({"assessments": ["n-0", "n-1"]}, True), ({"settings": {"monitoring_grids": ("D7",)}}, False),
+    ({"settings": {"monitoring_grids": ("D8",)}}, True), ({"background": ["FS1"]}, True)])
+def test_the_source_of_the_cases_names_unsaved_changes_and_only_those(monkeypatch, change, unsaved):
+    _save_cases([], settings={"monitoring_grids": ["D7"]})
+    monkeypatch.setattr(oa_config, "CASE_SOURCE", "gui")
+    monkeypatch.setattr(gui_window, "run_case_manager", lambda _records, config, *_args, **_kwargs: dict(config, **change))
+    request = app_request.obtain_case_request(App(()), [], [], (None, None), runtime_logger.RunLogger(App(())))
+    assert ("with unsaved changes" in request["source_text"]) is unsaved
+
+
 def test_case_with_a_rule_conflict_is_reported_and_not_calculated(monkeypatch):
     outages = (PlannedOutage("FS1"), PlannedOutage("FS2"))
     app = App(outages)
@@ -2371,6 +2558,61 @@ def test_default_variables_that_cannot_be_added_stop_before_any_calculation():
     assert app.qds.iopt_maint == 0 and app.qds.results is app.original_result
 
 
+@pytest.mark.parametrize("answer", [1, RuntimeError("Object is locked")])
+def test_default_variables_that_cannot_be_removed_are_reported_and_stop_the_run(monkeypatch, answer):
+    app = App((PlannedOutage("FS1"),))
+    result = app.original_result = app.qds.results = MonitoredResult([])
+
+    def refused(monitor):
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+    monkeypatch.setattr(Monitor, "Delete", refused)
+
+    with pytest.raises(runtime_errors.OutageAssessmentError, match="could not fully restore PowerFactory state"):
+        app_run.execute_outage_assessment(app)
+
+    assert len(result.monitors) == 4 and app.qds.iopt_maint == 0 and app.qds.iEnableParal == 0
+    text = "\n".join(app.messages)
+    assert "Original PowerFactory state restored and verified" not in text
+    assert text.count("ERROR  PowerFactory state could not be restored") == 4
+    assert oa_state.RUN_CONTEXT["restore"].startswith("NOT fully restored: ")
+
+
+def test_a_result_object_made_for_an_empty_binding_records_the_default_variables():
+    app = App((PlannedOutage("FS1"),))
+    app.qds.results = None
+    selections = []
+    execute = app.qds.Execute
+
+    def watched():
+        if app.qds.results is not None:
+            selections.append(len(app.qds.results.monitors))
+        return execute()
+    app.qds.Execute = watched
+    app.study.CreateObject = lambda kind, name: MonitoredResult([])
+
+    app_run.execute_outage_assessment(app)
+
+    assert selections == [4, 4], "REF once more, then the case"
+    assert app.qds.results.monitors == [], "it stays bound, without the variables of the run"
+
+
+def test_an_unreadable_result_binding_is_not_taken_for_an_empty_one():
+    class Unreadable(QDS):
+        def __getattribute__(self, name):
+            if name == "results" and object.__getattribute__(self, "execute_calls"):
+                raise RuntimeError("method call failed")
+            return super().__getattribute__(name)
+    app = App((PlannedOutage("FS1"),))
+    app.qds = Unreadable(app.original_result, app.study_time)
+
+    with pytest.raises(runtime_errors.OutageAssessmentError, match="results could not be read afterwards"):
+        app_run.execute_outage_assessment(app)
+
+    assert app.qds.__dict__["results"] is app.original_result and app.study.copies == []
+
+
 def test_only_the_default_variables_not_selected_yet_are_added_in_every_run():
     # Hadi, 20 Nov 2026: the default variables are created in every run, not only without loading or voltage.
     app = App((PlannedOutage("FS1"),))
@@ -2425,10 +2667,11 @@ def test_parallel_computation_is_switched_on_for_the_run_and_put_back():
 
 def test_an_unreadable_variable_selection_is_left_to_the_check_after_the_first_run():
     logger = runtime_logger.RunLogger(App(()), "standard")
-    assert qds_recording.ensure_default_variables(None, logger) == []
-    assert qds_recording.ensure_default_variables(ElmRes(), logger) == []
+    guard = pf_restore.StateGuard()
+    assert qds_recording.ensure_default_variables(guard, None, logger) == []
+    assert qds_recording.ensure_default_variables(guard, ElmRes(), logger) == []
     odd = MonitoredResult([Monitor("Odd", vars=None)])
-    assert qds_recording.ensure_default_variables(odd, logger) == [] and len(odd.monitors) == 1
+    assert qds_recording.ensure_default_variables(guard, odd, logger) == [] and len(odd.monitors) == 1
 
     class NoContents:
         loc_name = "Result"
@@ -2804,6 +3047,7 @@ def test_n1_only_runs_the_time_sweep_over_the_outage_windows_without_any_qds(mon
     n1 = rows["n-1 A"]
     assert quality[n1, "status"] == "FAIL" and "NEW" in quality[n1, "message"], "FS1 overloads lines 1 and 3 under n-1"
     assert "at the n-1/(n-1)' time steps inside the outage windows" in quality[rows["Assessment scope"], "message"]
+    assert "could not be evaluated" not in meta[0, "contingency_text"] and quality[rows["Evaluated cases"], "status"] == "INFO"
     assert any("n-0/(n-0)' is not ticked: no quasi-dynamic simulation" in line for line in app.messages)
 
 

@@ -19,11 +19,11 @@ from ..runtime.errors import OutageAssessmentError
 from ..settings import SETTINGS_VERSION, activate_settings, current_setting, overrides_text, setting_value
 from ..runtime.logger import LOG_COMPACT, LOG_DETAILED, LOG_STANDARD, RunLogger, log_run_summary, set_log_level
 from ..pf.objects import (
-    _read_setting, _set_scalar_attribute, class_name, grid_scope_text, object_key, object_name, safe_attr)
-from ..pf.columns import close_column_buffer, open_column_buffer
+    _format_setting_value, _read_setting, _set_scalar_attribute, class_name, grid_scope_text, object_key, object_name, safe_attr)
+from ..pf.columns import COLUMN_BUFFER_NAME, close_column_buffer, open_column_buffer
 from ..pf.restore import (
-    RESTORE_OPTION, RESTORE_PERIOD, RESTORE_SERVICE, RESTORE_STUDY_TIME, RESTORE_VARIABLES, StateGuard,
-    _capture_study_time, _log_kept_results, _log_results_binding, _restore_part, _restore_study_time)
+    RESTORE_OPTION, RESTORE_PERIOD, RESTORE_STUDY_TIME, RESTORE_VARIABLES, StateGuard, _capture_study_time,
+    _format_study_time, _log_kept_results, _log_results_binding, restore_run)
 from ..pf.outages import classify_planned_outages
 from ..core.cases import apply_reference, n0_skipped_case
 from ..core.judgement import judge_cases
@@ -32,10 +32,10 @@ from ..planning.scope import contingency_scope_text, project_grids
 from ..planning.case_config import assessments_text
 from ..planning.requests import assign_definitions
 from ..qds.period import (
-    _restore_planned_outage_option, _restore_qds_span, follow_outage_statuses, qds_period, qds_period_source,
-    qds_period_text, qds_time_info, set_qds_span, set_qds_step, span_grid)
+    follow_outage_statuses, qds_period, qds_period_source, qds_period_text, qds_time_info, set_qds_span, set_qds_step,
+    span_grid)
 from ..qds.store import ResultStore, kept_stamps
-from ..qds.recording import enable_parallel_computation, ensure_default_variables, restore_default_variables
+from ..qds.recording import enable_parallel_computation, ensure_default_variables
 from ..qds.run_size import check_run_size
 from ..qds.run import _calculate_case, _calculate_reference, _case_info, _log_qds_settings
 from ..qds.effects import release_values
@@ -45,9 +45,25 @@ from ..n1.describe import n1_only_grid
 from ..n1.run import calculate_n1, evaluate_n1
 from ..report.cases import _reference_text
 from ..report.publish import publish_report, validate_payload
+from ..html_report.launch import start_html_report
 from .request import _generated_by, read_once, saved_log_level
 from .log_results import _log_context, _log_findings, _log_plan, _log_results
 from .kept_runs import kept_runs
+
+
+def write_html_report(payload, request, project, logger):
+    """Start the program that writes the HTML report, if it was asked for. The run does not depend on it."""
+    if not request.get("html_report"):
+        return
+    try:
+        with run_state.RUN_STATS.measure("hand over the HTML report"):
+            path = start_html_report(payload, project, request["run_id"], request.get("html_open"))
+    except Exception as exc:
+        logger.write("REPORT", "The HTML report could not be started ({}: {}). The calculation and the PowerFactory report "
+                     "are not affected.".format(type(exc).__name__, exc), 7, "WARNING")
+        return
+    logger.write("REPORT", "A separate program is writing the interactive HTML report: {} (if it is missing after a minute, "
+                 "the .log file beside it says why).".format(path), 7, verbosity=LOG_COMPACT)
 
 
 def execute_outage_assessment(app):
@@ -116,7 +132,6 @@ def execute_outage_assessment(app):
     period = qds_period(qds) if qds is not None else (None, None)
     results = []
     result_objects = ResultStore(study_case=study_case)
-    state_errors = []
     logger.step(3, "Planned outages and planning cases")
     started = time.monotonic()
     with run_state.RUN_STATS.measure("read planned outages"):
@@ -169,8 +184,14 @@ def execute_outage_assessment(app):
     _log_plan(logger, request)
     ready = [plan for plan in request["cases"] if plan["status"] == PLAN_READY]
     logger.step(4, "Calculation (phase 1): every run into its kept result object")
-    qds_guard = StateGuard()
-    default_monitors = []
+    # Everything the run changes and puts back only at its end; what a single calculation changes has its own guard.
+    run_guard = StateGuard(RESTORE_PERIOD)
+    if qds is not None:
+        run_guard.remember(qds, PLANNED_OUTAGE_OPTION, original_option,
+                           "the 'Planned Outages' option [{}]".format(PLANNED_OUTAGE_OPTION), RESTORE_OPTION)
+    # PowerFactory itself moves the study time in every calculation.
+    for attribute, value in (("cDate", study_time_state["date"]), ("cTime", study_time_state["time"])):
+        run_guard.remember(study_time_state["object"], attribute, value, "SetTime." + attribute, RESTORE_STUDY_TIME)
     span = None
     runs = []
     n1_runs = {}
@@ -199,18 +220,18 @@ def execute_outage_assessment(app):
                 n1_runs = calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state,
                                        result_objects, grid=n1_grid)
         else:
-            default_monitors = ensure_default_variables(original_result, logger)
-            enable_parallel_computation(qds_guard, qds, logger)
+            ensure_default_variables(run_guard, original_result, logger)
+            enable_parallel_computation(run_guard, qds, logger)
             period_as_set = "{} [{}]".format(qds_period_text(qds_period(qds)), qds_period_source(qds))
-            set_qds_step(qds_guard, qds, logger)
+            set_qds_step(run_guard, qds, logger)
             check_run_size(app, span_grid(qds, ready), len({plan["fingerprint"] for plan in ready}), logger)
-            span = set_qds_span(qds_guard, qds, ready, logger, period_as_set)
+            span = set_qds_span(run_guard, qds, ready, logger, period_as_set)
             request["qds_run_period"] = (
                 "QDS period {}, set for the run from the first planned outage of the calculated cases to one QDS "
                 "step after the last (as set in ComStatsim: {}).".format(qds_period_text(span["span"]), span["before"])
                 if span else "QDS period as set in ComStatsim: {}.".format(period_as_set))
             if setting_value('run_reference'):
-                runs.append(_calculate_reference(app, study_case, qds, request, records, original_result, logger,
+                runs.append(_calculate_reference(app, study_case, qds, request, records, run_guard, logger,
                                                  result_objects, study_time_state))
             if ready:
                 if not _set_scalar_attribute(qds, PLANNED_OUTAGE_OPTION, 1):
@@ -232,7 +253,7 @@ def execute_outage_assessment(app):
                         runs.append({"id": plan["id"], "plan": plan, "reuse_of": source["id"]})
                         run_state.RUN_STATS.count("reused_cases")
                         continue
-                    run = _calculate_case(app, study_case, qds, plan, request, records, original_result, logger,
+                    run = _calculate_case(app, study_case, qds, plan, request, records, run_guard, logger,
                                           result_objects, study_time_state)
                     calculated.setdefault(plan["fingerprint"], run)
                     runs.append(run)
@@ -253,23 +274,24 @@ def execute_outage_assessment(app):
         RUN_CONTEXT['failed_at'] = (RUN_CONTEXT.get('step'), RUN_CONTEXT.get('case'))
         raise
     finally:
-        logger.step(5, "Restore and clean-up")
-        restoring = time.monotonic()
-        # Each write is timed on its own: PowerFactory may take long or wait for a dialog on one of them.
-        logger.write("RESTORE", "Restoring the original PowerFactory state.", 5)
-        state_errors.extend(_restore_part(RESTORE_STUDY_TIME, lambda: _restore_study_time(study_time_state, logger)))
-        if default_monitors:
-            state_errors.extend(_restore_part(RESTORE_VARIABLES, lambda: restore_default_variables(default_monitors,
-                                                                                                    logger)))
+        said = [(RESTORE_STUDY_TIME, "Restored Study Case time to {}.".format(
+                    _format_study_time(study_time_state["date"], study_time_state["time"])), LOG_STANDARD),
+                (RESTORE_VARIABLES, "Removed the default variables added to the QDS result object for this run.", LOG_DETAILED),
+                (RESTORE_OPTION, "Restored the 'Planned Outages' option [{}] to {}.".format(
+                    PLANNED_OUTAGE_OPTION, _format_setting_value(original_option)), LOG_DETAILED)]
+        if span is not None:
+            said.append((RESTORE_PERIOD, "Restored the QDS period [calcPeriod, startTime, endTime] to {}.".format(
+                span["before"]), LOG_DETAILED))
+        try:
+            logger.step(5, "Restore and clean-up")
+            logger.write("RESTORE", "Restoring the original PowerFactory state.", 5)
+        finally:
+            state_errors = restore_run(run_guard, said, logger)
         if qds is not None:
-            state_errors.extend(_restore_part(RESTORE_OPTION, lambda: _restore_planned_outage_option(
-                qds, original_option, logger)))
-            state_errors.extend(_restore_part(RESTORE_PERIOD, lambda: _restore_qds_span(qds_guard, qds, span, logger)))
             _log_results_binding(qds, original_result, logger)
         _log_kept_results(result_objects, logger)
-        RUN_CONTEXT['restore'] = ("NOT fully restored: " + "; ".join(state_errors)) if state_errors else (
-            "restored and verified (Study Case time, 'Planned Outages' option, QDS period, every value Outage Assessment wrote)")
-        run_state.RUN_STATS.add(RESTORE_SERVICE, time.monotonic() - restoring)
+        if run_guard.stopped is not None:
+            raise run_guard.stopped
     if state_errors:
         raise OutageAssessmentError(
             "Outage Assessment could not fully restore PowerFactory state: {}. Stop and "
@@ -288,7 +310,11 @@ def execute_outage_assessment(app):
         if n1_runs:
             evaluate_n1(n1_runs, request, ready, results, logger)
     finally:
-        close_column_buffer()
+        if not close_column_buffer():
+            left = "the helper object '{}' (IntVec) could not be deleted".format(COLUMN_BUFFER_NAME)
+            RUN_CONTEXT['restore'] = "NOT fully restored: " + left
+            logger.write("RESTORE", "PowerFactory state could not be restored: {}. It has no effect on calculations; delete "
+                         "it by hand.".format(left), 6, "ERROR")
     for result in results:
         release_values(result)
     with run_state.RUN_STATS.measure("judge the cases"):
@@ -332,6 +358,7 @@ def execute_outage_assessment(app):
             "COMPLETE",
             "Standalone run finished: {} report table(s) built, none published; {} planning case(s), {} calculated "
             "case(s).".format(len(counts), len(request["cases"]), len(results)), 7, verbosity=LOG_COMPACT)
+        write_html_report(payload, request, object_name(project) if project else "", logger)
         logger.table(("Table", "Rows (built, not published)"), [(name, count) for name, count in counts.items() if count], verbosity=LOG_DETAILED)
         log_run_summary(logger)
         return counts
@@ -346,6 +373,7 @@ def execute_outage_assessment(app):
         "{} calculated case(s). Generate the report now from the IntReport "
         "'{}' that contains this script.".format(
             len(counts), len(request["cases"]), len(results), object_name(report)), 7, verbosity=LOG_COMPACT)
+    write_html_report(payload, request, object_name(project) if project else "", logger)
     logger.table(
         ("Table", "Rows"),
         [(name, count) for name, count in counts.items() if count], verbosity=LOG_DETAILED)

@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 from ..config import (
-    ASSESSMENT_ATTENTION, ASSESSMENT_BOTH, ASSESSMENT_CAUSED, ASSESSMENT_DEENERGIZED, ASSESSMENT_INCOMPLETE,
-    ASSESSMENT_LOADING, ASSESSMENT_OK, ASSESSMENT_PREEXISTING, ASSESSMENT_VOLTAGE, COVERAGE_COMPLETE,
+    ASSESSMENT_ATTENTION, ASSESSMENT_BOTH, ASSESSMENT_CAUSED, ASSESSMENT_CUT_OFF, ASSESSMENT_DEENERGIZED,
+    ASSESSMENT_INCOMPLETE, ASSESSMENT_LOADING, ASSESSMENT_OK, ASSESSMENT_PREEXISTING, ASSESSMENT_VOLTAGE, COVERAGE_COMPLETE,
     LOADING_CATEGORIES)
 from ..settings import NUMERIC_TOLERANCE, change_tolerance, loading_limit, voltage_limits
 from .series import MISSING, unusable_text
-from .cases import find_reference, is_critical, outage_cases
+from .cases import find_reference, is_critical, outage_cases, violates_new_edge
 from .compare import (
     CAUSED_STATUSES, STATUS_DEENERGIZED, STATUS_EXCEEDED, STATUS_IMPROVED, STATUS_NEW, STATUS_NOT_COMPARABLE,
     STATUS_OK, STATUS_PREEXISTING, STATUS_RESOLVED, STATUS_WORSENED, paired)
@@ -73,7 +73,7 @@ def limit_status(record):
     in_outage = is_critical(item, outage)
     if ref is None or outage is None:
         return STATUS_EXCEEDED if in_ref or in_outage else STATUS_OK
-    if in_outage and not in_ref:
+    if in_outage and (not in_ref or violates_new_edge(item, ref, outage)):
         return STATUS_NEW
     if in_outage:
         if _worse(item, ref, outage):
@@ -109,6 +109,14 @@ def _maxima_difference(record):
     return record['outage']['max'] - record['ref']['max']
 
 
+def verdict_violation(verdict):
+    """Row colour of the verdict of a case in every table: 1 red, 2 yellow, 0 neutral.
+
+    A case that was to be assessed and was not is never neutral.
+    """
+    return 1 if verdict in ASSESSMENT_CAUSED else 2 if verdict in ASSESSMENT_ATTENTION else 0
+
+
 def assess_case(results, case):
     """Judge one planning case by what it changes against Reference at the same time steps."""
     loading = [record for category in LOADING_CATEGORIES for record in paired(results, category, case, True)]
@@ -116,7 +124,8 @@ def assess_case(results, case):
     in_outage = [record for record in loading if record['outage'] is not None]
     nodes = [record for record in voltage if record['outage'] is not None]
     assessment = case.get('assessment') or {}
-    if not in_outage and not nodes and not any(record['status'] == STATUS_DEENERGIZED for record in voltage):
+    if not in_outage and not nodes and not any(
+            record['status'] == STATUS_DEENERGIZED for record in loading + voltage):
         return None
     if case.get('comparison') is not None and not assessment.get('rows'):
         return None
@@ -124,7 +133,7 @@ def assess_case(results, case):
     voltage_statuses = [limit_status(record) for record in voltage]
     over = any(status in CAUSED_STATUSES for status in loading_statuses)
     band = any(status in CAUSED_STATUSES for status in voltage_statuses)
-    dark = voltage_statuses.count(STATUS_DEENERGIZED)
+    dark, cut_off = voltage_statuses.count(STATUS_DEENERGIZED), loading_statuses.count(STATUS_DEENERGIZED)
     coverage = assessment.get('coverage')
     if over and band:
         verdict = ASSESSMENT_BOTH
@@ -134,6 +143,8 @@ def assess_case(results, case):
         verdict = ASSESSMENT_VOLTAGE
     elif dark:
         verdict = ASSESSMENT_DEENERGIZED
+    elif cut_off:
+        verdict = ASSESSMENT_CUT_OFF
     elif (coverage is not None and coverage < COVERAGE_COMPLETE) or unusable_text(assessment):
         # Nothing found, but part of the outage time has no result rows or no usable
         # load flow: that is no evidence of a secure state.
@@ -152,7 +163,7 @@ def assess_case(results, case):
     rising = max((record for record in in_outage if _loading_delta(record) is not None), key=_loading_delta, default=None)
     return {
         'assessment': verdict,
-        'violation': 1 if verdict in ASSESSMENT_CAUSED else 2 if verdict in ASSESSMENT_ATTENTION else 0,
+        'violation': verdict_violation(verdict),
         'max_loading': worst['outage']['max'] if worst else None,
         'max_loading_element': worst['item']['element_name'] if worst else '',
         'max_loading_location': worst['item'].get('location') or '-' if worst else '',
@@ -167,6 +178,7 @@ def assess_case(results, case):
         'loading_statuses': loading_statuses,
         'voltage_statuses': voltage_statuses,
         'deenergized': dark,
+        'cut_off': cut_off,
         'caused_hours': assessment.get('caused_hours'),
         'coverage': coverage,
         'unusable': unusable_text(assessment),

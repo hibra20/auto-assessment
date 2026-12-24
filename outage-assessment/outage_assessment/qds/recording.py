@@ -9,6 +9,7 @@ from ..runtime.errors import RecordingError
 from ..runtime.logger import LOG_DETAILED
 from ..pf.objects import (
     _contents, _format_setting_value, _read_setting, class_name, object_key, object_name, safe_attr)
+from ..pf.restore import RESTORE_VARIABLES
 
 ASSESSED_VARIABLES = frozenset(variable for variables in VARIABLES.values() for variable in variables)
 
@@ -98,51 +99,39 @@ def class_wide_selection(result):
     return pairs
 
 
-def _add_default_monitor(result, kind, variable):
+def _add_default_monitor(guard, result, kind, variable):
     """One class-wide IntMon in `result` that records `variable` of every object of class `kind`; None if refused."""
     try:
-        monitor = result.CreateObject('IntMon', DEFAULT_MONITOR_PREFIX + kind)
+        monitor = guard.create(result, 'IntMon', DEFAULT_MONITOR_PREFIX + kind, "default variables added for the run",
+                               RESTORE_VARIABLES)
     except Exception:
         return None
-    if class_name(monitor) != 'IntMon':
+    if monitor is None:
         return None
-    setattr_ok = True
+    done = class_name(monitor) == 'IntMon'
     try:
         monitor.classnm = kind
-    except Exception:
-        setattr_ok = False
-    adder = safe_attr(monitor, 'AddVar')
-    try:
+        adder = safe_attr(monitor, 'AddVar')
         if callable(adder):
             adder(variable)
         else:
             monitor.vars = [variable]
     except Exception:
-        setattr_ok = False
-    if not setattr_ok:
-        _delete_monitors([monitor])
-    return monitor if setattr_ok else None
-
-
-def _delete_monitors(monitors):
-    """Delete the IntMon Outage Assessment added; the names of those that could not be deleted."""
-    left = []
-    for monitor in monitors:
-        try:
-            monitor.Delete()
-        except Exception:
-            left.append(object_name(monitor))
-    return left
+        done = False
+    if not done:
+        guard.delete(monitor)
+        return None
+    return monitor
 
 
 @timed("set up the QDS")
-def ensure_default_variables(result, logger):
-    """Before the first QDS: the bound result object records every default variable. Returns the IntMon added.
+def ensure_default_variables(guard, result, logger):
+    """Before a QDS into `result`: it records every default variable. Returns the IntMon added; `guard` removes them.
 
     PowerFactory records into the bound result object exactly its variable selection (its IntMon objects); without
     one it records only its own status columns (b:noconv, b:number). In every run Outage Assessment adds the default
     variables (DEFAULT_VARIABLES, one class-wide IntMon per class) the selection does not hold yet, reads the
-    selection back, and restore_default_variables removes them again after the run. Nothing is added when no result
+    selection back, and removes them again after the run. Nothing is added when no result
     object is bound (PowerFactory then binds its own with its default selection) or when the selection cannot be
     read; the check after the first run (check_recording) stays in place for those. When the missing variables
     cannot be added, the run goes on with a warning if the selection already records loading or voltage, and stops
@@ -159,7 +148,7 @@ def ensure_default_variables(result, logger):
         return []
     added = []
     for kind, variable in missing:
-        monitor = _add_default_monitor(result, kind, variable)
+        monitor = _add_default_monitor(guard, result, kind, variable)
         if monitor is None:
             break
         added.append(monitor)
@@ -177,11 +166,11 @@ def ensure_default_variables(result, logger):
                          object_name(result), len(missing) - len(added), _pairs_text(missing[len(added):]),
                          monitor_text(result)), 4, "WARNING")
         return added
-    left = _delete_monitors(added)
+    left = [object_name(monitor) for monitor in added if not guard.delete(monitor)]
     raise RecordingError(
         "The result object '{}' of the quasi-dynamic simulation selects none of the variables Outage Assessment "
-        "assesses ({}), and Outage Assessment could not add the default variables to it. No calculation was "
-        "started.".format(object_name(result), ", ".join(sorted(ASSESSED_VARIABLES))),
+        "assesses ({}), and Outage Assessment could not add the default variables to it. No calculation into it "
+        "was started.".format(object_name(result), ", ".join(sorted(ASSESSED_VARIABLES))),
         details=["Bound result object: " + object_key(result), "Its variable selection: " + monitor_text(result)]
         + (["Added variable sets that could not be removed: " + ", ".join(left)] if left else []),
         hint="The result object may lie where the script has no write access. Open ComStatsim > Result Variables, "
@@ -191,20 +180,6 @@ def ensure_default_variables(result, logger):
 def _pairs_text(pairs):
     """'ElmLne c:loading, ElmTerm m:u'."""
     return ", ".join("{} {}".format(kind, variable) for kind, variable in pairs)
-
-
-@timed("set up the QDS")
-def restore_default_variables(monitors, logger):
-    """Remove the default variables ensure_default_variables added; [problem] when one stays."""
-    if not monitors:
-        return []
-    left = _delete_monitors(monitors)
-    if left:
-        return ["the default variables added for the run could not be removed from the result object ({})".format(
-            ", ".join(left))]
-    logger.write("RESTORE", "Removed the default variables added to the QDS result object for this run.", 5,
-                 verbosity=LOG_DETAILED)
-    return []
 
 
 def recorded_variables(elmres):

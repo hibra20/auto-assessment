@@ -59,8 +59,8 @@ class ScenarioAggregate:
         self.unreadable = 0
         # Pairs with nothing to calculate on either side, and by (element, criterion) the cells classified outside a pair.
         self.pairs_left_out, self.outside_pairs = 0, {}
-        # Cells of elements not in operation at their time (no REF value): left out, only counted.
-        self.not_in_operation = 0
+        # Cells of elements not in operation at their time (no REF value): left out, only counted; by (element, criterion).
+        self.not_in_operation, self.resting_cells = 0, {}
         self.times_calculated, self.contingencies_applicable = [], set()
         self._group_counts, self._group_size = None, -1
 
@@ -177,6 +177,7 @@ class ScenarioAggregate:
                 if key in unreadable:
                     if key in ref_absent and offline_at(element, moment):
                         self.not_in_operation += 1
+                        self.resting_cells[(element, criterion)] = self.resting_cells.get((element, criterion), 0) + 1
                         continue
                     outcome = {'status': 'NOT_EVALUATED', 'change': None, 'delta': None,
                                'reference_violation': None, 'scenario_violation': None, 'indicators': []}
@@ -343,7 +344,7 @@ class ScenarioAggregate:
             unknown_implicit = any(
                 (element, criterion) in implicit_unassessed and self.examined_pairs > sum(
                     count for (found, _status), count in explicit.items() if found == criterion) - self.outside_pairs.get(
-                        (element, criterion), 0)
+                        (element, criterion), 0) + self.resting_cells.get((element, criterion), 0)
                 for criterion in self._thresholds(element))
             entry['incomplete'] += bool(self.pairs_failed or self.pairs_missing_time or unknown_implicit or
                                        any(status in QUALITY_STATUSES for _, status in explicit))
@@ -376,6 +377,7 @@ class ScenarioAggregate:
             'scope': scope,
             'element_status': self.element_status, 'element_extremes': self.element_extremes,
             'implicit_unassessed': implicit_unassessed, 'outside_pairs': self.outside_pairs,
+            'resting_cells': self.resting_cells,
             'element_pairs': {'examined': self.examined_pairs, 'not_applicable': self.pairs_not_applicable,
                               'failed': self.pairs_failed, 'missing_time': self.pairs_missing_time},
             'register': self.register, 'time_criticality': self.time_rows,
@@ -396,7 +398,8 @@ def element_counters(statistics, element, criterion):
     criterion: explicitly classified cells are counted as such, the rest of
     the examined pairs are inside the recording limits (OK when the
     recording limit proves it), and pairs without a scenario or reference row
-    or study time count as their quality status for every element.
+    or study time count as their quality status for every element. Cells at
+    a time the element is not in operation are left out.
     """
     explicit = {status: count for (crit, status), count in statistics['element_status'].get(element, {}).items()
                 if crit == criterion}
@@ -404,7 +407,8 @@ def element_counters(statistics, element, criterion):
     counters = {status: explicit.get(status, 0) for status in STATUS_PRIORITY}
     implicit_status = 'NOT_EVALUATED' if (element, criterion) in statistics.get('implicit_unassessed', ()) else 'OK'
     in_pairs = sum(explicit.values()) - statistics.get('outside_pairs', {}).get((element, criterion), 0)
-    counters[implicit_status] += max(0, pairs['examined'] - in_pairs)
+    resting = statistics.get('resting_cells', {}).get((element, criterion), 0)
+    counters[implicit_status] += max(0, pairs['examined'] - in_pairs - resting)
     counters['NOT_APPLICABLE'] += pairs['not_applicable']
     counters['FAILED'] += pairs['failed']
     counters['NOT_EVALUATED'] += pairs['missing_time']

@@ -10,7 +10,7 @@ from ..state import timed
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
 from ..settings import current_setting
 from ..pf.objects import (
-    _contents, _set_scalar_attribute, class_name, element_grid_name, object_key, object_name, safe_attr)
+    _contents, _set_scalar_attribute, class_name, delete_object, element_grid_name, object_key, object_name, safe_attr)
 from ..core.operation import switched_off_at
 from .results import N1_COMMAND_CLASS
 
@@ -151,10 +151,8 @@ def create_contingency_analysis(study_case, elements, name):
             made += 1
         else:
             refused.append(element)
-            try:
-                outage.Delete()
-            except Exception:  # none was created, or it stays empty: the analysis is then not used again
-                pass
+            if outage is not None and not delete_object(outage):
+                _set_scalar_attribute(outage, 'outserv', 1)  # empty, it would calculate the base case under this name
     if not made:
         raise OutageAssessmentError("no contingency could be defined in '{}' (ComOutage.SetObjs refused all {} elements)".format(
             name, len(elements)))

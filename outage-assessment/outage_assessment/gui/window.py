@@ -11,8 +11,11 @@ from .dialog import CaseManagerDialog
 
 def run_case_manager(records, config, period, config_path, user='', qds_text='', qds_info=None, grids=None,
                      contingencies=CONTINGENCIES_NOT_READ, kept=(), elements=(),
-                     stages=()):
-    """Show the case manager; the edited configuration on "Start calculation", None on Cancel."""
+                     stages=(), damage=''):
+    """Show the case manager; the edited configuration on "Start calculation", None on Cancel.
+
+    `damage` says why the saved configuration could not be read; the window shows it when it opens.
+    """
     import sys
     try:
         qt = qt_toolkit()
@@ -22,7 +25,7 @@ def run_case_manager(records, config, period, config_path, user='', qds_text='',
     except Exception as exc:
         raise CaseManagerUnavailable('The case manager cannot open a window: {}'.format(_friendly_exception(exc))) from None
     dialog = CaseManagerDialog(qt, CaseEditor(records, config, period, qds_text, qds_info, grids, contingencies, kept,
-                                              elements, stages), config_path, user)
+                                              elements, stages), config_path, user, damage)
     # PyQt ends the whole process on an exception it cannot hand to a replaced excepthook; inside
     # PowerFactory that would close PowerFactory. While the window is open, such errors are shown instead.
     previous_hook = sys.excepthook

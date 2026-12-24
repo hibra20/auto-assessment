@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 from ..config import (
-    ASSESSMENT_NOT_EVALUATED, ASSESSMENT_NO_DATA, LEVEL_N0, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, REFERENCE_NAME)
+    ASSESSMENT_NOT_EVALUATED, ASSESSMENT_NO_DATA, ASSESSMENT_SKIPPED, LEVEL_N0, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE,
+    REFERENCE_NAME)
 from ..values import percent_text
 from ..core.series import time_step_counts, time_steps_gap_text, usable_steps
 from ..core.criteria import QUALITY_STATUSES
 from ..core.statistics import qds_level_statistics
-from ..core.cases import CONVERGED, find_reference
+from ..core.cases import CASE_N0_SKIPPED, CONVERGED, find_reference
 from ..core.compare import STATUS_NEW, STATUS_WORSENED
-from ..core.judgement import judged
+from ..core.judgement import judged, verdict_violation
 from ..n1.describe import N1_ONLY_TEXT
 from .texts import _element_group, _n1_cases, _n1_failed, _names, planning_results
 from .overview import _violation_counts
@@ -35,7 +36,8 @@ def _case_statistics(payload, results, request):
     for order, case in planning_results(results):
         if case['status'] != CONVERGED:
             table.append(_statistics_row(order, case['name'], LEVEL_N0, {'line': 0, 'transformer': 0, 'node': 0}, 0, 0, None, None,
-                                         None, case.get('message') or 'no result', ASSESSMENT_NOT_EVALUATED))
+                                         None, case.get('message') or 'no result',
+                                         ASSESSMENT_SKIPPED if case['status'] == CASE_N0_SKIPPED else ASSESSMENT_NOT_EVALUATED))
             continue
         figures = _n0_case_statistics(case, reference)
         assessment = (judged(results, case) or {}).get('assessment') or ASSESSMENT_NO_DATA if reference is not None else 'NO REFERENCE'
@@ -101,8 +103,9 @@ def _alone_statistics_row(order, name, stats, incomplete=False):
 def _statistics_row(order, name, level, critical, new, worsened, events, contingencies, times, completeness, verdict):
     events = events or {}
     quality = sum(events.get(status, 0) for status in QUALITY_STATUSES)
-    violation = (1 if new or worsened or events.get('NEW') or events.get('WORSENED') else
-                 2 if any(critical.values()) or quality or verdict in ('INCOMPLETE COVERAGE', ASSESSMENT_NOT_EVALUATED) else 0)
+    colour = verdict_violation(verdict)
+    violation = (1 if new or worsened or events.get('NEW') or events.get('WORSENED') or colour == 1 else
+                 2 if any(critical.values()) or quality or colour else 0)
     return {
         'case_order': order,
         'case_name': name,
@@ -158,6 +161,8 @@ def _coverage(payload, results):
             counts = time_step_counts(case)
             table.append(_coverage_row(order, case['name'], LEVEL_N0, counts[0], usable_steps(counts), {},
                                        _time_steps_text(coverage_text_of(case), counts)))
+        elif case['status'] == CASE_N0_SKIPPED:
+            table.append(_coverage_row(order, case['name'], LEVEL_N0, 0, 0, {}, case['message']))
         else:
             table.append(_coverage_row(order, case['name'], LEVEL_N0, expected_ref, 0, {},
                                        'not evaluated: ' + (case.get('message') or 'no result')))

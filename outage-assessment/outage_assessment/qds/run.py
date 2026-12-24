@@ -13,17 +13,17 @@ from ..state import RUN_CONTEXT, timed
 from ..runtime.errors import OutageAssessmentError, REFUSED_HINT, RecordingError, _friendly_exception
 from ..runtime.logger import LOG_COMPACT, LOG_DETAILED, log_error_details
 from ..pf.objects import (
-    _as_objects, _format_setting_value, _read_setting, _same_object, _set_scalar_attribute, attribute_label,
+    _format_setting_value, _read_setting, _same_object, _set_scalar_attribute, attribute_label,
     class_name, object_name, return_code, safe_attr)
 from ..pf.restore import StateGuard, StateRestoreError, _format_study_time, _restore_study_time_after_run
 from ..pf.outages import switch_changes_text, switch_states
 from .period import _step_words, qds_period, qds_period_source, qds_step
 from .store import _case_result_object, mark_result_object
-from .recording import check_recording, monitor_text
+from .recording import check_recording, ensure_default_variables, monitor_text
 from .outages import _active_text, _isolate_outages, applied_text, case_outages
 
 
-def _calculate_qds(app, study_case, qds, case_id, name, original_result, logger, result_objects,
+def _calculate_qds(app, study_case, qds, case_id, name, run_guard, logger, result_objects,
                    fingerprint='', announce=True):
     """Phase 1 for one run: the QDS as configured, then a kept copy of its result object. Returns the run.
 
@@ -31,7 +31,7 @@ def _calculate_qds(app, study_case, qds, case_id, name, original_result, logger,
     (it creates one with its default variable selection when the bound object
     has none) and overwrites it with the next run. Outage Assessment therefore keeps
     every run as a copy made right after it, named OA_<stamp>_<case>.
-    Nothing is read here.
+    Nothing is read here. `run_guard` puts back at the end of the run what stays changed until then.
     """
     if announce:
         logger.case("Case {} \u00b7 {}".format(case_id, name))
@@ -65,9 +65,11 @@ def _calculate_qds(app, study_case, qds, case_id, name, original_result, logger,
                 case_id, elapsed,
                 "an unreadable return value" if code is None
                 else "error code {:g}".format(code)))
-    produced = safe_attr(qds, "results")
+    known, produced = _read_setting(qds, "results")
+    if not known:
+        raise OutageAssessmentError("{} was calculated, but ComStatsim.results could not be read afterwards.".format(case_id))
     if produced is None:
-        produced, returned = _bind_empty_result(study_case, qds, case_id, logger)
+        produced, returned = _bind_empty_result(study_case, qds, case_id, run_guard, logger)
         elapsed = time.monotonic() - started
     if produced is None or class_name(produced) != "ElmRes":
         raise OutageAssessmentError(
@@ -104,25 +106,28 @@ def _calculate_qds(app, study_case, qds, case_id, name, original_result, logger,
 EMPTY_RESULT_NAME = 'Quasi-Dynamic Simulation AC'
 
 
-def _bind_empty_result(study_case, qds, case_id, logger):
+def _bind_empty_result(study_case, qds, case_id, run_guard, logger):
     """ComStatsim.results was empty and PowerFactory bound nothing: an empty ElmRes, bound, and the run once more.
 
     The object stays bound after the run, as one created by hand would; the next runs use it. Returns the
     result object and the return value of the repeated run.
     """
-    try:
-        created = study_case.CreateObject('ElmRes', EMPTY_RESULT_NAME)
-    except Exception:
-        created = None
-    created = _as_objects(created)[0] if _as_objects(created) else None
-    if created is None or not _set_scalar_attribute(qds, 'results', created) or not _same_object(
-            safe_attr(qds, 'results'), created):
-        raise OutageAssessmentError("{} was calculated, but ComStatsim.results stays empty and no result object could be "
-                            "created and bound in the study case.".format(case_id),
-                            hint="Bind a result object to the quasi-dynamic simulation once, then run again.")
+    with StateGuard() as guard:
+        try:
+            created = guard.create(study_case, 'ElmRes', EMPTY_RESULT_NAME, "empty result object of the QDS")
+        except Exception:
+            created = None
+        if created is None or not guard.set(qds, 'results', created, "ComStatsim.results") or not _same_object(
+                safe_attr(qds, 'results'), created):
+            raise OutageAssessmentError("{} was calculated, but ComStatsim.results stays empty and no result object could be "
+                                "created and bound in the study case.".format(case_id),
+                                hint="Bind a result object to the quasi-dynamic simulation once, then run again.")
+        guard.keep()
     logger.write("CALCULATION", "PowerFactory bound no result object, so Outage Assessment created the empty result object "
                  "'{}' in the study case and bound it to ComStatsim.results (it stays bound). {} is calculated "
                  "once more into it.".format(object_name(created), case_id), 4, "WARNING")
+    # Without a variable selection PowerFactory records only its status columns.
+    ensure_default_variables(run_guard, created, logger)
     try:
         returned = qds.Execute()
     except Exception as exc:
@@ -182,7 +187,7 @@ def _log_qds_settings(qds, result, study_time_state, logger):
 
 
 @timed("prepare the QDS runs")
-def _calculate_reference(app, study_case, qds, request, records, original_result, logger,
+def _calculate_reference(app, study_case, qds, request, records, run_guard, logger,
                          result_objects, study_time_state):
     """Phase 1 for REF: R0 without planned outages, or Rfix with exactly the fixed outages."""
     background = request["background"]
@@ -192,7 +197,7 @@ def _calculate_reference(app, study_case, qds, request, records, original_result
             raise OutageAssessmentError(
                 "The 'Planned Outages' option [{}] could not be switched off, so a reference free of planned "
                 "outages could not be guaranteed. No calculation was started.".format(PLANNED_OUTAGE_OPTION))
-        result = _calculate_qds(app, study_case, qds, REFERENCE_CASE_ID, name, original_result, logger, result_objects,
+        result = _calculate_qds(app, study_case, qds, REFERENCE_CASE_ID, name, run_guard, logger, result_objects,
                                 reference_fingerprint(request))
         result.update(description="Network state without planned outages.", run_note="iopt_maint=0: no planned outage applied")
     else:
@@ -205,7 +210,7 @@ def _calculate_reference(app, study_case, qds, request, records, original_result
         with StateGuard() as guard:
             _isolate_outages(guard, {record["key"] for record in background}, records, "the reference")
             logger.detail(applied_text(qds, records))
-            result = _calculate_qds(app, study_case, qds, REFERENCE_CASE_ID, name, original_result, logger,
+            result = _calculate_qds(app, study_case, qds, REFERENCE_CASE_ID, name, run_guard, logger,
                                     result_objects, reference_fingerprint(request), announce=False)
         result.update(description="Network state with the fixed planned outages.",
                       run_note="iopt_maint=1; " + _active_text(None, background))
@@ -232,7 +237,7 @@ def _case_info(plan):
 
 
 @timed("prepare the QDS runs")
-def _calculate_case(app, study_case, qds, plan, request, records, original_result, logger, result_objects,
+def _calculate_case(app, study_case, qds, plan, request, records, run_guard, logger, result_objects,
                     study_time_state):
     """Phase 1 for one planning case with all its outages: the run, or a failed run with its reason.
 
@@ -252,7 +257,7 @@ def _calculate_case(app, study_case, qds, plan, request, records, original_resul
         with case_outages(plan, records, logger) as own, StateGuard() as guard:
             _isolate_outages(guard, active, own, "case " + plan["id"])
             logger.detail(applied_text(qds, own))
-            run = _calculate_qds(app, study_case, qds, plan["id"], plan["name"], original_result, logger,
+            run = _calculate_qds(app, study_case, qds, plan["id"], plan["name"], run_guard, logger,
                                  result_objects, plan["fingerprint"], announce=False)
         run.update(info, run_note=note)
     except (StateRestoreError, RecordingError):

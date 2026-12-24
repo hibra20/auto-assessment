@@ -120,8 +120,10 @@ def _element_view(results):
                 if not alone and found is not None and (
                         record['reference'] is None or found[0] > record['reference'][0]):
                     record['reference'] = found
-                explicit = {status: count for status, count in element_counters(stats, element, criterion).items()
+                counters = element_counters(stats, element, criterion)
+                explicit = {status: count for status, count in counters.items()
                             if count and status not in ('OK', 'NOT_APPLICABLE')}
+                evaluated = any(count for status, count in counters.items() if status not in QUALITY_STATUSES)
                 if alone and explicit.get('PRE_EXISTING'):
                     record['statuses'].add('PRE_EXISTING')      # for colour and rank; never shown as a counter
                 if not prime:
@@ -130,7 +132,7 @@ def _element_view(results):
                 record['quality'] |= any(explicit.get(status) for status in QUALITY_STATUSES)
                 if prime or alone:
                     record['cases'][case['id']] = {'extreme': extremes.get((criterion, 'scenario')), 'counts': explicit,
-                                                   'switched_off': element in switched}
+                                                   'switched_off': element in switched, 'evaluated': evaluated}
         for element in switched:
             for criterion in CRITERIA:
                 record = view.get((element, criterion))
@@ -176,20 +178,31 @@ def _counter_text(counts):
     return ' · '.join(parts)
 
 
-def _extreme_text(criterion, found, with_key=False):
+def _extreme_text(criterion, found, with_key=False, missing='inside recording limits'):
     if found is None:
-        return 'inside recording limits'
+        return missing
     text = criterion_value_text(criterion, found[1])
     if with_key:
         text += '\n{} · {}'.format(_time_text(found[2]), element_label(found[3]) if found[3] else '-')
     return text
 
 
+def _missing_text(entry):
+    """What no recorded value of (n-1)' means: inside the recording limits, but only for the results that were evaluated."""
+    if not any(entry['counts'].get(status) for status in QUALITY_STATUSES):
+        return 'inside recording limits'
+    return 'inside recording limits where evaluated' if entry['evaluated'] else 'not evaluated'
+
+
 def _reference_extreme_text(criterion, record, with_key=False):
-    """The n-1 side of an element; without n-1 in the run it says so instead of 'inside recording limits'."""
+    """The n-1 side of an element; without n-1 in the run it says so instead of 'inside recording limits'.
+
+    Beside results that could not be evaluated, no recorded value may also be a missing one.
+    """
     if record is not None and record['no_reference']:
         return N1_NOT_CALCULATED
-    return _extreme_text(criterion, record['reference'] if record else None, with_key)
+    return _extreme_text(criterion, record['reference'] if record else None, with_key,
+                         'no value recorded' if record and record['quality'] else 'inside recording limits')
 
 
 def _case_cell(record, case_id, with_key=False, counters=True):
@@ -198,7 +211,7 @@ def _case_cell(record, case_id, with_key=False, counters=True):
         return 'n/a'
     if entry['switched_off']:
         return 'switched off by the case'
-    text = _extreme_text(record['criterion'], entry['extreme'], with_key)
+    text = _extreme_text(record['criterion'], entry['extreme'], with_key, _missing_text(entry))
     counted = _counter_text(entry['counts']) if counters else ''
     return text + ('\n' + counted if counted else '')
 
@@ -287,15 +300,16 @@ def _node_cell(low, high, case_id):
         return 'n/a'
     if any(entry and entry['switched_off'] for _, entry in entries):
         return 'switched off by the case'
-    values, counts = [], {}
+    values, counts, recorded = [], {}, True
     for record, entry in entries:
         if entry is None:
             continue
-        values.append(_extreme_text(record['criterion'], entry['extreme']).replace(' p.u.', ''))
+        values.append(_extreme_text(record['criterion'], entry['extreme'], missing=_missing_text(entry)).replace(' p.u.', ''))
+        recorded = recorded and entry['extreme'] is not None
         for status, count in entry['counts'].items():
             counts[status] = counts.get(status, 0) + count
     counted = _counter_text(counts)
-    return ' / '.join(values) + ' p.u.' * ('inside' not in ' '.join(values)) + ('\n' + counted if counted else '')
+    return ' / '.join(values) + ' p.u.' * recorded + ('\n' + counted if counted else '')
 
 
 def _detail_matrices(payload, results, view):

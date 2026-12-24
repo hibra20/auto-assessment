@@ -5,6 +5,7 @@ from __future__ import annotations
 from ..config import N1_EXCEEDED, N1_PRIME_ALONE, REFERENCE_ID
 from ..values import _format_pf_time, format_limit
 from ..pf.objects import object_name
+from ..core.cases import CONVERGED
 from ..core.criteria import QUALITY_STATUSES, REPORT_CATEGORY
 
 
@@ -64,9 +65,23 @@ def _count_text(count, singular, plural=None):
     return '{} {}'.format(count, singular if count == 1 else plural or singular + 's')
 
 
+def number_cases(results, request):
+    """Give every result the place of its case in the list of cases. A case that could not be calculated has no result
+    but keeps its number, so no table may count the results instead."""
+    places = {plan['id']: place for place, plan in enumerate(request.get('cases') or (), 1)}
+    for result in results:
+        result['case_order'] = places.get(result['id'])
+
+
 def planning_results(results):
-    """(order, result) of every planning case in run order, calculated or not: one numbering for every table."""
-    return list(enumerate((result for result in results if result['id'] != REFERENCE_ID), 1))
+    """(order, result) of every planning case with a result, calculated or not: one numbering for every table."""
+    return [(result.get('case_order') or position, result)
+            for position, result in enumerate((result for result in results if result['id'] != REFERENCE_ID), 1)]
+
+
+def calculated_cases(results):
+    """(order, result) of the planning cases with a usable n-0 result, numbered like planning_results()."""
+    return [(order, result) for order, result in planning_results(results) if result['status'] == CONVERGED]
 
 
 def _n1_cases(results):

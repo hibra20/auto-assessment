@@ -62,3 +62,217 @@ def test_the_window_is_built_and_the_voltage_check_box_follows_the_setting(tmp_p
         assert not dialog.parallel_sweep_check.isChecked()
     finally:
         dialog.window.deleteLater()
+
+
+@pytest.fixture
+def window(tmp_path, monkeypatch):
+    """The real window with three made-up planned outages and two cases; messages are collected, not shown."""
+    pytest.importorskip("PyQt6")
+    monkeypatch.setitem(os.environ, "QT_QPA_PLATFORM", "offscreen")
+    monkeypatch.setattr(gui_dialog, "guide_seen", lambda: True)
+    qt = gui_qt.qt_toolkit()
+    gui_qt.qt_application(qt)
+    records = [{"key": "P\\{}.IntPlannedout".format(name), "id": name, "name": name, "window": (start, start + 7200.0),
+                "component_keys": [name], "equipment_name": name, "start_time": "2026-11-09 0{}:00".format(number),
+                "end_time": "2026-11-09 0{}:00".format(number + 2), "priority": 1, "originally_ignored": False,
+                "status": oa_config.OUTAGE_CONSIDERED}
+               for number, (name, start) in enumerate((("T1", 1e9), ("T2", 1e9 + 3600), ("T3", 1e9 + 90000)))]
+    config = planning_case_config.empty_case_config("Test project")
+    config["cases"] = [{"id": "C1", "name": "First", "outages": [records[0]["key"]]},
+                       {"id": "C2", "name": "Second", "outages": [records[1]["key"], records[0]["key"]]}]
+    editor = gui_editor.CaseEditor(records, config, (1e9, 1e9 + 1e5), "", None, [("North", True), ("South", True)],
+                                   gui_texts.CONTINGENCIES_NOT_READ, ("261220-101400",), (), ())
+    dialog = gui_dialog.CaseManagerDialog(qt, editor, str(tmp_path / "cases.json"), "")
+    dialog.messages, dialog.errors = [], []
+    dialog.info = lambda title, text, parent=None: dialog.messages.append((title, text))
+    dialog.error = lambda title, text, parent=None: dialog.messages.append((title, text))
+    dialog.report_error = lambda kind, value, _trace: dialog.errors.append(value)
+    dialog.ask = lambda title, text: True
+    dialog.build()
+    yield dialog
+    dialog.window.deleteLater()
+    assert not dialog.errors
+
+
+def step_text(dialog, page):
+    return dialog.steps[page][3].text()
+
+
+def keys(dialog):
+    return [key for key, _ in dialog.outage_table.rows]
+
+
+def test_every_setting_has_exactly_one_input_or_grid_filter(window):
+    from outage_assessment.settings import SETTINGS
+    assert sorted(list(window.setting_inputs) + list(window.grid_lists)) == sorted(item["key"] for item in SETTINGS)
+
+
+def test_the_steps_open_in_any_order_and_say_how_they_stand(window):
+    assert window.pages.currentIndex() == 0 and not window.back_button.isEnabled()
+    window.next_button.click()
+    assert window.pages.currentIndex() == 1 and window.steps[1][0].isChecked()
+    window.steps[3][0].click()
+    assert window.pages.currentIndex() == 3 and not window.next_button.isEnabled()
+    window.back_button.click()
+    assert window.pages.currentIndex() == 2
+    assert step_text(window, 0) == "2 of 2 ready" and step_text(window, 1) == "n-0/(n-0)'"
+    window.n1_prime_check.setChecked(True)
+    assert step_text(window, 1) == "n-0/(n-0)' + (n-1)'"
+    window.toggle_case_enabled("C2")
+    window.new_case()
+    assert step_text(window, 0) == "1 of 3 ready" and step_text(window, 3) == "1 problem"
+
+
+def test_one_list_shows_all_outages_those_of_the_case_and_the_fixed_ones(window):
+    names = [record["key"] for record in window.editor.records]
+    assert keys(window) == names and window.filter_buttons[1].text() == "In this case  1"
+    window.filter_buttons[1].click()
+    assert keys(window) == names[:1]
+    window.filter_buttons[0].click()
+    window.outage_table.select(names)
+    window.add_selected()
+    assert window.editor.case("C1")["outages"] == names and not window.messages, "one already in the case is no problem"
+    window.outage_table.select(names[2:])
+    window.remove_selected()
+    window.toggle_fixed()
+    assert window.editor.config["background"] == names[2:]
+    window.filter_buttons[2].click()
+    assert keys(window) == names[2:]
+    window.outage_table.select(names[2:])
+    assert window.fix_button.text() == "No longer fixed" and not window.add_button.isEnabled()
+    window.fix_button.click()
+    assert window.editor.config["background"] == [] and keys(window) == []
+
+
+def test_a_valid_entry_takes_effect_and_an_invalid_one_stops_the_start(window):
+    field = window.setting_inputs["line_limit"]
+    field.setText("90")
+    field.editingFinished.emit()
+    assert window.editor.settings_overrides()["line_limit"] == 90.0
+    assert not window.setting_marks["line_limit"].isHidden() and step_text(window, 2) == "1 changed setting"
+    window.setting_inputs["loading_change_tolerance"].setText("many")
+    window.start()
+    assert window.outcome is None and window.pages.currentIndex() == window.PAGE_ADVANCED
+    assert window.messages and step_text(window, 4) == "1 invalid entry"
+    window.setting_inputs["loading_change_tolerance"].setText("0.2")
+    window.start()
+    assert window.outcome["settings"] == {"line_limit": 90.0, "loading_change_tolerance": 0.2}
+
+
+def test_minimum_and_maximum_that_only_fit_together_are_taken_together(window):
+    low, high = window.setting_inputs["voltage_min_pu"], window.setting_inputs["voltage_max_pu"]
+    low.setText("1.15")
+    low.editingFinished.emit()
+    assert window.invalid_settings() and not window.editor.settings_overrides()
+    high.setText("1.2")
+    high.editingFinished.emit()
+    assert not window.invalid_settings()
+    assert window.editor.settings_overrides() == {"voltage_min_pu": 1.15, "voltage_max_pu": 1.2}
+
+
+def test_the_grid_filters_open_for_a_selection_and_return_to_every_grid(window):
+    everything, chosen = window.grid_modes["monitoring_grids"]
+    chosen.click()
+    assert not window.grid_bodies["monitoring_grids"].isHidden() and chosen.isChecked()
+    window.select_grids("monitoring_grids", True)
+    assert window.editor.selected_grids("monitoring_grids") == ("North", "South")
+    window.select_grids("monitoring_grids", False)
+    assert chosen.isChecked() and window.editor.selected_grids("monitoring_grids") == ()
+    everything.click()
+    assert window.grid_bodies["monitoring_grids"].isHidden()
+    window.grid_modes["contingency_grids"][1].click()
+    assert window.grid_bodies["contingency_grids"].isHidden(), "no contingency analysis is ticked"
+    window.n1_check.setChecked(True)
+    window.grid_modes["contingency_grids"][1].click()
+    assert not window.grid_bodies["contingency_grids"].isHidden()
+    assert window.editor.settings_overrides() == {}, "an empty selection is every grid, not a changed setting"
+    window.select_grids("contingency_grids", True)
+    assert window.editor.selected_grids("contingency_grids") == ("North", "South")
+    window.grid_modes["contingency_grids"][0].click()
+    assert window.editor.selected_grids("contingency_grids") is None
+
+
+def test_the_check_names_what_runs_and_change_leads_to_the_step(window):
+    captions = [row[0].text() for row in window.summary_rows]
+    assert "QDS runs" in captions and "Method" not in captions
+    window.n1_check.setChecked(True)
+    window.results_box.setCurrentIndex(1)
+    shown = {row[0].text(): row[1].text() for row in window.summary_rows if not row[0].isHidden()}
+    assert "QDS runs" not in shown and shown["Method"] == "DC screening" and "Nothing is calculated" in shown["Results"]
+    window.show_page(window.PAGE_START)
+    next(row for row in window.summary_rows if row[0].text() == "Assessed equipment")[2].click()
+    assert window.pages.currentIndex() == window.PAGE_REPORT
+
+
+def test_saving_and_loading_bring_every_step_back(window):
+    assert window.saved_label.text() == "Not saved yet"
+    window.n1_check.setChecked(True)
+    window.log_box.setCurrentIndex(1)
+    window.save()
+    assert window.saved_label.text() == "Saved configuration, revision 1"
+    level = window.editor.log_level()
+    window.n1_check.setChecked(False)
+    window.log_box.setCurrentIndex(0)
+    assert window.saved_label.text().endswith("unsaved changes")
+    window.load_saved()
+    assert window.n1_check.isChecked() and window.editor.log_level() == level and window.log_box.currentIndex() == 1
+    assert window.saved_label.text() == "Saved configuration, revision 1"
+
+
+def test_the_html_report_is_off_until_ticked_and_comes_back_with_the_configuration(window):
+    assert not window.html_check.isChecked() and not window.html_open_check.isEnabled()
+    assert window.editor.request()["html_report"] is False
+    window.html_check.setChecked(True)
+    window.html_open_check.setChecked(True)
+    request = window.editor.request()
+    assert (request["html_report"], request["html_open"]) == (True, True)
+    shown = {row[0].text(): row[1].text() for row in window.summary_rows if not row[0].isHidden()}
+    assert shown["Report"] == "PowerFactory report (PDF) and interactive HTML report, opened when finished"
+    window.save()
+    window.html_check.setChecked(False)
+    assert not window.html_open_check.isEnabled() and window.saved_label.text().endswith("unsaved changes")
+    window.load_saved()
+    assert window.html_check.isChecked() and window.html_open_check.isChecked() and window.html_open_check.isEnabled()
+
+
+def test_every_step_of_the_tour_finds_what_it_explains(window):
+    for step in gui_texts.GUIDE_STEPS:
+        assert step[0] is None or window.guide_target(step) is not None
+        assert window.pages.currentIndex() == step[1]
+
+
+def test_the_window_can_be_zoomed(window):
+    for percent in (200, 75, 100):
+        window.set_zoom(percent)
+        window.qt.QtWidgets.QApplication.processEvents()
+    assert window.zoom == 1.0
+
+
+def test_a_value_keeps_every_digit_when_another_setting_is_changed(window):
+    window.setting_inputs["voltage_min_pu"].setText("0.9512345")
+    assert window.apply_settings(quiet=True)
+    window.setting_inputs["line_limit"].setText("110")
+    assert window.apply_settings(quiet=True)
+    assert window.editor.settings_overrides() == {"voltage_min_pu": 0.9512345, "line_limit": 110.0}
+
+
+def test_the_check_names_no_simulation_without_n0(window):
+    window.n1_check.setChecked(True)
+    window.n0_check.setChecked(False)
+    assert "separate QDS run" not in window.case_preview.toPlainText()
+    assert "QDS runs" not in [row[0].text() for row in window.summary_rows if not row[0].isHidden()]
+
+
+def test_the_window_says_why_the_saved_cases_are_missing_and_keeps_the_damaged_file(window, tmp_path):
+    path = tmp_path / "cases.json"
+    path.write_text("{ not json", encoding="utf-8")
+    window.damage = "The saved case configuration {} cannot be read: no JSON".format(path)
+    window.welcome()
+    (_title, text), = window.messages
+    assert str(path) in text and "no JSON" in text
+    window.load_saved()
+    assert path.read_text(encoding="utf-8") == "{ not json", "neither opening nor loading changes the file"
+    window.save()
+    copy, = tmp_path.glob("cases.json.damaged-*")
+    assert copy.read_text(encoding="utf-8") == "{ not json" and str(copy) in window.messages[-1][1]
+    assert planning_case_config.load_case_config(str(path))["revision"] == 1

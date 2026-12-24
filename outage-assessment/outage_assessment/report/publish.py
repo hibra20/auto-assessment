@@ -12,27 +12,32 @@ from ..state import timed
 from ..pf.objects import class_name
 
 
-def coerce_value(value, kind, where, field=None):
+def _place(where):
+    return '{} row {}.{}'.format(*where)
+
+
+def coerce_value(value, kind, where):
+    """`value` as the declared type; an error names the cell `where` = (table, row, field)."""
     if value is None:
         return None
     if kind == 'string':
         return str(value)
     if type(value) is bool:
-        raise ValueError(where + ': boolean is not a numeric value')
+        raise ValueError(_place(where) + ': boolean is not a numeric value')
     if kind == 'integer':
         numeric = finite_number(value)
         if numeric is None or not numeric.is_integer():
-            raise ValueError(where + ': invalid integer ' + repr(value))
+            raise ValueError(_place(where) + ': invalid integer ' + repr(value))
         result = int(numeric)
         if not -2 ** 31 <= result < 2 ** 31:
-            raise ValueError(where + ': integer outside 32-bit range')
+            raise ValueError(_place(where) + ': integer outside 32-bit range')
         return result
     if kind == 'number':
         result = finite_number(value)
         if result is None:
-            raise ValueError(where + ': invalid finite number ' + repr(value))
+            raise ValueError(_place(where) + ': invalid finite number ' + repr(value))
         return result
-    raise ValueError(where + ': unsupported type ' + repr(kind))
+    raise ValueError(_place(where) + ': unsupported type ' + repr(kind))
 
 
 def api_error_code(value):
@@ -60,22 +65,21 @@ def validate_payload(payload):
         if name == 'ScriptedReportMeta' and len(rows) != 1:
             raise ValueError(name + ': exactly one row is required')
         field_names = {field for field, _ in fields} | set(UNPUBLISHED_FIELDS.get(name, ()))
+        required = REQUIRED_FIELDS[name]
+        checks = [(field, kind, field in required) for field, kind in fields]
         for index, row in enumerate(rows):
-            unknown = set(row) - field_names
-            if unknown:
-                raise ValueError(name + ': unknown fields ' + repr(sorted(unknown)))
-            required = REQUIRED_FIELDS[name]
-            for field, kind in fields:
-                where = '{} row {}.{}'.format(name, index, field)
-                if field in row and row[field] is not None:
-                    row[field] = coerce_value(row[field], kind, where, field)
-                if field not in required:
-                    continue
+            if not row.keys() <= field_names:
+                raise ValueError(name + ': unknown fields ' + repr(sorted(set(row) - field_names)))
+            for field, kind, needed in checks:
                 value = row.get(field)
-                if value is None:
-                    raise ValueError(where + ': required field is missing')
-                if kind == 'string' and (not str(value).strip()):
-                    raise ValueError(where + ': required text is empty')
+                # Most cells are texts that need no change; the place of a cell is only written out for an error.
+                if value is not None and not (kind == 'string' and type(value) is str):
+                    value = row[field] = coerce_value(value, kind, (name, index, field))
+                if needed:
+                    if value is None:
+                        raise ValueError(_place((name, index, field)) + ': required field is missing')
+                    if kind == 'string' and not value.strip():
+                        raise ValueError(_place((name, index, field)) + ': required text is empty')
 
 
 def _check(returned, context):

@@ -7,7 +7,7 @@ import time
 
 from .. import state as run_state
 from ..values import finite_number
-from .objects import class_name, safe_attr
+from .objects import class_name, delete_object, safe_attr
 
 
 def result_value(elmres, row, column):
@@ -96,13 +96,10 @@ def _current_script(app):
 
 
 def close_column_buffer():
+    """Delete the IntVec of open_column_buffer; False when it stays in the project."""
     global COLUMN_BUFFER
     vector, COLUMN_BUFFER = COLUMN_BUFFER, None
-    if vector is not None:
-        try:
-            vector.Delete()
-        except Exception:
-            pass
+    return vector is None or delete_object(vector)
 
 
 # The parts of reading a result object, shown below READ_SERVICE in the run summary.

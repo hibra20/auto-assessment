@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 
 from ..planning import requests as planning_requests
-from ..config import MAX_CASES, N1_PRIME, N1_REFERENCE, PLAN_READY, RESULTS_CALCULATE
+from ..config import MAX_CASES, N1_METHOD_CHOICES, N1_METHOD_P, N1_PRIME, N1_REFERENCE, PLAN_READY, RESULTS_CALCULATE
 from ..values import _counted, _format_pf_time, clip_text, stamp_text
 from ..runtime.errors import OutageAssessmentError
 from ..settings import (
@@ -179,16 +179,6 @@ class CaseEditor:
             return _format_pf_time(override[0]) + ' *', _format_pf_time(override[1]) + ' *'
         return record.get('start_time') or '?', record.get('end_time') or '?'
 
-    def member_rows(self, case_id):
-        """(key, cells) of the case's planned outages: name, equipment, start, end, days, priority."""
-        case = self.case(case_id)
-        rows = []
-        for record in self.members(case_id):
-            start, end = self.window_text(case, record)
-            rows.append((record['key'], (record['id'], clip_text(record.get('equipment_name') or '-', 60), start, end,
-                                         outage_days(start, end), int(record.get('priority') or 0))))
-        return rows
-
     def add_outage(self, case_id, key):
         """Assign a planned outage to a case; a problem as text, else None."""
         case = self.case(case_id)
@@ -265,40 +255,35 @@ class CaseEditor:
         background.append(key)
         return None
 
-    def counts_text(self, case_id):
-        count, fixed = len(self.members(case_id)), len(self.fixed())
-        return '{} · {}'.format(_counted(count, 'case outage', 'case outages'),
-                                _counted(fixed, 'fixed background outage', 'fixed background outages'))
-
-    # --- available planned outages -----------------------------------------------
+    # --- the list of planned outages -----------------------------------------------
     def outage_status(self, record):
         if record.get('originally_ignored'):
             return 'Ignored in PowerFactory'
         return 'in simulated period'
 
-    def available_rows(self, case_id, search='', show=OUTAGE_FILTERS[0]):
-        """(key, cells) of every planned outage matching the search: mark, name, equipment, start, end, status."""
+    def outage_rows(self, case_id, show=OUTAGE_FILTERS[0]):
+        """(key, cells) of the planned outages: mark, name, equipment, start, end, days, status, priority.
+
+        `show` is one of OUTAGE_FILTERS. An outage of the case shows its own dates in this case, marked with *.
+        """
         case = self.case(case_id)
         members = set(case.get('outages') or ()) if case else set()
         background = set(self.config['background'])
-        needle = search.strip().casefold()
+        wanted = {OUTAGE_FILTERS[1]: members, OUTAGE_FILTERS[2]: background}.get(show)
         rows = []
         for record in self.records:
-            text = '{} {}'.format(record['id'], record.get('equipment_name') or '').casefold()
-            if needle and needle not in text:
+            key = record['key']
+            if wanted is not None and key not in wanted:
                 continue
-            status = self.outage_status(record)
-            if show == OUTAGE_FILTERS[1] and record['key'] in members:
-                continue
-            if show == OUTAGE_FILTERS[2] and status != 'in simulated period':
-                continue
-            if show == OUTAGE_FILTERS[3] and status != 'Ignored in PowerFactory':
-                continue
-            mark = MARK_IN_CASE if record['key'] in members else MARK_FIXED if record['key'] in background else MARK_FREE
-            start, end = record.get('start_time') or '?', record.get('end_time') or '?'
-            rows.append((record['key'], (mark, record['id'], clip_text(record.get('equipment_name') or '-', 60),
-                                         start, end, outage_days(start, end), status)))
+            mark = MARK_IN_CASE if key in members else MARK_FIXED if key in background else MARK_FREE
+            start, end = self.window_text(case if key in members else None, record)
+            rows.append((key, (mark, record['id'], clip_text(record.get('equipment_name') or '-', 60), start, end,
+                               outage_days(start, end), self.outage_status(record), int(record.get('priority') or 0))))
         return rows
+
+    def outage_counts(self, case_id):
+        """How many outages each of OUTAGE_FILTERS shows."""
+        return len(self.records), len(self.members(case_id)), len(self.fixed())
 
     def details(self, key):
         """(label, value) lines about one planned outage, as read from PowerFactory."""
@@ -372,7 +357,7 @@ class CaseEditor:
                '(ComStatsim: {})'.format(self._qds_text)
 
     def set_settings(self, values):
-        """Take the edited values of the Settings tab; [(key, problem)] and nothing changes when one is invalid."""
+        """Take the edited settings; [(key, problem)] and nothing changes when one is invalid."""
         parsed, problems = {}, []
         try:
             current = effective_settings(self.settings_overrides())
@@ -469,6 +454,19 @@ class CaseEditor:
     def log_level(self):
         return normalized_log_level(self.config.get('log_level'))
 
+    def set_html_report(self, write, open_it):
+        """Whether the run also writes the interactive HTML report, and whether the browser then shows it."""
+        self.config.update(html_report=bool(write), html_open=bool(open_it))
+
+    def html_report(self):
+        """(write it, open it when it is finished)"""
+        return bool(self.config.get('html_report')), bool(self.config.get('html_open'))
+
+    def report_text(self):
+        write, open_it = self.html_report()
+        return 'PowerFactory report (PDF)' + (
+            ' and interactive HTML report' + (', opened when finished' if open_it else '') if write else '')
+
     def set_assessments(self, n0, n1=False, n1_prime=False):
         """The requested assessments; a problem as text, else None."""
         if not n0 and not n1 and not n1_prime:
@@ -542,13 +540,6 @@ class CaseEditor:
         rows += self.grid_problems()
         return rows
 
-    def fixed_rows(self):
-        """(key, cells) of the fixed background outages: name, equipment, start, end, days, status."""
-        return [(record['key'], (record['id'], clip_text(record.get('equipment_name') or '-', 60), record.get('start_time') or '?',
-                                 record.get('end_time') or '?',
-                                 outage_days(record.get('start_time'), record.get('end_time')),
-                                 self.outage_status(record))) for record in self.fixed()]
-
     def timeline(self, case_id):
         """(name, start, end, kind) of the case's and the fixed outages with readable windows, and the overlaps."""
         case = self.case(case_id)
@@ -565,6 +556,26 @@ class CaseEditor:
         overlaps = [(start, end) for start, end, active in network_states(windows) if len(active) > 1]
         return items, overlaps
 
+    def _calculation_text(self, source=None):
+        """How the preview names the calculation of a case; `source` is an identical case calculated before it."""
+        levels = self.config['assessments']
+        reused = 'reuse result from ' + source if source else ''
+        if 'n-0' in levels:
+            what, new = "(n-0)'; complete QDS period", 'separate QDS run'
+        else:
+            what, new = '{}; study times in the outage windows'.format(' and '.join(levels)), 'no QDS run'
+        return '{}; {}'.format(what, 'evaluated from the kept run' if self.evaluate_stamp else reused or new)
+
+    def _runs_text(self, calculated, reused):
+        """The quasi-dynamic simulations "Start calculation" would run."""
+        if self.evaluate_stamp:
+            return 'none, the kept run of {} is evaluated again'.format(stamp_text(self.evaluate_stamp))
+        if 'n-0' not in self.config['assessments']:
+            return 'no QDS run, only {}'.format(' and '.join(self.config['assessments']))
+        return '{} reference + {} case run(s){}'.format(
+            1 if setting_value('run_reference', self.settings_overrides()) else 0, calculated,
+            ', {} identical case(s) reused'.format(reused) if reused else '')
+
     def calculation_preview(self):
         """Read-only plan of ready cases and their effective settings; never calculates."""
         problems, request = self.checked()
@@ -578,7 +589,9 @@ class CaseEditor:
                                 'Re-evaluate the kept run of {} (no calculation)'.format(stamp_text(self.evaluate_stamp))),
                  'Assessment: ' + assessments_text(self.config.get('assessments')),
                  'Log: ' + LOG_LEVEL_LABELS[self.log_level()],
-                 'QDS period: ' + self.qds_text,
+                 'Report: ' + self.report_text(),
+                 'QDS period: ' + (self.qds_text if 'n-0' in self.config['assessments'] else
+                                   'none, no quasi-dynamic simulation in this run'),
                  'Reference: ' + (('Rfix' if background else 'R0') if setting_value('run_reference', self.settings_overrides())
                                   else 'off'),
                  'Shared background: ' + fixed,
@@ -594,9 +607,8 @@ class CaseEditor:
         ready = [plan for plan in request['cases'] if plan['status'] == PLAN_READY]
         for plan in ready:
             source = calculated.setdefault(plan['fingerprint'], plan['id'])
-            reused = source != plan['id']
             lines += ['', '{} ({})'.format(plan['name'], plan['id']),
-                      "  (n-0)'; complete QDS period; " + ('reuse result from ' + source if reused else 'separate QDS run'),
+                      '  ' + self._calculation_text(source if source != plan['id'] else None),
                       '  Shared background: ' + fixed]
             if plan['description']:
                 lines.append('  Description: ' + plan['description'])
@@ -634,8 +646,33 @@ class CaseEditor:
             ('Assessment', assessments_text(self.config.get('assessments'))),
             ('Assessed equipment', self.monitoring_text()),
             ('Settings', overrides_text(self.settings_overrides())),
-            ('Calculation runs', '{} reference + {} case run(s){}'.format(
-                1 if setting_value('run_reference', self.settings_overrides()) else 0, len(ready) - reused,
-                ', {} identical case(s) reused'.format(reused) if reused else '')),
+            ('Calculation runs', self._runs_text(len(ready) - reused, reused)),
         ]
         return lines, problems
+
+    def overview(self):
+        """(step, caption, text) of what "Start calculation" would do; `step` is where it is chosen."""
+        lines, _ = self.summary()
+        values = dict(lines)
+        if 'Cases selected' not in values:
+            return [('cases', 'Cases', 'The configuration has problems; see below.')]
+        overrides = self.settings_overrides()
+        contingencies = any(item != 'n-0' for item in self.config['assessments'])
+        rows = [('cases', 'Cases', values['Cases selected']),
+                ('cases', 'Fixed in every case', values['Fixed background outages']),
+                ('calculation', 'Calculation', values['Assessment'])]
+        if contingencies:
+            rows += [('calculation', 'Method', dict(N1_METHOD_CHOICES)[overrides.get('n1_method', N1_METHOD_P)]),
+                     ('calculation', 'Contingencies', self.contingency_preview())]
+        rows += [('calculation', 'Reference', values['Reference'] if setting_value('run_reference', overrides) else
+                  'off - violations are not split into new and pre-existing'),
+                 ('calculation', 'Period', values['QDS period'])]
+        if self.evaluate_stamp:
+            rows.append(('calculation', 'Results', 'Nothing is calculated: the kept run of {} is evaluated again'.format(
+                stamp_text(self.evaluate_stamp))))
+        elif 'n-0' in self.config['assessments']:
+            rows.append(('calculation', 'QDS runs', values['Calculation runs']))
+        rows += [('report', 'Assessed equipment', values['Assessed equipment']),
+                 ('report', 'Report', self.report_text()),
+                 ('advanced', 'Changed settings', values['Settings'])]
+        return rows

@@ -208,9 +208,9 @@ def test_every_setting_has_a_hover_text():
     for setting in settings.SETTINGS:
         text = gui_texts.setting_help(setting["key"])
         assert len(text) > 40 and "Applies to" in text, setting["key"]
-    for key in ("restore_defaults", "apply_settings", "save_settings", "classification", "limits"):
+    for key in ("restore_defaults", "classification", "limits"):
         assert gui_texts.SETTING_HELP[key]
-    assert "not yet into the PowerFactory project" in gui_texts.SETTING_HELP["save_settings"]
+    assert "not inside the PowerFactory project" in gui_texts.ADVANCED_INTRO
 
 
 def test_qds_time_base_is_read_only_information():

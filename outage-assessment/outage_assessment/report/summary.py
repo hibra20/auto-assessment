@@ -17,7 +17,7 @@ from ..core.cases import CASE_N0_SKIPPED, CONVERGED, find_reference, is_critical
 from ..core.compare import (
     STATUS_DEENERGIZED, STATUS_EXCEEDED, STATUS_IMPROVED, STATUS_NEW, STATUS_NOT_COMPARABLE, STATUS_OUT_OF_SERVICE,
     STATUS_PREEXISTING, STATUS_RESOLVED, STATUS_WORSENED, paired)
-from ..core.judgement import judged, limit_status
+from ..core.judgement import judged, limit_status, verdict_violation
 from ..n1.describe import N1_ONLY_TEXT
 from .texts import (
     CATEGORY_TYPES, _time_text, criterion_limit_text, criterion_value_text, planning_results, status_text,
@@ -169,12 +169,10 @@ def _n1_tables(payload, results, request):
                 'violation': status_violation(finding['status'])})
 
 
-def _summary_row(case_order, case_id, case_name, assessment, reason='', violation=0):
+def _summary_row(case_order, case_id, case_name, assessment, reason=''):
     row = {field: '' for field, _ in dict(TABLES)['ScriptedCaseSummary']}
-    if not violation and assessment in (ASSESSMENT_NOT_EVALUATED, ASSESSMENT_NO_DATA):
-        violation = 2
     row.update(case_order=case_order, case_id=case_id, case_name=case_name, assessment=assessment,
-               assessment_reason=reason, violation=violation)
+               assessment_reason=reason, violation=verdict_violation(assessment))
     return row
 
 
@@ -235,7 +233,7 @@ def _case_summary(payload, results, request):
                                  or 'No result rows fall inside the outage windows of this case.'), result)
             continue
         row = _summary_row(case_order, plan['id'], plan['name'], verdict['assessment'],
-                           verdict.get('unusable') or '', violation=verdict['violation'])
+                           verdict.get('unusable') or '')
         listed = result.get('change_statuses') or {}
         counts = {category: _status_counts_text(
                       listed[category] if category in listed else

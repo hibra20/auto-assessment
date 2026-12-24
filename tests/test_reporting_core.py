@@ -13,6 +13,7 @@ import synthetic_grid as sg
 from outage_assessment import settings
 from outage_assessment.core import classification as core_classification
 from outage_assessment.core import criteria as core_criteria
+from outage_assessment.core import operation as core_operation
 from outage_assessment.core import statistics as core_statistics
 
 
@@ -153,6 +154,22 @@ def test_switched_off_missing_and_not_applicable_cells_are_never_ok():
     assert counters["NOT_EVALUATED"] == 2
     causes = {row["cause"] for row in statistics["quality"]}
     assert "study time not calculated in the (n-1)' scenario" in causes
+
+
+def test_cells_of_an_element_not_in_operation_are_left_out_of_its_counters(monkeypatch):
+    times = [T0, T0 + H]
+    monkeypatch.setitem(core_operation.OFFLINE, LINE, [(T0, T0)])
+
+    class Resting(Source):
+        def read(self, moment):
+            present, values, _absent = super().read(moment)
+            return present, values, {(C1, LINE, "loading"), (C2, LINE, "loading")} if moment == T0 else set()
+    steps = {T0: ({C1, C2}, {}), T0 + H: ({C1, C2}, {(C1, LINE, "loading"): 130.0})}
+    statistics = compare(Resting(steps), Resting(steps), times)
+    counters = core_statistics.element_counters(statistics, LINE, "loading")
+    assert counters["OK"] == 1 and counters["PRE_EXISTING"] == 1, "one of the two contingencies at the second study time"
+    assert sum(core_statistics.element_counters(statistics, element, criterion)["OK"] for element, criterion in (
+        (LINE, "loading"), (OTHER, "loading"), (NODE, "voltage_low"), (NODE, "voltage_high"))) == statistics["events"]["OK"]
 
 
 def test_an_element_with_many_events_keeps_every_counter_and_counts_once_as_distinct():

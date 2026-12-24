@@ -12,7 +12,7 @@ from ..state import timed
 from ..runtime.errors import OutageAssessmentError, REFUSED_HINT, _friendly_exception
 from ..settings import current_setting
 from ..pf.objects import (
-    _as_objects, _contents, _format_setting_value, _read_setting, class_name, element_in_scope, object_key,
+    _contents, _format_setting_value, _read_setting, class_name, element_in_scope, object_key,
     object_name, safe_attr)
 from ..pf.columns import _status_pair
 from ..pf.restore import StateGuard, StateRestoreError
@@ -402,23 +402,20 @@ def keep_copy(study_case, obj, name, mark):
     """A copy of `obj` named `name` in the study case, kept after the run; None when PowerFactory refuses it."""
     if obj is None:
         return None
-    try:
-        copies = _as_objects(study_case.AddCopy(obj))
-        copy = copies[0] if copies else None
-    except Exception:
-        copy = None
-    if copy is None:
-        return None
-    try:
-        copy.loc_name = name
-    except Exception:
-        pass
-    if object_name(copy) != name:
+    with StateGuard() as guard:
         try:
-            copy.Delete()
+            copy = guard.copy(study_case, obj, "copy of the n-1/(n-1)' result object")
+        except Exception:
+            copy = None
+        if copy is None:
+            return None
+        try:
+            copy.loc_name = name
         except Exception:
             pass
-        return None
+        if object_name(copy) != name:
+            return None
+        guard.keep()
     try:
         copy.desc = [mark]
     except Exception:

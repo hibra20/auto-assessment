@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 HOST_TABLE_PREFIX = 'Scripted'
-# Defaults of the Settings tab (SETTINGS); a run uses the active settings
+# Defaults of the settings (SETTINGS); a run uses the active settings
 # through loading_limit(), voltage_band(), setting_value() and the other
 # helpers, never these names directly (a constant is the default of its setting).
 LOADING_MAX = 100.0
@@ -43,7 +43,7 @@ CASE_CONFIG_DIR = ''
 LOG_LEVEL = 'standard'
 # The folder of the saved cases below the home folder; the one of the former name is read until a save here.
 CONFIG_FOLDER, PREVIOUS_CONFIG_FOLDER = 'OutageAssessment', 'GridLens'
-# Default planning-case limit, adjustable in Settings -> Report and run.
+# Most planning cases of one run.
 # Cases receive IDs C1, C2, ...; the engineer supplies their names.
 MAX_CASES = 5
 CASE_CONFIG_SCHEMA = 'outage_assessment.cases'
@@ -137,9 +137,12 @@ ASSESSMENT_SKIPPED = "NOT SIMULATED"
 ASSESSMENT_NO_DATA = "NO RESULT DATA IN WINDOW"
 ASSESSMENT_NOT_EVALUATED = "NOT EVALUATED"
 ASSESSMENT_DEENERGIZED = "DE-ENERGISED NODES"
+# Only lines or transformers lose their connection, no assessed node its voltage.
+ASSESSMENT_CUT_OFF = "DE-ENERGISED"
 ASSESSMENT_INCOMPLETE = "INCOMPLETE COVERAGE"
 ASSESSMENT_CAUSED = (ASSESSMENT_LOADING, ASSESSMENT_VOLTAGE, ASSESSMENT_BOTH)
-ASSESSMENT_ATTENTION = (ASSESSMENT_PREEXISTING, ASSESSMENT_DEENERGIZED, ASSESSMENT_INCOMPLETE)
+ASSESSMENT_ATTENTION = (ASSESSMENT_PREEXISTING, ASSESSMENT_DEENERGIZED, ASSESSMENT_CUT_OFF, ASSESSMENT_INCOMPLETE,
+                        ASSESSMENT_NOT_EVALUATED, ASSESSMENT_NO_DATA)
 PLAN_READY = "READY"
 PLAN_NOT_EVALUATED = "NOT EVALUATED"
 LOADING_CATEGORIES = ("line", "transformer")

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import functools
 import re
 from datetime import datetime
 
 from ..config import SNAPSHOT_PREFIX
 from ..version import PUBLISHER_VERSION
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
-from ..pf.objects import _as_objects, _contents, object_description, object_key, object_name
+from ..pf.objects import _contents, object_description, object_key, object_name
+from ..pf.restore import StateGuard
 
 
 class ResultStore:
@@ -51,50 +53,36 @@ class ResultStore:
 def _case_result_object(study_case, template, case_id, name=None):
     """The kept copy of a calculated result object, in the study case, named for its case."""
     name = name or "{}{}_{}".format(SNAPSHOT_PREFIX, datetime.now().strftime("%y%m%d-%H%M%S"), case_id)
-    snapshot = None
-    if template is not None:
-        copier = getattr(study_case, "AddCopy", None)
-        if callable(copier):
-            try:
-                copies = _as_objects(copier(template))
-                snapshot = copies[0] if copies else None
-            except Exception:
-                snapshot = None
-        if snapshot is None:
-            copier = getattr(study_case, "CopyObject", None)
-            if callable(copier):
+    with StateGuard() as guard:
+        snapshot = None
+        for method, arguments in (("AddCopy", (template,)), ("CopyObject", (template, name))):
+            copier = getattr(study_case, method, None)
+            if snapshot is None and template is not None and callable(copier):
                 try:
-                    copies = _as_objects(copier(template, name))
-                    snapshot = copies[0] if copies else None
+                    snapshot = guard.copy(study_case, template, "copy of the result object of " + case_id,
+                                          functools.partial(copier, *arguments))
                 except Exception:
                     snapshot = None
-    if snapshot is None:
-        raise OutageAssessmentError(
-            "PowerFactory could not copy the result object of {} after its run, so the run cannot be kept; the "
-            "next run would overwrite it.".format(case_id),
-            details=["Result object to copy: {}".format(object_key(template) if template is not None else "none"),
-                     "Study case: {}".format(object_key(study_case))])
-    # A copy that cannot carry its name is removed again: it would be an
-    # anonymous duplicate of the configured result object.
-    try:
-        snapshot.loc_name = name
-    except Exception:
-        try:
-            snapshot.SetAttribute("loc_name", name)
-        except Exception as exc:
-            try:
-                snapshot.Delete()
-            except Exception:
-                pass
+        if snapshot is None:
             raise OutageAssessmentError(
-                "PowerFactory could not name the result object of the case: {}".format(
-                    _friendly_exception(exc))) from None
-    if object_name(snapshot) != name:
+                "PowerFactory could not copy the result object of {} after its run, so the run cannot be kept; the "
+                "next run would overwrite it.".format(case_id),
+                details=["Result object to copy: {}".format(object_key(template) if template is not None else "none"),
+                         "Study case: {}".format(object_key(study_case))])
+        # A copy that cannot carry its name is removed again: it would be an
+        # anonymous duplicate of the configured result object.
         try:
-            snapshot.Delete()
+            snapshot.loc_name = name
         except Exception:
-            pass
-        raise OutageAssessmentError("PowerFactory did not retain the name of the result object of the case.")
+            try:
+                snapshot.SetAttribute("loc_name", name)
+            except Exception as exc:
+                raise OutageAssessmentError(
+                    "PowerFactory could not name the result object of the case: {}".format(
+                        _friendly_exception(exc))) from None
+        if object_name(snapshot) != name:
+            raise OutageAssessmentError("PowerFactory did not retain the name of the result object of the case.")
+        guard.keep()
     return snapshot
 
 

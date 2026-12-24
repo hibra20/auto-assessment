@@ -173,7 +173,25 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
 def evaluate_n1(entries, request, ready, results, logger):
     """Phase 2 of n-1: read every kept n-1 result and classify; the entry goes to result['n1']."""
     by_id = {result['id']: result for result in results}
-    done = {}
+    done, cases, waiting = {}, [], None     # waiting: (entry, plan, what evaluate_n1_case returned) not reported yet
+
+    def notify(message):
+        logger.write("EXTRACTION", message, 6, "WARNING" if message.startswith('WARNING') else "INFO")
+
+    def finish():
+        nonlocal waiting
+        if waiting is None:
+            return
+        entry, plan, evaluated = waiting
+        if isinstance(evaluated, PendingCase):
+            evaluated = done[id(entry)] = _attempt(entry, evaluated.result)
+        waiting = None
+        _log_evaluation(entry, plan, evaluated, logger)
+
+    try:
+        _evaluate_in_turn()
+    finally:
+        pass
     for plan in ready:
         entry = entries.get(plan['id'])
         result = by_id.get(plan['id'])
@@ -182,20 +200,11 @@ def evaluate_n1(entries, request, ready, results, logger):
         if id(entry) not in done:
             if entry.get('status') == 'CALCULATED':
                 logger.case("n-1/(n-1)' evaluation · Case {} · {}".format(plan['id'], plan['name']))
-            try:
-                done[id(entry)] = evaluate_n1_case(entry, plan, entry.get('elements_of') or {}, request.get('run_id') or '',
-                                                   notify=lambda message: logger.write(
-                                                       "EXTRACTION", message, 6, "WARNING" if message.startswith('WARNING') else "INFO"))
-            except OutageAssessmentError as exc:
-                done[id(entry)] = {'status': 'NOT EVALUATED', 'reason': str(exc), 'times': 0, 'kind': entry.get('kind')}
-            except Exception as exc:  # PowerFactory refused a read; the other cases are not affected
-                done[id(entry)] = {'status': 'NOT EVALUATED', 'reason': UNEXPECTED.format(
-                    'evaluation', _friendly_exception(exc)), 'times': 0, 'kind': entry.get('kind')}
-            evaluated = done[id(entry)]
-            for line in evaluated.get('details') or ():
-                logger.detail(line)
-            if evaluated['status'] == 'EVALUATED':
-                logger.detail("{} at {} study time(s).".format(evaluated['summary'], evaluated['times']))
-            elif entry.get('status') == 'CALCULATED':
-                logger.detail("n-1/(n-1)' not evaluated: {}".format(evaluated['reason']), "WARNING")
-        result['n1'] = dict(done[id(entry)])
+            read = _attempt(entry, lambda: evaluate_n1_case(
+                entry, plan, entry.get('elements_of') or {}, request.get('run_id') or '', notify=notify, wait=False))
+            finish()    # one case at a time beside the reading, so that no more than two are in the memory
+            done[id(entry)] = read
+            waiting = (entry, plan, read)
+            if not isinstance(read, PendingCase):
+                finish()
+        cases.append((result, entry))

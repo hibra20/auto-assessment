@@ -96,7 +96,7 @@ def check_run_size(app, grid, cases, logger):
             details=["Equipment in the network scope: {} ({}).".format(series, sizes),
                      "QDS time steps per run: {}; planning cases: {}.".format(rows, cases),
                      "Network scope: {}.".format(grid_scope_text())],
-            hint="Choose fewer grids in Settings -> Network scope, fewer planning cases or a larger QDS step.")
+            hint="Choose fewer grids under 'Equipment in the report' (step 3), fewer planning cases or a larger QDS step.")
     free = available_memory_bytes()
     logger.write("CALCULATION", "Size of the run: {} elements in the network scope ({}), {} time steps, {} case(s); "
                  "the evaluation needs about {}{}.".format(

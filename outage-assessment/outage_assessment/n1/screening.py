@@ -171,17 +171,15 @@ def _n0_flows(study_case, qds, branches, times, step, active_keys, records):
     import numpy as np
 
     period = sweep_period(times, step)
-    result = safe_attr(qds, 'results')
-    own, monitors = None, []
-    if result is None:
-        result = own = study_case.CreateObject('ElmRes', SNAPSHOT_PREFIX + 'screening')
+    monitors = []
 
     def record_in(target):
         while monitors:
-            monitors.pop().Delete()
+            made.delete(monitors.pop())
         for number, branch in enumerate(branches):
             side = 'bus1' if class_name(branch) == 'ElmLne' else 'bushv'
-            monitor = target.CreateObject('IntMon', '{}screen_{:05d}'.format(SNAPSHOT_PREFIX, number))
+            monitor = made.create(target, 'IntMon', '{}screen_{:05d}'.format(SNAPSHOT_PREFIX, number),
+                                  'variables of the screening simulation')
             monitors.append(monitor)
             monitor.SetAttribute('obj_id', branch)
             monitor.SetAttribute('vars', ['m:P:' + side, 'm:Q:' + side, 'c:loading'])
@@ -191,7 +189,11 @@ def _n0_flows(study_case, qds, branches, times, step, active_keys, records):
             raise OutageAssessmentError('the screening simulation (ComStatsim) ended with an error code')
         return safe_attr(qds, 'results') or target
 
-    try:
+    with StateGuard() as made:
+        result, own = safe_attr(qds, 'results'), None
+        if result is None:
+            result = own = made.create(study_case, 'ElmRes', SNAPSHOT_PREFIX + 'screening',
+                                       'result object of the screening simulation')
         record_in(result)
         with StateGuard() as guard:
             if own is not None and not guard.set(qds, 'results', own, 'result object of the screening simulation'):
@@ -245,11 +247,6 @@ def _n0_flows(study_case, qds, branches, times, step, active_keys, records):
             finally:
                 written.Release()
         return period[0], data['P'], data['Q'], data['L'], unusable
-    finally:
-        for monitor in monitors:
-            monitor.Delete()
-        if own is not None:
-            own.Delete()
 
 
 def _active_at(records, active_keys, windows, moment):

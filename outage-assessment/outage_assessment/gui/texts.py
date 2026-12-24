@@ -9,42 +9,47 @@ from ..runtime.logger import LOG_LEVELS, LOG_LEVEL_HELP, LOG_LEVEL_LABELS
 # The first column of the outage list is a check box: ticked = in the selected case.
 MARK_IN_CASE, MARK_FIXED, MARK_FREE = '\u2611 in case', 'fixed', '\u2610'
 RULE_LABELS = (('not_overlap', 'must not overlap'), ('order', 'second only after the first'), ('together', 'only together'))
-OUTAGE_FILTERS = ('All planned outages', 'Not in this case', 'In simulated period', 'Ignored in PowerFactory')
+OUTAGE_FILTERS = ('All', 'In this case', 'Fixed in every case')
+OUTAGE_FILTER_HELP = ('Every planned outage of the PowerFactory project.', 'Only the outages of the selected case.',
+                      'Only the outages that are active in the reference and in every case.')
+CASE_BUTTONS = ('New case', 'Copy')
+# (name, explanation, key in HELP_TEXTS) of the assessments to tick.
+ASSESSMENT_CHOICES = (
+    ("n-0/(n-0)'", 'Quasi-dynamic simulation of the reference and of every case', 'n0'),
+    ('n-1', 'Contingencies without the planned outages of the case', 'n1'),
+    ("(n-1)'", 'Contingencies with the planned outages of the case', 'n1_prime'))
 
 # Keys of the case manager: (key sequence, where, what). Delete and BackSpace
 # both work, so the key labelled "delete" on any keyboard does it.
 KEYBOARD_SHORTCUTS = (
     ('Delete / BackSpace', 'case list', 'delete the selected case (asks first)'),
-    ('Delete / BackSpace', 'outages of the case', 'remove the selected outages from the case'),
-    ('Delete / BackSpace', 'fixed background outages', 'remove the selected outages from the fixed background'),
+    ('Delete / BackSpace', 'planned outages', 'remove the selected outages from the case'),
     ('Delete / BackSpace', 'rules', 'remove the selected rules'),
     ('Space', 'case list', 'switch the Run flag of the focused case'),
-    ('Space', 'available outages', 'tick or untick the focused outage'),
-    ('Enter', 'available outages', 'add all selected outages to the case'),
+    ('Space', 'planned outages', 'tick or untick the focused outage'),
+    ('Enter', 'planned outages', 'add all selected outages to the case'),
     ('F2 / Enter', 'case list', 'rename the case in place'),
     ('Ctrl+A', 'any table', 'select every shown row'),
     ('Ctrl+N', 'window', 'new case'),
-    ('Ctrl+F', 'window', 'search the available outages'),
+    ('Ctrl+F', 'window', 'search the planned outages'),
     ('Ctrl+S', 'window', 'save configuration'),
     ('Ctrl+O', 'window', 'load saved configuration'),
     ('Ctrl+Enter', 'window', 'start calculation'),
     ('Escape', 'window', 'end an in-place edit, otherwise cancel'),
 )
 
-SETTINGS_INTRO = ('Limits and classification parameters (category A) only interpret calculated results; they never '
-                  'change a load flow, a rating or the network model. Calculation parameters (category B) stay read '
-                  'only until the PowerFactory contingency interface is verified. Settings are stored provisionally '
-                  'in the case configuration file of this project, not yet inside the PowerFactory project.')
+ADVANCED_INTRO = ('Rarely needed. Changed values are marked and listed under "Check and start". Settings are saved in the '
+                  'case configuration file of this project, not inside the PowerFactory project.')
 CONTINGENCIES_NOT_READ = 'not read'
 N1_NOTE = ("Calculated with a contingency analysis (ComSimoutage) Outage Assessment defines and keeps: one contingency "
            "per branch element, generator and load of the n-1/(n-1)' grids. Its time sweep covers the outage windows of each case: at the QDS "
-           "steps with n-0/(n-0)', every 'n-1/(n-1)' time step' of the Settings without n-0/(n-0)' (no quasi-dynamic simulation). Results "
+           "steps with n-0/(n-0)', every 'Time step without n-0/(n-0)'' of step 2 without n-0/(n-0)' (no quasi-dynamic simulation). Results "
            "appear in the log and in the contingency and quality sections of the reports. A contingency that does not "
            "converge is calculated once more with the standard method and its own start values.")
 # Case-manager help texts describing each control's effect on the calculation.
 HELP_TEXTS = {
-    'description': "Double-click to write or change the description of the case: Enter or a click elsewhere "
-                   "applies, Escape cancels.",
+    'description': "Click to write or change the description of the case: Enter or a click elsewhere "
+                   "applies, Escape restores it.",
     'enabled': "Run flag: include this case in the calculation\n"
                "Ticked: the case is calculated and reported, in its own QDS run with the result object "
                "OA_<stamp>_<case>. A case with exactly the same outages and windows as another is calculated "
@@ -52,27 +57,38 @@ HELP_TEXTS = {
                "Unticked: status 'excluded'. The case stays in the configuration but is neither calculated nor "
                "reported. Other cases stay unchanged.",
     'case_limit': "At most {} planning cases. Each case is one more QDS run over the complete period.".format(MAX_CASES),
-    'New': "Creates the next case (C1, C2, ...) with the name 'Case n'. Double-click it to rename it. Key: Ctrl+N.",
+    'New case': "Creates the next case (C1, C2, ...) with the name 'Case n'. Double-click it to rename it. Key: Ctrl+N.",
     'Copy': "New independent case with the same planned outages and own dates. Changes affect only the copy.",
+    'Rename': "Changes only the name; the generated case ID stays. Same as a double-click on the case. Key: F2.",
+    'more': "Rename, delete, or one case per planned outage.",
     'Delete': "Removes only the selected case after confirmation. Other cases and the planned outages in PowerFactory "
               "stay unchanged. Key: Delete in the case list.",
-    'one_per_outage': "Replaces all cases by one case per planned outage in the simulated period (Outage Assessment 7 "
-                      "behaviour), up to the case limit of the Settings. Ignored and fixed outages get none. Asks "
+    'One case per planned outage': "Replaces all cases by one case per planned outage in the simulated period (Outage Assessment 7 "
+                      "behaviour), up to the case limit. Ignored and fixed outages get none. Asks "
                       "before replacing.",
     'add': "Assigns all selected planned outages to the selected case at once. Same as Enter. For one outage, "
            "tick its box in the first column.\n"
            "An outage already in the case or fixed is refused with the reason.",
-    'fix': "Makes the selected planned outages fixed background outages: active in the reference (Rfix) and in "
-           "every case. Not possible while an outage is assigned to a case, so it never acts twice.",
+    'fix': "A fixed outage is active in the reference (Rfix) and in every case, within its own time window. Use it for "
+           "outages that are already certain. Not possible while the outage is assigned to a case, so it never acts "
+           "twice. When all selected outages are fixed, the button releases them; without any the reference is R0.",
     'details': "What PowerFactory holds for the planned outage: object, equipment, window, priority, status and "
                "the cases that use it. Own dates per case are entered there. Same as a double-click on the row.",
     'remove': "Ends only the assignment to this case; the planned outage in PowerFactory stays unchanged. "
               "Same as the Delete key.",
-    'unfix': "The selected outages are no longer fixed; the reference becomes R0 when none is left. Key: Delete.",
     'timeline': "Planning check only, no load flow and no dates: which outages of this case are active at the same "
                 "time and in which order. Blue: case outage, "
                 "grey: fixed background outage, shaded: several outages at the same time (normal, no problem), light band: a "
                 "long empty period drawn short.",
+    'network_states': "When the planned topology changes, from outage windows and expansion stages, for all outages or "
+                      "for the selected case. Equal states share a letter and a colour. Switching by characteristics, "
+                      "scripts or events is not included.",
+    'output': "The result tables are always published for the PowerFactory report. The PDF is created in PowerFactory as "
+              "a separate step.",
+    'html_report': "One HTML file for the browser: overview, violations over time, n-1 results, every table with search and "
+                   "filter. It needs no internet and can be passed on.\n"
+                   "A program of its own writes it after the run. On first use it creates its Python environment (report_env) "
+                   "beside Outage Assessment; the Python of PowerFactory stays unchanged.",
     'rule_kind': "must not overlap: a case with both outages is refused if their windows overlap.\n"
                  "second only after the first: the second may only start after the first has ended.\n"
                  "only together: a case with one of them must contain the other, at the same time.\n"
@@ -80,7 +96,7 @@ HELP_TEXTS = {
     'n0': "n-0/(n-0)' - quasi-dynamic simulation\nn-0 is the reference without planned outages, (n-0)' the grid of "
           "a planning case with its planned outages; both without an unplanned failure. Calculated with the "
           "quasi-dynamic simulation (ComStatsim). Untick it for an n-1/(n-1)' analysis only: then no QDS runs, the n-1/(n-1)' "
-          "time sweep samples the outage windows with the n-1/(n-1)' time step of the Settings.",
+          "time sweep samples the outage windows with the time step chosen for it in step 2.",
     'n1': "n-1 - reference contingency analysis\nAssesses the security of the base network without planned outages. "
           "Every defined unplanned single contingency is assessed at the chosen points in time.\n" + N1_NOTE,
     'n1_prime': "(n-1)' - contingency analysis with planned-outage scenarios\nAssesses a planned-outage scenario with "
@@ -99,8 +115,8 @@ HELP_TEXTS = {
                "evaluated.\nRe-evaluate a kept run: nothing is calculated and PowerFactory is not changed; the result "
                "objects of that run are read again and assessed with the current settings (limits, tolerances, grids). "
                "A case whose outages or windows changed since that run is reported as NOT EVALUATED.",
-    'status_line': "Click to open the Case Manager tab: what will be calculated and every problem or warning.",
-    'preview': "Shows or hides the calculation preview: which cases are calculated, with which reference, settings and "
+    'status_line': "Click to open \"Check and start\": what will be calculated and every problem or warning.",
+    'preview': "Switches between the short summary and the complete plan: which cases are calculated, with which reference, settings and "
                "planned outages. It never calculates anything.",
     'save': "Writes the configuration file of this project (cases, fixed outages, rules and settings, with revision, "
             "user and time). The project is not touched. Key: Ctrl+S.",
@@ -111,7 +127,7 @@ HELP_TEXTS = {
              "step. Key: Ctrl+Enter.",
     'cancel': "Closes the window: nothing is calculated, saved or changed in the project. Key: Escape.",
 }
-# Hover texts of the Settings tab, per setting; a read-only setting adds why it is read only.
+# Hover texts of the settings; a read-only setting adds why it is read only.
 SETTING_HELP = {
     'line_warning': "From this loading Outage Assessment marks a line as conspicuous (pie chart class, appendix). The warning "
                     "threshold does not change the physical capability of the equipment.",
@@ -150,8 +166,8 @@ SETTING_HELP = {
                      "no reference; violations cannot be split into new and pre-existing.",
     'qds_step_hours': "Time step of the run in whole hours, for example 1 or 4; 0 keeps the step set in ComStatsim. A "
                 "smaller step resolves short outages better and lengthens the run in proportion. Outage Assessment "
-                "writes it to ComStatsim for the run and restores it afterwards. With n-0/(n-0)' not ticked, 'n-1/(n-1)' time step "
-                "without n-0/(n-0)'' applies instead.",
+                "writes it to ComStatsim for the run and restores it afterwards. With n-0/(n-0)' not ticked, the time step of the "
+                "contingency analysis applies instead.",
     'n1_step_hours': "Only for a run without n-0/(n-0)' (n-1 only, no quasi-dynamic simulation): the n-1/(n-1)' time sweep "
                "samples the windows of the planned outages of the calculated cases every this many hours, from "
                "local midnight of the first window on. With n-0/(n-0)' the n-1/(n-1)' study times are the QDS steps inside the "
@@ -188,12 +204,7 @@ SETTING_HELP = {
     'classification': "Compares n-1 and (n-1)' at the same point in time, for the same contingency and the same "
                       "monitored equipment. Rules version " + CLASSIFICATION_VERSION + ".",
     'calculation_parameters': "Category B: these parameters can change what PowerFactory calculates. " + CONTINGENCY_SETTINGS_NOTE,
-    'restore_defaults': "Removes the user overrides and loads the valid default values of Outage Assessment (and of PowerFactory, "
-                        "once those are read).",
-    'apply_settings': "Checks the entries and uses the settings for the next selected calculations.",
-    'save_settings': "Checks the entries and saves the settings for later use. Provisional: they are written into the "
-                     "case configuration file of this project (JSON), not yet into the PowerFactory project; the "
-                     "project itself is not touched.",
+    'restore_defaults': "Puts every setting of all steps back to the default of Outage Assessment, including the grid filters.",
     'monitoring_grids': "Report filter. Only lines, transformers and terminals in the selected grids are assessed: "
                         "their QDS results and the monitored elements of n-1 and (n-1)'. Every other element is "
                         "left out of the report. No grid selected: every grid. It never changes the calculation "
@@ -207,9 +218,7 @@ SETTING_HELP = {
     'contingency_preview': "How many contingencies Outage Assessment defines for the n-1/(n-1)' grids: one per line, branch, "
                            "transformer, reactor, compensation, FACTS element, generator and load. Read only; nothing is created here.",
     'grid_buttons': "Selects every grid, or clears the selection so that every grid is assessed. Takes effect at once.",
-    'source': "Origin of the value: Outage Assessment (Outage Assessment default), PowerFactory (read from the model or the calculation "
-              "configuration) or user (changed by you). 'edited, not applied' means the entry differs from the applied "
-              "value until you apply or save the settings.",
+    'source': "You changed this setting; its default is shown under \"Check and start\".",
 }
 
 
@@ -235,12 +244,13 @@ COLUMN_HELP = {
     'case_status': "ready: will be calculated.\n"
                    "not calculated: reported as NOT EVALUATED, e.g. no planned outage assigned, "
                    "an outage missing in the project, a broken outage rule, or outside the "
-                   "simulated period. The reason is under Problems and warnings.\n"
+                   "simulated period. The reason is under \"Check and start\".\n"
                    "excluded: the Run flag is unticked.",
     'case_count': "Number of planned outages assigned to this case.",
     'mark': "Check box: tick to add the planned outage to the selected case, untick to remove it (also Space).\n"
             "\u2611 in case: part of the selected case.\n\u2610: free.\nfixed: fixed background outage of every case, "
             "cannot be ticked.",
+    'dates': "Window of the planned outage in PowerFactory. * marks own dates of the selected case.",
     'outage_status': "in simulated period: the QDS period of the run follows the outages of the cases.\n"
                      "Ignored in PowerFactory: set to Ignored there; Outage Assessment applies it only for a case that "
                      "contains it.",
@@ -291,66 +301,69 @@ N1_METHODS = (
       'points and the AC recalculation cover for that. Tap changers and three-winding transformers are not modelled.',
       'Not measured in PowerFactory yet.')),
 )
-N1_METHODS_NOTE = ('The method is chosen next to n-1 on the Case Manager page: DC screening (default), Flow estimate or '
+N1_METHODS_NOTE = ('The method is chosen in step 2, Calculation: DC screening (default), Flow estimate or '
                    'Full AC. The first two calculate in AC only what they select; if the pre-selection fails, Full AC is '
                    'calculated and the log says so. A contingency that does not converge in AC is calculated once more '
                    'with other start values; if it still does not, it is reported as not evaluated.')
 
 
 # The guided tour of the case manager: (highlighted part or None, page, title, text). The parts are the names of
-# CaseManagerDialog.guide_parts.
+# CaseManagerDialog.guide_parts, the pages the steps from 0; 4 is "Advanced".
 GUIDE_STEPS = (
     (None, 0, 'Welcome to Outage Assessment',
      'This tool answers one question: what happens to the grid while the planned outages are in effect?\n\n'
-     'The way through: put planned outages into planning cases, choose what to calculate, check the settings and start '
-     'the calculation. PowerFactory does the load flows; the results appear in the log and the reports.\n\n'
+     'The four steps on the left lead there: build cases, choose the calculation, check limits and report, start. You can '
+     'open any step at any time. PowerFactory does the load flows; the results appear in the log and the reports.\n\n'
      'Nothing is calculated or changed until you press "Start calculation".'),
-    ('available', 0, 'Available planned outages',
-     'All planned outages of the PowerFactory project. Tick one to add it to the selected case, or select several and '
-     'press "Add to case" (Enter).\n\n'
-     '"Set as fixed background" makes an outage active in the reference and in every case. "Details" shows what '
-     'PowerFactory holds for an outage.\n\n'
-     'No outage here? Create it in PowerFactory first.'),
-    ('members', 0, 'Outages of the selected case',
-     'The outages of the case and their timeline, with overlaps.\n\n'
-     'Double-click an outage for its details. There you can give it your own start and end for this case; the outage in '
-     'PowerFactory is not changed.'),
-    ('cases', 0, 'Planning cases',
-     'Each case is one variant to compare against the reference, at most five. "New" creates one, "Copy" starts from an '
-     'existing one, a double-click renames it.\n\n'
-     'Only cases with a tick in "Run" are calculated.'),
-    ('calculation', 0, 'What to calculate',
+    ('cases', 0, 'Step 1: planning cases',
+     'Each case is one variant to compare against the reference, at most five. "New case" creates one, "Copy" starts from '
+     'the selected one, a double-click renames it. "More" can also create one case per planned outage.\n\n'
+     'Only ticked cases are calculated.'),
+    ('outages', 0, 'Planned outages of the case',
+     'All planned outages of the PowerFactory project. Tick those that belong to the selected case, or select several and '
+     'press Enter. The buttons above the list show only the outages of this case, or only the fixed ones.\n\n'
+     '"Fix in every case" makes an outage active in the reference and in every case.\n\n'
+     'Double-click an outage for its details. There you can give it its own start and end for this case; the outage in '
+     'PowerFactory is not changed.\n\nNo outage here? Create it in PowerFactory first.'),
+    ('timeline', 0, 'Timeline',
+     '"This case" shows when the outages of the case are active and where they overlap. "Network states" shows when the '
+     'planned topology changes; click a block to see what is switched off then.'),
+    ('assessments', 1, 'Step 2: what to calculate',
      "n-0/(n-0)': no unplanned failure, simulated over time (quasi-dynamic simulation). n-0 is the reference without the "
      "planned outages (one run), (n-0)' the grid with the planned outages (one run per case).\n\n"
      'n-1: on top of that, what if one more piece of equipment fails? Every single one in the chosen grids is tried, '
      'here without the planned outages.\n\n'
      "(n-1)': the same with the planned outages of the case. Comparing the two shows what the outages add; "
-     "ticked without n-1 it is calculated alone and nothing is compared.\n\n"
-     'How n-1/(n-1)\' is calculated is chosen in "n-1/(n-1)\' method", explained on the next page.'),
-    ('calculation', 0, 'The n-1/(n-1)\' method',
-     'n-1/(n-1)\' means very many load flows: every failure at every time step. "AC" is the exact load flow.\n\n'
+     'ticked without n-1 it is calculated alone and nothing is compared.'),
+    ('contingency', 1, 'The contingency analysis',
+     'It means very many load flows: every failure at every time step. "AC" is the exact load flow.\n\n'
      'DC screening (preselected): PowerFactory first checks every failure with a quick, simplified load flow (DC). Only those '
      'that load an element over its limit, or highly and noticeably more than without the failure, are then calculated '
      'exactly.\n\n'
-     'Flow estimate: the tool itself estimates from its own n-0/(n-0)\' simulation where the power goes when an element fails, and has only the '
-     'critical ones calculated exactly. What it cannot estimate (for example generators and loads) is always '
+     "Flow estimate: the tool estimates from its own n-0/(n-0)' simulation where the power goes when an element fails, and "
+     'has only the critical ones calculated exactly. What it cannot estimate (for example generators and loads) is always '
      'calculated.\n\n'
      'Full AC: every failure exactly. Nothing is left out, but it takes by far the longest.\n\n'
-     'With the first two a failure that was not picked has no result, also no voltages. You can change the method at '
-     'any time next to n-1; "i" shows the details.'),
-    ('problems', 0, 'Problems and warnings',
+     'With the first two a failure that was not picked has no result, also no voltages. "How the methods work" shows the '
+     'details.'),
+    ('results', 1, 'Time and results',
+     'The simulated period follows the planned outages; you do not have to set it in PowerFactory.\n\n'
+     'The results of a run are kept in the study case. Next time you can choose "Re-evaluate the kept run" here to assess '
+     'them again with other limits, without calculating.'),
+    ('limits', 2, 'Step 3: evaluation and report',
+     'From when a loading or a voltage counts as a violation, and which grids the report covers. An entry takes effect when '
+     'you leave the field; an invalid one turns red.\n\n'
+     'Under "Output" you can also have an interactive HTML report written.'),
+    ('summary', 3, 'Step 4: check',
+     'What will be calculated, in short. "Change" leads to the step a line comes from, "Show details" lists the plan of '
+     'every case.'),
+    ('problems', 3, 'Problems and warnings',
      'Check this list before you start. An error stops a case from being calculated; a warning tells you what to keep in '
-     'mind. "Show calculation preview" lists what will be calculated.'),
-    ('topology', 0, 'Topology',
-     'When the planned topology changes over time, for all outages or for the selected case. Click a block to see what '
-     'is switched off then.'),
-    ('settings', 1, 'Settings',
-     'Network scope (which grids), loading and voltage limits and calculation settings. The simulated period follows the '
-     'planned outages; you do not have to set it in PowerFactory.'),
-    ('start', 0, 'Start',
-     '"Start calculation" closes this window and runs PowerFactory (Ctrl+Enter). Large runs take a while; the output '
-     'window shows progress and warnings.\n\n'
-     'The results are kept in the study case. Next time you can choose "Re-evaluate a kept run" under Results to assess '
-     'them again without calculating.\n\n'
+     'mind. A double-click shows the whole text.'),
+    ('advanced', 4, 'Advanced',
+     'Rarely needed: tolerances of the comparison, rules between planned outages and how much the log shows.'),
+    ('start', 3, 'Start',
+     '"Start calculation" works from every step (Ctrl+Enter). It closes this window and runs PowerFactory. Large runs take '
+     'a while; the output window shows progress and warnings.\n\n'
      'Open this tour again at any time with the "?" button at the top right.'),
 )

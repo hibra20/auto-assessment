@@ -1,0 +1,144 @@
+"""The interactive HTML report: the tables arrive complete, and nothing here touches the Python that calculates."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import time
+
+import pytest
+from _paths import PACKAGE
+
+from outage_assessment.app import run as app_run
+from outage_assessment.html_report import launch, make_report
+
+PROGRAM = PACKAGE / "html_report" / "make_report.py"
+ROWS = [{"case_order": 1, "case_name": "</script><b>Söder & Co", "max": 101.5},
+        {"case_order": 2, "case_name": "C2", "max": None, "note": "line one\u2028two"}]
+
+
+def _data(report):
+    text = report.read_text(encoding="utf-8")
+    raw = re.search(r'id="data">(.*?)</script>', text, re.S).group(1)
+    return json.loads(raw)["tables"]
+
+
+def _tables(folder):
+    source = folder / "run.json"
+    source.write_text(json.dumps({"tables": {"ScriptedCaseSummary": ROWS, "ScriptedEpisodes": []}}), encoding="utf-8")
+    return source
+
+
+def test_every_row_and_every_missing_value_reaches_the_page(tmp_path):
+    source, report = _tables(tmp_path), tmp_path / "run.html"
+    make_report.write_report(source, report)
+    table = _data(report)["ScriptedCaseSummary"]
+    assert table["fields"] == ["case_order", "case_name", "max", "note"]
+    assert table["rows"] == [[1, ROWS[0]["case_name"], 101.5, None], [2, "C2", None, "line one\u2028two"]]
+    assert not list(tmp_path.glob("*.part"))
+
+
+def test_the_page_loads_nothing_from_outside(tmp_path):
+    page = (PACKAGE / "html_report" / "template.html").read_text(encoding="utf-8")
+    assert "default-src 'none'" in page
+    assert not re.findall(r"""(?:src|href)=["']https?:|@import|fetch\(|XMLHttpRequest""", page)
+
+
+def test_the_program_creates_its_environment_once_and_removes_the_saved_tables(tmp_path):
+    environment = tmp_path / "report_env"
+    for number in range(2):
+        source, report = _tables(tmp_path), tmp_path / "run{}.html".format(number)
+        done = subprocess.run([sys.executable, "-I", "-B", str(PROGRAM), str(source), str(report), str(environment)],
+                              capture_output=True, text=True, timeout=120)
+        assert done.returncode == 0, done.stderr
+        assert _data(report)["ScriptedCaseSummary"]["rows"]
+        assert not source.exists()
+        log = report.with_suffix(".log").read_text(encoding="utf-8")
+        assert str(environment) in log
+        assert ("Creating the report environment" in log) == (number == 0)
+    assert not (tmp_path / "report_env.lock").exists()
+
+
+def test_without_an_environment_the_report_is_written_all_the_same(tmp_path):
+    source, report = _tables(tmp_path), tmp_path / "run.html"
+    blocked = tmp_path / "a_file"
+    blocked.write_text("", encoding="utf-8")
+    subprocess.run([sys.executable, "-I", "-B", str(PROGRAM), str(source), str(report), str(blocked / "report_env")],
+                   timeout=120, check=True)
+    assert _data(report)["ScriptedCaseSummary"]["rows"]
+    assert "could not be created" in report.with_suffix(".log").read_text(encoding="utf-8")
+
+
+def test_a_failure_keeps_the_tables_and_says_why(tmp_path):
+    source, report = tmp_path / "run.json", tmp_path / "run.html"
+    source.write_text("not json", encoding="utf-8")
+    assert make_report.main([str(source), str(report), str(tmp_path / "env"), "--inside"]) == 1
+    assert source.exists() and not report.exists()
+    assert "The tables stay in" in report.with_suffix(".log").read_text(encoding="utf-8")
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setattr(launch, "report_folder", lambda: str(tmp_path / "reports"))
+    monkeypatch.setattr(launch, "ENVIRONMENT", str(tmp_path / "report_env"))
+    return tmp_path
+
+
+def test_the_run_starts_the_program_and_does_not_wait(home):
+    payload = {"ScriptedCaseSummary": [dict(ROWS[0], max=float("nan"))]}
+    report = home / "reports" / "Grid_North_20261225.html"
+    assert launch.start_html_report(payload, "Grid / North", "20261225") == str(report)
+    deadline = time.monotonic() + 60
+    # The program removes the tables last, after the report is complete.
+    while time.monotonic() < deadline and not (report.exists() and not report.with_suffix(".json").exists()):
+        time.sleep(0.05)
+    assert _data(report)["ScriptedCaseSummary"]["rows"] == [[1, ROWS[0]["case_name"], None]]
+
+
+def test_an_earlier_report_is_never_overwritten(home, monkeypatch):
+    started = []
+    monkeypatch.setattr(launch.subprocess, "Popen", lambda command, **options: started.append(command))
+    first = launch.start_html_report({}, "Grid", "1")
+    second = launch.start_html_report({}, "Grid", "1", open_when_finished=True)
+    assert first != second
+    assert "--open" not in started[0] and started[1][-1] == "--open"
+
+
+def test_inside_powerfactory_the_installed_python_is_started(home, monkeypatch):
+    started = []
+    monkeypatch.setattr(launch.subprocess, "Popen", lambda command, **options: started.append(command))
+    monkeypatch.setattr(sys, "executable", "/DIgSILENT/PowerFactory.exe")
+    launch.start_html_report({}, "Grid", "1")
+    assert "powerfactory" not in started[0][0].lower() and "python" in started[0][0].lower()
+
+
+def test_on_windows_the_program_runs_without_a_console_and_from_the_scripts_folder():
+    flags = launch.process_options(True)["creationflags"]
+    assert flags & 0x08000000 and flags & 0x00000200
+    assert make_report.environment_python("env", windows=True).parts == ("env", "Scripts", "python.exe")
+    assert launch.process_options(False) == {"start_new_session": True}
+
+
+class Log:
+    def __init__(self):
+        self.lines = []
+
+    def write(self, _stage, text, _step=None, level="INFO", **_options):
+        self.lines.append((level, text))
+
+
+def test_the_run_starts_the_report_only_when_asked_and_survives_a_failure(monkeypatch):
+    log, calls = Log(), []
+    monkeypatch.setattr(app_run, "start_html_report", lambda *values: calls.append(values) or "report.html")
+    app_run.write_html_report({}, {"run_id": "1"}, "Grid", log)
+    assert not calls and not log.lines
+    app_run.write_html_report({}, {"run_id": "1", "html_report": True, "html_open": True}, "Grid", log)
+    assert calls == [({}, "Grid", "1", True)] and "report.html" in log.lines[-1][1]
+
+    def fails(*_values):
+        raise FileNotFoundError("python.exe")
+    monkeypatch.setattr(app_run, "start_html_report", fails)
+    app_run.write_html_report({}, {"run_id": "1", "html_report": True}, "Grid", log)
+    assert log.lines[-1][0] == "WARNING" and "python.exe" in log.lines[-1][1]

@@ -19,6 +19,14 @@ def is_critical(item, stats):
     return False
 
 
+def violates_new_edge(item, ref_stats, case_stats):
+    """True when the case violates the voltage band at an end (below or above) at which the reference never does."""
+    if item['category'] != 'voltage' or ref_stats is None or case_stats is None:
+        return False
+    lower, upper = voltage_limits(item)
+    return (case_stats['min'] < lower <= ref_stats['min']) or (case_stats['max'] > upper >= ref_stats['max'])
+
+
 CONVERGED = 'CONVERGED'
 AXIS_MISMATCH = 'NOT EVALUATED'
 CASE_FAILED = 'FAILED'

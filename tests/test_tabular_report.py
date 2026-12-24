@@ -16,11 +16,13 @@ from outage_assessment.core import cases as core_cases
 from outage_assessment.core import compare as core_compare
 from outage_assessment.core import judgement as core_judgement
 from outage_assessment.core import series as core_series
+from outage_assessment.n1 import evaluate as n1_evaluate
 from outage_assessment.n1 import results as n1_results
 from outage_assessment.pf import objects as pf_objects
 from outage_assessment.report import changes as report_changes
 from outage_assessment.report import overview as report_overview
 from outage_assessment.report import payload as report_payload
+from outage_assessment.report import publish as report_publish
 from outage_assessment.report import summary as report_summary
 
 
@@ -325,3 +327,197 @@ def test_voltages_switched_off_are_named_as_not_assessed_and_never_as_within_lim
     assert [item["element_name"] for item in payload["ScriptedChangeVoltage"]] == [settings.VOLTAGES_OFF_TEXT]
     assert "voltage" in n1_results.n1_wanted_variables().values()
 
+
+# ---------------------------------------------------------------------------
+# The complete report of small runs: verdicts, statuses and colours agree in every table
+# ---------------------------------------------------------------------------
+def _run(reference_series, cases, counters=None):
+    """(results, plans) as a run leaves them; `cases` = {id: (series, (first, last) hour of its outage)}."""
+    reference = _result("REF", reference_series)
+    core_compare.reference_episodes(reference)
+    results, plans = [reference], []
+    for case_id, (series, hours) in cases.items():
+        case = _result(case_id, series)
+        case["counters"].update((counters or {}).get(case_id, {}))
+        window = tuple((START_HOUR + hour) * 3600.0 for hour in hours)
+        core_compare.compare_case(case, reference, [window])
+        results.append(case)
+        member = {"key": "FS " + case_id, "id": "FS " + case_id, "name": "FS " + case_id, "window": window}
+        plans.append(dict(_plan(case_id), members=[member], windows={member["key"]: window}, description="", states=[],
+                          relations=[], warnings=[]))
+    return results, plans
+
+
+def _report(results, plans, assessments=("n-0",)):
+    core_cases.apply_reference(results)
+    core_judgement.judge_cases(results)
+    payload = report_payload.build_cases_payload(
+        Obj("Study", "IntCase"), results, "Project", "Results",
+        {"cases": plans, "records": [], "assessments": list(assessments), "run_id": "T"}, "Test", "TEST")
+    report_publish.validate_payload(payload)
+    return payload
+
+
+def _row(payload, table, **fields):
+    return next(row for row in payload[table] if all(row[name] == value for name, value in fields.items()))
+
+
+def test_a_case_just_over_the_limit_outside_its_window_is_new_however_small_the_difference():
+    # Row 4 lies outside the window and differs from REF by less than the change tolerance.
+    payload = _report(*_run([("line", "L1", [99.98] * 6)],
+                            {"C1": ([("line", "L1", [99.98, 99.98, 99.98, 99.98, 100.02, 99.98])], (0, 3))}))
+    row = _row(payload, "ScriptedChangeLine", element_name="L1")
+    assert (row["status"], row["violation"]) == ("new", 1)
+    assert _row(payload, "ScriptedCaseSummary", case_id="C1")["assessment"] == oa_config.ASSESSMENT_LOADING
+
+
+def test_small_differences_of_an_element_reference_violates_too_stay_unassessed_outside_the_window():
+    results, plans = _run([("line", "L1", [90.0, 90.0, 90.0, 99.98, 105.0, 105.0])],
+                          {"C1": ([("line", "L1", [90.0, 90.0, 90.0, 100.02, 105.0, 105.0])], (0, 2))})
+    assert results[1]["assessment"]["spill_rows"] == 0
+    assert _row(_report(results, plans), "ScriptedChangeLine", element_name="L1")["status"] == "pre-existing"
+
+
+def test_an_element_only_the_case_has_is_assessed_where_it_violates_outside_the_window():
+    payload = _report(*_run([("line", "L2", [50.0] * 5)],
+                            {"C1": ([("line", "L2", [50.0] * 5), ("line", "L1", [50.0, 50.0, 50.0, 50.0, 120.0])], (0, 2))}))
+    assert _row(payload, "ScriptedChangeLine", element_name="L1")["status"] == "exceeded"
+
+
+def test_a_line_the_case_cuts_off_is_not_reported_as_no_limit_exceeded():
+    settings.activate_settings({"assess_voltage": False})
+    payload = _report(*_run([("line", "L1", [50.0] * 4), ("line", "L2", [50.0] * 4)],
+                            {"C1": ([("line", "L1", [50.0, None, None, 50.0]), ("line", "L2", [50.0] * 4)], (0, 4))}))
+    row = _row(payload, "ScriptedCaseSummary", case_id="C1")
+    assert (row["assessment"], row["violation"], row["lines_text"]) == (oa_config.ASSESSMENT_CUT_OFF, 2, "1 de-energised")
+    assert "1 line or transformer cut off by the case" in _row(payload, "ScriptedCases", case_id="C1")["assessment_detail"]
+    assert _row(payload, "ScriptedChangeLine", element_name="L1")["violation"] == 1
+
+
+def test_a_case_without_result_rows_has_the_same_colour_in_every_table():
+    payload = _report(*_run([("line", "L1", [50.0] * 4)], {"C1": ([("line", "L1", [50.0] * 4)], (10, 12))}))
+    rows = [_row(payload, table, case_name="Case C1") for table in ("ScriptedCaseSummary", "ScriptedCases", "ScriptedCaseStatistics")]
+    assert [(row["assessment"], row["violation"]) for row in rows] == [(oa_config.ASSESSMENT_NO_DATA, 2)] * 3
+
+
+def test_a_case_that_failed_is_not_neutral_in_the_list_of_cases():
+    reference = _result("REF", [("line", "L1", [50.0] * 2)])
+    failed = core_cases.failed_case({"id": "C1", "name": "Case C1"}, "solver stopped")
+    plan = dict(_plan("C1"), windows={}, description="", states=[], relations=[], warnings=[])
+    row = _row(_report([reference, failed], [plan]), "ScriptedCases", case_id="C1")
+    assert (row["assessment"], row["violation"]) == (oa_config.ASSESSMENT_NOT_EVALUATED, 2)
+
+
+def test_the_episodes_number_a_case_like_every_other_table():
+    calm, high = [("line", "L1", [50.0] * 4)], [("line", "L1", [50.0, 110.0, 50.0, 50.0])]
+    payload = _report(*_run(calm, {"C1": (calm, (0, 4)), "C2": (high, (0, 4))}))
+    assert {row["case_order"] for row in payload["ScriptedEpisodes"]} == {2}
+    assert _row(payload, "ScriptedCaseSummary", case_id="C2")["case_order"] == 2
+
+
+@pytest.mark.parametrize("before, after", [(0.89, 1.11), (1.11, 0.89)])
+def test_an_undervoltage_that_becomes_an_overvoltage_is_new_and_the_other_way_round(before, after):
+    payload = _report(*_run([("voltage", "N1", [1.0, before, 1.0, 1.0])],
+                            {"C1": ([("voltage", "N1", [1.0, after, 1.0, 1.0])], (0, 4))}))
+    row = _row(payload, "ScriptedCaseSummary", case_id="C1")
+    assert (row["assessment"], row["violation"], row["nodes_text"]) == (oa_config.ASSESSMENT_VOLTAGE, 1, "1 new")
+    assert _row(payload, "ScriptedEpisodes", row_kind="episode", case_order=1)["status"] == core_compare.STATUS_NEW
+
+
+def test_an_undervoltage_at_another_time_step_stays_worsened():
+    payload = _report(*_run([("voltage", "N1", [1.0, 0.89, 1.0, 1.0])],
+                            {"C1": ([("voltage", "N1", [1.0, 0.89, 0.88, 1.0])], (0, 4))}))
+    assert _row(payload, "ScriptedCaseSummary", case_id="C1")["nodes_text"] == "1 worsened"
+
+
+@pytest.mark.parametrize("counter", ["nonconverged_rows", "convergence_unknown_rows", "unvalued_rows"])
+def test_a_time_step_without_a_usable_result_has_no_number_of_critical_elements(counter):
+    payload = _report(*_run([("line", "L1", [50.0, 110.0, 50.0, 110.0])],
+                            {"C1": ([("line", "L1", [50.0, None, 50.0, 50.0])], (0, 4))}, {"C1": {counter: [1]}}))
+    assert [row["case_a_text"] for row in payload["ScriptedTimeMatrix"]] == ["not assessed", "E 0"]
+    assert [row["value_a"] for row in payload["ScriptedTimeCriticality"]] == [0.0, None, 0.0, 0.0]
+
+
+# --- n-1 ---------------------------------------------------------------------
+TIMES = [START_HOUR * 3600.0 + 3600.0 * number for number in range(4)]
+
+
+def _n1_side(values=None, unreadable=()):
+    """One side of the n-1 comparison: line L1 under contingency K1 at every study time, inside the recording limits
+    where `values` names nothing."""
+    cell = ("K1", "L1", "loading")
+    return {"times": {moment: {} if moment in unreadable else {cell: (values or {}).get(moment)} for moment in TIMES},
+            "elements": {"L1": "L1"}, "categories": {"L1": "line"}, "contingencies": {"K1": "K1"}, "nominal_kv": {},
+            "grids": {"L1": "D7"}, "present": {moment: {"K1"} for moment in TIMES},
+            "absent": {moment: {cell} for moment in unreadable}, "nonconverged": {moment: {"K1"} for moment in unreadable},
+            "recording_limits": {"loading": (80.0,), "voltage": (0.95, 1.05)}}
+
+
+def _n1_entry(plan, reference, scenario):
+    raw = {"status": "CALCULATED", "kind": oa_config.N1_PRIME, "reference": reference, "scenario": scenario,
+           "times": len(TIMES), "method": oa_config.N1_METHOD_FULL, "defined": {"K1"},
+           "off": {oa_config.N1_REFERENCE: [], oa_config.N1_PRIME: []}}
+    return n1_evaluate.evaluate_n1_case(raw, plan, {}, "T")
+
+
+def _n1_only_report(reference, scenario):
+    calm = [("line", "L1", [50.0] * 4)]
+    _results, plans = _run(calm, {"C1": (calm, (0, 4))})
+    case = core_cases.n0_skipped_case({"id": "C1", "name": "Case C1", "plan": plans[0]})
+    case["n1"] = _n1_entry(plans[0], reference, scenario)
+    assert case["n1"]["status"] == "EVALUATED"
+    return _report([case], plans, ("n-1", "(n-1)'"))
+
+
+def test_an_n1_only_run_reports_its_n1_and_no_failed_simulation():
+    payload = _n1_only_report(_n1_side({TIMES[0]: 110.0}), _n1_side({TIMES[0]: 110.0}))
+    meta = payload["ScriptedReportMeta"][0]
+    assert meta["has_contingency"] == "1" and "is classified against n-1" in meta["contingency_text"]
+    assert "could not be evaluated" not in meta["overall_text"]
+    assert not [row for row in payload["ScriptedQualityRegister"] if row["status"] == "FAILED"]
+    assert not [row for row in payload["ScriptedModelQuality"] if row["status"] == "FAIL"]
+    row = _row(payload, "ScriptedCaseStatistics", level=oa_config.LEVEL_N0)
+    assert (row["assessment"], row["violation"]) == (oa_config.ASSESSMENT_SKIPPED, 0)
+    assert _row(payload, "ScriptedCoverage", level=oa_config.LEVEL_N0)["violation"] == 0
+
+
+def test_the_n1_of_a_case_whose_simulation_failed_is_reported_beside_the_failure():
+    calm = [("line", "L1", [50.0] * 4)]
+    _results, plans = _run(calm, {"C1": (calm, (0, 4))})
+    case = core_cases.failed_case({"id": "C1", "name": "Case C1", "plan": plans[0]}, "solver stopped")
+    case["n1"] = _n1_entry(plans[0], _n1_side(), _n1_side())
+    payload = _report([case], plans, ("n-0", "n-1", "(n-1)'"))
+    meta = payload["ScriptedReportMeta"][0]
+    assert meta["has_contingency"] == "1" and "The QDS of 1 case(s) could not be evaluated" in meta["overall_text"]
+    assert _row(payload, "ScriptedQualityRegister", status="FAILED")["cause"] == "solver stopped"
+    assert _row(payload, "ScriptedModelQuality", check_name="Evaluated cases")["status"] == "FAIL"
+
+
+@pytest.mark.parametrize("unreadable, case_text, reference_text", [
+    (TIMES, "not evaluated", "no value recorded"),
+    (TIMES[:1], "inside recording limits where evaluated", "no value recorded")])
+def test_a_result_that_could_not_be_read_is_not_called_inside_the_recording_limits(unreadable, case_text, reference_text):
+    payload = _n1_only_report(_n1_side(unreadable=unreadable), _n1_side(unreadable=unreadable))
+    row = payload["ScriptedDetailLines"][0]
+    assert (row["case_a_text"], row["ref_text"]) == (case_text, reference_text)
+    assert payload["ScriptedCriticalLines"][0]["case_a_text"] == "{}\nQ {}".format(case_text, len(unreadable))
+
+
+def test_every_table_gives_a_case_its_place_in_the_list_of_cases():
+    calm, high = [("line", "L1", [50.0] * 4)], [("line", "L1", [50.0, 110.0, 50.0, 50.0])]
+    results, plans = _run(calm, {"C2": (high, (0, 4)), "C4": (high, (0, 4))})
+    refused = dict(_plan("C1"), windows={}, description="", states=[], relations=[], warnings=[], status="NOT_EVALUATED",
+                   reason="a rule is broken")
+    failed = dict(_plan("C3"), windows={}, description="", states=[], relations=[], warnings=[])
+    results.insert(2, core_cases.failed_case({"id": "C3", "name": "Case C3"}, "solver stopped"))
+    payload = _report(results, [refused, plans[0], failed, plans[1]])
+    place = {row["case_name"]: row["case_order"] for row in payload["ScriptedCaseSummary"]}
+    assert [place["Case " + name] for name in ("C1", "C2", "C3", "C4")] == [1, 2, 3, 4]
+    seen = set()
+    for table, rows in payload.items():
+        for row in rows:
+            name = str(row.get("case_name") or "").split(" \u00b7 ")[-1]
+            if "case_order" in row and name in place:
+                assert row["case_order"] == place[name], (table, row)
+                seen.add(table)
+    assert {"ScriptedChangeLine", "ScriptedCaseMetrics", "ScriptedCaseCounts", "ScriptedTimeShare", "ScriptedEpisodes"} <= seen

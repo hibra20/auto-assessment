@@ -6,6 +6,7 @@ import os
 import pickle
 import subprocess
 import sys
+import threading
 import time
 
 from .. import settings
@@ -91,24 +92,71 @@ def n1_worker_main():
     target.flush()
 
 
-def run_n1_calculations(job, notify=None):
-    """n1_calculations(job), in a process of its own where that is faster; here when that process fails."""
-    program = n1_worker_program()
-    if program:
+class N1Calculation:
+    """n1_calculations(job) in a process of its own, which works while PowerFactory reads the next case.
+
+    PowerFactory itself is only used by the main thread; the thread here moves bytes between the processes. Where a
+    second process is no faster, or when it fails, result() calculates here.
+    """
+
+    def __init__(self, job, notify=None):
+        self.job, self.notify, self.program = job, notify, n1_worker_program()
+        self.process = self.thread = self.error = None
+        self.output, self.size, self.elapsed = b'', 0, 0.0
+        if not self.program:
+            return
         began = time.monotonic()
         try:
             data = pickle.dumps({'settings': settings._ACTIVE_SETTINGS, 'offline': core_operation.OFFLINE, 'job': job},
                                 protocol=pickle.HIGHEST_PROTOCOL)
-            done = subprocess.run([program, '-I', '-c', N1_WORKER_CODE, PACKAGE_PARENT], input=data,
-                                  capture_output=True, timeout=N1_WORKER_TIMEOUT_S,
-                                  creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
-            if done.returncode:
-                raise RuntimeError(done.stderr.decode(errors='replace').strip()[-600:])
-            found, seconds = pickle.loads(done.stdout)
-            seconds[N1_HANDOVER] = max(0.0, time.monotonic() - began - sum(seconds.values()))
-            return found, seconds
+            self.size = len(data)
+            self.process = subprocess.Popen([self.program, '-I', '-c', N1_WORKER_CODE, PACKAGE_PARENT],
+                                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                            creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+            self.thread = threading.Thread(target=self._exchange, args=(data, began), daemon=True)
+            self.thread.start()
         except Exception as exc:
-            if notify:
-                notify('WARNING: the second Python process {} delivered no result ({}: {}); calculating inside '
-                       'PowerFactory, which takes far longer.'.format(program, type(exc).__name__, exc))
-    return n1_calculations(job)
+            self.stop()
+            self.error = exc
+
+    def _exchange(self, data, began):
+        try:
+            self.output, errors = self.process.communicate(data, timeout=N1_WORKER_TIMEOUT_S)
+            if self.process.returncode:
+                raise RuntimeError(errors.decode(errors='replace').strip()[-600:])
+        except Exception as exc:
+            self.stop()
+            self.error = exc
+        self.elapsed = time.monotonic() - began
+
+    def stop(self):
+        """End the process when nobody needs its result any more."""
+        if self.process is not None and self.process.poll() is None:
+            self.process.kill()
+
+    def result(self):
+        """(found, {run-time entry: seconds}). The seconds are those the run waited: work done while PowerFactory was
+        reading costs no time."""
+        if self.program:
+            began = time.monotonic()
+            try:
+                if self.thread is not None:
+                    self.thread.join()
+                if self.error is not None:
+                    raise self.error
+                found, seconds = pickle.loads(self.output)
+                self.output = b''
+                seconds[N1_HANDOVER] = max(0.0, self.elapsed - sum(seconds.values()))
+                waited = time.monotonic() - began
+                share = min(1.0, waited / self.elapsed) if self.elapsed else 0.0
+                return found, {name: spent * share for name, spent in seconds.items()}
+            except Exception as exc:
+                if self.notify:
+                    self.notify('WARNING: the second Python process {} delivered no result ({}: {}); calculating inside '
+                                'PowerFactory, which takes far longer.'.format(self.program, type(exc).__name__, exc))
+        return n1_calculations(self.job)
+
+
+def run_n1_calculations(job, notify=None):
+    """n1_calculations(job), in a process of its own where that is faster; here when that process fails."""
+    return N1Calculation(job, notify).result()

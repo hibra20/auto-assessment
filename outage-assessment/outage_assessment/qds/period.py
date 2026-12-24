@@ -6,14 +6,14 @@ import math
 from datetime import datetime
 
 from ..config import (
-    OUTAGE_CONSIDERED, PLANNED_OUTAGE_OPTION, QDS_CORE_SETTINGS, QDS_PERIOD_ATTRIBUTES, QDS_PERIOD_FROM_DATE,
+    OUTAGE_CONSIDERED, QDS_CORE_SETTINGS, QDS_PERIOD_ATTRIBUTES, QDS_PERIOD_FROM_DATE,
     QDS_PERIOD_USER_DEFINED, STEP_UNIT_SECONDS)
 from ..values import _format_pf_time, finite_number
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError
 from ..settings import current_setting
-from ..runtime.logger import LOG_COMPACT, LOG_DETAILED
-from ..pf.objects import _format_setting_value, _read_setting, _set_scalar_attribute, safe_attr
+from ..runtime.logger import LOG_COMPACT
+from ..pf.objects import _format_setting_value, _read_setting, safe_attr
 
 
 def qds_step(qds):
@@ -210,24 +210,6 @@ def set_qds_span(guard, qds, plans, logger, before=None):
     return {"span": (start, end), "before": before}
 
 
-def _restore_qds_span(guard, qds, span, logger):
-    errors = guard.restore()
-    if span is not None and not errors:
-        logger.write("RESTORE", "Restored the QDS period [calcPeriod, startTime, endTime] to {}.".format(
-            span["before"]), 5, verbosity=LOG_DETAILED)
-    return errors
-
-
-def _restore_planned_outage_option(qds, original, logger):
-    if not _set_scalar_attribute(qds, PLANNED_OUTAGE_OPTION, original):
-        return ["the 'Planned Outages' option ({}) could not be restored to {}"
-                .format(PLANNED_OUTAGE_OPTION, _format_setting_value(original))]
-    logger.write(
-        "RESTORE", "Restored the 'Planned Outages' option [{}] to {}.".format(
-            PLANNED_OUTAGE_OPTION, _format_setting_value(original)), 5, verbosity=LOG_DETAILED)
-    return []
-
-
 def _step_words(step):
     """(number, unit) of a QDS step for the log: (15, 'min'), (1, 'h')."""
     size, unit = step_setting(step)
@@ -244,7 +226,7 @@ def step_setting(step):
 
 
 def qds_time_info(qds, period):
-    """(label, value) lines of the ComStatsim time base for the Settings tab; read only, nothing is written."""
+    """(label, value) lines of the ComStatsim time base for the case manager; read only, nothing is written."""
     start, end = period
     lines = [('QDS start', _format_pf_time(start) if start is not None else 'not readable'),
              ('QDS end', _format_pf_time(end) if end is not None else 'not readable')]
