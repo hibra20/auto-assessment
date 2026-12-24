@@ -2,7 +2,7 @@
 
 Bekannte Fehler, ungeprüfte Korrekturen und Reste. Neue Befunde kommen hier dazu, mit Datum. Erledigtes wird gelöscht.
 
-Stand 24.12.2026, `main_qt.py` 8.11.3. Geprüft wird am IEEE39.
+Stand 24.12.2026, `main_qt.py` 8.13.0. Geprüft wird am IEEE39.
 
 ## Beobachtungen am IEEE39 (24.12., Lauf mit 8.10.2)
 
@@ -16,10 +16,18 @@ Stand 24.12.2026, `main_qt.py` 8.11.3. Geprüft wird am IEEE39.
 
 - [ ] **B8** REF bricht in `qds.Execute()` ab („method call failed“, 8.8.1); Warnung davor: `ComStatsim.results` war
       leer. Am IEEE39 mit 8.10.2 nicht aufgetreten. Wo er auftrat: `probe_qds_execute.py` ausführen. (24.12.)
-- [ ] **B9** 8.11.3, in PowerFactory ungeprüft: Am IEEE39 wählt das DC screening alle 75 Kontingenzen (Grundfall
-      schon bis 99,1 %). Jetzt endet es, wenn die ersten 24 Zeitschritte alles auswählen, und es wird Full AC
-      gerechnet (erwartet rund 2:40 weniger). Prüfen: Logzeile „the screening stops“, Statuszahlen wie bei 8.11.2.
-      Grenze: Sind nur die ersten 24 Zeitschritte hoch belastet, entfällt die Auswahl auch für die späteren. (24.12.)
+- [ ] **B13** Flow estimate wählt am IEEE39 alles aus (Lauf mit 8.11.2: C1 3450, C2 4200, C3 36000 Paare, jeweils
+      100 %). Kosten: 25 s Vorauswahl, dazu werden die Sweeps in 24er-Stücke geteilt (104 Ausfallanalysen). Vorschlag:
+      Wird alles ausgewählt, ohne Stückelung voll AC rechnen. Laufzeit 10:20 min. (24.12.)
+- [ ] **B14** 8.12.0, in PowerFactory ungeprüft: „DC screening“ ist jetzt das Screening von PowerFactory
+      (`iopt_Linear = 3`). Prüfen am IEEE39: Warnungen im Log, `maxLoadAbs` wird auf 103 % angehoben, danach dieselben
+      Zahlen NEW und WORSENED wie bei Full AC (eine Abweichung ist ein übersehener Fall), Laufzeit. Grenze: Eine
+      Verletzung unter der angehobenen Grenze, die sich um weniger als `stepLoad` = 5 ändert, wird nicht gerechnet.
+      (24.12.)
+- [ ] **B15** 8.13.0, in PowerFactory ungeprüft: „n-1 only where (n-1)' is critical“ (Vorgabe aus). Am IEEE39
+      einmal mit und einmal ohne Haken rechnen (Full AC): NEW, WORSENED, PRE_EXISTING und IMPROVED müssen gleich
+      sein, kein FAILED; Laufzeit vergleichen. n-1 läuft weiter in Stücken zu `N1_SCREEN_CHUNK` = 24 Zeitschritten
+      (fester Wert im Code, nicht gemessen): Sind je Stück viele Ausfälle kritisch, spart der Haken wenig. (24.12.)
 - [ ] **B10** Die n-1-Auswertung schweigt minutenlang (IEEE39, Fall mit 480 Zeitpunkten: je Schritt über 2 min), es
       sieht wie ein Hänger aus. Fortschritt je Zeitschritt melden. (24.12.)
 - [ ] **B11** Laufzeit am IEEE39 mit 8.11.2 ohne Spannungen 12:35 min: n-1 lesen 3:31, DC screening 2:51,
@@ -56,9 +64,9 @@ Ein Lauf mit n-0 und n-1 und Freischaltungen deckt diese Punkte zusammen ab.
 - [ ] **P2** 8.3.23: Keine Warnungen mehr zu Freischaltungen, die in keinem Fall sind.
 - [ ] **P3** 8.3.24: Die Kopie `OA_OWN_…` bleibt im Outage Management sichtbar, Status „Ignored“.
 - [ ] **P5** 8.3.26: Nicht konvergierte Kontingenzen erscheinen als NOT_EVALUATED mit Anzahl und Namen.
-- [ ] **P12** Laufzeit, Auswahl und Vergleich DC screening gegen Full AC. Erst nach B9. Full AC am IEEE39 (C3, 480
+- [ ] **P12** Laufzeit, Auswahl und Vergleich DC screening gegen Full AC (siehe B14). Full AC am IEEE39 (C3, 480
   Zeitpunkte): Rechnen 1,6 min (dazu 1,3 min gescheitertes Screening), Auswerten rund 10 min.
-- [ ] **P6** „DC screening“ im Hauptskript: gelaufen und gescheitert (B9). Nach der Korrektur neu prüfen.
+- [ ] **P6** „DC screening“ im Hauptskript: seit 8.12.0 das Screening von PowerFactory (B14).
 
 ## Prüfen am IEEE39, 2. Weitere Läufe
 
@@ -92,11 +100,11 @@ P1 braucht für den Teil `ElmLneComp` ein Netz mit solchen Leitungen, P9 den Stu
 - Abdeckung der Freischaltzeit unter 100 %, wenn ein Fenster zwischen zwei Zeitschritten beginnt: Der Schritt davor
   liegt noch ohne Freischaltung, die Zeit bis zum nächsten Schritt ist also wirklich nicht gerechnet. Kleinerer
   QDS-Zeitschritt hilft. (24.12.)
-- IEEE39 (46 Ausfälle, Woche): DC screening und Flow estimate wählen jeden Fall aus. 8 Generatortrafos konvergieren in der Ausfallanalyse nie,
+- IEEE39 (46 Ausfälle, Woche): Das frühere eigene DC screening (bis 8.11.3) und Flow estimate wählten jeden Fall aus. 8 Generatortrafos konvergieren in der Ausfallanalyse nie,
   wie im Testnetz (B6). (24.12.)
 - DC screening und Flow estimate: ausgesiebte Ausfälle haben kein Ergebnis, ihre Spannungen werden nicht bewertet, und ein Ausfall, der
   in AC nicht konvergieren würde, aber harmlos aussieht, fällt nicht auf.
-- DC screening und Flow estimate bringen auf dem Testnetz keinen Zeitgewinn: Weil je 24 Zeitschritte mit einer gemeinsamen Auswahl
+- Das frühere eigene DC screening (bis 8.11.3) und Flow estimate bringen auf dem Testnetz keinen Zeitgewinn: Weil je 24 Zeitschritte mit einer gemeinsamen Auswahl
   gerechnet werden, sind es 100 % der AC-Fälle (Woche: DC screening 60,4 s und Flow estimate 52,5 s gegen 47,5 s voll AC; zweiter Study
   Case 42,5 s und 33,8 s gegen 33,1 s). Auch je Stunde gewählt wären es noch rund 70 %. (24.12.)
 - Study Case „02 Contingency Analysis“: PowerFactory schreibt auch für nicht konvergiert markierte Lastflüsse

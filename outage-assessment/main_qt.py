@@ -70,7 +70,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.11.3'
+PUBLISHER_VERSION = '8.13.0'
 
 
 def timed(service):
@@ -1658,8 +1658,12 @@ SETTINGS = (
              note='whole hours, 0 = as set in ComStatsim; written to ComStatsim for the run and restored'),
     _setting('n1_method', 'Run', 'n-1/(n-1)\' method', '', N1_METHOD_P, 'choice', CATEGORY_CALCULATION,
              applies="n-1, (n-1)'", choices=N1_METHOD_CHOICES,
-             note='DC screening and Flow estimate calculate in AC only the contingencies found near a loading limit; the '
+             note='DC screening and Flow estimate calculate in AC only the contingencies found critical for a loading; the '
                   'others have no result, and voltages of those are not assessed'),
+    _setting('n1_only_critical', 'Run', "n-1 only where (n-1)' is critical", '', False, 'choice', CATEGORY_CALCULATION,
+             applies="(n-1)'", choices=ON_OFF_CHOICES,
+             note="on: (n-1)' is calculated first and n-1 only for the contingencies and study times at which it shows a "
+                  'violation or does not converge; RESOLVED, OK and the n-1 figures then cover only those'),
     _setting('n1_step_hours', 'Run', "n-1/(n-1)' time step without n-0/(n-0)'", 'h', N1_STEP_HOURS, 'count',
              CATEGORY_CALCULATION, applies="n-1, (n-1)'",
              note="only when n-0/(n-0)' is not ticked: the n-1/(n-1)' time sweep samples the outage windows with this step; "
@@ -2318,6 +2322,10 @@ def _read_n1_sub(sub, wanted, in_scope, meta, keep_unrecorded=False):
                 contingencies.append(None)
                 continue
             code, outage, contingency = outage_of(row)
+            # Without any contingency (a screening that found nothing) the trailing row repeats none.
+            if has_base and row == rows - 1 and contingency is None and adds_nothing(row):
+                contingencies.append(None)
+                continue
             if has_base and row == rows - 1 and row > 1 and contingency in present and (
                     contingency == contingencies[-1]) and adds_nothing(row):
                 contingencies.append(None)
@@ -2357,40 +2365,11 @@ def _read_n1_sub(sub, wanted, in_scope, meta, keep_unrecorded=False):
     return present, values, absent
 
 
-class SweepReader:
-    """A kept n-1 result (or a contingency analysis) read one study time at a time.
-
-    `times` are the study times of its sub-results; `read(moment)` returns
-    (contingencies with a row, explicit values, unreadable cells) of that study
-    time only, so a whole sweep is never held in memory. `meta` collects the
-    names, categories, nominal voltages and grids of every object read.
-    """
-
-    def __init__(self, source, in_scope=element_in_scope, recording_limits=None):
-        result = safe_attr(source, N1_RESULT_ATTRIBUTE) if class_name(source) == N1_COMMAND_CLASS else source
-        self._subs = {}
-        for item in _contents(result, '*.ElmRes') if result is not None else []:
-            moment = finite_number(safe_attr(item, 'cnttime'))
-            if class_name(item) != 'ElmRes':
-                continue
-            if moment is None or moment in self._subs:
-                raise OutageAssessmentError('The n-1 result contains an invalid or duplicate study time.')
-            self._subs[moment] = item
-        self.times = sorted(self._subs)
-        self.meta = {'elements': {}, 'contingencies': {}, 'categories': {}, 'nominal_kv': {}, 'grids': {}}
-        self.recording_limits = recording_limits or {}
-        self._in_scope = in_scope
-        self._wanted = n1_wanted_variables()
-
-    def read(self, moment):
-        return _read_n1_sub(self._subs[moment], self._wanted, self._in_scope, self.meta)
-
-
 class LoadedSweep:
-    """n-1 data already read by read_n1_results/load_n1, offered like a SweepReader (times, read, meta).
+    """n-1 data already read by read_n1_results/load_n1, offered one study time at a time (times, read, meta).
 
-    Code 3 cells (None, inside the recording limits) are left out, as the
-    streaming reader leaves them out; only the study times of the data exist.
+    Code 3 cells (None, inside the recording limits) are left out; only the
+    study times of the data exist.
     """
 
     def __init__(self, data):
@@ -2790,7 +2769,7 @@ class ScenarioAggregate:
     """Streaming comparison of one (n-1)' scenario with n-1 and every statistic the reports need.
 
     add_time() takes the reference and the scenario of one study time (from
-    SweepReader.read() or a synthetic source) and keeps only aggregates:
+    LoadedSweep.read() or a synthetic source) and keeps only aggregates:
     nothing grows with time x contingency x element except the findings
     themselves. Cells inside the recording limits are counted, not stored.
     Elements the scenario's planned outages switch off are left out (they
@@ -2821,6 +2800,8 @@ class ScenarioAggregate:
         self.episodes, self._open = [], {}
         self._top, self.events_listed = [], 0
         self.screened = False
+        # {study time: contingencies} when n-1 was calculated only for these (n1_targets), else None.
+        self.targets = None
         self.examined_pairs = self.pairs_not_applicable = self.pairs_failed = self.pairs_missing_time = 0
         self.unreadable = 0
         # Cells of elements not in operation at their time (no REF value): left out, only counted.
@@ -2901,13 +2882,25 @@ class ScenarioAggregate:
                 self._quality(moment, contingency, status, "the contingency's equipment is switched off by the scenario's "
                               "planned outages", cells)
         # A screened sweep has no row for a contingency it did not select; that is not a failure.
-        unexplained = () if self.screened else set(self.contingencies) - ref_present - scen_present
+        wanted = None if self.targets is None else set(self.targets.get(moment) or ())
+        if wanted is not None:
+            unexplained = wanted - ref_present - scen_present
+        else:
+            unexplained = () if self.screened else set(self.contingencies) - ref_present - scen_present
         for contingency in sorted(unexplained):
             self.events['FAILED'] += cells
             self.pairs_failed += 1
             self._register(contingency)['failed'] += 1
             self._quality(moment, contingency, 'FAILED', 'contingency without a result row in n-1 and (n-1)\'', cells)
         for contingency in sorted(scen_present - ref_present):
+            if wanted is not None:
+                if contingency in wanted:       # critical in (n-1)', but its n-1 was not calculated
+                    self.events['NOT_EVALUATED'] += cells
+                    self.pairs_missing_time += 1
+                    self._register(contingency)['missing'] += 1
+                    self._quality(moment, contingency, 'NOT_EVALUATED', 'no n-1 result for a critical (n-1)\' case',
+                                  cells)
+                continue
             self.events['FAILED'] += cells
             self.pairs_failed += 1
             self._register(contingency)['failed'] += 1
@@ -3171,7 +3164,7 @@ def compare_scenario(run_id, scenario_id, reference, scenario, requested_times, 
                      contingencies=None, parameters=None, event_limit=None):
     """Stream one (n-1)' scenario against the n-1 reference over the requested study times; the statistics.
 
-    `reference` and `scenario` are SweepReader-like sources: `times`,
+    `reference` and `scenario` are LoadedSweep-like sources: `times`,
     `read(moment)`, `meta` and `recording_limits`. Each study time is read,
     classified and dropped before the next one is read.
     """
@@ -3182,6 +3175,7 @@ def compare_scenario(run_id, scenario_id, reference, scenario, requested_times, 
                                   parameters, event_limit)
     ref_times, scen_times = set(reference.times), set(scenario.times)
     aggregate.screened = getattr(scenario, 'screened', False)
+    aggregate.targets = getattr(reference, 'targets', None)
     for index, moment in enumerate(times):
         ref_step = reference.read(moment) if moment in ref_times else None
         scen_step = scenario.read(moment) if moment in scen_times else None
@@ -5034,12 +5028,14 @@ def _case_statistics(payload, results, request):
                                      None, None, None, coverage_text_of(case), assessment))
     union = {'critical': set(), 'contingencies': set(), 'times': set(), 'monitored': set(), 'requested': set(),
              'calculated': 0}
+    partial = False
     for order, case, entry in _n1_cases(results):
         level = entry['reference_statistics']
         union['critical'] |= level['critical_set']
         union['contingencies'] |= level['contingency_set']
         union['times'] |= level['time_set']
         union['requested'] |= set(entry.get('requested_times') or ())
+        partial = partial or bool(entry.get('only_critical'))
         union['meta'] = _names(entry)
     if union['requested']:
         meta = union['meta']
@@ -5047,7 +5043,8 @@ def _case_statistics(payload, results, request):
         for element in union['critical']:
             critical[_element_group(meta, element)] += 1
         table.append(_statistics_row(0, REFERENCE_NAME, N1_REFERENCE, critical, 0, 0, None, len(union['contingencies']),
-                                     len(union['times']), '{} study times in the outage windows'.format(len(union['requested'])),
+                                     len(union['times']), '{} study times in the outage windows'.format(len(union['requested']))
+                                     + ('; ' + N1_ONLY_TEXT if partial else ''),
                                      'BASELINE'))
     for order, case, entry in _n1_cases(results):
         stats = entry['statistics']
@@ -6323,7 +6320,8 @@ def _n1_tables(payload, results, request):
             preexisting_count=str(counts['PRE_EXISTING']), open_count=str(open_elements),
             basis_text='{} contingencies, {} study time(s){}'.format(
                 entry['contingencies'], entry['times'],
-                '' if method in (None, N1_METHOD_FULL) else ', screened ({})'.format(N1_METHOD_NAMES.get(method, method))),
+                '' if method in (None, N1_METHOD_FULL) else ', screened ({})'.format(N1_METHOD_NAMES.get(method, method)))
+            + ('; ' + N1_ONLY_TEXT if entry.get('only_critical') else ''),
             violation=1 if counts['NEW'] or counts['WORSENED'] else 2 if open_elements or counts['PRE_EXISTING'] else 0)
         if prime:       # without (n-1)' there is nothing a case could have changed
             row.update(new_count=str(counts['NEW']), worsened_count=str(counts['WORSENED']),
@@ -6517,12 +6515,13 @@ def n1_meta_text(results):
         assessed = any(case.get('n1') for _order, case in planning_results(results))
         return '0', ('n-1 was requested but could not be evaluated; see the quality register and the model quality page.'
                      if assessed else 'n-1 was not assessed in this run (tick n-1 in the case manager).')
+    partial = any(case.get('n1', {}).get('only_critical') for case in outage_cases(results))
     return '1', ("Contingency analysis with one contingency per branch element, generator and load of the n-1 grids, at the {} inside "
                  "each case's outage windows. ".format(n1_steps_label())
                  + ("(n-1)' (with the case's planned outages) is classified against n-1 (without them) per study time, "
                     "contingency and element; an element counts with its worst result. " if N1_PRIME in kinds else
                     "Only the n-1 reference was calculated: its violations are shown as PRE-EXISTING. ")
-                 + n1_filter_text() + '.')
+                 + n1_filter_text() + '.' + (' ' + N1_ONLY_DETAIL if partial else ''))
 
 
 def coverage_statement(results, request):
@@ -7229,6 +7228,8 @@ class RunStats:
         'n-1: keep results': ('Simulation in PowerFactory', 'n-1: save a copy of each result'),
         'n-1: other work of the calculation': ('Simulation in PowerFactory', 'n-1: other work of the calculation'),
         'take over QDS results': ('Reading the results', 'Arrange the read simulation results'),
+        'n-1: find what (n-1)\' makes critical': (
+            'Reading the results', 'n-1: find the contingencies and study times that (n-1)\' makes critical'),
         'n-1: take over results': ('Reading the results', 'n-1: join the read results and check the study times'),
         'evaluate the runs': ('Assessment', 'Other work of evaluating the runs'),
         'evaluate each case': ('Assessment', 'Other work of evaluating each case'),
@@ -8543,6 +8544,11 @@ SETTING_HELP = {
                       "Voltages above it are assessed as a limit violation. Outage Assessment proposal, to be confirmed.",
     'energized_min_pu': "Below this voltage a node counts as de-energised at that time step: it is no measured value "
                         "and the node is reported as DE-ENERGISED, not as a voltage violation.",
+    'n1_only_critical': "Off (default): n-1 is calculated for every contingency at every study time. On: (n-1)' is "
+                        "calculated first, and n-1 only where (n-1)' has a value beyond its limit, does not converge or "
+                        "has no result. NEW, WORSENED, PRE_EXISTING and IMPROVED are the same as with everything "
+                        "calculated; OK, RESOLVED and the figures of n-1 on its own cover only what was calculated. It "
+                        "saves time only when few contingencies are critical.",
     'run_reference': "On: Outage Assessment calculates the reference REF (R0 or Rfix) and compares every case with it. Off: "
                      "no reference; violations cannot be split into new and pre-existing.",
     'qds_step_hours': "Time step of the run in whole hours, for example 1 or 4; 0 keeps the step set in ComStatsim. A "
@@ -9504,13 +9510,15 @@ N1_METHODS = (
     (N1_METHOD_P, 'DC screening (PowerFactory)',
      (('data', 'Contingencies j', ('one per element',), None),
       ('screen', 'Screening of every outage j', ('DC load flow per outage (PowerFactory)', 'loading of every element k'), None),
-      ('decision', 'Near a limit?', ('loading ≥ 80 % of the limit', 'or not converged, or no result'),
+      ('decision', 'Critical?', ('loading ≥ the limit', 'or ≥ 80 % and changed by 5 against the base case'),
        ('no', 'no result in the report')),
-      ('ac', 'AC load flow', ('the selected outages, the same for n-1 and (n-1)\'',), None),
+      ('ac', 'AC load flow', ('the critical outages (PowerFactory)',), None),
+      ('ac', 'Same outages on both sides', ("what only n-1 or only (n-1)' picked", 'is calculated on the other side too'),
+       None),
       ('data', 'Results', ('compare the loadings with the limit',), None)),
      (1, 2, 'for every time step t'),
-     ('PowerFactory calculates the screening load flows; Outage Assessment chooses what is calculated in AC.',
-      'Long windows are calculated in pieces of 24 time steps; each piece uses every outage selected in one of them.',
+     ("PowerFactory's own screening: it screens and calculates the critical outages in one run, at every time step.",
+      'If the DC base case already exceeds the limit, the absolute limit is raised above it; the log says so.',
       'Voltages are not screened. An outage that would not converge in AC but looks harmless in DC is not seen.',
       'Not measured in PowerFactory yet in this form.')),
     (N1_METHOD_E, "Flow estimate (own n-0/(n-0)' simulation)",
@@ -9571,7 +9579,8 @@ GUIDE_STEPS = (
     ('calculation', 0, 'The n-1/(n-1)\' method',
      'n-1/(n-1)\' means very many load flows: every failure at every time step. "AC" is the exact load flow.\n\n'
      'DC screening (preselected): PowerFactory first checks every failure with a quick, simplified load flow (DC). Only those '
-     'that bring an element near its limit are then calculated exactly.\n\n'
+     'that load an element over its limit, or highly and noticeably more than without the failure, are then calculated '
+     'exactly.\n\n'
      'Flow estimate: the tool itself estimates from its own n-0/(n-0)\' simulation where the power goes when an element fails, and has only the '
      'critical ones calculated exactly. What it cannot estimate (for example generators and loads) is always '
      'calculated.\n\n'
@@ -11345,6 +11354,12 @@ class CaseManagerDialog:
         self.tip(self.method_box, SETTINGS_BY_KEY['n1_method']['note'])
         method_row.addWidget(self.method_box, 1)
         card.addLayout(method_row)
+        self.only_critical_check = widgets.QCheckBox("n-1 only where (n-1)' is critical")
+        self.only_critical_check.setChecked(self.editor.settings_overrides().get('n1_only_critical', False))
+        self.only_critical_check.setEnabled(self.n1_prime_check.isChecked())
+        self.only_critical_check.stateChanged.connect(lambda *_args: self.safe(self.apply_only_critical)())
+        self.tip(self.only_critical_check, setting_help('n1_only_critical'))
+        card.addWidget(self.only_critical_check)
         note = self.label("n-1 and (n-1)': results in the log and reports", 'hint')
         self.tip(note, N1_NOTE)
         note.setContentsMargins(26, 0, 0, 0)
@@ -11781,6 +11796,11 @@ class CaseManagerDialog:
             self.method_box.setCurrentIndex([value for value, _label in N1_METHOD_CHOICES].index(
                 self.editor.settings_overrides().get(key, N1_METHOD_P)))
             self.method_box.blockSignals(False)
+        if key == 'n1_only_critical':
+            self.only_critical_check.blockSignals(True)
+            self.only_critical_check.setChecked(self.editor.settings_overrides().get(key, False))
+            self.only_critical_check.setEnabled(self.n1_prime_check.isChecked())
+            self.only_critical_check.blockSignals(False)
         if key == 'assess_voltage':
             self.voltage_check.blockSignals(True)
             self.voltage_check.setChecked(self.editor.settings_overrides().get(key, True))
@@ -12245,6 +12265,13 @@ class CaseManagerDialog:
             self.fill_setting('assess_voltage')
         self.refresh_overview()
 
+    def apply_only_critical(self):
+        """The check box below the method is the setting 'n1_only_critical'."""
+        self.editor.set_settings({'n1_only_critical': self.only_critical_check.isChecked()})
+        if 'n1_only_critical' in self.setting_inputs:
+            self.fill_setting('n1_only_critical')
+        self.refresh_overview()
+
     def apply_assessments(self, changed=None):
         """(n-1)' is compared with n-1: ticking (n-1)' ticks n-1, unticking n-1 unticks (n-1)'."""
         n1, prime = self.n1_check.isChecked(), self.n1_prime_check.isChecked()
@@ -12259,6 +12286,7 @@ class CaseManagerDialog:
             self.n0_check.setChecked(True)
             self.n0_check.blockSignals(False)
         self.editor.set_assessments(self.n0_check.isChecked(), self.n1_check.isChecked(), self.n1_prime_check.isChecked())
+        self.only_critical_check.setEnabled(self.n1_prime_check.isChecked())
         self.refresh_overview()
 
     def _settings_ready(self, title):
@@ -14024,9 +14052,10 @@ def run_n1_blocks(command, times, step, active_keys, records, excluded, label, k
         if selection is not None:
             wanted = set().union(*(selection.get(moment, ()) for moment in block))
             total = max(1, len(wanted))
+        native = method == N1_METHOD_P and selection is None
         if notify:
-            notify('Calculating {}: {} study time(s) x {} contingencies = {} load flows. PowerFactory reports nothing '
-                   'until this run ends.'.format(name, steps, total, steps * total))
+            notify('Calculating {}: {} study time(s) x {} contingencies = {}{} load flows. PowerFactory reports nothing '
+                   'until this run ends.'.format(name, steps, total, 'up to ' if native else '', steps * total))
         unselected = []
         if selection is not None:
             wanted = set().union(*(selection.get(moment, ()) for moment in block))
@@ -14036,12 +14065,17 @@ def run_n1_blocks(command, times, step, active_keys, records, excluded, label, k
             chosen = [outage for outage in defined if object_key(outage) in wanted] or defined[:1]
             unselected = [outage for outage in defined if outage not in chosen]
             if notify:
-                notify('{}: {} {} of {} contingencies.'.format(name, chosen_by, len(chosen), len(defined)))
+                if any(object_key(outage) in wanted for outage in chosen):
+                    notify('{}: {} {} of {} contingencies.'.format(name, chosen_by, len(chosen), len(defined)))
+                else:
+                    notify('{}: {} no contingency; one stands for the block.'.format(name, chosen_by))
             contingencies = len(chosen)
         started = time.monotonic()
         parts.append(run_n1_sweep(command, block, step, active_keys, records, list(excluded) + unselected, name, named,
-                                  method, retry))
+                                  method, retry, native))
         if notify:
+            for note in parts[-1]['notes']:
+                notify(note)
             notify('Finished {} in {:.0f} s.'.format(name, time.monotonic() - started))
     if len(parts) == 1:
         return parts[0]
@@ -14050,23 +14084,37 @@ def run_n1_blocks(command, times, step, active_keys, records, excluded, label, k
             'calculated_times': [moment for part in parts for moment in part['calculated_times']]}
 
 
+def _sweep_rows(found):
+    """({study time: contingencies with a row}, {study time: not converged ones}) of a sweep; rows and flags only."""
+    present, failed = {}, {}
+    for part in sweep_parts(found):
+        if 'times' in part:
+            present.update(part.get('present') or {})
+            failed.update(part.get('nonconverged') or {})
+            continue
+        if 'rows' not in part:
+            meta = {name: {} for name in ('elements', 'contingencies', 'categories', 'nominal_kv', 'grids')}
+            result, rows = part.get('kept'), {}
+            for sub in _contents(result, '*.ElmRes') if result is not None else []:
+                if class_name(sub) == 'ElmRes':
+                    rows[finite_number(safe_attr(sub, 'cnttime'))] = _read_n1_sub(sub, {}, element_in_scope, meta)[0]
+            part['rows'] = rows, meta.get('nonconverged') or {}
+        present.update(part['rows'][0])
+        failed.update(part['rows'][1])
+    return present, failed
+
+
+def _at_time(by_time, moment):
+    return next((keys for other, keys in by_time.items() if abs(moment - other) <= 1.0), set())
+
+
 @timed("n-1: look for non-convergence")
 def nonconverged_cases(found):
     """{study time inside the windows: keys of the contingencies without convergence} of a sweep; flags only."""
-    failed = {}
-    for part in sweep_parts(found):
-        if 'times' in part:
-            failed.update(part.get('nonconverged') or {})
-            continue
-        meta = {name: {} for name in ('elements', 'contingencies', 'categories', 'nominal_kv', 'grids')}
-        result = part.get('kept')
-        for sub in _contents(result, '*.ElmRes') if result is not None else []:
-            if class_name(sub) == 'ElmRes':
-                _read_n1_sub(sub, {}, element_in_scope, meta)
-        failed.update(meta.get('nonconverged') or {})
+    failed = _sweep_rows(found)[1]
     wanted = {}
     for moment in found['window_times']:
-        keys = next((keys for other, keys in failed.items() if abs(moment - other) <= 1.0), None)
+        keys = _at_time(failed, moment)
         if keys:
             wanted[moment] = set(keys)
     return wanted
@@ -14127,6 +14175,11 @@ def merge_retry(data, again):
     return dict(data, retried=retried, **merged)
 
 
+def _all_parts(found):
+    """The sweeps of a result together with those added for a screening."""
+    return sweep_parts(found) + (sweep_parts(found['added']) if found.get('added') else [])
+
+
 def retry_text(kind, data):
     """Which values of a result come from the repetition; '' when none does."""
     retried = [(moment, key) for moment, keys in (data.get('retried') or {}).items() for key in keys]
@@ -14185,7 +14238,7 @@ def _write_sweep_period(guard, command, times, step, label):
 
 @timed("n-1: settings of each run")
 def run_n1_sweep(command, times, step, active_keys, records, excluded, label, keep=None, method=N1_METHOD_FULL,
-                 retry=False):
+                 retry=False, native=False):
     """Phase 1: one contingency analysis over the period of `times` with exactly `active_keys` applied.
 
     `times` are the QDS steps inside the outage windows, `step` the QDS step in
@@ -14197,7 +14250,10 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
     N1_RETRY_SETTINGS. With `keep` = (study case,
     name, mark) the result object is kept as a copy for phase 2; without it,
     or when the copy fails, the results are read at once, before restoring.
-    A failed calculation raises OutageAssessmentError.
+    With `native` PowerFactory screens (_set_screening) and only its critical
+    contingencies have a row. A screening it refuses is calculated in full AC.
+    A failed calculation raises OutageAssessmentError. 'notes' are lines for
+    the log.
     """
     with StateGuard() as guard:
         if not guard.set(command, N1_PLANNED_OPTION, 1 if active_keys else 0,
@@ -14210,9 +14266,21 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
             if not guard.set(outage, 'outserv', 1, "'Not analysed' flag of contingency '{}'".format(object_name(outage))):
                 raise OutageAssessmentError("Contingency '{}' could not be set to 'Not analysed' for the contingency grid "
                                     "selection.".format(object_name(outage)))
-        if method != N1_METHOD_FULL and not guard.set(command, N1_METHOD_ATTRIBUTE, N1_AC,
-                                                      'load flow method of the contingency analysis'):
-            raise OutageAssessmentError("The contingency analysis for {} could not be set to AC.".format(label))
+        notes = []
+
+        def full_ac():
+            if not guard.set(command, N1_METHOD_ATTRIBUTE, N1_AC, 'load flow method of the contingency analysis'):
+                raise OutageAssessmentError("The contingency analysis for {} could not be set to AC.".format(label))
+
+        if native:
+            refused = _set_screening(guard, command)
+            if refused:
+                native = False
+                notes.append('WARNING: the screening of {} failed ([{}] could not be set), this run is calculated in '
+                             'full AC.'.format(label, refused))
+                full_ac()
+        elif method != N1_METHOD_FULL:
+            full_ac()
         for attribute, value in (N1_RETRY_SETTINGS if retry else ()):
             if not guard.set(command, attribute, value, "[{}] of the contingency analysis".format(attribute)):
                 raise OutageAssessmentError("The contingency analysis did not take [{}] = {} for {}.".format(
@@ -14220,14 +14288,36 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
         period = _write_sweep_period(guard, command, times, step, label)
         applied = applied_text(command, records, N1_PLANNED_OPTION)
         settings = sweep_settings_text(command)
-        started = time.monotonic()
-        try:
-            code = command.Execute()
-        except Exception as exc:
-            RUN_STATS.add("n-1 contingency analysis (PowerFactory)", time.monotonic() - started)
-            raise OutageAssessmentError("The contingency analysis for {} stopped: {}. {}".format(
-                label, _friendly_exception(exc), REFUSED_HINT.split(' The result object')[0])) from None
-        RUN_STATS.add("n-1 contingency analysis (PowerFactory)", time.monotonic() - started)
+        def execute():
+            started = time.monotonic()
+            try:
+                return command.Execute()
+            except Exception as exc:
+                raise OutageAssessmentError("The contingency analysis for {} stopped: {}. {}".format(
+                    label, _friendly_exception(exc), REFUSED_HINT.split(' The result object')[0])) from None
+            finally:
+                RUN_STATS.add("n-1 contingency analysis (PowerFactory)", time.monotonic() - started)
+
+        code = execute()
+        # The screening fails while the DC base case already reaches its absolute limit.
+        while native and finite_number(code) != 0:
+            base = _screen_base_loading(command)
+            current = finite_number(safe_attr(command, N1_SCREEN_ABSOLUTE))
+            if base is None or current is None or base < current:
+                break
+            raised = float(math.ceil(base) + 1)
+            if not guard.set(command, N1_SCREEN_ABSOLUTE, raised, 'absolute limit of the screening'):
+                break
+            RUN_CONTEXT['n1_screen_limit'] = raised
+            notes.append('DC screening: the DC base case already reaches {:.1f} %, so every loading from {:.0f} % on is '
+                         'calculated in AC (the PowerFactory error above is expected); below that only one that also '
+                         'changes by {:g} against the base case.'.format(base, raised, N1_SCREEN_STEP))
+            code = execute()
+        if native and finite_number(code) != 0:
+            notes.append('WARNING: the screening of {} failed (error code {}), this run is calculated in full AC.'.format(
+                label, code))
+            full_ac()
+            code = execute()
         RUN_STATS.count("n1_sweeps")
         if finite_number(code) != 0:
             raise OutageAssessmentError("The contingency analysis for {} ended with error code {}.".format(label, code),
@@ -14260,7 +14350,7 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
             with RUN_STATS.measure("read n-1 results"):
                 found = read_n1_results(command)
     return dict(found, written_times=period, window_times=list(times), applied=applied, settings=settings,
-                calculated_times=calculated)
+                calculated_times=calculated, notes=notes)
 
 
 @timed("n-1: keep results")
@@ -14417,7 +14507,13 @@ def _joined_n1(parts):
 
 @timed("n-1: take over results")
 def load_n1(found):
-    """Phase 2: the n-1 results of a sweep, read from its kept copy (or as read at once); checks the study times."""
+    """Phase 2: the n-1 results of a sweep, read from its kept copy (or as read at once); checks the study times.
+
+    A result phase 1 has read already (found['held']) is not read a second time.
+    """
+    held = found.pop('held', None)
+    if held is not None:
+        return pickle.loads(held)
     if 'parts' in found:
         data = _joined_n1([part if 'times' in part else _read_kept_n1(part) for part in found['parts']])
     elif 'times' in found:
@@ -14440,6 +14536,8 @@ def load_n1(found):
         raise OutageAssessmentError("the kept n-1 result holds no study time")
     if found.get('retry'):
         data = merge_retry(data, load_n1(found['retry']))
+    if found.get('added'):
+        data = merge_added(data, load_n1(found['added']))
     RUN_STATS.count("n1_times", len(data['times']))
     RUN_STATS.count("n1_loadflows", len({(moment, key[0]) for moment, values in data['times'].items() for key in values}))
     return data
@@ -14496,33 +14594,20 @@ def _n1_reference_text(comparison):
 # ---------------------------------------------------------------------------
 # n-1 screening: which load flows have to be calculated in AC
 #
-# Both methods give {study time: contingency keys}. n-1 and (n-1)' are then calculated in AC with the same
-# selection, the union of both sides, so that every comparison has both values. A contingency that was not selected
-# has no result: the screening estimated it below the limits. Voltages are not screened.
+# DC screening is PowerFactory's own (iopt_Linear 3): a DC load flow per contingency, AC for a loading of at least
+# maxLoadAbs, or of at least maxLoad that also changed by stepLoad against the base case. The Flow estimate gives
+# {study time: contingency keys} to calculate in AC. Either way n-1 and (n-1)' are compared with the same
+# contingencies: what only one side picked is calculated on the other too. A contingency picked on neither side has
+# no result: the screening estimated it below the limits. Voltages are not screened.
 # ---------------------------------------------------------------------------
-N1_METHOD_ATTRIBUTE, N1_AC, N1_DC = 'iopt_Linear', 0, 1
-N1_SCREEN_SHARE_P = 0.8      # P: a DC loading from this share of the limit on is calculated in AC
+N1_METHOD_ATTRIBUTE, N1_AC, N1_SCREENING = 'iopt_Linear', 0, 3
+N1_SCREEN_SHARE_P = 0.8      # P: maxLoad as a share of the loading limit
+N1_SCREEN_STEP = 5.0         # P: stepLoad, the change against the base case
+N1_SCREEN_ABSOLUTE = 'maxLoadAbs'
+N1_ADDED_SUFFIX = 'A'        # kept runs of what only the other side picked: <name>A, <name>A_2, ...
 N1_SCREEN_MARGIN_E = 10.0    # E: an estimated loading from limit minus this many %-points on is calculated in AC
 # A sweep calculates the union of its hours, so long windows are cut into pieces of this many study times.
 N1_SCREEN_CHUNK = 24
-
-
-def _element_keys(elements):
-    return tuple(sorted(object_key(element) for element in elements))
-
-
-def screen_selection(meta, present, values, absent, moment, keys, threshold_of):
-    """The contingencies of one screened study time that have to be calculated in AC.
-
-    Near or above its threshold, not converged, unreadable, or without a screening result at all.
-    """
-    selected = set(keys) - set(present)
-    selected.update((meta.get('nonconverged') or {}).get(moment) or ())
-    selected.update(contingency for contingency, _element, quantity in absent if quantity == 'loading')
-    for (contingency, element, quantity), value in values.items():
-        if quantity == 'loading' and value is not None and value >= threshold_of(meta, element):
-            selected.add(contingency)
-    return selected & set(keys)
 
 
 def _loading_limit_of(category):
@@ -14530,84 +14615,94 @@ def _loading_limit_of(category):
     return n1_limit('loading', category)['max']
 
 
-def _p_threshold(meta, element):
-    return N1_SCREEN_SHARE_P * _loading_limit_of(meta['categories'].get(element, 'line'))
+def _set_screening(guard, command):
+    """PowerFactory's screening on `command`; the attribute that could not be set, else None."""
+    limit = min(_loading_limit_of(category) for category in ('line', 'transformer'))
+    wanted = ((N1_METHOD_ATTRIBUTE, N1_SCREENING), ('screeningMeth', 0), ('maxLoad', N1_SCREEN_SHARE_P * limit),
+              ('stepLoad', N1_SCREEN_STEP), (N1_SCREEN_ABSOLUTE, RUN_CONTEXT.get('n1_screen_limit') or limit))
+    for attribute, value in wanted:
+        if not guard.set(command, attribute, value, "screening [{}] of the contingency analysis".format(attribute)):
+            return attribute
+    return None
 
 
-def screen_n1_p(study_case, command, times, step, sides, records, excluded, notify=None):
-    """P: PowerFactory calculates every contingency with a DC load flow; {study time: keys to calculate in AC}.
+def _screen_base_loading(command):
+    """The highest loading of the DC base case of a screening in % (row 0 of p_rescntDC), None without one."""
+    result = safe_attr(command, 'p_rescntDC')
+    highest = None
+    for sub in _contents(result, '*.ElmRes') if result is not None else []:
+        try:
+            sub.Load()
+            if not int(sub.GetNumberOfRows()):
+                continue
+            for column in range(int(sub.GetNumberOfColumns())):
+                if str(sub.GetVariable(column)) != 'c:loading':
+                    continue
+                code, value = _status_pair(sub.GetValue(0, column))
+                value = finite_number(value) if code == 0 else None
+                if value is not None and value < N1_NO_VALUE and (highest is None or value > highest):
+                    highest = value
+        finally:
+            sub.Release()
+    return highest
 
-    A contingency analysis of its own is used for this and deleted afterwards, so that its results cannot be mixed
-    up with the AC results of the kept analysis. The first N1_SCREEN_CHUNK study times are screened on their own:
-    when every contingency is near a limit there already, the screening stops and gives None (full AC).
+
+def calculate_screened_out(command, found, step, sides, records, windows, excluded, labels, keeps, notify=None):
+    """PowerFactory screens n-1 and (n-1)' each on its own; what only one side picked is calculated on the other in AC.
+
+    `found`, `sides` (active outage keys), `labels` and `keeps` are (n-1, (n-1)').
+    Returns both results, the added runs under 'added'. A contingency whose
+    equipment the outages of a side switch off has no row there and is not added.
     """
-    skipped = {object_key(outage) for outage in excluded}
-    defined = [(outage, elements) for outage, elements in contingency_equipment(command)
-               if object_key(outage) not in skipped and elements and safe_attr(outage, 'outserv', 0) in (0, False)]
-    by_elements = {_element_keys(elements): object_key(outage) for outage, elements in defined}
-    keys = set(by_elements.values())
-    selection = {moment: set() for moment in times}
-    limits = [_loading_limit_of(category) for category in ('line', 'transformer')]
+    present = [_sweep_rows(item)[0] for item in found]
+    elements = {object_key(outage): {object_key(element) for element in items}
+                for outage, items in contingency_equipment(command)}
+    completed = []
     for side, active_keys in enumerate(sides):
-        blocks = sweep_blocks(times, step)
-        if not side:
-            head = blocks[0]
-            blocks[:1] = [part for part in (head[:N1_SCREEN_CHUNK], head[N1_SCREEN_CHUNK:]) if part]
-        for number, block in enumerate(blocks):
-            if notify:
-                notify('DC screening: DC load flow of {} contingencies at {} study time(s).'.format(
-                    len(keys), len(block)))
-            # A new analysis for every execution: in PowerFactory 2026 SP3 the first execution delivered its results,
-            # a later one of the same analysis (after its settings were put back) none at the asked times.
-            dc, _made, _refused = create_contingency_analysis(
-                study_case, [elements[0] for _outage, elements in defined],
-                "{}{}_N1DC".format(SNAPSHOT_PREFIX, datetime.now().strftime("%y%m%d-%H%M%S")))
-            try:
-                key_of_dc = {object_key(outage): by_elements.get(_element_keys(elements))
-                             for outage, elements in contingency_equipment(dc)}
-                with StateGuard() as guard:
-                    if not guard.set(dc, N1_PLANNED_OPTION, 1 if active_keys else 0, "'Planned outages' option"):
-                        raise OutageAssessmentError("the 'Planned outages' option of the DC screening could not be set")
-                    if active_keys:
-                        _isolate_outages(guard, active_keys, records, 'the DC screening')
-                    if not guard.set(dc, N1_METHOD_ATTRIBUTE, N1_DC, 'load flow method of the DC screening'):
-                        raise OutageAssessmentError('the contingency analysis could not be set to DC')
-                    # Record from the threshold on; a value below it is not written and is not selected.
-                    for attribute in N1_RECORDING_LIMITS['loading']:
-                        guard.set(dc, attribute, N1_SCREEN_SHARE_P * min(limits), 'recording limit of the DC screening')
-                    _write_sweep_period(guard, dc, block, step, 'the DC screening')
-                    if finite_number(dc.Execute()) != 0:
-                        raise OutageAssessmentError('the DC screening ended with an error code')
-                    result = next((found for found in (safe_attr(dc, attribute) for attribute in
-                                                       (N1_RESULT_ATTRIBUTE, N1_RESULT_ATTRIBUTE + 'DC'))
-                                   if found is not None and _contents(found, '*.ElmRes')), None)
-                    if result is None:
-                        raise OutageAssessmentError('the DC screening wrote no result')
-                    reader = SweepReader(result, in_scope=lambda _element: True)
-                    for moment in block:
-                        found = next((other for other in reader.times if abs(other - moment) <= 1.0), None)
-                        if found is None:
-                            raise OutageAssessmentError(
-                                'the DC screening has no result at {} (its result holds {} study time(s){})'.format(
-                                    _format_pf_time(moment), len(reader.times), ': {} to {}'.format(
-                                        _format_pf_time(reader.times[0]), _format_pf_time(reader.times[-1]))
-                                    if reader.times else ''))
-                        present, values, absent = reader.read(found)
-                        translate = key_of_dc.get
-                        meta = dict(reader.meta, nonconverged={found: {
-                            translate(key) for key in (reader.meta.get('nonconverged') or {}).get(found, ())}})
-                        selection[moment] |= screen_selection(
-                            meta, {translate(key) for key in present},
-                            {(translate(c), e, q): value for (c, e, q), value in values.items()},
-                            {(translate(c), e, q) for c, e, q in absent}, found, keys, _p_threshold)
-            finally:
-                dc.Delete()
-            if not side and not number and keys and all(selection[moment] >= keys for moment in block):
-                if notify:
-                    notify('DC screening: every contingency is near a limit at the first {} study time(s); the '
-                           'screening stops and full AC is calculated.'.format(len(block)))
-                return None
-    return selection
+        wanted = {}
+        for moment in found[side]['window_times']:
+            off = _active_at(records, active_keys, windows, moment)
+            missing = {key for key in _at_time(present[1 - side], moment) - _at_time(present[side], moment)
+                       if not (elements.get(key) and elements[key] <= off)}
+            if missing:
+                wanted[moment] = missing
+        result = found[side]
+        if wanted:
+            label = 'the contingencies screened out of ' + labels[side]
+            first = run_n1_blocks(command, sorted(wanted), step, active_keys, records, excluded, label, keeps[side],
+                                  notify, N1_METHOD_P, wanted, 'adding')
+            result = dict(result, added=retry_nonconverged(command, first, step, active_keys, records, excluded, label,
+                                                           keeps[side], notify, N1_METHOD_P))
+        completed.append(result)
+    return completed
+
+
+def merge_added(data, more):
+    """`data` with the contingencies the screening left out of it, as calculated in the added runs `more`."""
+    merged = {name: dict(data.get(name) or {}) for name in (
+        'times', 'present', 'absent', 'nonconverged', 'retried', 'elements', 'contingencies', 'categories', 'nominal_kv',
+        'grids')}
+    for moment in list(merged['times']):
+        other = next((item for item in more['times'] if abs(moment - item) <= 1.0), None)
+        if other is None:
+            continue
+        mine = set(merged['present'].get(moment) or ())
+        new = set((more.get('present') or {}).get(other) or ()) - mine
+        if not new:
+            continue
+        merged['present'][moment] = mine | new
+        values = dict(merged['times'][moment])
+        values.update({key: value for key, value in more['times'][other].items() if key[0] in new})
+        merged['times'][moment] = values
+        merged['absent'][moment] = set(merged['absent'].get(moment) or ()) | {
+            key for key in (more.get('absent') or {}).get(other) or () if key[0] in new}
+        for name in ('nonconverged', 'retried'):
+            added = set((more.get(name) or {}).get(other) or ()) & new
+            if added:
+                merged[name][moment] = set(merged[name].get(moment) or ()) | added
+    for name in ('elements', 'contingencies', 'categories', 'nominal_kv', 'grids'):
+        merged[name] = dict(more.get(name) or {}, **merged[name])
+    return dict(data, **merged)
 
 
 def _branch_data(branch):
@@ -14861,6 +14956,80 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
     return selection
 
 
+N1_ONLY_TEXT = "n-1 only where (n-1)' is critical"
+N1_ONLY_MARK = '; n-1 only where critical'      # in the description of a kept n-1 result that is partial for that reason
+N1_ONLY_DETAIL = (N1_ONLY_TEXT + ": n-1 was calculated for the contingencies and study times at which (n-1)' shows a "
+                  'violation, does not converge or has no result. NEW, WORSENED, PRE_EXISTING and IMPROVED are complete; '
+                  'OK, RESOLVED and the figures of n-1 on its own cover only what was calculated.')
+
+
+@timed("n-1: find what (n-1)' makes critical")
+def n1_targets(data, defined=(), not_in_operation=None, parameters=None):
+    """{study time: contingencies for which n-1 is needed}, from the (n-1)' result `data`.
+
+    Needed: a value beyond its limit, no convergence, or no row for a contingency of `defined` that
+    `not_in_operation(study time)` does not name (leave `defined` empty for a screened result, which has no row for
+    what it did not select). None when the recording limits do not prove the values they hold back: then every
+    contingency is needed.
+    """
+    parameters = parameters or classification_parameters()
+    margins = {criterion: parameters[CRITERION_QUANTITY[criterion]]['limit'] + parameters['numeric']
+               for criterion in CRITERIA}
+    thresholds = {element: element_thresholds(data, element) for element in data['elements']}
+    bounds = data.get('recording_limits') or {}
+    if not all(_inside_recording(criterion, bounds.get(CRITERION_QUANTITY[criterion]), threshold, margins[criterion])
+               for found in thresholds.values() for criterion, threshold in found.items()):
+        return None
+    wanted = {}
+    for moment, values in data['times'].items():
+        keys = set((data.get('nonconverged') or {}).get(moment) or ())
+        for (contingency, element, _quantity), value in values.items():
+            if value is None or contingency in keys:
+                continue
+            for criterion, threshold in thresholds.get(element, {}).items():
+                size = criterion_violation(criterion, value, threshold)
+                if size is not None and size > margins[criterion]:
+                    keys.add(contingency)
+        if defined:
+            present = (data.get('present') or {}).get(moment)
+            if present is None:
+                present = {key[0] for key in values}
+            gone = not_in_operation(moment) if not_in_operation else set()
+            keys.update(set(defined) - set(present) - set(gone))
+        wanted[moment] = keys
+    return wanted
+
+
+def _case_targets(command, scenario, excluded, off, screened):
+    """n1_targets of the (n-1)' sweep of a case; `off` = [(component keys, window)] of its planned outages."""
+    equipment = contingency_equipment(command)
+    elements_of = {object_key(outage): {object_key(element) for element in elements} for outage, elements in equipment}
+    switched_off = {component for components, _window in off for component in components}
+    for key in cut_off_contingencies(equipment, switched_off):
+        elements_of[key] = elements_of[key] | switched_off
+    defined = () if screened else analysed_contingencies(equipment, {object_key(outage) for outage in excluded})
+    return n1_targets(scenario, defined, lambda moment: n1_not_in_operation(defined, elements_of, off, moment))
+
+
+def _rows_of(data, moment):
+    found = (data.get('present') or {}).get(moment)
+    return {key[0] for key in data['times'].get(moment) or ()} if found is None else set(found)
+
+
+def _matched_rows(data, other):
+    """`data` without the contingencies that have no row in `other` at the same study time."""
+    rows = {moment: _rows_of(other, moment) for moment in data['times']}
+    return dict(
+        data,
+        times={moment: {key: value for key, value in values.items() if key[0] in rows[moment]}
+               for moment, values in data['times'].items()},
+        present={moment: _rows_of(data, moment) & rows[moment] for moment in data['times']},
+        absent={moment: {key for key in found if key[0] in rows.get(moment, ())}
+                for moment, found in (data.get('absent') or {}).items()},
+        nonconverged={moment: set(found) & rows.get(moment, set())
+                      for moment, found in (data.get('nonconverged') or {}).items()})
+
+
 def screening_text(method):
     """What a screened result does not contain, for the log and the report; '' for full AC."""
     if method == N1_METHOD_FULL:
@@ -14894,7 +15063,7 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
     mark = 'Outage Assessment {}; case {} {{}}; fingerprint {}'.format(PUBLISHER_VERSION, plan['id'], plan['fingerprint'])
     background = {record['key'] for record in request['background']}
     method, selection = current_setting('n1_method'), None
-    if method != N1_METHOD_FULL and screen is not None:
+    if method == N1_METHOD_E and screen is not None:
         sides = [background] + ([background | {record['key'] for record in plan['members']}] if prime else [])
         try:
             selection = screen(method, times, sides, plan)
@@ -14904,36 +15073,73 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
             if notify:
                 notify('WARNING: {} of {} failed, full AC is calculated instead: {}'.format(
                     N1_METHOD_NAMES[method], label, exc))
-    if selection is None:
+    if method == N1_METHOD_E and selection is None:
         method = N1_METHOD_FULL
-    else:
+    if method != N1_METHOD_FULL:
         mark += '; method ' + method
-    key = (tuple(times), method, None if selection is None else tuple(
-        (moment, tuple(sorted(selection[moment]))) for moment in times))
-    reference = references.get(key)
-    if reference is None:
-        named = (keep[0], keep[1] + '_N1', mark.format('n-1')) if keep else None
-        first = run_n1_blocks(command, times, grid[2], background, records, excluded, 'the n-1 reference of ' + label,
-                              named, notify, method, selection)
-        reference = references[key] = retry_nonconverged(
-            command, first, grid[2], background, records, excluded, 'the n-1 reference of ' + label, named, notify, method)
-    elif keep:
-        reference = _copy_reference(reference, keep[0], keep[1] + '_N1', mark.format('n-1'))
-    entry = {'status': 'CALCULATED', 'times': len(times), 'reference': reference, 'scenario': None,
-             'kind': N1_PRIME if prime else N1_REFERENCE,
-             'method': method, 'qds_steps': int(round((grid[1] - grid[0]) / grid[2])) if grid[1] is not None else None}
+    if method == N1_METHOD_P and notify:
+        notify('DC screening by PowerFactory: a contingency is calculated in AC when a loading reaches the absolute '
+               'limit, or {:g} % of the limit and changes by {:g} against the base case.'.format(
+                   100 * N1_SCREEN_SHARE_P, N1_SCREEN_STEP))
+    only = prime and bool(current_setting('n1_only_critical'))
+    active = background | {record['key'] for record in plan['members']}
     windows = plan.get('windows') or {}
-    sides = {N1_REFERENCE: background, N1_PRIME: background | {record['key'] for record in plan['members']}}
-    entry['off'] = {level: [(set(record.get('component_keys') or ()),
-                             windows.get(record['key']) or record.get('window') or (None, None))
-                            for record in records if record['key'] in keys] for level, keys in sides.items()}
-    if prime:
-        active = background | {record['key'] for record in plan['members']}
+    off = {level: [(set(record.get('component_keys') or ()),
+                    windows.get(record['key']) or record.get('window') or (None, None))
+                   for record in records if record['key'] in keys]
+           for level, keys in ((N1_REFERENCE, background), (N1_PRIME, active))}
+
+    def reference_sweep(chosen, chosen_by, mark_of_it):
+        key = (tuple(times), method, None if chosen is None else tuple(
+            (moment, tuple(sorted(chosen.get(moment) or ()))) for moment in times))
+        found = references.get(key)
+        if found is None:
+            named = (keep[0], keep[1] + '_N1', mark_of_it.format('n-1')) if keep else None
+            first = run_n1_blocks(command, times, grid[2], background, records, excluded,
+                                  'the n-1 reference of ' + label, named, notify, method, chosen, chosen_by)
+            found = references[key] = retry_nonconverged(
+                command, first, grid[2], background, records, excluded, 'the n-1 reference of ' + label, named,
+                notify, method)
+        elif keep:
+            found = _copy_reference(found, keep[0], keep[1] + '_N1', mark_of_it.format('n-1'))
+        return found
+
+    def scenario_sweep():
         named = (keep[0], keep[1] + '_N1P', mark.format("(n-1)'")) if keep else None
         first = run_n1_blocks(command, times, grid[2], active, records, excluded, "the (n-1)' scenario of " + label,
                               named, notify, method, selection)
-        entry['scenario'] = retry_nonconverged(
-            command, first, grid[2], active, records, excluded, "the (n-1)' scenario of " + label, named, notify, method)
+        return retry_nonconverged(command, first, grid[2], active, records, excluded,
+                                  "the (n-1)' scenario of " + label, named, notify, method)
+
+    scenario, targets = None, None
+    if only:
+        scenario = scenario_sweep()
+        data = load_n1(scenario)
+        targets = _case_targets(command, data, excluded, off[N1_PRIME], method != N1_METHOD_FULL)
+        scenario['held'] = pickle.dumps(data, pickle.HIGHEST_PROTOCOL)      # phase 2 does not read it again
+        if notify and targets is None:
+            notify('WARNING: {} is not applied to {}: the recording limits of the contingency analysis do not prove '
+                   'the values they hold back, so n-1 is calculated for every contingency.'.format(N1_ONLY_TEXT, label))
+        elif notify:
+            notify('{}: {} of the {} contingency x study time cases of {} are critical or did not converge; n-1 is '
+                   'calculated for them.'.format(N1_ONLY_TEXT, sum(map(len, targets.values())),
+                                                 sum(len(_rows_of(data, moment)) for moment in data['times']), label))
+    if targets is None:
+        reference = reference_sweep(selection, 'the screening selected', mark)
+    else:
+        reference = reference_sweep(targets, "(n-1)' is critical for", mark + N1_ONLY_MARK)
+    entry = {'status': 'CALCULATED', 'times': len(times), 'reference': reference, 'scenario': None,
+             'kind': N1_PRIME if prime else N1_REFERENCE, 'only_critical': targets is not None,
+             'method': method, 'off': off,
+             'qds_steps': int(round((grid[1] - grid[0]) / grid[2])) if grid[1] is not None else None}
+    if prime:
+        entry['scenario'] = scenario if only else scenario_sweep()
+        if method == N1_METHOD_P and targets is None:
+            keeps = [(keep[0], keep[1] + suffix + N1_ADDED_SUFFIX, mark.format(kind)) if keep else None
+                     for suffix, kind in (('_N1', 'n-1'), ('_N1P', "(n-1)'"))]
+            entry['reference'], entry['scenario'] = calculate_screened_out(
+                command, (entry['reference'], entry['scenario']), grid[2], (background, active), records, windows,
+                excluded, ('the n-1 reference of ' + label, "the (n-1)' scenario of " + label), keeps, notify)
     return entry
 
 
@@ -14985,6 +15191,7 @@ def n1_calculations(job):
     run_id, requested, elements_of = job['run_id'], job['requested'], job['elements_of']
     reference_source = LoadedSweep(reference)
     reference_source.screened = job['screened']
+    reference_source.targets = job['targets']
     found = {'reference_statistics': timed('n-1 statistics', level_statistics, run_id, N1_REFERENCE, reference_source,
                                            requested)}
     if scenario is None:
@@ -15087,9 +15294,21 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
         result['details'].insert(0, screening_text(method))
     result['method'] = method
     screened = method != N1_METHOD_FULL
+    partial = entry.get('only_critical') or any(
+        N1_ONLY_MARK in object_description(part['kept'])
+        for part in sweep_parts(entry['reference']) if part.get('kept') is not None)
+    result['only_critical'] = bool(partial)
+    if partial:
+        result['details'].insert(0, N1_ONLY_DETAIL)
+    switched_off, scenario = set(), None
+    if entry['kind'] == N1_PRIME and entry.get('scenario') is not None:
+        step("reading the (n-1)' scenario")
+        scenario, _ = drop_contingencies(load_n1(entry['scenario']), entry.get('filtered_out') or {})
     defined = entry.get('defined')
     if defined is None and not screened:
         defined = set(reference['contingencies'])
+        if partial and scenario is not None:
+            defined |= set(scenario['contingencies'])
     if defined is not None:
         defined = set(defined) - set(entry.get('filtered_out') or ())
     result['defined_count'] = None if defined is None else len(defined)
@@ -15100,25 +15319,38 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
     def gone(level):
         return lambda moment: n1_not_in_operation(defined or (), elements_of, off[level], moment)
 
-    result['hours'] = n1_hour_states(N1_REFERENCE, reference, defined, screened, gone(N1_REFERENCE))
+    targets = None
+    if partial and scenario is not None:
+        targets = n1_targets(scenario, () if screened else defined, gone(N1_PRIME))
+        missing = sum(len((targets or {}).get(moment, set()) & _rows_of(scenario, moment) - _rows_of(reference, moment))
+                      for moment in scenario['times'])
+        if missing:
+            result['details'].append("{} critical (n-1)' case(s) have no n-1 result (other limits than at the "
+                                     'calculation, or n-1 gave none): they are not compared. Calculate '
+                                     'again.'.format(missing))
+    result['hours'] = n1_hour_states(N1_REFERENCE, reference, defined, screened or partial, gone(N1_REFERENCE))
+    if partial and screened and scenario is not None:
+        # The screening of (n-1)' left these out; a pair on one side only says nothing.
+        reference = _matched_rows(reference, scenario)
     requested = sorted(entry['reference'].get('window_times') or reference['times'])
     result['requested_times'] = requested
-    result['result_objects'] = [(N1_REFERENCE, part.get('kept')) for part in sweep_parts(entry['reference'])]
-    switched_off, scenario = set(), None
-    if entry['kind'] == N1_PRIME and entry.get('scenario') is not None:
-        step("reading the (n-1)' scenario")
-        scenario, _ = drop_contingencies(load_n1(entry['scenario']), entry.get('filtered_out') or {})
+    result['result_objects'] = [(N1_REFERENCE, part.get('kept')) for part in _all_parts(entry['reference'])]
+    if scenario is not None:
+        if partial:
+            result['contingencies'] = len(set(reference['contingencies']) | set(scenario['contingencies']))
         result['details'].append(n1_data_text(N1_PRIME, entry['scenario'], scenario, entry.get('qds_steps'), reference))
         if retry_text(N1_PRIME, scenario):
             result['details'].append(retry_text(N1_PRIME, scenario))
         switched_off = {component for record in plan['members'] for component in record.get('component_keys') or ()}
         result['hours'] += n1_hour_states(N1_PRIME, scenario, defined, screened, gone(N1_PRIME))
-        result['result_objects'] += [(N1_PRIME, part.get('kept')) for part in sweep_parts(entry['scenario'])]
+        result['result_objects'] += [(N1_PRIME, part.get('kept')) for part in _all_parts(entry['scenario'])]
     else:
         result['kind'] = N1_REFERENCE
     step('comparing and summarising the results')
     found, seconds = run_n1_calculations({'reference': reference, 'scenario': scenario, 'run_id': run_id,
-                                          'case_id': plan['id'], 'requested': requested, 'screened': screened,
+                                          'case_id': plan['id'], 'requested': requested,
+                                          'screened': screened or bool(partial and scenario is None),
+                                          'targets': targets,
                                           'switched_off': switched_off, 'elements_of': elements_of}, notify)
     for name, spent in seconds.items():
         RUN_STATS.add(name, spent)
@@ -15130,6 +15362,8 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None):
         result['summary'] = "(n-1)' against n-1: " + n1_summary(result['comparison'])
     if screened:
         result['summary'] += ' ({}, screened)'.format(N1_METHOD_NAMES.get(method, method))
+    if partial:
+        result['summary'] += ' ({})'.format(N1_ONLY_TEXT)
     step('finished')
     return result
 
@@ -15654,14 +15888,10 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
         def screen(method, times, sides, plan):
             began = time.monotonic()
             with RUN_STATS.measure("n-1: screening"):
-                if method == N1_METHOD_P:
-                    found = screen_n1_p(study_case, command, times, grid[2], sides, own_records, excluded, say)
-                else:
-                    found = screen_n1_e(app, study_case, qds, command, times, grid[2], sides, own_records,
-                                        plan['windows'], excluded, say)
-            say('{} took {:.1f}s: {}.'.format(N1_METHOD_NAMES[method], time.monotonic() - began, 'nothing to leave out'
-                if found is None else '{} contingency x time pairs to calculate in AC'.format(
-                    sum(len(keys) for keys in found.values()))))
+                found = screen_n1_e(app, study_case, qds, command, times, grid[2], sides, own_records,
+                                    plan['windows'], excluded, say)
+            say('{} took {:.1f}s: {} contingency x time pairs to calculate in AC.'.format(
+                N1_METHOD_NAMES[method], time.monotonic() - began, sum(len(keys) for keys in found.values())))
             return found
 
         def say(message):
@@ -15804,6 +16034,8 @@ def _kept_sweep(objects, name, window_times):
     if name + N1_RETRY_SUFFIX in objects:
         # The repetition calculated only some of the study times, so its own are not checked against the windows.
         sweep['retry'] = _kept_sweep(objects, name + N1_RETRY_SUFFIX, None)
+    if name + N1_ADDED_SUFFIX in objects:
+        sweep['added'] = _kept_sweep(objects, name + N1_ADDED_SUFFIX, None)
     return sweep
 
 

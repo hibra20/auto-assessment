@@ -61,9 +61,9 @@ def test_calculation_parameters_are_category_b_and_read_only():
 
     assert {setting["key"] for setting in calculation} >= {"contingency_set", "post_fault_phases", "remedial_actions",
                                                             "islanding", "unsupplied_load", "calculation_method"}
-    # Only the n-1 grid filter, the n-1 method and the two time steps can be edited.
+    # Only the n-1 grid filter, the n-1 method and its scope, and the two time steps can be edited.
     assert [setting["key"] for setting in calculation if setting["editable"]] == ["contingency_grids", "qds_step_hours",
-                                                                               "n1_method",
+                                                                               "n1_method", "n1_only_critical",
                                                                                "n1_step_hours"]
     # The n-1 element filter of earlier versions is gone; a saved value is ignored, not an error.
     assert gl.validate_settings({"contingency_elements": ["\\P\\L1.ElmLne"]}) == []
@@ -128,6 +128,7 @@ def test_snapshot_is_fixed_once_and_names_versions_and_sources():
     assert parameters.pop("n1_step_hours") == "1 h"
     assert parameters.pop("qds_step_hours") == "as set in ComStatsim"
     assert parameters.pop("n1_method") == "DC screening"
+    assert parameters.pop("n1_only_critical") == "off"
     assert set(parameters.values()) == {gl.NOT_VERIFIED}
     assert snapshot["storage"].startswith("provisional")
 

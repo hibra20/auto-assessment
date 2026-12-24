@@ -31,7 +31,7 @@ def sweep(value, present=CONTINGENCIES):
 
 def job(with_outages=True):
     return {"reference": sweep(95.0), "scenario": sweep(101.0, CONTINGENCIES[:5]) if with_outages else None,
-            "run_id": "RUN", "case_id": "C1", "requested": TIMES, "screened": False, "switched_off": set(),
+            "run_id": "RUN", "case_id": "C1", "requested": TIMES, "screened": False, "targets": None, "switched_off": set(),
             "elements_of": {c: {c} for c in CONTINGENCIES}}
 
 
