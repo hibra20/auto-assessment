@@ -32,6 +32,8 @@ MARGIN = 10.0             # own screening: recalculate from limit - MARGIN
 MAX_HOURS = 3.0           # a variant whose estimate for the next stage exceeds this is not run
 PARALLEL_FROM = 200       # time steps from which the time sweep runs in parallel
 STORE_FROM = 70.0         # reference loadings kept for the error of the own screening
+SCREEN_STEP = 5.0         # DC screening: stepLoad as in the tool
+NO_VALUE = 1e30           # PowerFactory writes 1e35 where there is no value
 
 import math
 import os
@@ -197,6 +199,25 @@ def read_sweep(command, attribute, vector, first, last, keep_from, known, check_
 
 # ----------------------------------------------------------------- contingency analysis
 
+def screen_base_loading(command):
+    """The highest loading of the DC base case of a screening in % (row 0 of p_rescntDC), None without one."""
+    result, found = get(command, "p_rescntDC"), []
+    for sub in list(result.GetContents("*.ElmRes") or []) if result is not None else []:
+        sub.Load()
+        try:
+            if not sub.GetNumberOfRows():
+                continue
+            for index in range(sub.GetNumberOfColumns()):
+                if sub.GetVariable(index) != "c:loading":
+                    continue
+                code, value = sub.GetValue(0, index)
+                if code == 0 and value < NO_VALUE:
+                    found.append(value)
+        finally:
+            sub.Release()
+    return max(found, default=None)
+
+
 class Analysis:
     """A temporary contingency analysis with one contingency per branch; deleted on leaving."""
 
@@ -216,6 +237,7 @@ class Analysis:
                 require(self.command, "screeningMeth", screening)
                 require(self.command, "maxLoadAbs", limit)
                 require(self.command, "maxLoad", 0.8 * limit)
+                require(self.command, "stepLoad", SCREEN_STEP)
             # Record every loading, so that the variants can be compared value by value.
             for attribute in ("loadmax", "loadmax_nk"):
                 write(self.command, attribute, 0.0)
@@ -245,6 +267,16 @@ class Analysis:
             require(command, attribute, value)
         write(command, "iEnableParalTS", 1 if steps >= PARALLEL_FROM else 0)
         code = command.Execute()
+        # PowerFactory's screening fails while its DC base case already reaches the absolute limit.
+        while code != 0 and get(command, "iopt_Linear") == 3:
+            base, limit = screen_base_loading(command), get(command, "maxLoadAbs")
+            if base is None or limit is None or base < limit:
+                break
+            raised = float(math.ceil(base) + 1)
+            require(command, "maxLoadAbs", raised)
+            emit("  DC base case at {:.1f} %: maxLoadAbs raised to {:.0f} %, the error above is expected".format(
+                base, raised))
+            code = command.Execute()
         if code != 0:
             raise RuntimeError("Execute returned {!r}".format(code))
 

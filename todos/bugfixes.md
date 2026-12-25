@@ -59,7 +59,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       statt 10 s je Woche, liefert aber nur die Höchstwerte und nicht alle Stunden. Zu entscheiden.) Flow estimate wählt am IEEE39 alles aus (Lauf mit 8.11.2: C1 3450, C2 4200, C3 36000 Paare, jeweils
       100 %). Kosten: 25 s Vorauswahl, dazu werden die Sweeps in 24er-Stücke geteilt (104 Ausfallanalysen). Vorschlag:
       Wird alles ausgewählt, ohne Stückelung voll AC rechnen. Laufzeit 10:20 min. (24.12.)
-- [ ] **B14** (`probe_screening_results.py`, 25.12.: DC screening scheitert, solange der DC-Grundfall `maxLoadAbs`
+- [ ] **B14** (`benchmark_n1.py`, 26.12.: P-DC endete mit „Execute returned 1“, weil der Benchmark `maxLoadAbs`
+      anders als das Tool nicht angehoben hat. Behoben, in PowerFactory ungeprüft: Benchmark erneut ausführen,
+      erwartet wird „maxLoadAbs raised to 103 %“ und „P-DC calculated“.) (`probe_screening_results.py`, 25.12.: DC screening scheitert, solange der DC-Grundfall `maxLoadAbs`
       erreicht, hier 101,9 %; mit 120 rechnet es 35 von 46 Ausfällen in AC, und in der ausgegebenen Stunde hat keiner
       der 11 übrigen in Full AC 100 % oder mehr. Offen: ein Lauf über den ganzen Zeitraum.) 8.12.0, in PowerFactory ungeprüft: „DC screening“ ist jetzt das Screening von PowerFactory
       (`iopt_Linear = 3`). Prüfen am IEEE39: Warnungen im Log, `maxLoadAbs` wird auf 103 % angehoben, danach dieselben
