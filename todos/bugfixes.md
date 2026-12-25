@@ -53,7 +53,10 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       Verletzung hat. Im Package behoben, das Archiv bleibt so. Das PDF druckt die Nummer nicht. (25.12.)
 - [ ] **B8** REF bricht in `qds.Execute()` ab („method call failed“, 8.8.1); Warnung davor: `ComStatsim.results` war
       leer. Am IEEE39 mit 8.10.2 nicht aufgetreten. Wo er auftrat: `probe_qds_execute.py` ausführen. (24.12.)
-- [ ] **B13** Flow estimate wählt am IEEE39 alles aus (Lauf mit 8.11.2: C1 3450, C2 4200, C3 36000 Paare, jeweils
+- [ ] **B13** (`benchmark_n1_variants.py`, 25.12.: Ursache ist, dass in jeder Stunde schon in n-0 ein Betriebsmittel
+      ab 90 % belastet ist; dann ist jeder Ausfall ausgewählt. Variante F (nur bei Anstieg) rechnet 61 % und übersieht
+      einen Fall (100,6 %). Variante C (je Ausfall die schlimmsten Stunden) rechnet 1 % in AC, übersieht keinen, 2,6 s
+      statt 10 s je Woche, liefert aber nur die Höchstwerte und nicht alle Stunden. Zu entscheiden.) Flow estimate wählt am IEEE39 alles aus (Lauf mit 8.11.2: C1 3450, C2 4200, C3 36000 Paare, jeweils
       100 %). Kosten: 25 s Vorauswahl, dazu werden die Sweeps in 24er-Stücke geteilt (104 Ausfallanalysen). Vorschlag:
       Wird alles ausgewählt, ohne Stückelung voll AC rechnen. Laufzeit 10:20 min. (24.12.)
 - [ ] **B14** (`probe_screening_results.py`, 25.12.: DC screening scheitert, solange der DC-Grundfall `maxLoadAbs`
@@ -67,7 +70,8 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       einmal mit und einmal ohne Haken rechnen (Full AC): NEW, WORSENED, PRE_EXISTING und IMPROVED müssen gleich
       sein, kein FAILED; Laufzeit vergleichen. n-1 läuft weiter in Stücken zu `N1_SCREEN_CHUNK` = 24 Zeitschritten
       (fester Wert im Code, nicht gemessen): Sind je Stück viele Ausfälle kritisch, spart der Haken wenig. (24.12.)
-- [ ] **B16** 8.14.0, „Parallel computation of the n-1 time sweep“ (Vorgabe aus). Probe am IEEE39 (24.12., 7
+- [ ] **B16** (25.12., PowerFactory 2026 SP3: parallel ist am IEEE39 langsamer, 168 h 14,7 s statt 5,1 s, Ausfälle
+      parallel 55 s; Werte gleich bis auf 552 Zellen, die nicht als Zahl abweichen. Ausgeschaltet lassen.) 8.14.0, „Parallel computation of the n-1 time sweep“ (Vorgabe aus). Probe am IEEE39 (24.12., 7
       Prozesse): langsamer, 24 h 7,4 s statt 0,8 s, 168 h 14,9 s statt 5,1 s, Auslastungen gleich. In PowerFactory noch
       ungeprüft: ein Jahr, Lauf mit Freischaltungen ((n-1)′: kommen die vorübergehend gesetzten „Ignored“ und „Not
       analysed“ in den Prozessen an?), Spannungen und Konvergenzflags. Mit und ohne Haken rechnen, Zahlen müssen
@@ -91,7 +95,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       „Network variations: … network state(s)“ und ein Ausfall für die neue Leitung, (2) ihre Auslastung in der QDS erst
       ab dem Stufendatum, (3) in n-1 vor dem Datum kein Ergebnis für sie und keine Fehlermeldung, (4) danach steht der
       Studienzeitpunkt wieder wie vorher. (25.12.)
-- [ ] **B29** Netzänderungen durch Characteristics, Skripte oder Events werden nicht erkannt (weder Topologie-Buchstabe
+- [ ] **B29** (25.12.: Schalterstellungen sind je QDS-Schritt aufzeichenbar, `StaSwitch e:on_off`. Geschaltet hat im
+      Zeitraum nichts, weil „Planned Outages“ in ComStatsim aus war; dass ein Schaltvorgang sichtbar wird, ist also
+      noch nicht gezeigt.) Netzänderungen durch Characteristics, Skripte oder Events werden nicht erkannt (weder Topologie-Buchstabe
       noch Flussschätzung). Messen mit `powerfactory_tests/inspect_qds_topology.py`, ob sich Schalterstellungen je
       QDS-Schritt lesen lassen. (25.12.)
 - [ ] **B1** Ein Zeitschritt nach dem Freischaltfenster weicht von REF ab. Am IEEE39 bei jeder Freischaltung genau
@@ -99,7 +105,8 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       Fensterende als eingeschlossen werten oder nur die Warnung verständlicher formulieren. (24.12.)
 - [ ] **B3** Ohne n-0-Referenz erkennt n-1 ein Betriebsmittel, das zu einem Zeitpunkt nicht in Betrieb ist, nicht: Es
       erscheint als NOT_EVALUATED statt ohne Befund. (24.12.)
-- [ ] **B6** 8.5.0: Vier Ausfälle des Testnetzes (NE_Trf_G1, NE_Trf_G7, SE_Trf_G1, SW_Trf_G7) liefern mit diesen
+- [ ] **B6** (`probe_convergence.py`, 25.12., IEEE39: allein `iopt_init = 0` lässt alle 46 Ausfälle konvergieren, mit
+      denselben Werten wie der Lastfluss. Das Skript setzt es erst in der Wiederholung. Testnetz noch offen.) 8.5.0: Vier Ausfälle des Testnetzes (NE_Trf_G1, NE_Trf_G7, SE_Trf_G1, SW_Trf_G7) liefern mit diesen
       Einstellungen bis zu 37,2 Punkte andere Werte als der Lastfluss. Welche Lösung stimmt, ist offen. Auch mit den
       Standardeinstellungen weichen konvergierte Ausfälle um bis zu 5,2 Punkte ab. (24.12.)
 - [ ] **B12** `performance/README.md` verweist auf `SECURITY.md`, die Datei gibt es nicht. (24.12.)

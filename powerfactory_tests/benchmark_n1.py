@@ -647,12 +647,17 @@ def main():
         vector = study_case.CreateObject("IntVec", PREFIX + "_column")
     except Exception:
         report("FAILED", "create an IntVec", "results are read value by value")
+    # A quasi-dynamic simulation leaves the study time on its last step.
+    study_time = APP.GetFromStudyCase("SetTime")
+    clock = [(name, get(study_time, name)) for name in ("cDate", "cTime")]
     try:
         if branches:
             benchmark(study_case, branches, vector, int(start))
     finally:
         if vector is not None:
             vector.Delete()
+        lost = [name for name, value in clock if value is None or not write(study_time, name, value)]
+        check(not lost, "put the study time back", ", ".join(lost) or "read back")
         left = [name_of(item) for item in study_case.GetContents("{}*".format(PREFIX)) or []]
         check(not left, "temporary objects removed", ", ".join(left) or "none left")
         counts = {status: sum(1 for item in RESULTS if item[0] == status) for status in ("OK", "FAILED", "SKIPPED")}

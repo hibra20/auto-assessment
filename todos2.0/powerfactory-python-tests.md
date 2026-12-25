@@ -25,13 +25,14 @@ Hat das Netz noch keine Freischaltungen, legt `powerfactory_tests/create_ieee39_
 
 - [x] **`powerfactory_tests/probe_screening_results.py`** (25.12.): DC screening scheitert, solange der Grundfall die
       Grenze erreicht; das Skript hebt sie dann selbst an. (B14)
-- [ ] **`powerfactory_tests/benchmark_n1_variants.py`**: Screening gegen Full AC, keine übersehenen Fälle. (B13, B14)
-- [ ] **`powerfactory_tests/probe_parallel_contingencies.py`**: nur wenn „Parallel computation“ genutzt wird. (B16)
-- [ ] **`powerfactory_tests/probe_convergence.py`**: Ausfälle, die nicht konvergieren. (B6)
+- [x] (25.12.) **`powerfactory_tests/benchmark_n1_variants.py`**: Screening gegen Full AC, keine übersehenen Fälle. (B13, B14)
+- [x] (25.12.) **`powerfactory_tests/probe_parallel_contingencies.py`**: nur wenn „Parallel computation“ genutzt wird. (B16)
+- [x] (25.12.) **`powerfactory_tests/probe_convergence.py`**: Ausfälle, die nicht konvergieren. (B6)
 
 ## 3. Topologie
 
-- [ ] **`powerfactory_tests/inspect_qds_topology.py`**: zuerst mit `EXECUTE_QDS = False`, dann mit `True` und kurzem
+- [ ] (25.12. gelaufen, ohne Schaltvorgang: noch einmal mit „Planned Outages“ in ComStatsim an und einer Freischaltung
+      im Zeitraum, danach `EXECUTE_QDS` wieder auf `False`) **`powerfactory_tests/inspect_qds_topology.py`**: zuerst mit `EXECUTE_QDS = False`, dann mit `True` und kurzem
       QDS-Zeitraum. Klärt, ob Schaltungen durch Characteristics, Skripte oder Events lesbar sind. (B29)
 
 ## 4. Start und Umgebung
