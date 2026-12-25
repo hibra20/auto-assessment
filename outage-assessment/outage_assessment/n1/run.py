@@ -16,8 +16,9 @@ from ..runtime.errors import OutageAssessmentError, _friendly_exception
 from ..settings import current_setting
 from ..runtime.logger import LOG_DETAILED, log_error_details
 from ..pf.objects import _contents, class_name, object_key, object_name, safe_attr
-from ..pf.restore import StateRestoreError, _restore_study_time_after_run
+from ..pf.restore import StateRestoreError, _restore_study_time_after_run, study_moment
 from ..core.operation import analysed_contingencies
+from ..core.network_states import changing_stages, moments_to_read, stage_label
 from ..qds.period import qds_grid
 from ..qds.run_size import memory_problem
 from ..qds.outages import case_outages
@@ -34,7 +35,7 @@ UNEXPECTED = "the n-1/(n-1)' {} of the case stopped: {}"
 
 
 @timed("n-1: find the contingency analysis")
-def _n1_command(app, study_case, grid, logger):
+def _n1_command(app, study_case, grid, logger, stages=()):
     """(contingency analysis, reason): always one with the contingencies of the n-1 filter, defined by Outage Assessment.
 
     One contingency per line, branch, transformer, reactor, compensation, FACTS
@@ -46,8 +47,16 @@ def _n1_command(app, study_case, grid, logger):
     """
     if grid is None:
         return None, 'the time grid of the n-1/(n-1)\' study times is not known'
+    begin, end = grid[0], grid[1]
+    moments = moments_to_read(stages, study_moment(app) if stages else None, begin, end)
     try:
-        elements = contingency_targets(app)
+        elements = contingency_targets(app, moments=moments)
+        if moments:
+            within = changing_stages(stages, [begin, moments[-1]])
+            logger.write("CALCULATION", "Network variations: the contingencies cover the equipment of {} network "
+                         "state(s) of the period{}.".format(len(moments), ': ' + clip_text(', '.join(
+                             '{} from {}'.format(stage_label(stage), times_text([stage['time']])) for stage in within),
+                             600) if within else ''), 4)
     except OutageAssessmentError as exc:
         return None, str(exc)
     wanted = {object_key(element) for element in elements}
@@ -94,7 +103,7 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
     alone = n1_prime_alone(request.get('assessments'))
     # With n-0 the n-1 study times are the QDS steps; without it (n-1 only) the caller passes the n-1 time grid.
     grid = qds_grid(qds) if grid == 'qds' else grid
-    command, reason = _n1_command(app, study_case, grid, logger)
+    command, reason = _n1_command(app, study_case, grid, logger, request.get('network_stages') or ())
     if reason:
         logger.write("CALCULATION", "n-1/(n-1)' is not evaluated: {}.".format(reason), 4, "WARNING")
         return {plan['id']: dict({'status': 'NOT EVALUATED', 'reason': reason, 'times': 0},
@@ -129,7 +138,8 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
             began = time.monotonic()
             with run_state.RUN_STATS.measure("n-1: screening"):
                 found = n1_screening.screen_n1_e(app, study_case, qds, command, times, grid[2], sides, own_records,
-                                    plan['windows'], excluded, say, estimated, trace)
+                                    plan['windows'], excluded, say, estimated, trace,
+                                    request.get('network_stages') or ())
             say('{} took {:.1f}s: {} contingency x time pairs to calculate in AC.'.format(
                 N1_METHOD_NAMES[method], time.monotonic() - began, sum(len(keys) for keys in found.values())))
             return found

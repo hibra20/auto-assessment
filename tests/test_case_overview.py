@@ -93,3 +93,22 @@ def test_the_violating_hours_of_a_case_are_counted_once_however_many_elements():
     payload = _report(*_run(calm, {"C1": (series, (0, 4))}))
     row = _row(payload, "ScriptedCaseOverview", case_name="Case C1", level="n-0")
     assert (row["violation_hours_text"], row["new_text"]) == ("2.00 h", "2")
+
+
+def test_node_voltages_the_result_does_not_hold_are_not_reported_as_within_the_band():
+    # A run with 'Assess voltages' off records none; a later re-evaluation with it on must say so.
+    results, plans = _run(_line(50.0, 50.0), {"C1": (_line(50.0, 50.0), (0, 2))})
+    for result in results:
+        result["counters"]["columns_by_variable"] = {"c:loading": 1}
+    payload = _report(results, plans)
+    for row in [row for row in payload["ScriptedCaseOverview"] if row["level"] == "n-0"]:
+        assert row["completeness_text"] == "INCOMPLETE" and "no node voltage" in row["gap_text"]
+        assert row["min_voltage_text"] == row["max_voltage_text"] == "not recorded"
+    assert {row["voltage_range_text"] for row in payload["ScriptedCaseSummary"]} == {"not recorded"}
+
+
+def test_with_voltages_off_the_model_quality_says_not_assessed_instead_of_warning():
+    settings.activate_settings({"assess_voltage": False})
+    payload = _report(*_run(_line(50.0, 50.0), {}))
+    row = _row(payload, "ScriptedModelQuality", check_id="series_voltage")
+    assert (row["status"], row["message"]) == ("INFO", "Voltages not assessed ('Assess voltages' is off).")

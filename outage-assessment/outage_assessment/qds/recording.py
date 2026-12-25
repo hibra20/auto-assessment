@@ -10,6 +10,7 @@ from ..runtime.logger import LOG_DETAILED
 from ..pf.objects import (
     _contents, _format_setting_value, _read_setting, class_name, object_key, object_name, safe_attr)
 from ..pf.restore import RESTORE_VARIABLES
+from ..settings import voltages_assessed
 
 ASSESSED_VARIABLES = frozenset(variable for variables in VARIABLES.values() for variable in variables)
 
@@ -68,6 +69,11 @@ def enable_parallel_computation(guard, qds, logger):
     logger.write("CALCULATION", "Switched parallel computation [{}] on for this run (it was {}); put back "
                  "afterwards.".format(PARALLEL_OPTION, _format_setting_value(value)), 4)
     return True
+
+
+def default_variables():
+    """DEFAULT_VARIABLES of this run: without the node voltage when voltages are not assessed."""
+    return tuple((kind, variable) for kind, variable in DEFAULT_VARIABLES if kind != 'ElmTerm' or voltages_assessed())
 
 
 def selected_variables(result):
@@ -130,20 +136,21 @@ def ensure_default_variables(guard, result, logger):
 
     PowerFactory records into the bound result object exactly its variable selection (its IntMon objects); without
     one it records only its own status columns (b:noconv, b:number). In every run Outage Assessment adds the default
-    variables (DEFAULT_VARIABLES, one class-wide IntMon per class) the selection does not hold yet, reads the
+    variables (default_variables, one class-wide IntMon per class) the selection does not hold yet, reads the
     selection back, and removes them again after the run. Nothing is added when no result
     object is bound (PowerFactory then binds its own with its default selection) or when the selection cannot be
     read; the check after the first run (check_recording) stays in place for those. When the missing variables
     cannot be added, the run goes on with a warning if the selection already records loading or voltage, and stops
     before any calculation if it records neither.
     """
+    wanted = default_variables()
     present = class_wide_selection(result)
     if present is None:
         return []
-    missing = [(kind, variable) for kind, variable in DEFAULT_VARIABLES if (kind, variable) not in present]
+    missing = [(kind, variable) for kind, variable in wanted if (kind, variable) not in present]
     if not missing:
         logger.write("CALCULATION", "The result object '{}' of the quasi-dynamic simulation already records every "
-                     "default variable ({}).".format(object_name(result), _pairs_text(DEFAULT_VARIABLES)), 4,
+                     "default variable ({}).".format(object_name(result), _pairs_text(wanted)), 4,
                      verbosity=LOG_DETAILED)
         return []
     added = []
@@ -153,12 +160,12 @@ def ensure_default_variables(guard, result, logger):
             break
         added.append(monitor)
     now = class_wide_selection(result) or set()
-    if len(added) == len(missing) and all(pair in now for pair in DEFAULT_VARIABLES):
+    if len(added) == len(missing) and all(pair in now for pair in wanted):
         logger.write("CALCULATION", "Added the default variables the result object '{}' did not select yet, for this "
                      "run: {}{}. They are removed again afterwards.".format(
                          object_name(result), _pairs_text(missing),
-                         "" if len(missing) == len(DEFAULT_VARIABLES) else "; already selected: " + _pairs_text(
-                             [pair for pair in DEFAULT_VARIABLES if pair not in missing])), 4)
+                         "" if len(missing) == len(wanted) else "; already selected: " + _pairs_text(
+                             [pair for pair in wanted if pair not in missing])), 4)
         return added
     if (selected_variables(result) or set()) & ASSESSED_VARIABLES:
         logger.write("CALCULATION", "Not every default variable could be added to the result object '{}' ({} missing: "
@@ -232,8 +239,8 @@ def check_recording(snapshot, produced, qds, case_id, logger):
     else:
         cause = ("The variable selection of the quasi-dynamic simulation's result object contains none of the assessed "
                  "variables.")
-        hint = ("Open ComStatsim > Result Variables and select c:loading for lines and transformers and m:u for "
-                "terminals, then run Outage Assessment again.")
+        hint = "Open ComStatsim > Result Variables and select {}, then run Outage Assessment again.".format(
+            "c:loading for lines and transformers" + (" and m:u for terminals" if voltages_assessed() else ""))
     raise RecordingError(
         "{} was calculated, but its kept result object '{}' records none of the variables Outage Assessment assesses ({}). "
         "Every further run would record the same, so Outage Assessment stopped after the first run.".format(

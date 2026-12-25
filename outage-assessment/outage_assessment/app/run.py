@@ -67,7 +67,8 @@ def write_html_report(payload, request, project, logger, results=()):
         with run_state.RUN_STATS.measure("hand over the HTML report"):
             path = start_html_report(payload, study or project, request["run_id"], request.get("html_open"), folder,
                                      {"study": study, "profiles": report_profiles(results),
-                                      "study_times": report_study_times(results, request.get("background") or [])})
+                                      "study_times": report_study_times(results, request.get("background") or [],
+                                                                        request.get("network_stages") or ())})
     except Exception as exc:
         logger.write("REPORT", "The HTML report could not be started ({}: {}). The calculation and the PowerFactory report "
                      "are not affected.".format(type(exc).__name__, exc), 7, "WARNING")
@@ -163,6 +164,7 @@ def execute_outage_assessment(app):
     contingencies = read_once(read_contingency_preview)
     request = app_request.obtain_case_request(app, records, candidates, period, logger, qds_time_info(qds, period), grids,
                                   contingencies, kept, elements, stages)
+    request["network_stages"] = stages
     if request.get("evaluate_stamp") and not request.get("study_name"):
         request["study_name"] = kept.get(request["evaluate_stamp"], ('',))[0]
     result_objects = ResultStore(study_case=study_case, study=request.get("study_name", ""),

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from outage_assessment.core import study_times
+from outage_assessment.values import _format_pf_time
 
 HOUR = 3600.0
 PRIME = "(n-1)'"
@@ -68,3 +69,9 @@ def test_every_topology_says_which_outages_the_estimate_picked_when_and_because_
 def test_without_a_trace_nothing_is_said_about_picks():
     [row] = study_times.report_study_times([_case({"method": "full", "hours": [("n-1", 10 * HOUR, 4, "all")]})], [])
     assert row["estimate"] is None
+
+
+def test_every_topology_carries_the_time_labels_the_findings_use():
+    hours = [("n-1", 10 * HOUR * 1e5, 2, "all")]
+    [row] = study_times.report_study_times([_case({"method": "full", "hours": hours})], [])
+    assert row["stamps"] == [_format_pf_time(10 * HOUR * 1e5)]

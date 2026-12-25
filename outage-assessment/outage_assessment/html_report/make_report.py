@@ -284,6 +284,63 @@ def _matrix(events, register):
     return sorted(found, key=lambda group: (group['case_order'] or 0, str(group['level']), group['quantity']))
 
 
+# Findings of (n-1)' whose element is beyond the limit without the outages of the case already.
+_REFERENCE_STATUSES = ('PRE-EXISTING', 'WORSENED', 'IMPROVED', 'RESOLVED')
+
+
+def _reference_side(events):
+    """The n-1 side of the compared cases as findings of level n-1, from the value before the outages of the case."""
+    own = {row.get('case_name') for row in events if row.get('level') == 'n-1'}
+    found = []
+    for row in events:
+        if (row.get('level') != "(n-1)'" or row.get('case_name') in own
+                or str(row.get('status')).replace('_', '-') not in _REFERENCE_STATUSES):
+            continue
+        criterion = str(row.get('criterion', '')).lower()
+        value, limit = _value(row.get('reference_text')), _value(str(row.get('limit_text'))[4:])     # 'max 100 %'
+        if value is None or limit is None:
+            continue
+        excess = limit - value if criterion.endswith('low') else value - limit
+        if excess > 0:
+            form = '{:.1f} pp' if criterion == 'loading' else '{:.3f} p.u.'
+            found.append(dict(row, level='n-1', status='n-1', scenario_text=row.get('reference_text'),
+                              violation_text=form.format(excess), change_text='-'))
+    return found
+
+
+def topology_summaries(events, register, blocks):
+    """Per block of the study times: what was calculated, what is beyond a limit, its matrix and, with the flow
+    estimate, how the picks compare with the AC results. 'hit' = picked pairs with a loading beyond the limit,
+    'missed' = pairs beyond it that the estimate covers but did not pick."""
+    findings = events + _reference_side(events)
+    found = []
+    for block in blocks:
+        labels = block.get('stamps') or []
+        stamps = set(labels)
+        mine = [row for row in findings if row.get('time_label') in stamps
+                and (row.get('case_name'), row.get('level')) == (block.get('case'), block.get('level'))]
+        beyond = [row for row in mine
+                  if row.get('status') != 'RESOLVED' and (_value(row.get('violation_text')) or 0.0) > 0]
+        summary = {'calculated': sum(block.get('counts') or ()), 'findings': len(beyond),
+                   'contingencies': len({row.get('contingency_name') for row in beyond}),
+                   'elements': len({row.get('element_path') or row.get('element_name') for row in beyond}),
+                   # without an open study time every contingency of the register is known here
+                   'matrix': _matrix(mine, register if 'open' in (block.get('states') or ()) else []),
+                   'picked': None, 'hit': None, 'missed': None}
+        estimate = block.get('estimate')
+        if estimate and labels:
+            picked = {(row['outage'], labels[place]) for row in estimate['rows'] for place in row['at']}
+            unusable = {labels[place] for place in estimate.get('unusable_at') or ()}
+            always = set(estimate.get('always') or ())
+            critical = {(row.get('contingency_name'), row.get('time_label')) for row in beyond
+                        if str(row.get('criterion', '')).lower() == 'loading'}
+            summary.update(picked=estimate.get('picked_pairs'), hit=len(picked & critical),
+                           missed=sum(1 for name, label in critical - picked
+                                      if name not in always and label not in unusable))
+        found.append(summary)
+    return found
+
+
 def aggregates(tables, shown):
     """What the page shows of the complete lists: distributions, rankings, flows and what the page leaves out."""
     events = tables.get('ScriptedContingencyEvents') or []
@@ -301,7 +358,7 @@ def aggregates(tables, shown):
             'flow': {case: _flow(rows) for case, rows in
                      _case_groups(tables.get('ScriptedNminusElement') or []).items()},
             'worst': {key: text for key, (_excess, text) in worst.items()}, 'left_out': left_out,
-            'matrix': _matrix(events, tables.get('ScriptedContingencyRegister') or [])}
+            'matrix': _matrix(events + _reference_side(events), tables.get('ScriptedContingencyRegister') or [])}
 
 
 def numbered(tables, profiles):
@@ -338,7 +395,11 @@ def write_report(source, target):
     counted = aggregates(saved['tables'], shown)
     shown, profiles = numbered(shown, saved.get('profiles'))
     if saved.get('study_times'):
-        saved = dict(saved, study_times=shorten_picks(saved['study_times']))
+        counted['topologies'] = topology_summaries(
+            saved['tables'].get('ScriptedContingencyEvents') or [],
+            saved['tables'].get('ScriptedContingencyRegister') or [], saved['study_times'])
+        blocks = [{key: value for key, value in block.items() if key != 'stamps'} for block in saved['study_times']]
+        saved = dict(saved, study_times=shorten_picks(blocks))
     if profiles is not None:
         saved = dict(saved, profiles=profiles)
     data = json.dumps(dict(saved, tables=compact(shown), shortened=shortened,

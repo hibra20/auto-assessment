@@ -104,6 +104,8 @@ def collect_series(elmres, counters=None):
                 out_of_scope += 1
                 continue
         identity = object_key(obj)
+        if category == 'voltage' and not voltages_assessed():
+            continue
         if category == 'voltage' and is_dc_terminal(obj):
             dc_nodes.add(identity)
             continue
@@ -269,15 +271,14 @@ def collect_series(elmres, counters=None):
                                NONCONVERGED_VARIABLE, len(unknown), rows, len(flagged), NONCONVERGED_VARIABLE))
     if not series:
         raise RuntimeError(missing_series_message(recorded, dark_series))
-    if not voltages_assessed():
-        series = [item for item in series if item['category'] != 'voltage']
     return (series, labels, plot_times, time_unit, absolute, origin)
 
 
 def missing_series_message(recorded, dark_series=0):
     """Why a result object yields nothing to assess, and what the engineer can do about it."""
-    needed = ('the loading of lines and transformers (c:loading or m:loading) and the voltage of terminals '
-              '(m:u or m:u1)')
+    needed = 'the loading of lines and transformers (c:loading or m:loading)'
+    if voltages_assessed():
+        needed += ' and the voltage of terminals (m:u or m:u1)'
     if dark_series:
         return ('The result object has no usable result: all {} recorded terminal voltages are 0 or not a number '
                 '(de-energised) and no line or transformer loading is recorded. Outage Assessment needs {}. Check the study '

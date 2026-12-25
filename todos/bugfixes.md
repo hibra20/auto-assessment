@@ -76,11 +76,16 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       Ausfallanalyse 1:22, Bericht übergeben 0:58, Beschreibungstext 0:57, Tabellen prüfen 0:39, n-1 zusammenfügen
       0:32, Nichtkonvergenz suchen 0:31, QDS 0:27, Tabellen aufbauen 0:14, n-1-Filter 0:11. 8.11.3 kürzt Screening,
       Beschreibungstext und Filter; Lauf in PowerFactory messen. (24.12.)
-- [ ] **B7** Netzvariationen, Verdacht: n-1 legt die Ausfallliste einmal zum Studienzeitpunkt des Study Case an. Ein
-      Betriebsmittel, das erst eine spätere Ausbaustufe in Betrieb nimmt, hätte dann keinen Ausfall. Auch: Der Bericht
-      nennt die aktiven Variationen und Stufen nicht. In IEEE39 haben alle Stufen das Datum 1970 (immer wirksam), dort
-      tritt der Fall so nicht auf: In einer Projektkopie eine Stufe mit neuem Betriebsmittel in den Berichtszeitraum
-      datieren, dann `probe_network_variations.py` ausführen. (24.12.)
+- [ ] **B7** Netzvariationen: seit 9.3.0 werden Stufen im Berichtszeitraum berücksichtigt (Ausfallliste über alle
+      Netzzustände, Flussschätzung je Zustand, Nennung im Bericht). **In PowerFactory ungeprüft.** IEEE39 hat alle Stufen
+      auf 1970, dort ändert sich nichts. Prüfen: in einer Projektkopie eine Stufe mit neuer Leitung in den Zeitraum
+      datieren, dann `probe_network_variations.py` und einen Lauf ausführen. Zu sehen sein muss: (1) Protokoll
+      „Network variations: … network state(s)“ und ein Ausfall für die neue Leitung, (2) ihre Auslastung in der QDS erst
+      ab dem Stufendatum, (3) in n-1 vor dem Datum kein Ergebnis für sie und keine Fehlermeldung, (4) danach steht der
+      Studienzeitpunkt wieder wie vorher. (25.12.)
+- [ ] **B29** Netzänderungen durch Characteristics, Skripte oder Events werden nicht erkannt (weder Topologie-Buchstabe
+      noch Flussschätzung). Messen mit `powerfactory_tests/inspect_qds_topology.py`, ob sich Schalterstellungen je
+      QDS-Schritt lesen lassen. (25.12.)
 - [ ] **B1** Ein Zeitschritt nach dem Freischaltfenster weicht von REF ab. Am IEEE39 bei jeder Freischaltung genau
       der Schritt zur Endzeit: PowerFactory schaltet dort noch ab und erst einen Schritt später zu. Zu entscheiden:
       Fensterende als eingeschlossen werten oder nur die Warnung verständlicher formulieren. (24.12.)

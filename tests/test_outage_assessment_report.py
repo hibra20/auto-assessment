@@ -3096,3 +3096,37 @@ def test_n0_without_a_comstatsim_stops_before_anything_is_calculated(monkeypatch
     with pytest.raises(runtime_errors.OutageAssessmentError, match="n-0/\\(n-0\\)' \\(the quasi-dynamic simulation\\) cannot be calculated"):
         app_run.execute_outage_assessment(app)
     assert not [item for item in app.study.copies if item.loc_name.startswith("OA_")]
+
+
+@pytest.fixture
+def voltages_off():
+    settings.activate_settings({"assess_voltage": False})
+    yield
+    settings.reset_settings()
+
+
+def test_with_voltages_off_no_node_voltage_is_selected_for_recording(voltages_off):
+    logger = runtime_logger.RunLogger(App(()), "standard")
+    result = MonitoredResult([])
+
+    qds_recording.ensure_default_variables(pf_restore.StateGuard(), result, logger)
+
+    assert [monitor.classnm for monitor in result.monitors] == ["ElmLne", "ElmTr2", "ElmTr3"]
+
+
+def test_with_voltages_off_the_node_columns_are_not_read(voltages_off):
+    result, read = ElmRes(), []
+    fill = result.GetColumnValues
+    result.GetColumnValues = lambda vector, column: read.append(result.variables[column]) or fill(vector, column)
+
+    series = qds_extract.collect_series(result)[0]
+
+    assert [item["category"] for item in series] == ["line"]
+    assert "m:u" not in read and "c:loading" in read
+
+
+def test_with_voltages_off_the_nodes_do_not_count_for_the_size_of_the_run(voltages_off):
+    app = App(())
+    app.relevant = {"ElmLne": [PFObject("L", "ElmLne")], "ElmTerm": [PFObject("B", "ElmTerm", systype=0, iUsage=0)]}
+
+    assert qds_run_size.assessed_element_counts(app) == {"ElmLne": 1}

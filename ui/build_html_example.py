@@ -233,7 +233,7 @@ def n1_result(network, plan, outages, screened=False):
     if screened:
         estimated, trace = screen(sides)
         entry.update(method='E', estimated=estimated, estimate_trace=trace,
-                     names={'\\Example\\Fail ' + name: 'Fail ' + name for name in NAMES})
+                     names={'\\Example\\Fail ' + name: name for name in NAMES})
     kept, n1_evaluate.load_sides = n1_evaluate.load_sides, lambda *_sweeps: sides
     try:
         return n1_evaluate.evaluate_n1_case(

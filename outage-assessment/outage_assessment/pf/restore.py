@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from contextlib import contextmanager
 
 from .. import state as run_state
 from ..values import finite_number
@@ -80,6 +81,38 @@ def _capture_study_time(app):
         "date": date_value,
         "time": time_value,
     }
+
+
+def study_moment(app):
+    """The study time of the study case as seconds, None when it cannot be read."""
+    try:
+        clock = app.GetFromStudyCase('SetTime')
+        return time.mktime(time.strptime('{:08d}{:06d}'.format(int(clock.cDate), int(clock.cTime)), '%Y%m%d%H%M%S'))
+    except Exception:
+        return None
+
+
+@contextmanager
+def study_time_at(app, moment):
+    """The study case at `moment` for the block, put back afterwards; None leaves the study time as it is.
+
+    Which equipment is calculation relevant follows the study time, because of the expansion stages in force at it.
+    """
+    if moment is None:
+        yield
+        return
+    state = _capture_study_time(app)
+    local = time.localtime(moment)
+    try:
+        for attribute, form in (('cDate', '%Y%m%d'), ('cTime', '%H%M%S')):
+            if not _set_scalar_attribute(state['object'], attribute, int(time.strftime(form, local))):
+                raise OutageAssessmentError(
+                    'the study time could not be set to {}, so the network of that time cannot be read'.format(
+                        time.strftime('%Y-%m-%d %H:%M', local)))
+        yield
+    finally:
+        for attribute, value in (('cDate', state['date']), ('cTime', state['time'])):
+            _set_scalar_attribute(state['object'], attribute, value)
 
 
 def _restore_study_time_after_run(state, logger):

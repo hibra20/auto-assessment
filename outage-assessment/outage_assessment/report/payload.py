@@ -11,7 +11,8 @@ from ..contract import TABLES
 from ..values import format_time_step, period_text
 from ..settings import VOLTAGES_OFF_TEXT, voltage_limits_text, voltages_assessed
 from ..pf.objects import grid_scope_text, object_description, object_name
-from ..core.cases import converged, enforce_common_time_axis, find_reference, outage_cases
+from ..core.cases import (
+    converged, enforce_common_time_axis, find_reference, outage_cases, voltages_not_recorded)
 from ..n1.contingencies import n1_filter_text
 from ..n1.describe import N1_ONLY_DETAIL, n1_steps_label
 from .texts import number_cases, planning_results
@@ -165,6 +166,14 @@ def _mark_voltages_off(payload):
     payload['ScriptedChangeVoltage'] = [empty]
 
 
+def _mark_voltages_missing(payload, results):
+    """Cases whose result holds no node voltage say so instead of an empty range."""
+    missing = {result['id'] for result in results if voltages_not_recorded(result)}
+    for row in payload['ScriptedCaseSummary']:
+        if row['case_id'] in missing:
+            row['nodes_text'] = row['voltage_range_text'] = 'not recorded'
+
+
 def _planned_outage_quality(payload, request):
     """How many planned outages the run calculated. One that a case names counts as found, also when the list of the
     project's outages lacks it."""
@@ -241,7 +250,9 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
     _case_overview(payload, results, request)
     _outage_tables(payload, results, request)
     _reserves(payload, results)
-    if not voltages_assessed():
+    if voltages_assessed():
+        _mark_voltages_missing(payload, results)
+    else:
         _mark_voltages_off(payload)
     meta = payload['ScriptedReportMeta'][0]
     meta.update(overall_text=overall_text(payload), critical_note=critical_note(notes), events_note=events_note(notes))

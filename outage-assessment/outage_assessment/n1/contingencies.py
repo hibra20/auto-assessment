@@ -12,6 +12,7 @@ from ..settings import current_setting
 from ..pf.objects import (
     _contents, _set_scalar_attribute, class_name, delete_object, element_grid_name, object_key, object_name, safe_attr)
 from ..core.operation import switched_off_at
+from ..pf.restore import study_time_at
 from .results import N1_COMMAND_CLASS
 
 
@@ -78,11 +79,17 @@ def contingency_candidates(app, grids):
 
 
 @timed("n-1: list the equipment")
-def contingency_targets(app, grids=None):
+def contingency_targets(app, grids=None, moments=()):
     """The elements Outage Assessment defines one contingency each for, in the order found: every candidate
-    (contingency_candidates) in the n-1 grids, none selected: every grid."""
+    (contingency_candidates) in the n-1 grids, none selected: every grid. `moments`: one study time per network state
+    of the period (core.network_states); the candidates of every state are joined."""
     grids = contingency_grid_selection() if grids is None else tuple(grids)
-    elements = list(contingency_candidates(app, grids))
+    found = {}
+    for moment in moments or (None,):
+        with study_time_at(app, moment):
+            for element in contingency_candidates(app, grids):
+                found.setdefault(object_key(element), element)
+    elements = list(found.values())
     if not elements:
         raise OutageAssessmentError("no line, branch, transformer, reactor, compensation, FACTS element, generator or "
                             "load is calculation relevant in {}, so no contingency can be defined".format(

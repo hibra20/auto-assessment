@@ -349,12 +349,12 @@ def _run(reference_series, cases, counters=None):
     return results, plans
 
 
-def _report(results, plans, assessments=("n-0",)):
+def _report(results, plans, assessments=("n-0",), **request):
     core_cases.apply_reference(results)
     core_judgement.judge_cases(results)
     payload = report_payload.build_cases_payload(
         Obj("Study", "IntCase"), results, "Project", "Results",
-        {"cases": plans, "records": [], "assessments": list(assessments), "run_id": "T"}, "Test", "TEST")
+        {"cases": plans, "records": [], "assessments": list(assessments), "run_id": "T", **request}, "Test", "TEST")
     report_publish.validate_payload(payload)
     return payload
 

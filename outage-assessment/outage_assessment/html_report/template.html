@@ -396,6 +396,66 @@
       .matrix td.unknown {
         background: var(--openbg);
       }
+      .hd > div,
+      .matrix thead th,
+      table.sum thead th {
+        position: relative;
+      }
+      .grip {
+        position: absolute;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        width: 8px;
+        cursor: col-resize;
+        touch-action: none;
+        border-right: 2px solid transparent;
+      }
+      .grip:hover,
+      .grip:focus-visible,
+      th:hover > .grip,
+      .hd > div:hover > .grip {
+        border-right-color: var(--line2);
+      }
+      table.sized {
+        table-layout: fixed;
+      }
+      table.sized th,
+      table.sized td {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .tbl.sized .row,
+      .tbl.sized .thead,
+      .tbl.sized .body .row {
+        width: max-content;
+        min-width: 100%;
+      }
+      .tband {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 2px;
+      }
+      .tband button {
+        flex: 1 0 28px;
+        min-height: 34px;
+        padding: 0 4px;
+        font-weight: 600;
+        border: 1px solid var(--topology);
+        border-bottom-width: 6px;
+        background: color-mix(in srgb, var(--topology) 14%, transparent);
+      }
+      .tband button.sel {
+        background: color-mix(in srgb, var(--topology) 40%, transparent);
+        outline: 2px solid var(--text);
+      }
+      .taxis {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        color: var(--mut);
+        font-size: 12px;
+      }
       .stages {
         display: flex;
         flex-direction: column;
@@ -879,6 +939,62 @@
           .replace(/_/g, ' ')
           .replace(/^./, (c) => c.toUpperCase());
 
+      // drag handles at the right edge of the header cells; the widths stay when the page is drawn again
+      const WIDTHS = new Map();
+      function resizable(cells, key, set) {
+        cells.forEach((cell, i) => {
+          let from = null;
+          const change = (width) => {
+            const all = WIDTHS.get(key) || cells.map((c) => c.offsetWidth);
+            all[i] = Math.max(40, Math.round(width));
+            WIDTHS.set(key, all);
+            set(all);
+          };
+          cell.append(
+            $('span', {
+              class: 'grip',
+              role: 'separator',
+              'aria-orientation': 'vertical',
+              'aria-label': 'Width of column ' + (i + 1),
+              title: 'Drag to change the width; double-click for the automatic widths',
+              tabindex: 0,
+              onpointerdown: (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                from = e.clientX - cell.offsetWidth;
+                e.target.setPointerCapture(e.pointerId);
+              },
+              onpointermove: (e) => from != null && change(e.clientX - from),
+              onpointerup: () => (from = null),
+              onpointercancel: () => (from = null),
+              onclick: (e) => e.stopPropagation(), // a header click sorts
+              ondblclick: (e) => {
+                e.stopPropagation();
+                WIDTHS.delete(key);
+                set(null);
+              },
+              onkeydown: (e) => {
+                if (e.key === 'Enter') e.stopPropagation();
+                if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+                e.preventDefault();
+                e.stopPropagation();
+                change(cell.offsetWidth + (e.key === 'ArrowLeft' ? -16 : 16));
+              },
+            }),
+          );
+        });
+        if (WIDTHS.has(key)) set(WIDTHS.get(key));
+      }
+      // the same for a <table>, which keeps its automatic layout until a column is dragged
+      function resizableTable(element, key) {
+        const cells = [...element.querySelectorAll('thead th')];
+        resizable(cells, key, (widths) => {
+          element.classList.toggle('sized', !!widths);
+          element.style.width = widths ? widths.reduce((a, b) => a + b, 0) + 'px' : '';
+          cells.forEach((c, i) => (c.style.width = widths ? widths[i] + 'px' : ''));
+        });
+        return element;
+      }
       function table(data, cols, o = {}) {
         // sortable, searchable; only visible rows are in the page, every row is in the table
         if (!cols) cols = RAW.tables[o.name].fields.filter((f) => data.some((r) => r[f] != null && r[f] !== ''));
@@ -898,9 +1014,10 @@
           ),
         );
         // a wrapped table fits the page and shares its width; every other one scrolls sideways
-        const tpl = width
+        const automatic = width
           .map((w, i) => (o.wrap ? (cols[i] === 'result' ? '190px' : `minmax(0,${w}fr)`) : i === width.length - 1 ? `minmax(${w}px,1fr)` : w + 'px'))
           .join(' ');
+        let tpl = automatic;
         let sort = null,
           down = false,
           view = data;
@@ -921,7 +1038,7 @@
                   if (e.key === 'Enter') order(f);
                 },
               },
-              nice(f),
+              $('span', {}, nice(f)),
             ),
           );
         head.style.gridTemplateColumns = tpl;
@@ -990,7 +1107,7 @@
             sort = f;
             down = false;
           }
-          heads.forEach((h, i) => (h.textContent = nice(cols[i]) + (cols[i] === sort ? (down ? ' ↓' : ' ↑') : '')));
+          heads.forEach((h, i) => (h.firstChild.textContent = nice(cols[i]) + (cols[i] === sort ? (down ? ' ↓' : ' ↑') : '')));
           update();
         }
         function update() {
@@ -1053,6 +1170,11 @@
         }
         if (o.wrap) box.classList.add('wrap');
         else box.addEventListener('scroll', draw, { passive: true });
+        resizable(heads, (o.name || o.title || '') + '|' + cols.join('|'), (widths) => {
+          tpl = widths ? widths.map((w) => w + 'px').join(' ') : automatic;
+          box.classList.toggle('sized', !!widths);
+          for (const row of box.querySelectorAll('.row')) row.style.gridTemplateColumns = tpl;
+        });
         find.addEventListener('input', update);
         requestAnimationFrame(draw);
         // a table of a shortened list says so, on the page and in the name of its CSV file
@@ -2416,7 +2538,10 @@
         return $(
           'div',
           { class: 'scroll' },
-          $('table', { class: 'sum' }, $('thead', {}, $('tr', {}, head.map((h) => $('th', { scope: 'col' }, h)))), $('tbody', {}, body)),
+          resizableTable(
+            $('table', { class: 'sum' }, $('thead', {}, $('tr', {}, head.map((h) => $('th', { scope: 'col' }, h)))), $('tbody', {}, body)),
+            'sum|' + head.join('|'),
+          ),
         );
       }
       function dayCourse(run, what) {
@@ -3426,6 +3551,7 @@
             'div',
             {},
             $('p', {}, 'Switched off: ' + (block.off.join(', ') || 'nothing')),
+            (block.stages || []).length ? $('p', {}, 'Expansion stages in force: ' + block.stages.join(', ')) : null,
             ...estimate.nodes,
             $('h3', {}, 'Calculated per study time'),
             legend([...new Map(same.map((b) => [b.topology, ['topology ' + b.topology, topologyColour(b.topology)]])).values()].concat([['nothing calculated', 'var(--openbg)']])),
@@ -3445,11 +3571,13 @@
         const BLOCK = Symbol('block'),
           list = STUDY.filter((b) => chosen === '' || String((cases.find((c) => c.case_name === b.case) || {}).case_order) === String(chosen)),
           estimate = list.some((b) => b.found),
+          staged = list.some((b) => (b.stages || []).length),
           body = list.map((b) => ({
             Case: b.case,
             Level: b.level,
             Topology: b.topology,
             'Switched off': b.off.join(', ') || 'nothing',
+            ...(staged ? { 'Expansion stages in force': (b.stages || []).join(', ') || 'none new' } : {}),
             'Study times': b.times.length,
             'With a calculation': b.counts.filter((n) => n > 0).length,
             'Contingencies per study time': spread(b.counts),
@@ -3465,7 +3593,7 @@
         return card(
           'Study times calculated, by topology',
           terms([
-            ['Topology', 'The equipment switched off at a study time. The same letter is the same topology, on n-1 and (n-1)\' and across cases.'],
+            ['Topology', 'The equipment switched off at a study time, together with the expansion stages that have taken effect since the first study time. The same letter is the same topology, on n-1 and (n-1)\' and across cases. Switching by characteristics, scripts or events is not seen.'],
             ['With a calculation', "Study times at which at least one contingency was calculated in AC, counted from the result rows."],
             ['With a find of the estimate', 'Flow estimate only: study times at which it found a contingency critical, on n-1 or (n-1)\'. Contingencies it cannot estimate are calculated at every study time.'],
             ['Outages the estimate picked', 'Flow estimate only. For every topology it builds one LODF matrix (how the flow of an outaged line or transformer spreads over the others) and applies it to the n-0 flows of every study time. An outage is picked at a study time when any line or transformer is estimated at its limit minus 10 points or more. There is no choice of a worst hour and no top list: every study time is estimated.'],
@@ -3703,14 +3831,175 @@
         'Status': (c) => c.status,
         'Critical study times': (c) => String(c.times),
       };
-      const matrixPick = { group: 0, metric: 'Highest value', find: '' };
+      const TOPO = AGG.topologies || [], // per block of the study times: counts and its own matrix
+        matrixPick = { group: 0, metric: 'Highest value', find: '', topology: null };
+      let matrixShow = () => {}; // set by the matrix card: show the matrix of one topology
+      // every case and level with a finding, and every one with study times
+      function matrixGroups() {
+        const groups = [...(AGG.matrix || [])];
+        for (const b of STUDY)
+          if (!groups.some((g) => g.case === b.case && g.level === b.level))
+            groups.push({
+              case_order: (cases.find((c) => c.case_name === b.case) || {}).case_order,
+              case: b.case, level: b.level, quantity: 'Loading', elements: [], rows: [], findings: 0, element_count: 0, incomplete: 0, not_applicable: 0,
+            });
+        return groups.filter((g) => chosen === '' || String(g.case_order) === String(chosen));
+      }
+      const nMinusOneIsReference = (b) => b.level === 'n-1' && STUDY.some((x) => x.case === b.case && x.level === "(n-1)'");
+      // the steps from the study times of one topology to its findings
+      function topologyFunnel(block, found, show) {
+        const e = block.estimate,
+          withCalculation = block.counts.filter((n) => n > 0).length,
+          stage = (head, detail, key, action) => $('div', { class: key ? 'stage key' : 'stage' }, $('b', {}, head), $('span', {}, detail), action || null),
+          button = (label, onclick) => $('button', { type: 'button', onclick }, label),
+          down = () => $('i', { 'aria-hidden': 'true' }, '↓'),
+          steps = [stage(`${block.times.length} study times with this topology`, `${withCalculation} with a calculation`)];
+        if (e) {
+          const usable = block.times.length - e.unusable,
+            outages = e.total ?? e.rows.length;
+          steps.push(
+            stage('One LODF matrix for this topology', 'lines and two-winding transformers'),
+            stage(`${e.estimable} outages × ${usable} study times = ${e.pairs} pairs estimated`, 'from the n-0 flows, without a load flow per outage'),
+            stage(
+              `${e.picked_pairs} pairs picked, ${outages} different outages`,
+              `estimated at the limit minus 10 points or above; ${e.pairs - e.picked_pairs} pairs dropped`,
+              false,
+              button('Which outages, and when', () => studyWindow(block)),
+            ),
+          );
+        } else
+          steps.push(
+            block.method === 'full AC'
+              ? stage('No pre-selection', 'every contingency that applies is calculated')
+              : stage(block.method, 'the contingencies are chosen there; no reason per contingency is recorded'),
+          );
+        steps.push(
+          stage(
+            `${found.calculated} contingency × study time pairs calculated in AC`,
+            e && e.always.length ? `among them ${e.always.length} outages without an estimate, at every study time` : 'counted from the result rows',
+          ),
+          stage(
+            found.findings ? `${found.findings} findings beyond a limit` : 'No finding beyond a limit where calculated',
+            found.findings ? `${found.contingencies} contingencies, ${found.elements} elements` : 'see the completeness of the case',
+            true,
+            button('Show in the matrix', show),
+          ),
+        );
+        if (e && found.hit != null)
+          steps.push(
+            stage(
+              `Check of the estimate: ${found.hit} of ${found.picked} picked pairs were beyond a loading limit`,
+              found.missed
+                ? `${found.missed} pairs were beyond the limit although not picked; they were calculated for another study time or side`
+                : 'no calculated pair was beyond the limit without being picked; pairs that were not calculated are not checked',
+              !!found.missed,
+            ),
+          );
+        return $('div', { class: 'stages' }, steps.flatMap((step, i) => (i ? [down(), step] : [step])));
+      }
+      const screenPick = { key: null, index: null };
+      function screening() {
+        const list = STUDY.map((b, i) => ({ b, i })).filter(({ b }) => chosen === '' || String((cases.find((c) => c.case_name === b.case) || {}).case_order) === String(chosen)),
+          explanation = terms([
+            ['Time band', 'The study times of the case and level in time order, one segment for each uninterrupted stretch of the same topology. Its width is the number of study times in it; time without a study time is not drawn. A click selects the topology.'],
+            ['Estimate', 'Flow estimate only: every contingency it can estimate at every study time with a usable n-0 flow. A contingency is picked at a study time when a line or transformer is estimated at its limit minus 10 points or above.'],
+            ['Calculated in AC', 'Contingency × study time pairs with a row in the result of the contingency analysis.'],
+            ['Findings', 'One contingency, element, study time and criterion beyond the limit on this side. A violation that only exists without the outages of the case does not count for (n-1)\'.'],
+            ['Check of the estimate', 'A picked pair counts when the AC calculation found a line or transformer beyond its loading limit after that outage at that time. The estimate picks from 10 points below the limit, so not every picked pair is expected to be beyond it. Pairs beyond the limit that were not picked show where the estimate was wrong; contingencies without an estimate are left out. Pairs that were not calculated cannot be checked.'],
+          ]);
+        if (!list.length) return card('Screening by topology', explanation, none('No study time of n-1 in this run.'));
+        const keyOf = (b) => b.case + ' · ' + b.level,
+          keys = [...new Set(list.map(({ b }) => keyOf(b)))],
+          place = $('div', {});
+        if (!keys.includes(screenPick.key)) screenPick.key = keys[0];
+        const show = (index) => matrixShow(index),
+          draw = () => {
+            const blocks = list.filter(({ b }) => keyOf(b) === screenPick.key),
+              selected = blocks.find((x) => x.i === screenPick.index) || blocks[0],
+              block = selected.b,
+              times = blocks.flatMap(({ b, i }) => b.times.map((label) => ({ label, b, i }))).sort((a, b) => a.label.localeCompare(b.label)),
+              stretches = [];
+            screenPick.index = selected.i;
+            for (const t of times) {
+              const last = stretches[stretches.length - 1];
+              if (last && last.i === t.i) (last.to = t.label), last.n++;
+              else stretches.push({ i: t.i, b: t.b, from: t.label, to: t.label, n: 1 });
+            }
+            const band = $(
+              'div',
+              { class: 'tband', role: 'group', 'aria-label': 'Topologies over the study times' },
+              stretches.map((x) => {
+                const e = $(
+                  'button',
+                  {
+                    type: 'button',
+                    class: x.i === selected.i ? 'sel' : '',
+                    'aria-pressed': String(x.i === selected.i),
+                    title: `topology ${x.b.topology}\n${x.from}${x.n > 1 ? ' to ' + x.to : ''}\n${x.n} study time(s)`,
+                    onclick: () => {
+                      screenPick.index = x.i;
+                      draw();
+                      show(x.i);
+                    },
+                  },
+                  x.b.topology,
+                );
+                e.style.flexGrow = x.n;
+                e.style.setProperty('--topology', topologyColour(x.b.topology));
+                return e;
+              }),
+            );
+            place.replaceChildren(
+              ...[
+                band,
+                $('div', { class: 'taxis' }, $('span', {}, times[0].label), $('span', {}, times[times.length - 1].label)),
+                $('h3', {}, 'Topology ' + block.topology),
+                $('p', {}, 'Switched off: ' + (block.off.join(', ') || 'nothing')),
+                (block.stages || []).length ? $('p', {}, 'Expansion stages in force: ' + block.stages.join(', ')) : null,
+                nMinusOneIsReference(block) ? $('p', { class: 'hint' }, "n-1 is the reference of (n-1)': its findings are the values without the outages of the case.") : null,
+                TOPO[selected.i] ? topologyFunnel(block, TOPO[selected.i], () => (show(selected.i), document.getElementById('matrix-place')?.scrollIntoView({ block: 'center' }))) : null,
+              ].filter(Boolean),
+            );
+          };
+        const which = $(
+          'select',
+          { 'aria-label': 'Case and level', onchange: (e) => ((screenPick.key = e.target.value), (screenPick.index = null), draw()) },
+          keys.map((k) => $('option', { value: k, ...(k === screenPick.key ? { selected: true } : {}) }, k)),
+        );
+        draw();
+        return card('Screening by topology', explanation, $('div', { class: 'matrixpick' }, which), place);
+      }
       function contingencyMatrix() {
-        const groups = (AGG.matrix || []).filter((g) => chosen === '' || String(g.case_order) === String(chosen));
-        const place = $('div', {}),
-          name = (g) => `${g.case} · ${g.level} · ${g.quantity}`;
+        const groups = matrixGroups();
+        const place = $('div', { id: 'matrix-place' }),
+          name = (g) => `${g.case} · ${g.level} · ${g.quantity}`,
+          blocksOf = (g) => STUDY.map((b, i) => ({ b, i })).filter(({ b }) => g && b.case === g.case && b.level === g.level),
+          topology = $('select', { 'aria-label': 'Topology', onchange: (e) => ((matrixPick.topology = e.target.value === '' ? null : +e.target.value), draw()) });
         const draw = () => {
-          const g = groups[matrixPick.group] || groups[0];
-          if (!g) return place.replaceChildren(none('No finding after a contingency in this selection.'));
+          const whole = groups[matrixPick.group] || groups[0];
+          if (!whole) return place.replaceChildren(none('No finding after a contingency in this selection.'));
+          const blocks = blocksOf(whole);
+          if (!blocks.some((x) => x.i === matrixPick.topology)) matrixPick.topology = null;
+          topology.replaceChildren(
+            $('option', { value: '' }, 'All study times'),
+            ...blocks.map(({ b, i }) => $('option', { value: i, ...(i === matrixPick.topology ? { selected: true } : {}) }, `Topology ${b.topology} · ${b.times.length} study times`)),
+          );
+          topology.hidden = !blocks.length;
+          const picked = matrixPick.topology,
+            g =
+              picked == null
+                ? whole
+                : (TOPO[picked]?.matrix || []).find((m) => m.quantity === whole.quantity) || { elements: [], rows: [], findings: 0, element_count: 0, incomplete: 0 };
+          if (!g.rows.length)
+            return place.replaceChildren(
+              none(
+                picked != null
+                  ? `No ${whole.quantity.toLowerCase()} finding beyond a limit at the study times of this topology.`
+                  : nMinusOneIsReference(whole)
+                    ? "No finding of the values without the outages of the case."
+                    : 'No finding beyond a limit after a contingency.',
+              ),
+            );
           const needle = matrixPick.find.toLowerCase(),
             has = (text) => String(text).toLowerCase().includes(needle),
             rowHit = g.rows.filter((r) => has(r.name)),
@@ -3743,7 +4032,7 @@
             $(
               'div',
               { class: 'matrix' },
-              $(
+              resizableTable($(
                 'table',
                 {},
                 $('thead', {}, $('tr', {}, $('th', {}, 'Contingency'), columns.map((i) => $('th', {}, g.elements[i])))),
@@ -3754,14 +4043,29 @@
                     $('tr', {}, $('th', {}, r.name, r.state.includes('incomplete') ? $('small', {}, ' incomplete') : null), columns.map((i) => cell(r, i))),
                   ),
                 ),
-              ),
+              ), 'matrix|' + columns.map((i) => g.elements[i]).join('|')),
             ),
           );
         };
         matrixPick.group = Math.min(matrixPick.group, Math.max(0, groups.length - 1));
+        matrixShow = (index) => {
+          const b = STUDY[index],
+            same = (g) => g.case === b.case && g.level === b.level,
+            current = groups[matrixPick.group],
+            wanted = current ? current.quantity : 'Loading',
+            matrices = TOPO[index]?.matrix || [],
+            quantity = matrices.some((m) => m.quantity === wanted) || !matrices.length ? wanted : matrices[0].quantity,
+            found = groups.findIndex((g) => same(g) && g.quantity === quantity),
+            position = found >= 0 ? found : groups.findIndex(same);
+          if (position < 0) return;
+          matrixPick.group = position;
+          matrixPick.topology = index;
+          group.value = String(position);
+          draw();
+        };
         const group = $(
             'select',
-            { 'aria-label': 'Case, level and quantity', onchange: (e) => ((matrixPick.group = +e.target.value), draw()) },
+            { 'aria-label': 'Case, level and quantity', onchange: (e) => ((matrixPick.group = +e.target.value), (matrixPick.topology = null), draw()) },
             groups.map((g, i) => $('option', { value: i, ...(i === matrixPick.group ? { selected: true } : {}) }, name(g))),
           ),
           metric = $(
@@ -3784,9 +4088,10 @@
             ['Empty (·)', 'No finding beyond a limit.'],
             ['?', 'No finding, but study times of this contingency failed or were not calculated; it is not known to be uncritical.'],
             ['Shading', 'Red: new or worsened. Grey: found beyond the limit, not new and not worsened.'],
-            ['Size', 'The contingencies and elements with the largest excess. The contingency register below has every contingency.'],
+            ['Topology', "All study times of the case, or only those of one topology. n-1 of a compared case shows the values without the outages of the case, the reference of (n-1)'."],
+            ['Size', 'The contingencies and elements with the largest excess. The contingency register has every contingency.'],
           ]),
-          $('div', { class: 'matrixpick' }, group, metric, find),
+          $('div', { class: 'matrixpick' }, group, topology, metric, find),
           place,
         );
       }
@@ -3919,6 +4224,7 @@
           beyondAfter(),
           reserves(true),
           contingencies(),
+          screening(),
           contingencyMatrix(),
           folded(
             'Violation periods',

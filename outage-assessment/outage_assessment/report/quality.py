@@ -5,13 +5,14 @@ from __future__ import annotations
 from ..config import (
     CATEGORY_LABELS, COVERAGE_COMPLETE, LOADING_CATEGORIES, N1_METHOD_FULL, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE,
     NONCONVERGED_VARIABLE, PLAN_READY)
-from ..values import _counted, _result_name, clip_text, format_limit
+from ..values import _counted, _result_name, clip_text, format_limit, times_text
 from ..settings import (
     N1_LIMITS_GLOBAL, VOLTAGES_OFF_TEXT, active_overrides, current_setting, default_voltage_limits,
     loading_limits_text, overrides_text, setting_value, settings_snapshot, voltage_limits_text, voltages_assessed)
 from ..pf.objects import grid_scope_text
 from ..core.series import convergence_unknown_rows, has_time_variation, nonconverged_rows, unvalued_rows
 from ..core.classification import N1_SEVERITY
+from ..core.network_states import changing_stages, stage_label
 from ..core.cases import (
     CASE_N0_SKIPPED, CONVERGED, N0_SKIPPED_TEXT, converged, critical_keys, evaluated_keys, find_reference, outage_cases)
 from ..core.compare import STATUS_DEENERGIZED
@@ -28,6 +29,27 @@ def _quality(payload, check_id, check_name, status, message, affected_element='-
     """One row of the model quality page."""
     payload['ScriptedModelQuality'].append({'check_id': check_id, 'check_name': check_name, 'status': status,
                                             'message': message, 'affected_element': affected_element})
+
+
+def _network_variation_quality(payload, results, stages):
+    """Which expansion stages change the network inside the period the run looks at."""
+    moments = [hour * 3600.0 for result in results for hour in result.get('hours') or ()]
+    moments += [hour[1] for result in results for hour in (result.get('n1') or {}).get('hours') or ()]
+    in_use = [stage for stage in stages or () if stage.get('active') is not False]
+    if not in_use or not moments:
+        return
+    changing = changing_stages(in_use, moments)
+    if not changing:
+        _quality(payload, 'network_variations', 'Network variations', 'INFO',
+                 '{} of active variations; none takes effect during the period.'.format(
+                     _counted(len(in_use), 'expansion stage', 'expansion stages')))
+        return
+    named = ['{} from {}'.format(stage_label(stage), times_text([stage['time']])) for stage in changing]
+    _quality(payload, 'network_variations', 'Network variations', 'WARNING',
+             'The network changes during the period: {}. The n-1 contingencies cover the equipment of every state, and '
+             'the flow estimate reads the network of each state. That PowerFactory applies the stages time step by time '
+             "step inside its simulations is not verified.".format(clip_text('; '.join(named), 600)),
+             clip_text(', '.join(stage_label(stage) for stage in changing), 200))
 
 
 def _model_quality(payload, results, request=None):
@@ -75,7 +97,10 @@ def _model_quality(payload, results, request=None):
         evaluated = len(evaluated_keys(results, category))
         exceeded = len(critical_keys(results, category))
         message = '{} evaluated; {} the limit in at least one case.'.format(_counted(evaluated, singular, plural), _counted(exceeded, 'exceeds', 'exceed')) if evaluated else 'No {} evaluated.'.format(singular)
-        _quality(payload, 'series_' + category, label, 'PASS' if evaluated else 'WARNING', message,
+        status = 'PASS' if evaluated else 'WARNING'
+        if category == 'voltage' and not voltages_assessed():
+            status, message = 'INFO', VOLTAGES_OFF_TEXT
+        _quality(payload, 'series_' + category, label, status, message,
                  _counted(exceeded, singular, plural) if exceeded else '-')
     for check, title, rows_of, text in (
             ('nonconverged', 'Load flow not converged', nonconverged_rows,
@@ -136,6 +161,7 @@ def _model_quality(payload, results, request=None):
              'Every case is compared with Reference at the same time step; deltas compare each element with itself.' if reference is not None
              else 'No converged reference case; violations cannot be split into new and pre-existing.')
     _quality(payload, 'qds_mode', 'Calculation period', 'INFO', qds_mode_text(request))
+    _network_variation_quality(payload, results, request.get('network_stages'))
     n1_kinds = {result['n1'].get('kind') for result in results if result.get('n1', {}).get('status') == 'EVALUATED'}
     if n1_kinds:
         _quality(payload, 'security_scope', 'Assessment scope', 'WARNING',

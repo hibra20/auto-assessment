@@ -57,6 +57,8 @@ def assessed_element_counts(app):
     filtered = bool(current_setting('monitoring_grids'))
     counts = {}
     for kind in CLASS_CATEGORIES:
+        if kind == 'ElmTerm' and not current_setting('assess_voltage'):
+            continue
         try:
             objects = app.GetCalcRelevantObjects('*.' + kind) or []
         except Exception:

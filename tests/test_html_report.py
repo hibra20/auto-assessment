@@ -330,3 +330,76 @@ def test_the_contingency_matrix_is_built_from_every_finding_and_keeps_unknown_ap
     assert (loading["findings"], loading["incomplete"], loading["not_applicable"]) == (2, 1, 1)
     assert voltage["rows"][0]["cells"][0]["change"] == "-0.050 p.u.", "a falling voltage is the worse direction"
     assert "Contingency matrix" in make_report.TEMPLATE.read_text(encoding="utf-8")
+
+
+def test_the_study_times_name_the_expansion_stages_in_force():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    assert "'Expansion stages in force'" in template and "block.stages" in template
+
+
+def _found(contingency, element, excess, time, status, **more):
+    """A finding of (n-1)' as ScriptedContingencyEvents has it; the limit is 100 %."""
+    return dict(_event(contingency, excess, element, status), criterion="Loading", time_label=time,
+                reference_text=more.pop("before", "inside recording limits"), limit_text="max 100 %",
+                change_text="-", level="(n-1)'", **more)
+
+
+def _block(level, topology, stamps, counts, estimate=None):
+    return {"case": "C1", "level": level, "topology": topology, "stamps": stamps, "times": stamps, "counts": counts,
+            "states": ["all"] * len(stamps), "estimate": estimate, "off": [], "stages": [], "method": "Flow estimate",
+            "found": None}
+
+
+T1, T2, T3 = "2027-02-01 10:00", "2027-02-01 11:00", "2027-02-01 12:00"
+
+
+def _summaries(tmp_path, events, blocks):
+    source = tmp_path / "run.json"
+    source.write_text(json.dumps({"tables": {"ScriptedContingencyEvents": events}, "study_times": blocks}),
+                      encoding="utf-8")
+    make_report.write_report(source, tmp_path / "run.html")
+    text = (tmp_path / "run.html").read_text(encoding="utf-8")
+    return json.loads(re.search(r'id="data">(.*?)</script>', text, re.S).group(1))
+
+
+def test_every_topology_has_its_own_matrix_and_counts_only_its_study_times(tmp_path):
+    events = [_found("K1", "L1", 5.0, T1, "NEW"), _found("K2", "L2", 8.0, T2, "NEW"),
+              _found("K3", "L3", 0.0, T2, "RESOLVED", before="104.0 %")]
+    events[2]["violation_text"] = "-"
+    data = _summaries(tmp_path, events, [_block("(n-1)'", "B", [T1], [4]), _block("(n-1)'", "C", [T2, T3], [3, 2])])
+    first, second = data["aggregates"]["topologies"]
+    assert (first["calculated"], first["findings"], first["contingencies"], first["elements"]) == (4, 1, 1, 1)
+    assert (second["calculated"], second["findings"], second["contingencies"]) == (5, 1, 1), "a resolved one is not"
+    [matrix] = first["matrix"]
+    assert [row["name"] for row in matrix["rows"]] == ["K1"] and matrix["elements"] == ["L1"]
+    assert [row["name"] for row in second["matrix"][0]["rows"]] == ["K2", "K3"]
+    assert "stamps" not in data["study_times"][0]
+
+
+def test_the_n1_side_of_a_compared_case_has_its_findings_from_the_values_before_the_outages(tmp_path):
+    events = [_found("K1", "L1", 9.0, T1, "WORSENED", before="104.0 %"), _found("K2", "L2", 3.0, T1, "NEW")]
+    data = _summaries(tmp_path, events, [_block("n-1", "A", [T1], [2])])
+    [block] = data["aggregates"]["topologies"]
+    assert (block["findings"], block["contingencies"]) == (1, 1), "a new one is not there without the outages"
+    [cell] = block["matrix"][0]["rows"][0]["cells"]
+    assert (cell["value"], cell["excess"], cell["status"]) == ("104.0 %", "4.0 pp", "n-1")
+    assert [group["level"] for group in data["aggregates"]["matrix"]] == ["(n-1)'", "n-1"]
+
+
+def test_the_estimate_is_checked_against_what_the_ac_calculation_found(tmp_path):
+    estimate = {"estimable": 3, "always": ["G1"], "unusable": 1, "unusable_at": [2], "pairs": 6, "picked_pairs": 3,
+                "rows": [{"outage": "K1", "element": "L9", "value": 99.0, "worst": 0, "at": [0, 1]},
+                         {"outage": "K2", "element": "L9", "value": 95.0, "worst": 0, "at": [0]}]}
+    events = [_found("K1", "L1", 5.0, T1, "NEW"), _found("K1", "L2", 6.0, T1, "NEW"),   # picked, one pair
+              _found("K3", "L1", 2.0, T2, "NEW"),                                       # not picked
+              _found("G1", "L1", 2.0, T1, "NEW"),                                       # always calculated
+              _found("K4", "L1", 2.0, T3, "NEW")]                                       # no flow result then
+    data = _summaries(tmp_path, events, [_block("(n-1)'", "B", [T1, T2, T3], [3, 3, 4], estimate)])
+    [block] = data["aggregates"]["topologies"]
+    assert (block["picked"], block["hit"], block["missed"]) == (3, 1, 1)
+
+
+def test_the_page_has_the_screening_diagram_and_columns_that_can_be_dragged():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    assert "'Screening by topology'" in template and "col-resize" in template
+    assert template.count("resizable(") >= 3, "the definition, the matrix and the summary tables"

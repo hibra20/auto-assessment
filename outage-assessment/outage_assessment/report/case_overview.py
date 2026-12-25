@@ -12,7 +12,9 @@ from ..config import (
 from ..values import _result_name, hours_text, loading_text, percent_text, period_text
 from ..settings import (
     N1_LIMITS_GLOBAL, VOLTAGES_OFF_TEXT, current_setting, default_voltage_limits, voltages_assessed)
-from ..core.cases import CASE_N0_SKIPPED, CONVERGED, N0_SKIPPED_TEXT, find_reference, is_critical
+from ..core.cases import (
+    CASE_N0_SKIPPED, CONVERGED, N0_SKIPPED_TEXT, VOLTAGES_MISSING_TEXT, find_reference, is_critical,
+    voltages_not_recorded)
 from ..core.compare import CAUSED_STATUSES, STATUS_DEENERGIZED, STATUS_NOT_COMPARABLE
 from ..core.judgement import critical_steps
 from ..core.series import row_steps, time_step_counts, time_steps_gap_text, unusable_text
@@ -113,6 +115,13 @@ def _voltage_limitation():
     return () if voltages_assessed() else (VOLTAGES_OFF_TEXT,)
 
 
+def _voltage_gap(row, result):
+    if not voltages_not_recorded(result):
+        return []
+    row['min_voltage_text'] = row['max_voltage_text'] = 'not recorded'
+    return [VOLTAGES_MISSING_TEXT]
+
+
 def _n0_reference(reference):
     row = _row(0, _result_name(reference), LEVEL_N0)
     absolute = _n0_figures(row, [(category, item, stats) for category, found in reference['by_category'].items()
@@ -125,7 +134,8 @@ def _n0_reference(reference):
                coverage_text='whole period' if not gap else 'whole period without unusable time steps',
                period_text='whole simulation period' + (', ' + period_text(labels[0], labels[-1]) if labels else ''),
                limitation_text='; '.join(_voltage_limitation()) or '-')
-    return _finish(row, absolute, INCOMPLETE if gap else COMPLETE, [gap] if gap else ())
+    gaps = ([gap] if gap else []) + _voltage_gap(row, reference)
+    return _finish(row, absolute, INCOMPLETE if gaps else COMPLETE, gaps)
 
 
 def _n0_case(order, name, plan, result):
@@ -145,7 +155,7 @@ def _n0_case(order, name, plan, result):
         absolute = _n0_figures(row, [(category, item, stats) for category, found in result['by_category'].items()
                                      for item, stats in found])
         row['impact_text'] = 'not compared'
-        return _finish(row, absolute, INCOMPLETE, ['no reference to compare with'])
+        return _finish(row, absolute, INCOMPLETE, ['no reference to compare with'] + _voltage_gap(row, result))
     records = [(category, record) for category, found in comparison.items() for record in found]
     absolute = _n0_figures(row, [(category, record['item'], record['outage']) for category, record in records
                                  if not record['out_of_service']])
@@ -160,6 +170,7 @@ def _n0_case(order, name, plan, result):
     not_comparable = statuses.count(STATUS_NOT_COMPARABLE)
     if not_comparable:
         gaps.append('{} element(s) not comparable with the reference'.format(not_comparable))
+    gaps.extend(_voltage_gap(row, result))
     row.update(
         impact_text=_NOTHING_CHANGED if changed == 'none' else changed,
         new_text=str(statuses.count('NEW') + statuses.count('EXCEEDED')),

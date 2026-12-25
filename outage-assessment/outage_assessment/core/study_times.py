@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from ..config import N1_METHOD_FULL, N1_METHOD_NAMES, N1_PRIME, N1_REFERENCE
-from ..values import unique_time_labels
+from ..values import _format_pf_time, unique_time_labels
+from .network_states import changing_stages, stage_label
 
 
 def _letter(number):
@@ -30,8 +31,8 @@ def _estimate(trace, names, level, moments):
     """
     screened = {round(moment): item for item in trace if item['level'] == level for moment in item['moments']}
     rows, always = {}, set()
-    estimable = pairs = picked_pairs = unusable = 0
-    seen = False
+    estimable = pairs = picked_pairs = 0
+    unusable_at, seen = [], False
     for position, moment in enumerate(moments):
         item = screened.get(round(moment))
         if item is None:
@@ -40,7 +41,7 @@ def _estimate(trace, names, level, moments):
         estimable = max(estimable, item['estimable'])
         always.update(item['always'])
         if round(moment) in {round(other) for other in item['unusable']}:
-            unusable += 1
+            unusable_at.append(position)
             continue
         pairs += item['estimable']
         picked = {round(other): found for other, found in item['picked'].items()}.get(round(moment), {})
@@ -54,19 +55,21 @@ def _estimate(trace, names, level, moments):
     if not seen:
         return None
     return {'estimable': estimable, 'always': sorted((names.get(key, key) for key in always), key=str.casefold),
-            'unusable': unusable, 'pairs': pairs, 'picked_pairs': picked_pairs,
+            'unusable': len(unusable_at), 'unusable_at': unusable_at, 'pairs': pairs, 'picked_pairs': picked_pairs,
             'rows': sorted(rows.values(), key=lambda row: (-row['value'], row['outage']))}
 
 
-def report_study_times(results, background):
+def report_study_times(results, background, stages=()):
     """One row per case, level and topology: {case, level, method, topology, off, times, counts, states, found,
     estimate (_estimate)}.
 
-    A topology is the set of equipment switched off, with the same letter wherever it occurs. `counts` are the
+    A topology is the set of equipment switched off together with the expansion `stages` that have taken effect since
+    the first study time of the run, with the same letter wherever it occurs. `counts` are the
     contingencies calculated in AC at each study time, `found` how many of them the flow estimate found critical there
     (None without one). `background` = the outages that are on both sides.
     """
     letters, rows = {}, []
+    changing = changing_stages(stages, [hour[1] for result in results for hour in (result.get('n1') or {}).get('hours') or ()])
     for result in results:
         entry = result.get('n1') or {}
         hours = entry.get('hours')
@@ -80,22 +83,24 @@ def report_study_times(results, background):
             records = list(background) + (members if level == N1_PRIME else [])
             active = _active(records, windows, moment)
             off = frozenset(part for record in active for part in record.get('component_keys') or (record['key'],))
-            block = blocks.get((level, off))
+            in_force = tuple(stage_label(stage) for stage in changing if stage['time'] <= moment)
+            block = blocks.get((level, off, in_force))
             if block is None:
-                letter = letters.setdefault(off, _letter(len(letters)))
-                block = blocks[level, off] = {
+                letter = letters.setdefault((off, in_force), _letter(len(letters)))
+                block = blocks[level, off, in_force] = {
                     'case': result['name'], 'level': level,
                     'method': 'full AC' if method == N1_METHOD_FULL else N1_METHOD_NAMES.get(method, method),
-                    'topology': letter, 'moments': [], 'counts': [], 'states': [],
+                    'topology': letter, 'stages': list(in_force), 'moments': [], 'stamps': [], 'counts': [], 'states': [],
                     'off': ['{} ({})'.format(record.get('name') or record['key'], record.get('equipment_name') or '-')
                             for record in active],
                     'found': None if estimated is None else []}
             block['moments'].append(moment)
+            block['stamps'].append(_format_pf_time(moment))    # as a finding names its study time
             block['counts'].append(count)
             block['states'].append(state)
             if estimated is not None:
                 block['found'].append(estimated.get(moment, 0))
-        for (level, _off), block in blocks.items():
+        for (level, _off, _in_force), block in blocks.items():
             block['estimate'] = _estimate(entry.get('estimate_trace') or (), entry.get('names') or {}, level,
                                           block['moments'])
             block['times'] = unique_time_labels([moment / 3600.0 for moment in block.pop('moments')])

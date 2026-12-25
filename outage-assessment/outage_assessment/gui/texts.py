@@ -152,8 +152,9 @@ SETTING_HELP = {
     'n1_limit_global': "Assessment limit for n-1 and (n-1)' when 'global assessment limit' is chosen. It is an "
                        "assessment limit only: ratings and thermal data in PowerFactory stay unchanged.",
     'assess_voltage': "Off: only the loading of lines and transformers is assessed. No node is checked against the "
-                      "voltage band and de-energised nodes are not reported; the report says 'not assessed'. The "
-                      "calculation records the voltages all the same, so 'Re-evaluate' can include them later.",
+                      "voltage band and de-energised nodes are not reported; the report says 'not assessed'. No node "
+                      "voltage is recorded or read (the AC load flow itself always solves it). To assess voltages later, "
+                      "calculate the case again; 'Re-evaluate' has none.",
     'voltage_min_pu': "Lower permitted voltage in p.u. of the nominal voltage, the same for every voltage level. "
                       "Voltages below it are assessed as a limit violation. Outage Assessment proposal, to be confirmed.",
     'voltage_max_pu': "Upper permitted voltage in p.u. of the nominal voltage, the same for every voltage level. "

@@ -5,6 +5,23 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.1
+
+## 9.3.0
+
+- Network variations: an expansion stage of an active variation that takes effect during the period is now taken into
+  account. The n-1 contingencies cover the equipment of every network state, the flow estimate reads the network at a
+  study time of each state, the HTML report names the stages per topology and the model quality table names them in the
+  PDF and HTML. Before, only the preview bar of the case manager read them. Not verified in PowerFactory.
+- 'Assess voltages' off: no node voltage is selected for recording, read or counted in the size check. 'Re-evaluate'
+  of such a run cannot add voltages; it reports them as not recorded and the assessment as incomplete. The model
+  quality table says 'not assessed' instead of warning that no node was evaluated.
+- HTML report, page n-1/(n-1)': 'Screening by topology' shows the topologies over the study times and, per topology,
+  the way from the study times over estimate and AC calculation to the findings. With the flow estimate it also shows
+  how many picked pairs were beyond a loading limit and which pairs beyond it were not picked.
+- HTML report: the contingency matrix can be shown per topology and has the n-1 side of compared cases.
+- HTML report: the columns of every table can be dragged wider or narrower.
+
 ## 9.2.1
 
 ## 9.2.0

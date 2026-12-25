@@ -80,7 +80,7 @@ SETTINGS = (
              applies="n-1, (n-1)'", note='only used with a global assessment limit'),
     _setting('assess_voltage', 'Voltage limits', 'Assess voltages', '', True, 'choice', applies="n-0, n-1, (n-1)'",
              choices=ON_OFF_CHOICES,
-             note='off: only loadings are assessed; voltages are still recorded, so a re-evaluation can include them'),
+             note='off: only loadings are assessed and no node voltage is recorded or read'),
     _setting('voltage_min_pu', 'Voltage limits', 'Minimum voltage, every voltage level', 'p.u.', VOLTAGE_MIN, 'pu',
              note='Outage Assessment proposal, to be confirmed by the engineer'),
     _setting('voltage_max_pu', 'Voltage limits', 'Maximum voltage, every voltage level', 'p.u.', VOLTAGE_MAX, 'pu',

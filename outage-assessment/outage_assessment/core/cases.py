@@ -4,8 +4,18 @@ from __future__ import annotations
 
 from ..config import LOADING_CATEGORIES, REFERENCE_ID, VARIABLES
 from ..contract import CASE_SLOTS
-from ..settings import loading_limit, voltage_limits
+from ..settings import loading_limit, voltage_limits, voltages_assessed
 from .series import MISSING, row_steps, statistics
+
+
+VOLTAGES_MISSING_TEXT = 'no node voltage recorded in the result; calculate the case again to assess voltages'
+
+
+def voltages_not_recorded(result):
+    """Voltages are to be assessed, but the result object of this run holds no node voltage column: a run with
+    'Assess voltages' off records none."""
+    recorded = (result.get('counters') or {}).get('columns_by_variable')
+    return bool(voltages_assessed() and recorded and not any(variable in recorded for variable in VARIABLES['voltage']))
 
 
 def is_critical(item, stats):
