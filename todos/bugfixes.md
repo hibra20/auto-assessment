@@ -2,7 +2,7 @@
 
 Bekannte Fehler, ungeprüfte Korrekturen und Reste. Neue Befunde kommen hier dazu, mit Datum. Erledigtes wird gelöscht.
 
-Stand 25.12.2026, Package 9.1.0. Geprüft wird am IEEE39. Das Archiv `main_qt.py` (8.15.0) behält die in 9.0.0 behobenen Fehler.
+Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py` (8.15.0) behält die in 9.0.0 behobenen Fehler.
 
 ## Beobachtungen am IEEE39 (24.12., Lauf mit 8.10.2)
 

@@ -3,6 +3,21 @@
 Versions of the publisher (`PUBLISHER_VERSION` in `outage-assessment/outage_assessment/version.py`). Template and data
 contract versions are named where they change.
 
+## 9.1.2
+
+- HTML report: new tab 'Time of day'. By part of the day, weekday and weekend or month, reference beside case: share of
+  the time with a violation, affected elements, highest and typical value; the course over the 24 hours of a day; which
+  element is affected when.
+- HTML report: the heat maps by hour and day and of contingency against element are removed.
+- HTML report: where the Python of PowerFactory has numpy, the values are counted into their classes with it. Without
+  numpy as before; both give the same report.
+
+## 9.1.1
+
+- HTML report: the heat map with one row per element over time is removed; on a large network it was unreadable.
+- HTML report: the distributions are built about twice as fast during the run (measured outside PowerFactory, invented
+  network of 3000 elements over a year in steps of one hour: 7.8 s to 3.8 s per calculation). The results are the same.
+
 ## 9.1.0
 
 - Study name in step 1. It names the HTML report and the kept result objects, `OA_<date-time>_<study>_<case>`, shortened to

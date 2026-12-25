@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from array import array
+
 import pytest
 from test_tabular_report import _result
 
@@ -58,3 +60,54 @@ def test_a_large_run_keeps_the_courses_of_the_elements_near_their_limit(monkeypa
     runs = _table(ref, own)["runs"]
     assert [list(run["courses"]) for run in runs] == [[0], [0]], "the reference shows what the case drives up"
     assert all(len(run["elements"]) == 2 for run in runs), "every element keeps its distribution"
+
+
+@pytest.mark.parametrize("pick, missing", [(max, profiles.MISSING), (min, float("inf"))])
+def test_the_outermost_value_of_each_step_equals_a_comparison_element_by_element(pick, missing):
+    """Ties (the first element is named), negative values, a step without any value and elements without values."""
+    gap = profiles.MISSING
+    columns = [[1.0, -2.0, gap, gap, 0.0], [1.0, -1.0, gap, 3.0, -0.0], [0.5, -2.0, gap, gap, 0.0]]
+    values, places = profiles._outermost([{"values": array("d", column)} for column in columns], pick, missing)
+    for row, step in enumerate(zip(*columns)):
+        present = [(value, place) for place, value in enumerate(step) if value != gap]
+        expected = pick(value for value, _ in present) if present else None
+        assert values[row] == expected
+        assert places[row] == next((place for value, place in present if value == expected), None)
+    assert profiles._outermost([], pick, missing) == ([], [])
+
+
+@pytest.mark.parametrize("category", ["line", "transformer", "voltage"])
+def test_numpy_counts_the_same_classes(category):
+    """Missing values, class borders, values just below them, negative values and nothing to count."""
+    numpy = pytest.importorskip("numpy")
+    gap = profiles.MISSING
+    values = [0.0, -0.0, 0.999999, 1.0, 1.005, 1.00499999999, 9.9, 10.0, -1.5, 101.0, gap]
+    values += [index / 997.0 for index in range(2000)]
+    for given in (array("d", values), values, [1.0], [gap, gap], []):
+        found = profiles.value_classes(category, given, numpy)
+        assert found == profiles.value_classes(category, given)
+        assert all(type(number) is int for number in found)
+
+
+def test_the_report_is_the_same_with_and_without_numpy(monkeypatch):
+    pytest.importorskip("numpy")
+    series = [("line", "L1", [10.0, None, 30.0, 101.0]), ("voltage", "B1", [1.0, 1.005, None, 0.95])]
+    with_numpy = _table(*_runs(series, series))
+    monkeypatch.setattr(profiles, "_numpy", lambda: None)
+    assert _table(*_runs(series, series)) == with_numpy
+
+
+def test_the_stretches_beyond_a_limit_are_taken_from_the_unrounded_values():
+    """The report splits them by time of day; they have to add up to the hours the assessment names."""
+    series = [("line", "L1", [101.0, 100.0, None, 120.0]), ("line", "L2", [100.04, 101.0, 50.0, 101.0]),
+              ("line", "L3", [50.0] * 4), ("voltage", "B1", [0.5, None, 1.0, 1.5])]
+    ref, own = _runs(series, series)
+    found = _table(ref, own)
+    run = found["runs"][1]
+    names = [element["name"] for element in found["elements"]]
+    assert {names[number]: stretches for number, stretches in run["beyond"].items()} == {
+        "L1": [0, 1, 3, 1], "L2": [0, 2, 3, 1], "B1": [0, 1, 3, 1]}
+    steps = found["axes"][run["axis"]]["steps"]
+    for number, stretches in run["beyond"].items():
+        hours = sum(sum(steps[first:first + rows]) for first, rows in zip(stretches[::2], stretches[1::2]))
+        assert hours == run["elements"][number][3]

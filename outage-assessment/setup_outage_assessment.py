@@ -1,7 +1,8 @@
 """Checks the Python of PowerFactory for Outage Assessment and, when asked to, completes it.
 
 Run this file as a ComPython of its own. Without a configuration it only checks and changes nothing: the Python version,
-PyQt6 or PyQt5 for the case manager, numpy and scipy for the n-1 method 'Flow estimate', and the installed files.
+PyQt6 or PyQt5 for the case manager, numpy and scipy for the n-1 method 'Flow estimate' (numpy also speeds up the HTML report),
+and the installed files.
 
 It installs packages or fetches the code from Azure DevOps only when setup.ini in the folder OutageAssessment of the user
 folder says so; setup_outage_assessment.ini is the template. From the server it only reads (clone, fetch). A clone is only
@@ -153,9 +154,10 @@ def check_packages():
     qt = ['{} {}'.format(name, versions[name]) for name in ('PyQt6', 'PyQt5') if versions[name]]
     say('PyQt6 or PyQt5: {}'.format('installed ({})'.format(', '.join(qt)) if qt else
                                     'MISSING. The case manager cannot open without one of them.'))
-    for name in ('numpy', 'scipy'):
+    for name, use in (('numpy', "Needed for the n-1 method 'Flow estimate'; also speeds up the HTML report."),
+                      ('scipy', "Needed only for the n-1 method 'Flow estimate'.")):
         say('{}: {}'.format(name, 'installed ({})'.format(versions[name]) if versions[name] else
-                            "missing. Needed only for the n-1 method 'Flow estimate'."))
+                            'missing. ' + use))
     return bool(qt)
 
 
