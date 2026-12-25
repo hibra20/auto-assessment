@@ -22,9 +22,34 @@ INDIRECT = {
     (START + '.start', 'entry.main'): 'app.main.main',
     (START + '.start', 'entry.exit_code'): 'app.main.exit_code',
     (START + '.start', 'environment.active_runtime'): 'runtime.environment.active_runtime',
-    ('n1.worker.run_n1_calculations', 'subprocess.run'): 'n1.worker.n1_worker_main',
 }
-BACKGROUND = {('runtime.environment.RuntimeSetup.start', 'subprocess.Popen'): 'runtime.environment.install_runtime'}
+# Every place that starts a second process: what runs there, which Python starts it and which Python runs it.
+# The build fails when a Popen is missing here or an entry no longer matches the code.
+STARTED_BY = 'Python in PowerFactory (PowerFactory.exe)'
+PROCESSES = {
+    ('runtime.environment.RuntimeSetup.start', 'subprocess.Popen'): {
+        'f': 'runtime.environment.install_runtime', 'name': 'venv einrichten', 'by': STARTED_BY,
+        'python': 'python.exe der Installation (sys.base_prefix oder PYTHON_EXECUTABLE)',
+        'short': 'Installations-Python',
+        'when': 'beim Start, solange die venv fehlt; läuft neben Fallmanager und Berechnung',
+        'data': 'Zielordner und Python-Kennung als Argumente; Ausgabe in runtime\\setup-*.log; pip läuft darin mit dem '
+                'python.exe der venv',
+        'wait': 'load_qt wartet auf PyQt6, Flow estimate auf NumPy und SciPy, beides nur wenn es sonst fehlt'},
+    ('n1.worker.N1Calculation.__init__', 'subprocess.Popen'): {
+        'f': 'n1.worker.n1_worker_main', 'name': 'n-1 vergleichen', 'by': STARTED_BY,
+        'python': 'python.exe der venv; solange sie nicht fertig ist, das der Installation',
+        'short': 'venv-Python',
+        'when': 'je Planungsfall; PowerFactory liest währenddessen den nächsten Fall',
+        'data': 'Auftrag und Ergebnis als pickle über stdin und stdout',
+        'wait': 'PendingCase.result() holt das Ergebnis; scheitert der Prozess, rechnet PowerFactory selbst'},
+    ('html_report.launch.start_html_report', 'subprocess.Popen'): {
+        'f': 'html_report.make_report.main', 'name': 'HTML-Bericht schreiben', 'by': STARTED_BY,
+        'python': 'python.exe der venv; solange sie nicht fertig ist, das der Installation',
+        'short': 'venv-Python',
+        'when': 'nach dem Veröffentlichen, wenn im Fallmanager angekreuzt',
+        'data': 'Tabellen als JSON unter OutageAssessment\\reports im Benutzerordner',
+        'wait': 'niemand; der Prozess läuft auch nach dem Ende des Laufs weiter'},
+}
 # Text, log and settings helpers: hidden until asked for, like every function called from many places.
 HELPER_MODULES = ('values', 'runtime.logger', 'runtime.stats', 'runtime.errors', 'settings', 'version', 'contract', 'gui.texts',
                   'gui.theme')
@@ -178,11 +203,14 @@ class Flow:
                 passed.append({'k': 'call', 'f': named, 'l': node.lineno, 'c': 1})
         called = self.resolve(node.func)
         indirect = INDIRECT.get((self.key, written))
-        background = BACKGROUND.get((self.key, written))
+        process = PROCESSES.get((self.key, written))
+        if written.endswith('Popen') and not process:
+            raise SystemExit('{} line {}: this process start is missing in PROCESSES'.format(self.key, node.lineno))
         if called:
             steps.append({'k': 'call', 'f': called, 'l': node.lineno, 'i': self.inputs(node, called)})
-        elif background:
-            steps.append({'k': 'call', 'f': background, 'l': node.lineno, 'i': self.inputs(node, None), 'bg': 1})
+        elif process:
+            steps.append({'k': 'call', 'f': process['f'], 'l': node.lineno, 'i': self.inputs(node, None),
+                          'bg': list(PROCESSES).index((self.key, written))})
         elif indirect:
             steps.append({'k': 'call', 'f': indirect, 'l': node.lineno, 'i': self.inputs(node, None)})
         elif self.api_method(node.func) is not None:
@@ -275,6 +303,15 @@ def called_by(steps):
             yield from called_by(step.get(branch) or ())
 
 
+def started(steps):
+    """The indexes in PROCESSES of the processes these steps start themselves."""
+    for step in steps:
+        if 'bg' in step:
+            yield step['bg']
+        for branch in ('y', 'e'):
+            yield from started(step.get(branch) or ())
+
+
 def build():
     modules = read_modules()
     found = collect(modules)
@@ -299,13 +336,20 @@ def build():
             'a': '' if is_class else ast.unparse(node.args), 's': steps,
             'r': outputs(flow, body) if flow and not is_class else [], 'w': settings_written(flow, body) if flow else [],
             'src': '\n'.join(module.lines[first - 1:node.end_lineno])}
+    processes = []
+    for index, ((caller, _written), process) in enumerate(PROCESSES.items()):
+        owner = caller[:-len('.__init__')] if caller.endswith('.__init__') else caller
+        steps = functions.get(owner, {}).get('s', [])
+        if process['f'] not in functions or index not in set(started(steps)):
+            raise SystemExit('PROCESSES no longer matches the code: {} -> {}'.format(caller, process['f']))
+        processes.append(dict(process, caller=owner))
     for key, entry in functions.items():
         if key not in NEVER_HELPER and (entry['m'] in HELPER_MODULES or callers[key] >= HELPER_CALLERS):
             entry['h'] = 1
         if key in meanings:
             entry['io'] = meanings[key]
     version = re.search(r"PUBLISHER_VERSION = '([^']+)'", modules['version'].text).group(1)
-    data = {'version': version, 'start': START + '.start', 'functions': functions}
+    data = {'version': version, 'start': START + '.start', 'functions': functions, 'processes': processes}
     page = TEMPLATE.read_text(encoding='utf-8').replace(
         '__DATA__', json.dumps(data, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'))
     OUTPUT.write_text(page, encoding='utf-8')

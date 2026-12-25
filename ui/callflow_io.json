@@ -1,4 +1,6 @@
 {
+"n1.worker.n1_worker_main": ["Auftrag eines Falls als pickle von stdin", "Vergleich und Statistik als pickle nach stdout", "läuft in einem eigenen Python-Prozess"],
+"html_report.make_report.main": ["gespeicherte Tabellen (JSON), Zielpfad", "die HTML-Datei", "läuft in einem eigenen Python-Prozess, der Lauf wartet nicht"],
 "start_outage_assessment.start": ["Ordner des Startskripts oder PACKAGE_FOLDER", "Exit-Code: 0 nach einem vollständigen Lauf, sonst 1", ""],
 "start_outage_assessment.load": ["Ordner, in dem outage_assessment liegt", "das geladene Modul app.main", "verwirft die Module des letzten Laufs"],
 "runtime.environment.active_runtime": ["Benutzerordner und ggf. Pfad zum passenden Python", "Start des Fallmanagers bei laufender Einrichtung", "startet den Hintergrundprozess, wenn die venv noch fehlt"],

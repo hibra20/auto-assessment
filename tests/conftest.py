@@ -68,6 +68,16 @@ def _run_state_of_the_package():
 
 
 @pytest.fixture(autouse=True)
+def _no_reports_folder_on_drive_c(monkeypatch):
+    """A test never creates folders below C:\\LocalData; the desktop stands in unless a test sets its own folder."""
+    try:
+        from outage_assessment.runtime import folders
+    except ImportError:     # test_ci_guards runs a copy of this file without the package
+        return
+    monkeypatch.setattr(folders, "REPORTS_FOLDER", "")
+
+
+@pytest.fixture(autouse=True)
 def _run_logs_in_a_temporary_folder(tmp_path, monkeypatch):
     """Every run writes its log files below OUTAGE_ASSESSMENT_LOG_DIR; a test never writes into the home folder."""
     monkeypatch.setenv("OUTAGE_ASSESSMENT_LOG_DIR", str(tmp_path / "run-logs"))

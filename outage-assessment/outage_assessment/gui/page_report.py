@@ -53,7 +53,6 @@ class ReportPage:
         card.addWidget(self.label('One file for the browser, written by a program beside PowerFactory.', 'hint', wrap=True))
         card.addWidget(self.label('Save in folder', 'sectionTitle'))
         self.html_folder_input = widgets.QLineEdit()
-        self.html_folder_input.setPlaceholderText('Desktop: {}'.format(desktop_folder()))
         self.html_folder_input.editingFinished.connect(self.safe(self.apply_html_folder))
         self.html_folder_button = self.button('Browse...', self.browse_html_folder)
         for widget in (self.html_folder_input, self.html_folder_button):
@@ -84,6 +83,7 @@ class ReportPage:
         """What belongs to the HTML report can be used only with its tick; a folder that cannot be used is red."""
         write, _open_it = self.editor.html_report()
         text, wrong = self.editor.html_folder_note()
+        self.html_folder_input.setPlaceholderText(self.editor.default_html_folder())
         for widget in (self.html_folder_input, self.html_folder_button, self.html_folder_note, self.html_open_check):
             widget.setEnabled(write)
         self.html_folder_note.setText(text)

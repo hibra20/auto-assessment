@@ -273,8 +273,9 @@ assert release.exists()
 
     starter = {"__name__": "installed_starter"}
     exec(compile(START.read_text(encoding="utf-8"), str(START), "exec"), starter)
-    starter.update(in_powerfactory=lambda: True, REPOSITORY_URL=upstream.as_uri(), PYTHON_EXECUTABLE=sys.executable)
-    home = tmp_path / "OutageAssessment"
+    starter.update(in_powerfactory=lambda: True, REPOSITORY_URL=upstream.as_uri(), PYTHON_EXECUTABLE=sys.executable,
+                   INSTALL_FOLDER=str(tmp_path / "install"))
+    home = tmp_path / "install"
     path_before = list(sys.path)
     assert starter["start"]() == 0
     logs = list((home / "runtime").glob("setup-*.log"))
@@ -291,10 +292,10 @@ def test_a_first_installation_without_an_address_says_where_to_write_it(powerfac
     monkeypatch.setenv("USERPROFILE", str(tmp_path))
     starter = {"__name__": "installed_starter"}
     exec(compile(START.read_text(encoding="utf-8"), str(START), "exec"), starter)
-    starter.update(in_powerfactory=lambda: True)
+    starter.update(in_powerfactory=lambda: True, INSTALL_FOLDER=str(tmp_path / "install"))
     assert starter["start"]() == 1
     assert "REPOSITORY_URL" in "\n".join(powerfactory.lines)
-    assert not (tmp_path / "OutageAssessment" / "source").exists()
+    assert not (tmp_path / "install" / "source").exists()
 
 
 def test_the_downloaded_code_follows_the_server_and_starts_without_it(powerfactory, tmp_path):
@@ -324,6 +325,9 @@ def test_the_downloaded_code_follows_the_server_and_starts_without_it(powerfacto
     home.mkdir()
     installed = starter["fetch_package"](home) / PACKAGE / "marker.py"
     assert installed.read_text(encoding="utf-8") == "first"
+
+    starter["fetch_package"](home)
+    assert "up to date" in powerfactory.lines[-1]
 
     publish("second")
     starter["fetch_package"](home)

@@ -15,7 +15,7 @@ import sys
 
 from ..n1 import worker
 from ..runtime.environment import worker_program
-from ..runtime.folders import desktop_folder, folder_problem
+from ..runtime.folders import desktop_folder, file_part, folder_problem, study_report_folder
 
 PACKAGE_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROGRAM = os.path.join(PACKAGE_FOLDER, 'html_report', 'make_report.py')
@@ -28,19 +28,32 @@ def work_folder():
     return os.path.join(os.path.expanduser('~'), 'OutageAssessment', 'reports')
 
 
-def target_folder(chosen):
-    """(folder of the report, why it is not the chosen one). An empty choice is the desktop."""
-    desktop = desktop_folder()
-    if not chosen:
-        return desktop, ''
-    problem = folder_problem(chosen)
-    return (desktop, '{}: {}'.format(chosen, problem)) if problem else (chosen, '')
+def target_folder(chosen, study):
+    """(folder of the report, what went wrong). An empty choice is the folder of the study below REPORTS_FOLDER, which
+    is created; the desktop when that cannot be used either."""
+    problem = ''
+    if chosen:
+        reason = folder_problem(chosen)
+        if not reason:
+            return chosen, ''
+        problem = '{}: {}'.format(chosen, reason)
+    folder = study_report_folder(study or 'study')
+    if folder:
+        try:
+            os.makedirs(folder, exist_ok=True)
+        except OSError as error:
+            reason = str(error)
+        else:
+            reason = folder_problem(folder)
+        if not reason:
+            return folder, problem
+        problem = problem or '{}: {}'.format(folder, reason)
+    return desktop_folder(), problem
 
 
 def _file_name(name, stamp):
     """The study name as far as every file system accepts it, then the stamp of the run."""
-    return '{}_{}'.format(re.sub(r'[^\w-]+', '_', str(name)).strip('_')[:60] or 'study',
-                          re.sub(r'[^\w-]+', '_', str(stamp)))
+    return '{}_{}'.format(file_part(name), re.sub(r'[^\w-]+', '_', str(stamp)))
 
 
 def _json_rows(rows):

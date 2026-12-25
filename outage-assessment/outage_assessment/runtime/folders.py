@@ -3,8 +3,23 @@
 from __future__ import annotations
 
 import os
+import re
 
 CSIDL_DESKTOPDIRECTORY = 0x10
+# The HTML reports, one folder per study.
+REPORTS_FOLDER = r'C:\LocalData\Outage-Assessments'
+
+
+def file_part(name):
+    """A name as far as every file system accepts it."""
+    return re.sub(r'[^\w-]+', '_', str(name)).strip('_')[:60] or 'study'
+
+
+def study_report_folder(study):
+    """The folder of a study's reports, '' where this computer has no such path. Nothing is created."""
+    if not os.path.isabs(REPORTS_FOLDER):
+        return ''
+    return os.path.join(REPORTS_FOLDER, file_part(study) if study else '<project>')
 
 
 def _windows_desktop():

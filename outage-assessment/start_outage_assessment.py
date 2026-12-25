@@ -16,6 +16,8 @@ PACKAGE_FOLDER = r''
 # in the address.
 REPOSITORY_URL = '<AZURE-DEVOPS-URL>'
 REPOSITORY_REF = 'main'
+# The downloaded code (source) and its Python environment (runtime) go here. Cases and reports stay in the user folder.
+INSTALL_FOLDER = r'C:\LocalData\OutageAssessment'
 # Optional path if PowerFactory's Python has no python.exe beside it.
 PYTHON_EXECUTABLE = r''
 
@@ -57,6 +59,7 @@ def update_clone(clone):
         run('fetch', '--depth', '1', '--', REPOSITORY_URL, REPOSITORY_REF, seconds=90)
         installed, latest = run('rev-parse', 'HEAD'), run('rev-parse', 'FETCH_HEAD')
         if installed == latest:
+            say('[OA] Outage Assessment is up to date ({}).'.format(installed[:7]))
             return
         if run('status', '--porcelain', '--untracked-files=no'):
             say('[OA] WARNING: {} has local changes, so it was not updated.'.format(clone))
@@ -200,7 +203,7 @@ def start():
     if not managed and folder is None:
         say('[OA] ERROR: Run this script from PowerFactory, or set PACKAGE_FOLDER to a local copy of Outage Assessment.')
         return 1
-    home = Path.home() / 'OutageAssessment' if managed else None
+    home = Path(INSTALL_FOLDER) if managed else None
     try:
         if managed:
             folder = prepare_source(folder, home)

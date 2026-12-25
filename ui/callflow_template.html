@@ -2,8 +2,8 @@
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Outage Assessment – Code-Callflow</title>
 <style>
-:root{--bg:#f4f6f8;--card:#fff;--ink:#1d2733;--mut:#5f6b7a;--line:#8a97a6;--edge:#cfd6de;--acc:#0b63c5;--err:#b5123e;--if:#a86400;--ifbg:#fff4dd;--pf:#6d3fb0;--pfbg:#f1eafb;--ok:#1f7a48;--okbg:#e5f4ea;--errbg:#fdeaee;--loop:#0d7580;--loopbg:#e2f4f5}
-@media(prefers-color-scheme:dark){:root{--bg:#12171d;--card:#1c242d;--ink:#e6ebf0;--mut:#9aa7b5;--line:#75828f;--edge:#38434f;--acc:#6db0ff;--err:#ff7d97;--if:#f0b957;--ifbg:#332a17;--pf:#c0a0f2;--pfbg:#2a2238;--ok:#74cf98;--okbg:#17301f;--errbg:#371c24;--loop:#6cd0da;--loopbg:#143034}}
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1d2733;--mut:#5f6b7a;--line:#8a97a6;--edge:#cfd6de;--acc:#0b63c5;--err:#b5123e;--if:#a86400;--ifbg:#fff4dd;--pf:#6d3fb0;--pfbg:#f1eafb;--ok:#1f7a48;--okbg:#e5f4ea;--errbg:#fdeaee;--loop:#0d7580;--loopbg:#e2f4f5;--proc:#c2367a;--procbg:#fce8f2}
+@media(prefers-color-scheme:dark){:root{--bg:#12171d;--card:#1c242d;--ink:#e6ebf0;--mut:#9aa7b5;--line:#75828f;--edge:#38434f;--acc:#6db0ff;--err:#ff7d97;--if:#f0b957;--ifbg:#332a17;--pf:#c0a0f2;--pfbg:#2a2238;--ok:#74cf98;--okbg:#17301f;--errbg:#371c24;--loop:#6cd0da;--loopbg:#143034;--proc:#ff8cc4;--procbg:#3a1c2d}}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
 header{padding:10px 16px;background:var(--card);border-bottom:1px solid var(--edge);display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
@@ -29,6 +29,9 @@ svg text{fill:var(--ink)}.mono{font:600 13px Consolas,Menlo,monospace}.sub{font:
 .k-if .box{fill:var(--ifbg);stroke:var(--if)}.k-loop .box{fill:var(--loopbg);stroke:var(--loop)}.k-pf .box{fill:var(--pfbg);stroke:var(--pf)}
 .k-raise .box,.k-except .box{fill:var(--errbg);stroke:var(--err)}.k-return .box{stroke-dasharray:4 3}.k-finally .box,.k-end .box{fill:var(--okbg);stroke:var(--ok)}
 .k-step .box{fill:var(--acc);stroke:var(--acc)}.k-step text{fill:var(--card)!important}
+.k-proc .box{fill:var(--procbg);stroke:var(--proc);stroke-width:2.6;stroke-dasharray:9 4}.k-proc .sub{fill:var(--proc)!important;font-weight:700}
+.fork{stroke:var(--proc);stroke-width:2.6;stroke-dasharray:9 4;fill:none;marker-end:url(#c)}.mark{font:700 16px sans-serif;fill:var(--proc)!important}
+#procs{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center}#procs b{color:var(--proc)}#procs button{border-color:var(--proc)}
 .next{stroke:var(--line);stroke-width:1.6;fill:none;marker-end:url(#a)}.into{stroke:var(--acc);stroke-width:1.4;fill:none;marker-end:url(#b)}
 .lbl{font:600 11px "Segoe UI",system-ui,sans-serif;fill:var(--if)!important}
 .io{font:11.5px Consolas,Menlo,monospace}.io .h{fill:var(--acc);font-weight:700}
@@ -40,11 +43,12 @@ aside table{border-collapse:collapse;width:100%;font-size:12.5px}aside td{border
 <button id="out" aria-label="Verkleinern">−</button><button id="in" aria-label="Vergrößern">+</button><button id="fit">Ganzes Bild</button>
 <button id="more">Eine Ebene weiter aufklappen</button><button id="reset">Zurücksetzen</button>
 <label><input type="checkbox" id="helpers"> Hilfsfunktionen zeigen</label><label><input type="checkbox" id="ios" checked> Eingaben und Ausgaben zeigen</label>
-<span class="key"><i style="border-color:var(--line)"></i>Funktion</span><span class="key"><i style="border-color:var(--if);background:var(--ifbg)"></i>Bedingung</span><span class="key"><i style="border-color:var(--loop);background:var(--loopbg)"></i>Schleife</span><span class="key"><i style="border-color:var(--pf);background:var(--pfbg)"></i>PowerFactory-Aufruf</span><span class="key"><i style="border-color:var(--err);background:var(--errbg)"></i>Fehler</span>
-<small id="info"></small></header>
+<span class="key"><i style="border-color:var(--line)"></i>Funktion</span><span class="key"><i style="border-color:var(--if);background:var(--ifbg)"></i>Bedingung</span><span class="key"><i style="border-color:var(--loop);background:var(--loopbg)"></i>Schleife</span><span class="key"><i style="border-color:var(--pf);background:var(--pfbg)"></i>PowerFactory-Aufruf</span><span class="key"><i style="border-color:var(--err);background:var(--errbg)"></i>Fehler</span><span class="key"><i style="border-color:var(--proc);background:var(--procbg);border-style:dashed"></i>Paralleler Prozess</span>
+<small id="info"></small><div id="procs"></div></header>
 <main><svg id="map"><defs>
 <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--line)"/></marker>
-<marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--acc)"/></marker></defs><g id="view"></g></svg>
+<marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--acc)"/></marker>
+<marker id="c" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--proc)"/></marker></defs><g id="view"></g></svg>
 <aside id="side"></aside></main>
 <script>
 const D = __DATA__;
@@ -66,7 +70,8 @@ function make(s, parent) {
   const n = {s, k: s.k, parent, open: 'y' in s};
   if (s.k === 'call') {
     n.title = (s.c ? '↪ ' : '') + short(s.f) + (F[s.f].cls ? '' : '()');
-    n.sub = F[s.f].m + '.py' + (s.bg ? ' · im Hintergrundprozess' : s.c ? ' · als Funktion übergeben' : '');
+    n.sub = F[s.f].m + '.py' + (s.c ? ' · als Funktion übergeben' : '');
+    if ('bg' in s) { n.proc = D.processes[s.bg]; n.title = '⇉ ' + n.title; n.sub = 'eigener Prozess: ' + n.proc.name + ' · läuft mit ' + n.proc.short + ' · gestartet von PowerFactory-Python'; }
   } else { n.title = s.n; n.sub = s.sub || ({if: 'if', loop: 'Schleife', pf: 'PowerFactory', step: 'Schritt', 'raise': 'Abbruch oder Fehler', 'except': 'nur bei Fehler', 'return': 'Rücksprung'})[s.k] || ''; }
   if (s.k === 'call' || s.k === 'pf') {
     n.in = s.i && s.i.length ? s.i.map(([p, v]) => !p || p === v ? v : p + '=' + v).join(', ') : s.c ? 'erhält ihre Werte beim späteren Aufruf' : 'keine';
@@ -88,6 +93,13 @@ function writes(id) {        // does this function or one it calls change PowerF
   W[id] = false;
   const walk = steps => steps.some(s => s.k === 'pf' ? s.w : (s.k === 'call' && !s.c && writes(s.f)) || walk(s.y || []) || walk(s.e || []));
   return W[id] = F[id].w.length > 0 || walk(F[id].s);
+}
+const P = {};
+function spawns(id) {        // does this function or one it calls start a second process?
+  if (id in P) return P[id];
+  P[id] = false;
+  const walk = steps => steps.some(s => 'bg' in s || (s.k === 'call' && !s.c && spawns(s.f)) || walk(s.y || []) || walk(s.e || []));
+  return P[id] = walk(F[id].s);
 }
 function inner(n) {          // [[label, steps]] of what lies inside a card
   if (n.k === 'call') return [['', F[n.s.f].s]];
@@ -124,10 +136,11 @@ function draw() {
     all.push(n);
     if (i && !['raise', 'return'].includes(items[i - 1].k)) { const p = items[i - 1]; lines.push(`<path class="next" d="M${p.x + 16} ${p.y + p.h}V${n.y - 1}"/>`); }
     const more = has(n);
-    cards.push(`<g class="n k-${n.k}${n === selected ? ' sel' : ''}" data-i="${all.length - 1}" transform="translate(${n.x} ${n.y})"><title>${esc(n.title)}${n.in ? '\nein: ' + esc(n.in) + '\naus: ' + esc(n.out) : ''}</title><rect class="box" width="${n.w}" height="${n.h}" rx="${n.k === 'if' ? 18 : 6}"/><text class="mono" x="14" y="18">${esc(n.label)}</text><text class="sub" x="14" y="33">${esc(n.sub)}</text>${n.io.map(([h, v], j) => `<text class="io" x="14" y="${51 + 16 * j}"><tspan class="h">${h}</tspan><tspan x="44">${esc(v)}</tspan></text>`).join('')}${more ? `<g class="plus" data-t="1" transform="translate(${n.w} 21)"><circle r="9"/><text text-anchor="middle" y="4.5">${n.open ? '−' : '+'}</text></g>` : ''}</g>`);
+    cards.push(`<g class="n k-${n.proc ? 'proc' : n.k}${n === selected ? ' sel' : ''}" data-i="${all.length - 1}" transform="translate(${n.x} ${n.y})"><title>${esc(n.title)}${n.in ? '\nein: ' + esc(n.in) + '\naus: ' + esc(n.out) : ''}</title><rect class="box" width="${n.w}" height="${n.h}" rx="${n.k === 'if' ? 18 : 6}"/><text class="mono" x="14" y="18">${esc(n.label)}</text><text class="sub" x="14" y="33">${esc(n.sub)}</text>${n.io.map(([h, v], j) => `<text class="io" x="14" y="${51 + 16 * j}"><tspan class="h">${h}</tspan><tspan x="44">${esc(v)}</tspan></text>`).join('')}${n.k === 'call' && !n.proc && spawns(n.s.f) ? `<text class="mark" x="${n.w - 26}" y="19">⇉</text>` : ''}${more ? `<g class="plus" data-t="1" transform="translate(${n.w} 21)"><circle r="9"/><text text-anchor="middle" y="4.5">${n.open ? '−' : '+'}</text></g>` : ''}</g>`);
     if (n.open && more) for (const g of kids(n)) {
       const c = g.items[0], x = n.x + n.w + 9, m = x + 16;
-      lines.push(`<path class="into" d="M${x} ${n.y + 21}H${m}V${c.y + 21}H${c.x - 1}"/>`);
+      for (const item of g.items) if (item.proc) lines.push(`<path class="fork" d="M${x} ${n.y + 21}H${m}V${item.y + 21}H${item.x - 1}"/>`);
+      if (!c.proc) lines.push(`<path class="into" d="M${x} ${n.y + 21}H${m}V${c.y + 21}H${c.x - 1}"/>`);
       if (g.label) lines.push(`<text class="lbl" x="${m + 4}" y="${c.y + 16}">${g.label}</text>`);
       seq(g.items);
     }
@@ -175,11 +188,30 @@ function go(id) {
   details(chain ? selected : {k: 'call', s: {f: id}}, !chain);
 }
 function link(id) { return `<li><button data-go="${esc(id)}">${esc(short(id))} · ${esc(F[id].m)}</button></li>`; }
+function processTable(p) {
+  return `<table>${[['Prozess', p.name], ['Gestartet von', p.by], ['Läuft mit', p.python], ['Wann', p.when], ['Daten', p.data], ['Wer wartet', p.wait]]
+    .map(([h, v]) => `<tr><td>${h}</td><td>${esc(v)}</td></tr>`).join('')}</table>`;
+}
+function overview() {
+  $('side').innerHTML = '<button id="close" aria-label="Schließen">×</button><h2>Parallele Prozesse</h2><p class="mut">Alles andere läuft nacheinander im Python von PowerFactory.</p>' +
+    D.processes.map((p, i) => `<h3>${i + 1}. ${esc(p.name)}</h3>${processTable(p)}<ul><li><button data-proc="${i}">Im Ablauf zeigen</button></li></ul>`).join('');
+  $('side').classList.add('open'); $('side').scrollTop = 0;
+}
+function showProcess(i) {    // open the calls up to the place that starts it and select the process card
+  const p = D.processes[i];
+  go(p.caller);
+  if (!selected || selected.s.f !== p.caller) return;
+  const find = node => { for (const g of kids(node)) for (const c of g.items) { if (c.proc === p) return c; if (c.k !== 'call') { const hit = find(c); if (hit) { c.open = true; return hit; } } } return null; };
+  selected.open = true;
+  const card = find(selected);
+  if (card) { selected = card; draw(); center(card); details(card); }
+}
 function details(n, loose) {
   const side = $('side'), s = n.s; let h = '<button id="close" aria-label="Schließen">×</button>';
   if (n.k === 'call') {
     const f = F[s.f], calls = new Set(); (function walk(steps) { steps.forEach(x => { if (x.k === 'call') calls.add(x.f); walk(x.y || []); walk(x.e || []); }); })(f.s);
     h += `<h2>${esc(short(s.f))}${f.cls ? '' : '(' + esc(f.a) + ')'}</h2><p class="mut">${esc(f.p)}:${f.l}</p>`;
+    if (n.proc) h += processTable(n.proc);
     if (loose) h += '<p class="mut">Kein direkter Aufrufweg vom Start gefunden, zum Beispiel weil ein Fensterereignis die Funktion auslöst.</p>';
     if (f.io) h += `<table><tr><td>Eingabe</td><td>${esc(f.io[0])}</td></tr><tr><td>Ausgabe</td><td>${esc(f.io[1])}</td></tr>${f.io[2] ? `<tr><td>Wirkung</td><td>${esc(f.io[2])}</td></tr>` : ''}</table>`;
     const pairs = s.i || [];
@@ -248,9 +280,13 @@ $('q').onkeydown = e => { if (e.key === 'Enter') { const b = $('hits').querySele
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-go]');
   if (b) { $('hits').style.display = 'none'; go(b.dataset.go); }
+  const process = e.target.closest('[data-proc]');
+  if (process) showProcess(+process.dataset.proc);
+  if (e.target.id === 'overview') overview();
   if (e.target.id === 'close') $('side').classList.remove('open');
   if (!e.target.closest('#find')) $('hits').style.display = 'none';
 });
-start(); draw(); place();
+$('procs').innerHTML = '<b>⇉ Parallele Prozesse:</b>' + D.processes.map((p, i) => `<button data-proc="${i}">${esc(p.name)} · ${esc(p.short)}</button>`).join('') + '<button id="overview">Übersicht</button>';
+start(); draw(); place(); overview();
 const wanted = decodeURIComponent(location.hash.slice(1)); if (F[wanted]) go(wanted); else if (wanted === 'fit') fit();
 </script></body></html>

@@ -58,11 +58,11 @@ def write_html_report(payload, request, project, logger, results=()):
     if not request.get("html_report"):
         return
     try:
-        folder, problem = target_folder(request.get("html_folder"))
-        if problem:
-            logger.write("REPORT", "The HTML report cannot be saved in the chosen folder ({}). It goes to {} "
-                         "instead.".format(problem, folder), 7, "WARNING")
         study = request.get("study_name") or ""
+        folder, problem = target_folder(request.get("html_folder"), study or project)
+        if problem:
+            logger.write("REPORT", "The HTML report cannot be saved there ({}). It goes to {} instead.".format(
+                problem, folder), 7, "WARNING")
         with run_state.RUN_STATS.measure("hand over the HTML report"):
             path = start_html_report(payload, study or project, request["run_id"], request.get("html_open"), folder,
                                      {"study": study, "profiles": report_profiles(results)})

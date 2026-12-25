@@ -7,7 +7,7 @@ import json
 from ..planning import requests as planning_requests
 from ..config import MAX_CASES, N1_METHOD_CHOICES, N1_METHOD_P, N1_PRIME, N1_REFERENCE, PLAN_READY, RESULTS_CALCULATE
 from ..values import _counted, _format_pf_time, clip_text, stamp_text
-from ..runtime.folders import desktop_folder, folder_problem
+from ..runtime.folders import desktop_folder, folder_problem, study_report_folder
 from ..qds.store import study_part
 from ..runtime.errors import OutageAssessmentError
 from ..settings import (
@@ -469,15 +469,20 @@ class CaseEditor:
         self.config['html_folder'] = str(folder or '').strip()
 
     def html_folder(self):
-        """The folder of the HTML report as chosen; '' stands for the desktop."""
+        """The folder of the HTML report as chosen; '' stands for the folder of the study."""
         return self.config.get('html_folder') or ''
+
+    def default_html_folder(self):
+        """Where the report goes without a choice, or when the chosen folder cannot be used."""
+        return study_report_folder(self.study_name()) or desktop_folder()
 
     def html_folder_note(self):
         """(what happens with the report, whether the chosen folder is a problem)"""
         chosen = self.html_folder()
         problem = folder_problem(chosen) if chosen else ''
         if problem:
-            return 'The report would go to the desktop: {}.'.format(problem), True
+            target = study_report_folder(self.study_name()) or 'the desktop'
+            return 'The report would go to {}: {}.'.format(target, problem), True
         return 'Saved as {}_<date-time>.html'.format(self.study_name() or '<project>'), False
 
     def set_study_name(self, name):
@@ -492,7 +497,8 @@ class CaseEditor:
             return 'PowerFactory report (PDF)'
         folder = self.html_folder()
         return 'PowerFactory report (PDF) and interactive HTML report in {}{}'.format(
-            desktop_folder() if not folder or folder_problem(folder) else folder, ', opened when finished' if open_it else '')
+            self.default_html_folder() if not folder or folder_problem(folder) else folder,
+            ', opened when finished' if open_it else '')
 
     def study_text(self):
         """The study name and how the result objects of this run will begin."""

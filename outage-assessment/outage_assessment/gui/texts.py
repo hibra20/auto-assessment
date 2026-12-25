@@ -89,8 +89,8 @@ HELP_TEXTS = {
                   "the kept result objects: OA_<date-time>_<study>_<case>. PowerFactory keeps at most 40 characters of a "
                   "name, so a long study name is shortened there; the description of the object has it in full.\n"
                   "Empty: the HTML report is named after the project.",
-    'html_folder': "Where the HTML report is saved. Empty: on your desktop. If the folder cannot be used when the run ends, the "
-                   "report goes to the desktop and the log says so.",
+    'html_folder': "Where the HTML report is saved. Empty: C:\\LocalData\\Outage-Assessments, in a folder named after the "
+                   "study. If the chosen folder cannot be used when the run ends, the report goes there and the log says so.",
     'html_report': "One HTML file for the browser: overview, distributions, courses over time, violations, n-1 results, every "
                    "table with search and filter. It needs no internet and can be passed on.\n"
                    "A separate Python process writes it after the run. In PowerFactory it uses the Outage Assessment "

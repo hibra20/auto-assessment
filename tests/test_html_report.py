@@ -185,6 +185,22 @@ def test_the_report_goes_to_the_chosen_folder_and_carries_the_study_name(home, m
     assert any(level == "WARNING" and "does not exist" in text for level, text in log.lines)
 
 
+def test_without_a_chosen_folder_the_report_goes_into_the_folder_of_the_study(tmp_path, monkeypatch):
+    monkeypatch.setattr(folders, "REPORTS_FOLDER", str(tmp_path / "Outage-Assessments"))
+    expected = tmp_path / "Outage-Assessments" / "Winter_2027_North"
+    assert launch.target_folder("", "Winter 2027 / North") == (str(expected), "")
+    assert expected.is_dir()
+
+    folder, problem = launch.target_folder(str(tmp_path / "gone"), "Winter 2027 / North")
+    assert folder == str(expected) and "does not exist" in problem
+
+    (tmp_path / "file").write_text("", encoding="utf-8")
+    monkeypatch.setattr(folders, "REPORTS_FOLDER", str(tmp_path / "file"))
+    monkeypatch.setattr(launch, "desktop_folder", lambda: "desktop")
+    folder, problem = launch.target_folder("", "Grid")
+    assert folder == "desktop" and problem
+
+
 def test_without_a_desktop_the_user_folder_takes_the_report(tmp_path, monkeypatch):
     monkeypatch.setenv("HOME", str(tmp_path))
     monkeypatch.setenv("USERPROFILE", str(tmp_path))

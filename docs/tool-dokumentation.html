@@ -105,7 +105,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <body class="full">
 <header>
   <h1>Outage Assessment: von den Fällen bis zum Bericht</h1>
-  <p class="sub">Outage Assessment 9.1.7 · PowerFactory 2026 SP3 · Stand 25.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
+  <p class="sub">Outage Assessment 9.1.8 · PowerFactory 2026 SP3 · Stand 25.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
   <div class="bar" id="views"></div>
   <div class="bar">
     <button id="full" aria-pressed="true">Details auf den Karten</button><span class="sep"></span>
@@ -322,7 +322,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <tr><td><b>Equipment in the report</b></td><td><b>Every grid</b> oder <b>Selected grids</b>: welche Netze im Bericht stehen. Ändert die Rechnung nicht.</td></tr>
 <tr><td><b>Output</b></td><td>Die Tabellen für den PowerFactory-Bericht werden immer geschrieben; das PDF entsteht in PowerFactory als eigener Schritt.</td></tr>
 <tr><td><b>Interactive HTML report</b></td><td>Aus (Vorgabe). Haken: Nach dem Lauf entsteht zusätzlich eine HTML-Datei für den Browser mit Übersicht, Verteilungen, Verläufen, Verletzungen über der Zeit, n-1-Ergebnissen und allen Tabellen zum Suchen und Filtern. Sie braucht kein Internet. Geschrieben wird sie von einem eigenen Programm neben PowerFactory, der Lauf wartet nicht darauf. Es läuft in der Python-Umgebung der Einrichtung, solange diese noch nicht fertig ist im Basis-Python; das Python von PowerFactory bleibt unverändert. Geht etwas schief, steht der Grund in der <code>.log</code>-Datei daneben; Rechnung und PDF sind davon nicht betroffen.</td></tr>
-<tr><td><b>Save in folder</b>, <b>Browse...</b></td><td>Ordner der HTML-Datei. Leer: Desktop. Ein Ordner, der nicht nutzbar ist, wird rot; der Bericht geht dann auf den Desktop, und das Log warnt.</td></tr>
+<tr><td><b>Save in folder</b>, <b>Browse...</b></td><td>Ordner der HTML-Datei. Leer: <code>C:\LocalData\Outage-Assessments\&lt;Studienname&gt;</code>, ohne Studienname der Projektname. Ein Ordner, der nicht nutzbar ist, wird rot; der Bericht geht dann dorthin, und das Log warnt. Lässt sich auch dort nicht schreiben, liegt er auf dem Desktop.</td></tr>
 <tr><td><b>Open when finished</b></td><td>Öffnet den HTML-Bericht im Browser, sobald er fertig ist.</td></tr>
 </tbody></table></div>
 <h3>Schritt 4, Check and start: prüfen und starten</h3>
@@ -564,7 +564,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <ol>
 <li>Im Projekt einen Bericht (<code>IntReport</code>) anlegen und darunter ein <code>ComPython</code>. Als Skriptdatei <code>start_outage_assessment.py</code> eintragen oder den Text dort einfügen. Mehr muss nicht auf den Rechner kopiert werden.</li>
 <li>Oben im Skript bei <code>REPOSITORY_URL</code> die Adresse des Azure-DevOps-Repositorys eintragen, ohne Zugangsdaten.</li>
-<li>Ausführen. Beim ersten Mal holt das Skript den Code nach <code>OutageAssessment\source</code> im Benutzerordner und richtet unter <code>OutageAssessment\runtime</code> im Hintergrund eine eigene Python-Umgebung mit PyQt6, NumPy und SciPy ein. Der Fallmanager öffnet sich mit dem vorhandenen PyQt oder sobald PyQt6 installiert ist. Spätere Läufe verwenden beides wieder und holen vorher den neuesten Code. Ist der Server nicht erreichbar, startet der vorhandene Stand.</li>
+<li>Ausführen. Beim ersten Mal holt das Skript den Code nach <code>C:\LocalData\OutageAssessment\source</code> und richtet unter <code>C:\LocalData\OutageAssessment\runtime</code> im Hintergrund eine eigene Python-Umgebung mit PyQt6, NumPy und SciPy ein. Der Fallmanager öffnet sich mit dem vorhandenen PyQt oder sobald PyQt6 installiert ist. Spätere Läufe verwenden beides wieder und holen vorher den neuesten Code. Ist der Server nicht erreichbar, startet der vorhandene Stand.</li>
 <li>Im Stimulsoft-Designer zuerst das Dictionary <code>MASTER_OUTAGE_ASSESSMENT_TABLES.dct</code> laden, dann die Seiten <code>00_Cover.pg</code> bis <code>12_Settings.pg</code> in Dateinamenreihenfolge (Ordner <code>designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES</code>).</li>
 </ol>
 </details>
@@ -574,7 +574,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <div class="n script"><b>Tabellen fertig und übergeben</b><small>dieselben Tabellen wie im PowerFactory-Bericht</small></div><div class="a"></div>
 <div class="n script"><b>Tabellen speichern</b><small>Tabellen, Verteilungen und Zeitverläufe; OutageAssessment/reports/Studie_Lauf.json im Benutzerordner</small></div><div class="a"></div>
 <div class="n script"><b>Eigenes Programm starten</b><small>der Lauf endet, ohne darauf zu warten</small></div><div class="a"></div>
-<div class="n ok"><b>HTML-Datei fertig</b><small>im gewählten Ordner, sonst auf dem Desktop: Studie_Lauf.html; erscheint erst, wenn sie vollständig ist, die gespeicherten Tabellen werden gelöscht</small></div>
+<div class="n ok"><b>HTML-Datei fertig</b><small>im gewählten Ordner, sonst in <code>C:\LocalData\Outage-Assessments\Studie</code>: Studie_Lauf.html; erscheint erst, wenn sie vollständig ist, die gespeicherten Tabellen werden gelöscht</small></div>
 </div>
 <p>Scheitert etwas, bleiben die gespeicherten Tabellen in <code>OutageAssessment/reports</code> liegen und die <code>.log</code>-Datei daneben nennt den Grund. Rechnung und PDF sind nie betroffen. Es werden keine zusätzlichen Python-Pakete gebraucht und keine Daten ins Internet geschickt. Die Datei enthält alle Ergebnisse: beim Weitergeben wie das PDF behandeln.</p>
 <h3>Was der HTML-Bericht zusätzlich zum PDF zeigt</h3>
@@ -620,7 +620,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <tr><td><code>Scripted… not found</code> in ReportsNet.log</td><td>Bericht erzeugt, ohne dass veröffentlicht wurde. Zuerst einen Lauf bis „Report published successfully“ durchführen.</td></tr>
 <tr><td>„The case manager opens without cases“</td><td>Die gespeicherte Falldatei ist beschädigt; die Meldung nennt Datei und Grund. Die Datei bleibt unverändert, bis im Fenster gespeichert wird; dann entsteht vorher eine Kopie <code>….damaged-Datum-Uhrzeit</code>.</td></tr>
 <tr><td>„Outage Assessment cannot start, its files … are incomplete“</td><td>Den Ordner <code>outage_assessment</code> vollständig neu kopieren.</td></tr>
-<tr><td>HTML-Bericht fehlt</td><td>Am gewählten Ort und auf dem Desktop nachsehen; das Log nennt den Pfad. Sonst: Die <code>.log</code>-Datei in <code>OutageAssessment/reports</code> ansehen.</td></tr>
+<tr><td>HTML-Bericht fehlt</td><td>Am gewählten Ort, unter <code>C:\LocalData\Outage-Assessments</code> und auf dem Desktop nachsehen; das Log nennt den Pfad. Sonst: Die <code>.log</code>-Datei in <code>OutageAssessment/reports</code> ansehen.</td></tr>
 <tr><td>Ergebnisobjekt eines früheren Laufs gebunden</td><td><code>ComStatsim.results</code> auf ein anderes Objekt binden.</td></tr>
 <tr><td>Speicherbedarf zu hoch</td><td>Weniger Netze oder Fälle, größerer QDS-Schritt.</td></tr>
 <tr><td><code>n-1/(n-1)' is not evaluated: …</code></td><td>Zeitraster oder Kontingenzen; der Grund steht in der Zeile.</td></tr>

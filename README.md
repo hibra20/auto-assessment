@@ -38,7 +38,7 @@ weitgehend, Versionsangaben und einzelne Regeln nicht.
 2. Nur [`start_outage_assessment.py`](outage-assessment/start_outage_assessment.py) auf den PowerFactory-Rechner kopieren,
    als Skriptdatei des `ComPython` unter dem zugehörigen `IntReport` eintragen und ausführen. Alternativ den Inhalt direkt
    in dieses `ComPython` einfügen. Beim ersten Start holt das Skript den Code mit Git nach
-   `%USERPROFILE%\OutageAssessment\source`. Es legt unter `%USERPROFILE%\OutageAssessment\runtime` eine venv für die
+   `C:\LocalData\OutageAssessment\source`. Es legt unter `C:\LocalData\OutageAssessment\runtime` eine venv für die
    Python-Version und Architektur von PowerFactory an. Die Einrichtung läuft in einem Hintergrundprozess. Der Fallmanager
    öffnet sich mit dem vorhandenen PyQt oder sobald PyQt6 installiert ist. NumPy und SciPy werden parallel weiter
    installiert. Folgeläufe verwenden die lokale Installation wieder und holen vorher den neuesten Stand. Ist der Server nicht
@@ -59,10 +59,11 @@ passende `python.exe` am Standardpfad nicht findet, lässt sich der Pfad unter `
 bereitgestellte Codekopie kann neben dem Starter liegen oder über `PACKAGE_FOLDER` gewählt werden.
 
 Das Protokoll steht im Ausgabefenster von PowerFactory. Fallkonfigurationen liegen unter `~/OutageAssessment/cases`.
-Der HTML-Bericht (im Fallmanager in Schritt 3 einschaltbar) liegt im dort gewählten Ordner, ohne Angabe auf dem Desktop.
+Der HTML-Bericht (im Fallmanager in Schritt 3 einschaltbar) liegt im dort gewählten Ordner, ohne Angabe unter
+`C:\LocalData\Outage-Assessments\<Studienname>`.
 Der HTML-Bericht und der n-1-Hilfsprozess verwenden die venv aus Schritt 2, sobald sie vollständig eingerichtet ist.
 Der HTML-Bericht verwendet für die Zwischenzeit das Basis-Python. Die n-1-Methode *Flow estimate* wartet nach der
-Fallauswahl bei Bedarf auf NumPy und SciPy. Das Setup-Protokoll liegt unter `~/OutageAssessment/runtime`, das
+Fallauswahl bei Bedarf auf NumPy und SciPy. Das Setup-Protokoll liegt unter `C:\LocalData\OutageAssessment\runtime`, das
 HTML-Protokoll unter `~/OutageAssessment/reports`.
 Berechnete `ElmRes`-Kopien bleiben im Studienfall (`OA_<Zeitstempel>_<Studie>_<Fall>`).
 

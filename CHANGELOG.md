@@ -5,6 +5,12 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.1.8
+
+- HTML report: without a chosen folder it goes to `C:\LocalData\Outage-Assessments\<study>` instead of the desktop.
+
+- The start script puts the code and its Python environment into `C:\LocalData\OutageAssessment`.
+
 ## 9.1.7
 
 - CSV export of the HTML report: a name such as `+1+…` is no longer read by Excel as a formula.
