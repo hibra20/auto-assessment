@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from ..config import (
-    CATEGORY_LABELS, COVERAGE_COMPLETE, LOADING_CATEGORIES, N1_PRIME, N1_PRIME_ALONE, NONCONVERGED_VARIABLE,
-    PLAN_READY)
+    CATEGORY_LABELS, COVERAGE_COMPLETE, LOADING_CATEGORIES, N1_METHOD_FULL, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE,
+    NONCONVERGED_VARIABLE, PLAN_READY)
 from ..values import _counted, _result_name, clip_text, format_limit
 from ..settings import (
-    active_overrides, loading_limits_text, overrides_text, setting_value, settings_snapshot, voltage_limits_text)
+    N1_LIMITS_GLOBAL, VOLTAGES_OFF_TEXT, active_overrides, current_setting, default_voltage_limits,
+    loading_limits_text, overrides_text, setting_value, settings_snapshot, voltage_limits_text, voltages_assessed)
 from ..pf.objects import grid_scope_text
 from ..core.series import convergence_unknown_rows, has_time_variation, nonconverged_rows, unvalued_rows
 from ..core.classification import N1_SEVERITY
@@ -158,6 +159,7 @@ def _model_quality(payload, results, request=None):
     outage_quality(payload, results)
     persistence_quality(payload, results)
     n1_quality(payload, results)
+    method_quality(payload, results, request)
 
 
 QDS_TIME_BASE_TEXT = ('Every run covers the same QDS period with the ComStatsim time step; Outage Assessment adds no '
@@ -219,6 +221,52 @@ def n1_quality(payload, results):
         _quality(payload, 'n1_' + result['id'], 'n-1 ' + result['id'], status,
                  '{} at {} study time(s), {} contingencies.{}'.format(entry['summary'], entry['times'], entry['contingencies'],
                                                                      ' Caused: ' + detail + '.' if detail else ''), result['id'])
+
+
+def method_quality(payload, results, request=None):
+    """What the figures after a contingency rest on: the load flow, the limits, and what is not read at all."""
+    entries = [(_result_name(result), result['n1']) for result in results
+               if (result.get('n1') or {}).get('status') == 'EVALUATED']
+    if not entries:
+        return
+
+    def row(check, name, status, message, affected_element='-'):
+        _quality(payload, 'method_' + check, 'Method and limits: ' + name, status, message, affected_element)
+
+    screened = {}
+    for case_name, entry in entries:
+        method = entry.get('method') or N1_METHOD_FULL
+        if method != N1_METHOD_FULL:
+            screened.setdefault(method, []).append(case_name)
+    if not screened:
+        row('calculation', 'load flow after a contingency', 'INFO',
+            'AC load flow for every contingency at every study time; Outage Assessment sets the contingency analysis '
+            'to AC.')
+    for method, names in screened.items():
+        row('calculation', 'load flow after a contingency', 'WARNING',
+            'Calculation method not verified: {} picks the contingencies that are calculated in AC. The others have no '
+            'AC result, their voltages are not assessed, and one that would not converge in AC is not '
+            'seen.'.format(N1_METHOD_NAMES.get(method, method)), ', '.join(names))
+    if voltages_assessed():
+        row('voltage_limits', 'voltage limits after a contingency', 'WARNING',
+            "PowerFactory's post-fault voltage limits are not read. After a contingency the band {:g} to {:g} p.u. is "
+            'applied; confirm that it holds after a fault.'.format(*default_voltage_limits()))
+    else:
+        row('voltage_limits', 'voltage limits after a contingency', 'INFO', VOLTAGES_OFF_TEXT)
+    if current_setting('n1_limit_mode') == N1_LIMITS_GLOBAL:
+        row('rating', 'thermal rating after a contingency', 'WARNING',
+            'Every loading is judged against {} % (your setting). Which rating the loading of PowerFactory relates to '
+            'is not verified.'.format(format_limit(current_setting('n1_limit_global'))))
+    else:
+        row('rating', 'thermal rating after a contingency', 'WARNING',
+            'Loadings are judged against 100 % of the rating PowerFactory relates them to; that this is the '
+            'post-fault rating is not verified.')
+    row('islanding', 'islands and unsupplied load', 'WARNING',
+        'Not verified: how the contingency analysis treats islands and unsupplied load is not read, and neither is '
+        'assessed. A node without voltage counts as de-energised, not as a voltage value.')
+    row('remedial', 'remedial actions and time phases', 'WARNING',
+        'Not verified: load shedding, remedial actions and post-fault time phases set in PowerFactory are not read. '
+        'They can change the calculated result.')
 
 
 def _element_name(item, entry):

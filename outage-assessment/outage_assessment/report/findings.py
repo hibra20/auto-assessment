@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from ..config import LEVEL_N0, N1_NOT_CALCULATED, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, REFERENCE_ID
+from ..config import (
+    LEVEL_N0, N1_METHOD_FULL, N1_NOT_CALCULATED, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, REFERENCE_ID)
 from ..values import element_label
 from ..settings import NUMERIC_TOLERANCE, loading_limit, loading_warning, voltage_limits
 from ..pf.objects import element_grid_name
@@ -110,32 +111,67 @@ def _case_status_counts(payload, results):
         })
 
 
+# The states of a contingency in the register, the ones an engineer has to look at first.
+REGISTER_STATES = ('critical, incomplete', 'critical', 'incomplete', 'not selected by screening',
+                   'not critical where calculated', 'examined, not critical', "not critical in (n-1)'",
+                   'not applicable')
+
+
+def _register_state(register, events, study_times, screened, only_critical):
+    """One of REGISTER_STATES. Never 'not critical' for a contingency with a study time that failed or is missing."""
+    if register['failed'] or register['missing']:
+        return 'critical, incomplete' if events else 'incomplete'
+    if events:
+        return 'critical'
+    open_times = study_times - register['examined'] - register['not_applicable']
+    if open_times > 0 and screened:
+        return 'not critical where calculated' if register['examined'] else 'not selected by screening'
+    if open_times > 0 and only_critical:
+        return "not critical in (n-1)'"
+    # Without a screening, a study time left over has nothing to calculate on either side.
+    return 'examined, not critical' if register['examined'] else 'not applicable'
+
+
+def _worst_finding(found, meta):
+    """The largest of the findings `found`: loadings before voltages, then the size beyond the limit."""
+    if not found:
+        return '-'
+    event = min(found, key=lambda item: (item['criterion'] != 'loading', -(item.get('violation') or 0.0), item['time']))
+    return '{} {} {} at {}'.format(
+        meta['elements'].get(event['element'], event['element']), CRITERION_LABELS[event['criterion']].lower(),
+        violation_amount_text(event['criterion'], event.get('violation')), _time_text(event['time']))
+
+
 def _contingency_register(payload, results):
-    """D08 and the H08 ranking: per scenario and contingency, examined/applicable/failed study times and findings."""
+    """D08 and the H08 ranking: every defined contingency of each scenario with its study times and findings."""
     totals = {}
     for order, case, entry in _n1_cases(results):
         stats = entry['statistics']
         meta = _names(entry)
         outaged = stats.get('contingency_elements') or {}
+        study_times = stats['coverage']['times_requested']
+        screened = (entry.get('method') or N1_METHOD_FULL) != N1_METHOD_FULL
+        findings = {}
+        for event in stats['events_top']:
+            findings.setdefault(event['contingency'], []).append(event)
         rows = []
-        for contingency, register in stats['register'].items():
+        for contingency in set(meta['contingencies']) | set(stats['register']):
+            register = stats['register'].get(contingency) or {
+                'examined': 0, 'not_applicable': 0, 'failed': 0, 'missing': 0, 'critical_times': (), 'elements': (),
+                'events': {'NEW': 0, 'WORSENED': 0}}
             events = sum(register['events'].values())
-            if not (events or register['not_applicable'] or register['failed']):
-                continue
+            state = _register_state(register, events, study_times, screened, entry.get('only_critical'))
             name = meta['contingencies'].get(contingency, element_label(contingency))
-            worst = register['worst']
-            worst_text = '-'
-            if worst is not None:
-                _finding, status, element, criterion, moment, violation = worst
-                worst_text = '{} {} {} {} at {}'.format(n1_status_text(status, stats['level']), meta['elements'].get(element, element),
-                                                        CRITERION_LABELS[criterion].lower(),
-                                                        violation_amount_text(criterion, violation), _time_text(moment))
-            rows.append((-events, name.casefold(), {
+            found = findings.get(contingency, [])
+            rows.append(((REGISTER_STATES.index(state), -events, name.casefold()), {
                 'case_order': order,
                 'case_name': case['name'],
                 'level': stats['level'],
                 'contingency_name': name,
                 'equipment_name': ', '.join(sorted(meta['elements'].get(key, element_label(key)) for key in outaged.get(contingency, ()))) or '-',
+                'status_text': state,
+                'study_times': study_times,
+                'applicable_times': study_times - register['not_applicable'],
                 'examined_times': register['examined'],
                 'not_applicable_times': register['not_applicable'],
                 'failed_times': register['failed'],
@@ -145,12 +181,15 @@ def _contingency_register(payload, results):
                 'new_events': register['events']['NEW'],
                 'worsened_events': register['events']['WORSENED'],
                 'violation_events': events,
-                'worst_text': worst_text,
-                'violation': 1 if register['events']['NEW'] + register['events']['WORSENED'] else 2 if events or register['failed'] else 0,
+                'worst_text': _worst_finding(found, meta),
+                'worst_new_text': _worst_finding([item for item in found if item['status'] == 'NEW'], meta),
+                'worst_worsened_text': _worst_finding([item for item in found if item['status'] == 'WORSENED'], meta),
+                'violation': (1 if register['events']['NEW'] + register['events']['WORSENED'] else
+                              2 if events or register['failed'] or register['missing'] else 0),
             }))
-            if stats['level'] != N1_REFERENCE or not _prime_columns(results):
+            if events and (stats['level'] != N1_REFERENCE or not _prime_columns(results)):
                 totals[name] = totals.get(name, 0) + events
-        for row_order, (_events, _name, row) in enumerate(sorted(rows, key=lambda item: item[:2]), 1):
+        for row_order, (_key, row) in enumerate(sorted(rows, key=lambda item: item[0]), 1):
             row['row_order'] = row_order
             payload['ScriptedContingencyRegister'].append(row)
     ranked = sorted(((count, name) for name, count in totals.items() if count), key=lambda item: (-item[0], item[1].casefold()))
@@ -179,6 +218,7 @@ def _contingency_events(payload, results, notes):
                 'contingency_name': meta['contingencies'].get(event['contingency'], event['contingency']),
                 'phase': event['phase'],
                 'element_name': meta['elements'].get(event['element'], event['element']),
+                'element_path': event['element'],
                 'element_type': _element_type(meta, event['element']),
                 'criterion': CRITERION_LABELS[criterion],
                 'criterion_order': CRITERIA.index(criterion),

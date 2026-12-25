@@ -2,7 +2,7 @@
 <StiSerializer version="1.02" type="Net" application="StiPage">
  <Border>None;Black;2;Solid;False;4;Black</Border>
  <Brush>Transparent</Brush>
- <Components isList="true" count="6">
+ <Components isList="true" count="14">
   <BandPageHeader_Casesummary Ref="1" type="PageHeaderBand" isKey="true">
    <Brush>Transparent</Brush>
    <ClientRectangle>0,0.4,27,1</ClientRectangle>
@@ -569,7 +569,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
   </BandPageHeader_Casesummary>
   <BandPageFooter_Casesummary Ref="6" type="PageFooterBand" isKey="true">
    <Brush>Transparent</Brush>
-   <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
+   <ClientRectangle>0,23.02,27,0.9</ClientRectangle>
    <Components isList="true" count="3">
     <Text65 Ref="7" type="Text" isKey="true">
      <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
@@ -674,9 +674,1006 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
    <Parent isRef="0" />
    <Sort isList="true" count="0" />
   </casesummary_TitleBand>
+  <OaOverAssess_SubheadingBand Ref="40" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,5.25,27,0.9</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextOverAssess Ref="41" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,11,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextOverAssess</Name>
+     <Page isRef="0" />
+     <Parent isRef="40" />
+     <Text>Assessment by case and level</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextOverAssess>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaOverAssess_SubheadingBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <PrintOnAllPages>False</PrintOnAllPages>
+  </OaOverAssess_SubheadingBand>
+  <OaOverAssess_HeaderBand Ref="42" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,6.95,27,1</ClientRectangle>
+   <Components isList="true" count="9">
+    <OaHeadOverAssess1 Ref="43" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverAssess1</Name>
+     <Page isRef="0" />
+     <Parent isRef="42" />
+     <Text>Case</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverAssess1>
+    <OaHeadOverAssess2 Ref="44" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3,0,1.1,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverAssess2</Name>
+     <Page isRef="0" />
+     <Parent isRef="42" />
+     <Text>Level</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverAssess2>
+    <OaHeadOverAssess3 Ref="45" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>4.1,0,4.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverAssess3</Name>
+     <Page isRef="0" />
+     <Parent isRef="42" />
+     <Text>Overall statement</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverAssess3>
+    <OaHeadOverAssess4 Ref="46" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>8.3,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverAssess4</Name>
+     <Page isRef="0" />
+     <Parent isRef="42" />
+     <Text>Limits</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverAssess4>
+    <OaHeadOverAssess5 Ref="47" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>11.3,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverAssess5</Name>
+     <Page isRef="0" />
+     <Parent isRef="42" />
+     <Text>Effect of the planned outages</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverAssess5>
+    <OaHeadOverAssess6 Ref="48" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>14.3,0,2.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverAssess6</Name>
+     <Page isRef="0" />
+     <Parent isRef="42" />
+     <Text>Completeness</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverAssess6>
+    <OaHeadOverAssess7 Ref="49" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>16.5,0,3.4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverAssess7</Name>
+     <Page isRef="0" />
+     <Parent isRef="42" />
+     <Text>Calculation period</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverAssess7>
+    <OaHeadOverAssess8 Ref="50" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>19.9,0,2.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverAssess8</Name>
+     <Page isRef="0" />
+     <Parent isRef="42" />
+     <Text>Results missing</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverAssess8>
+    <OaHeadOverAssess9 Ref="51" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>22.7,0,4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverAssess9</Name>
+     <Page isRef="0" />
+     <Parent isRef="42" />
+     <Text>Critical equipment</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverAssess9>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaOverAssess_HeaderBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+  </OaOverAssess_HeaderBand>
+  <OaOverAssess_DataBand Ref="52" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,8.75,27,0.55</ClientRectangle>
+   <Components isList="true" count="9">
+    <OaCellOverAssess1 Ref="53" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverAssess1</Name>
+     <Page isRef="0" />
+     <Parent isRef="52" />
+     <Text>{ScriptedCaseOverview.case_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverAssess1>
+    <OaCellOverAssess2 Ref="54" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3,0,1.1,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverAssess2</Name>
+     <Page isRef="0" />
+     <Parent isRef="52" />
+     <Text>{ScriptedCaseOverview.level}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverAssess2>
+    <OaCellOverAssess3 Ref="55" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>4.1,0,4.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverAssess3</Name>
+     <Page isRef="0" />
+     <Parent isRef="52" />
+     <Text>{ScriptedCaseOverview.summary_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverAssess3>
+    <OaCellOverAssess4 Ref="56" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>8.3,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverAssess4</Name>
+     <Page isRef="0" />
+     <Parent isRef="52" />
+     <Text>{ScriptedCaseOverview.absolute_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverAssess4>
+    <OaCellOverAssess5 Ref="57" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>11.3,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverAssess5</Name>
+     <Page isRef="0" />
+     <Parent isRef="52" />
+     <Text>{ScriptedCaseOverview.impact_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverAssess5>
+    <OaCellOverAssess6 Ref="58" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>14.3,0,2.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverAssess6</Name>
+     <Page isRef="0" />
+     <Parent isRef="52" />
+     <Text>{ScriptedCaseOverview.completeness_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverAssess6>
+    <OaCellOverAssess7 Ref="59" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>16.5,0,3.4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverAssess7</Name>
+     <Page isRef="0" />
+     <Parent isRef="52" />
+     <Text>{ScriptedCaseOverview.period_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverAssess7>
+    <OaCellOverAssess8 Ref="60" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>19.9,0,2.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverAssess8</Name>
+     <Page isRef="0" />
+     <Parent isRef="52" />
+     <Text>{ScriptedCaseOverview.gap_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverAssess8>
+    <OaCellOverAssess9 Ref="61" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>22.7,0,4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverAssess9</Name>
+     <Page isRef="0" />
+     <Parent isRef="52" />
+     <Text>{ScriptedCaseOverview.critical_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverAssess9>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedCaseOverview</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="0" />
+   <Name>OaOverAssess_DataBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaOverAssess_DataBand>
+  <OaOverValues_SubheadingBand Ref="62" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,10.1,27,0.9</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextOverValues Ref="63" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,11,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextOverValues</Name>
+     <Page isRef="0" />
+     <Parent isRef="62" />
+     <Text>Highest and lowest values by case and level</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextOverValues>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaOverValues_SubheadingBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <PrintOnAllPages>False</PrintOnAllPages>
+  </OaOverValues_SubheadingBand>
+  <OaOverValues_HeaderBand Ref="64" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,11.8,27,1</ClientRectangle>
+   <Components isList="true" count="12">
+    <OaHeadOverValues1 Ref="65" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues1</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Case</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues1>
+    <OaHeadOverValues2 Ref="66" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3,0,1.1,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues2</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Level</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues2>
+    <OaHeadOverValues3 Ref="67" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>4.1,0,2.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues3</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Highest line loading</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues3>
+    <OaHeadOverValues4 Ref="68" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>6.9,0,2.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues4</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Highest transformer loading</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues4>
+    <OaHeadOverValues5 Ref="69" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>9.7,0,2.6,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues5</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Lowest voltage</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues5>
+    <OaHeadOverValues6 Ref="70" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>12.3,0,2.6,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues6</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Highest voltage</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues6>
+    <OaHeadOverValues7 Ref="71" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>14.9,0,3.4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues7</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Worst contingency</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues7>
+    <OaHeadOverValues8 Ref="72" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>18.3,0,1.6,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues8</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Critical contingencies</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues8>
+    <OaHeadOverValues9 Ref="73" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>19.9,0,1.5,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues9</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>New findings</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues9>
+    <OaHeadOverValues10 Ref="74" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>21.4,0,1.7,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues10</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Worsened findings</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues10>
+    <OaHeadOverValues11 Ref="75" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>23.1,0,1.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues11</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Violation time</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues11>
+    <OaHeadOverValues12 Ref="76" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>24.9,0,1.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOverValues12</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Coverage</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOverValues12>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaOverValues_HeaderBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+  </OaOverValues_HeaderBand>
+  <OaOverValues_DataBand Ref="77" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,13.6,27,0.55</ClientRectangle>
+   <Components isList="true" count="12">
+    <OaCellOverValues1 Ref="78" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues1</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.case_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues1>
+    <OaCellOverValues2 Ref="79" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3,0,1.1,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues2</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.level}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues2>
+    <OaCellOverValues3 Ref="80" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>4.1,0,2.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues3</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.max_line_text}  {ScriptedCaseOverview.max_line_element}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues3>
+    <OaCellOverValues4 Ref="81" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>6.9,0,2.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues4</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.max_transformer_text}  {ScriptedCaseOverview.max_transformer_element}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues4>
+    <OaCellOverValues5 Ref="82" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>9.7,0,2.6,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues5</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.min_voltage_text}  {ScriptedCaseOverview.min_voltage_element}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues5>
+    <OaCellOverValues6 Ref="83" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>12.3,0,2.6,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues6</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.max_voltage_text}  {ScriptedCaseOverview.max_voltage_element}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues6>
+    <OaCellOverValues7 Ref="84" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>14.9,0,3.4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues7</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.contingency_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues7>
+    <OaCellOverValues8 Ref="85" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>18.3,0,1.6,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues8</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.contingency_count_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues8>
+    <OaCellOverValues9 Ref="86" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>19.9,0,1.5,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues9</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.new_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues9>
+    <OaCellOverValues10 Ref="87" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>21.4,0,1.7,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues10</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.worsened_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues10>
+    <OaCellOverValues11 Ref="88" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>23.1,0,1.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues11</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.violation_hours_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues11>
+    <OaCellOverValues12 Ref="89" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>24.9,0,1.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCaseOverview.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOverValues12</Name>
+     <Page isRef="0" />
+     <Parent isRef="77" />
+     <Text>{ScriptedCaseOverview.coverage_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOverValues12>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedCaseOverview</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="0" />
+   <Name>OaOverValues_DataBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaOverValues_DataBand>
+  <OaOverLimits_Band Ref="90" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,14.95,27,1</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextOverLimits Ref="91" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>[247:248:250]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextOverLimits</Name>
+     <Page isRef="0" />
+     <Parent isRef="90" />
+     <Text>The limits of the calculation method apply to these statements; they are listed on the page Model Quality, checks 'Method and limits'.</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextOverLimits>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedReportMeta</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="0" />
+   <Name>OaOverLimits_Band</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaOverLimits_Band>
+  <OaOverFigures_SubheadingBand Ref="92" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,16.75,27,0.9</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextOverFigures Ref="93" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,11,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextOverFigures</Name>
+     <Page isRef="0" />
+     <Parent isRef="92" />
+     <Text>Key figures of the cases</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextOverFigures>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaOverFigures_SubheadingBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <PrintOnAllPages>False</PrintOnAllPages>
+  </OaOverFigures_SubheadingBand>
   <CaseSummary_HeaderBand Ref="14" type="HeaderBand" isKey="true">
    <Brush>Transparent</Brush>
-   <ClientRectangle>0,5.25,27,0.62</ClientRectangle>
+   <ClientRectangle>0,18.45,27,0.62</ClientRectangle>
    <Components isList="true" count="11">
     <Text71 Ref="15" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
@@ -894,7 +1891,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
    <Brush>Transparent</Brush>
    <BusinessObjectGuid isNull="true" />
    <CanBreak>True</CanBreak>
-   <ClientRectangle>0,6.67,27,0.55</ClientRectangle>
+   <ClientRectangle>0,19.87,27,0.55</ClientRectangle>
    <Components isList="true" count="11">
     <Text82 Ref="27" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
@@ -1120,7 +2117,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
   <CaseSummaryNone_Band Ref="38" type="DataBand" isKey="true">
    <Brush>Transparent</Brush>
    <BusinessObjectGuid isNull="true" />
-   <ClientRectangle>0,8.02,27,1</ClientRectangle>
+   <ClientRectangle>0,21.22,27,1</ClientRectangle>
    <Components isList="true" count="1">
     <Text93 Ref="39" type="Text" isKey="true">
      <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>

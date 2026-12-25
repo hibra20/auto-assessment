@@ -345,6 +345,21 @@ def test_the_downloaded_code_follows_the_server_and_starts_without_it(powerfacto
     assert "No update" in powerfactory.lines[-1]
 
 
+def test_without_git_the_first_installation_and_the_update_both_say_so(powerfactory, tmp_path, monkeypatch):
+    starter = {"__name__": "installed_starter"}
+    exec(compile(START.read_text(encoding="utf-8"), str(START), "exec"), starter)
+    starter.update(REPOSITORY_URL="https://example.invalid/repository", in_powerfactory=lambda: True,
+                   INSTALL_FOLDER=str(tmp_path / "install"))
+    monkeypatch.setattr(shutil, "which", lambda _name: None)
+
+    assert starter["start"]() == 1
+    assert "Git was not found" in powerfactory.lines[-1] and "No calculation was started" in powerfactory.lines[-1]
+
+    (tmp_path / "home" / "source" / ".git").mkdir(parents=True)
+    starter["fetch_package"](tmp_path / "home")
+    assert "Git was not found" in powerfactory.lines[-1] and "installed code starts" in powerfactory.lines[-1]
+
+
 @pytest.mark.parametrize("found, waits", [(True, 0), (False, 1)])
 def test_the_flow_estimate_waits_only_without_own_numpy_and_scipy(monkeypatch, found, waits):
     waited = []

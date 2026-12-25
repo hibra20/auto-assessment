@@ -5,6 +5,25 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.2.1
+
+## 9.2.0
+
+Data contract and template version 7.6: import the pages or `MASTER_OUTAGE_ASSESSMENT_TABLES.mrt` again.
+
+- The assessment separates three statements per case and level: limits kept, effect of the planned outages against the
+  reference at the same time step, and completeness. The reference is assessed for n-0 and n-1.
+- Values at both maxima with the other side at the same time step, and both differences.
+- New tables: outage states, violation durations, reserves, contingency register with a result per contingency. n-1
+  element findings list every class observed. Coverage counts evaluated against applicable values.
+- The PDF has these as additional sections on the existing pages.
+- HTML report: overall assessment first, difference curve per element, contingency matrix, totals counted before long
+  lists are cut, shortened lists and CSV files are marked, every table explains its calculation.
+- HTML report, flow estimate: per topology which outage was picked at which study time and because of which line or
+  transformer.
+- Method limits (screening, post-fault limits, rating, islanding, remedial actions) are named as quality checks.
+- The start script says when Git is missing, also for an update.
+
 ## 9.1.11
 
 - HTML report, page n-1/(n-1)': the study times calculated, grouped by topology (equipment switched off), with the number

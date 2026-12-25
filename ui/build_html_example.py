@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'outage-assessment'))
 from outage_assessment import values as oa_values  # noqa: E402
-from outage_assessment.config import N1_PRIME, PLAN_READY  # noqa: E402
+from outage_assessment.config import N1_PRIME, N1_REFERENCE, PLAN_READY  # noqa: E402
 from outage_assessment.core import cases as core_cases  # noqa: E402
 from outage_assessment.core import compare as core_compare  # noqa: E402
 from outage_assessment.core import judgement as core_judgement  # noqa: E402
@@ -205,16 +205,25 @@ def sweep(network, outages, hours):
 
 
 def screen(sides):
-    """Keep what an estimate would pick: the contingencies near a loading limit on either side; {study time: number}."""
+    """Keep what an estimate would pick: the contingencies near a loading limit on either side.
+
+    ({study time: number}, the trace of the estimate per side).
+    """
     estimated = {}
+    trace = [{'level': level, 'moments': list(side['times']), 'estimable': len(NAMES), 'always': [], 'unusable': [],
+              'picked': {}} for level, side in zip((N1_REFERENCE, N1_PRIME), sides)]
     for moment in sides[0]['times']:
-        picked = {contingency for side in sides for (contingency, _element, quantity), value in side['times'][moment].items()
-                  if quantity == 'loading' and value >= 98}
+        for item, side in zip(trace, sides):
+            found = item['picked'][moment] = {}
+            for (contingency, element, quantity), value in side['times'][moment].items():
+                if quantity == 'loading' and value >= 98 and value > found.get(contingency, (0, ''))[0]:
+                    found[contingency] = (value, element.rsplit('\\', 1)[1])
+        picked = set().union(*(item['picked'][moment] for item in trace))
         for side in sides:
             side['times'][moment] = {key: value for key, value in side['times'][moment].items() if key[0] in picked}
             side['present'][moment] &= picked
         estimated[moment] = len(picked)
-    return estimated
+    return estimated, trace
 
 
 def n1_result(network, plan, outages, screened=False):
@@ -222,7 +231,9 @@ def n1_result(network, plan, outages, screened=False):
     sides = sweep(network, (), hours), sweep(network, outages, hours)
     entry = {'status': 'CALCULATED', 'kind': N1_PRIME, 'reference': {}, 'scenario': {}, 'times': len(hours)}
     if screened:
-        entry.update(method='E', estimated=screen(sides))
+        estimated, trace = screen(sides)
+        entry.update(method='E', estimated=estimated, estimate_trace=trace,
+                     names={'\\Example\\Fail ' + name: 'Fail ' + name for name in NAMES})
     kept, n1_evaluate.load_sides = n1_evaluate.load_sides, lambda *_sweeps: sides
     try:
         return n1_evaluate.evaluate_n1_case(

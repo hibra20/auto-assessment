@@ -6,7 +6,8 @@ from ..config import LOADING_CATEGORIES
 from ..contract import CHANGE_TABLES
 from ..values import (
     _result_name, delta_text, format_absolute_time, format_clock, hours_text, loading_text, voltage_text)
-from ..settings import change_tolerance
+from ..settings import change_tolerance, voltage_limits
+from ..core.classification import opposite_edges
 from ..core.series import row_steps
 from ..core.cases import find_reference, is_critical
 from ..core.compare import (
@@ -61,7 +62,8 @@ def _episode_row(case_order, result, item, episode, steps, is_reference):
     status = episode['status']
     return {
         'case_order': case_order, 'row_kind': 'episode', 'case_name': '',
-        'element_name': item['element_name'], 'location_text': item.get('location') or '-',
+        'element_name': item['element_name'], 'element_path': item['key'],
+        'location_text': item.get('location') or '-',
         'element_type': EPISODE_TYPES.get(item['category'], item['category']), 'criterion': episode['criterion'],
         'start_text': result['labels'][episode['start_row']], 'end_text': _time_after(result, episode['end_row'], steps),
         'duration_text': hours_text(episode['hours']),
@@ -136,6 +138,34 @@ def _change_amount(item, status, record):
     return text, record['drop_time'] if lower else record['coincident_time']
 
 
+def _peak_texts(item, status, record):
+    """The two peaks inside the assessed time, each with the other side at the same time step, and both differences.
+
+    A missing value on the other side stays missing; nothing is taken from another time step in its place.
+    """
+    loading = item['category'] in LOADING_CATEGORIES
+    peaks = [None, None] if record is None or status == STATUS_OUT_OF_SERVICE else [record['case_peak'], record['ref_peak']]
+
+    def text(value):
+        return 'no value' if value is None else loading_text(value) if loading else '{} p.u.'.format(voltage_text(value))
+
+    def difference(case_value, ref_value):
+        if case_value is None or ref_value is None:
+            return '-'
+        return delta_text(case_value - ref_value) if loading else '{:+.3f} p.u.'.format(case_value - ref_value)
+    case, reference = peaks
+    both = case is not None and reference is not None
+    if both and not loading and opposite_edges(reference[0], case[0], *voltage_limits(item)):
+        both = False    # an undervoltage and an overvoltage have no difference that says anything
+    return {'case_peak_text': text(case[0]) if case else '-', 'case_time': case[1] if case else '-',
+            'reference_at_case_text': text(case[2]) if case else '-',
+            'peak_change_text': difference(case[0], case[2]) if case else '-',
+            'reference_peak_text': text(reference[0]) if reference else '-',
+            'reference_time': reference[1] if reference else '-',
+            'case_at_reference_text': text(reference[2]) if reference else '-',
+            'maxima_difference_text': difference(case[0], reference[0]) if both else '-'}
+
+
 def _change_rows(reference, case, category):
     """[(sort key, status, row)] of one case: every element violating in REF or in the case, or de-energised."""
     ref_entries = {item['key']: (item, stats) for item, stats in reference['by_category'].get(category, ())}
@@ -161,11 +191,13 @@ def _change_rows(reference, case, category):
         order = STATUS_PRECEDENCE.index(status) if status in STATUS_PRECEDENCE else len(STATUS_PRECEDENCE)
         size = abs((record or {}).get('coincident_delta') or 0.0)
         rows.append(((order, -size, item['element_name'].casefold()), status, {
-            'element_name': item['element_name'], 'location_text': item.get('location') or '-', 'status': word,
+            'element_name': item['element_name'], 'element_path': item['key'],
+            'location_text': item.get('location') or '-', 'status': word,
             'reference_text': _change_value(item, ref_stats, 'n/a'),
             'case_text': _change_value(item, case_stats, missing),
             'reference_hours_text': _change_hours(ref_stats), 'case_hours_text': _change_hours(case_stats),
-            'change_text': change, 'change_time': moment, 'violation': colour}))
+            'change_text': change, 'change_time': moment, 'violation': colour,
+            **_peak_texts(item, status, record)}))
     return sorted(rows, key=lambda row: row[0])
 
 

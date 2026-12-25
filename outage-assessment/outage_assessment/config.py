@@ -27,8 +27,8 @@ N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
 
 TEMPLATE_NAME = 'MASTER_OUTAGE_ASSESSMENT'
-TEMPLATE_VERSION = '7.5.0'
-DATA_CONTRACT_VERSION = '7.5'
+TEMPLATE_VERSION = '7.6.0'
+DATA_CONTRACT_VERSION = '7.6'
 RUN_REFERENCE_CASE = True
 # Where the planning cases come from:
 #   'gui'        open the case manager; without PyQt use the saved

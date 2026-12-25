@@ -42,3 +42,29 @@ def test_a_fixed_outage_is_part_of_the_topology_of_both_sides_and_without_an_est
 
 def test_a_case_without_n1_has_no_study_times():
     assert study_times.report_study_times([{"id": "REF", "name": "Reference"}, _case(None)], []) == []
+
+
+def _traced(level, moments, picked, unusable=()):
+    return {"level": level, "side": 0, "moments": moments, "estimable": 3, "always": ["kg"],
+            "unusable": list(unusable), "picked": picked}
+
+
+def test_every_topology_says_which_outages_the_estimate_picked_when_and_because_of_which_element():
+    hours = [("n-1", 10 * HOUR, 3, "part"), ("n-1", 11 * HOUR, 2, "part"), ("n-1", 12 * HOUR, 4, "part")]
+    trace = [_traced("n-1", [10 * HOUR, 11 * HOUR, 12 * HOUR], {
+        10 * HOUR: {"k1": (92.0, "Line A"), "k2": (130.0, "Line B")},
+        11 * HOUR: {"k1": (104.5, "Trafo C")}}, unusable=[12 * HOUR])]
+    entry = {"method": "E", "hours": hours, "estimate_trace": trace,
+             "names": {"k1": "N-1 one", "k2": "N-1 two", "kg": "N-1 generator"}}
+    [row] = study_times.report_study_times([_case(entry)], [])
+    estimate = row["estimate"]
+    assert (estimate["estimable"], estimate["always"], estimate["unusable"]) == (3, ["N-1 generator"], 1)
+    assert (estimate["pairs"], estimate["picked_pairs"]) == (6, 3), "3 outages at the 2 usable study times"
+    assert estimate["rows"] == [
+        {"outage": "N-1 two", "element": "Line B", "value": 130.0, "worst": 0, "at": [0]},
+        {"outage": "N-1 one", "element": "Trafo C", "value": 104.5, "worst": 1, "at": [0, 1]}]
+
+
+def test_without_a_trace_nothing_is_said_about_picks():
+    [row] = study_times.report_study_times([_case({"method": "full", "hours": [("n-1", 10 * HOUR, 4, "all")]})], [])
+    assert row["estimate"] is None

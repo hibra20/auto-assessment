@@ -2,7 +2,7 @@
 <StiSerializer version="1.02" type="Net" application="StiPage">
  <Border>None;Black;2;Solid;False;4;Black</Border>
  <Brush>Transparent</Brush>
- <Components isList="true" count="6">
+ <Components isList="true" count="13">
   <BandPageHeader_Voltages Ref="1" type="PageHeaderBand" isKey="true">
    <Brush>Transparent</Brush>
    <ClientRectangle>0,0.4,27,1</ClientRectangle>
@@ -569,7 +569,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
   </BandPageHeader_Voltages>
   <BandPageFooter_Appc Ref="6" type="PageFooterBand" isKey="true">
    <Brush>Transparent</Brush>
-   <ClientRectangle>0,39.36,27,0.9</ClientRectangle>
+   <ClientRectangle>0,48.05,27,0.9</ClientRectangle>
    <Components isList="true" count="3">
     <Text470 Ref="7" type="Text" isKey="true">
      <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
@@ -1149,6 +1149,938 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
    <Parent isRef="0" />
    <Sort isList="true" count="0" />
   </ChangeVoltage_None_Band>
+  <OaVolPeak_SubheadingBand Ref="216" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,34.75,27,0.9</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextVolPeak Ref="217" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,11,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextVolPeak</Name>
+     <Page isRef="0" />
+     <Parent isRef="216" />
+     <Text>Values at the extreme voltages</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextVolPeak>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaVolPeak_SubheadingBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <PrintOnAllPages>False</PrintOnAllPages>
+  </OaVolPeak_SubheadingBand>
+  <OaVolPeak_HeaderBand Ref="218" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,36.45,27,1</ClientRectangle>
+   <Components isList="true" count="10">
+    <OaHeadVolPeak1 Ref="219" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,4.7,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolPeak1</Name>
+     <Page isRef="0" />
+     <Parent isRef="218" />
+     <Text>Terminal / busbar</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolPeak1>
+    <OaHeadVolPeak2 Ref="220" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>4.7,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolPeak2</Name>
+     <Page isRef="0" />
+     <Parent isRef="218" />
+     <Text>Case</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolPeak2>
+    <OaHeadVolPeak3 Ref="221" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>7.7,0,2.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolPeak3</Name>
+     <Page isRef="0" />
+     <Parent isRef="218" />
+     <Text>Case extreme</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolPeak3>
+    <OaHeadVolPeak4 Ref="222" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>9.9,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolPeak4</Name>
+     <Page isRef="0" />
+     <Parent isRef="218" />
+     <Text>Time of the case extreme</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolPeak4>
+    <OaHeadVolPeak5 Ref="223" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>12.9,0,2.4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolPeak5</Name>
+     <Page isRef="0" />
+     <Parent isRef="218" />
+     <Text>Reference at that time</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolPeak5>
+    <OaHeadVolPeak6 Ref="224" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>15.3,0,1.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolPeak6</Name>
+     <Page isRef="0" />
+     <Parent isRef="218" />
+     <Text>Change at that time</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolPeak6>
+    <OaHeadVolPeak7 Ref="225" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>17.1,0,2.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolPeak7</Name>
+     <Page isRef="0" />
+     <Parent isRef="218" />
+     <Text>Reference extreme</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolPeak7>
+    <OaHeadVolPeak8 Ref="226" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>19.3,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolPeak8</Name>
+     <Page isRef="0" />
+     <Parent isRef="218" />
+     <Text>Time of the Reference extreme</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolPeak8>
+    <OaHeadVolPeak9 Ref="227" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>22.3,0,2.4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolPeak9</Name>
+     <Page isRef="0" />
+     <Parent isRef="218" />
+     <Text>Case at that time</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolPeak9>
+    <OaHeadVolPeak10 Ref="228" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>24.7,0,2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolPeak10</Name>
+     <Page isRef="0" />
+     <Parent isRef="218" />
+     <Text>Difference of the extremes</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolPeak10>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaVolPeak_HeaderBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+  </OaVolPeak_HeaderBand>
+  <OaVolPeak_DataBand Ref="229" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,38.25,27,0.55</ClientRectangle>
+   <Components isList="true" count="10">
+    <OaCellVolPeak1 Ref="230" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,4.7,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolPeak1</Name>
+     <Page isRef="0" />
+     <Parent isRef="229" />
+     <Text>{ScriptedChangeVoltage.element_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolPeak1>
+    <OaCellVolPeak2 Ref="231" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>4.7,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolPeak2</Name>
+     <Page isRef="0" />
+     <Parent isRef="229" />
+     <Text>{ScriptedChangeVoltage.case_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolPeak2>
+    <OaCellVolPeak3 Ref="232" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>7.7,0,2.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolPeak3</Name>
+     <Page isRef="0" />
+     <Parent isRef="229" />
+     <Text>{ScriptedChangeVoltage.case_peak_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolPeak3>
+    <OaCellVolPeak4 Ref="233" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>9.9,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolPeak4</Name>
+     <Page isRef="0" />
+     <Parent isRef="229" />
+     <Text>{ScriptedChangeVoltage.case_time}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolPeak4>
+    <OaCellVolPeak5 Ref="234" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>12.9,0,2.4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolPeak5</Name>
+     <Page isRef="0" />
+     <Parent isRef="229" />
+     <Text>{ScriptedChangeVoltage.reference_at_case_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolPeak5>
+    <OaCellVolPeak6 Ref="235" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>15.3,0,1.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolPeak6</Name>
+     <Page isRef="0" />
+     <Parent isRef="229" />
+     <Text>{ScriptedChangeVoltage.peak_change_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolPeak6>
+    <OaCellVolPeak7 Ref="236" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>17.1,0,2.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolPeak7</Name>
+     <Page isRef="0" />
+     <Parent isRef="229" />
+     <Text>{ScriptedChangeVoltage.reference_peak_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolPeak7>
+    <OaCellVolPeak8 Ref="237" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>19.3,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolPeak8</Name>
+     <Page isRef="0" />
+     <Parent isRef="229" />
+     <Text>{ScriptedChangeVoltage.reference_time}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolPeak8>
+    <OaCellVolPeak9 Ref="238" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>22.3,0,2.4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolPeak9</Name>
+     <Page isRef="0" />
+     <Parent isRef="229" />
+     <Text>{ScriptedChangeVoltage.case_at_reference_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolPeak9>
+    <OaCellVolPeak10 Ref="239" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>24.7,0,2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedChangeVoltage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolPeak10</Name>
+     <Page isRef="0" />
+     <Parent isRef="229" />
+     <Text>{ScriptedChangeVoltage.maxima_difference_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolPeak10>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedChangeVoltage</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="0" />
+   <Name>OaVolPeak_DataBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaVolPeak_DataBand>
+  <OaVolReserve_SubheadingBand Ref="240" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,39.6,27,0.9</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextVolReserve Ref="241" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,11,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextVolReserve</Name>
+     <Page isRef="0" />
+     <Parent isRef="240" />
+     <Text>Smallest reserves: every warning, the 10 smallest and the 10 largest increases against Reference, per case and level</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextVolReserve>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaVolReserve_SubheadingBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <PrintOnAllPages>False</PrintOnAllPages>
+  </OaVolReserve_SubheadingBand>
+  <OaVolReserve_HeaderBand Ref="242" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,41.3,27,1</ClientRectangle>
+   <Components isList="true" count="10">
+    <OaHeadVolReserve1 Ref="243" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,3.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolReserve1</Name>
+     <Page isRef="0" />
+     <Parent isRef="242" />
+     <Text>Case</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolReserve1>
+    <OaHeadVolReserve2 Ref="244" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3.2,0,1.4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolReserve2</Name>
+     <Page isRef="0" />
+     <Parent isRef="242" />
+     <Text>Level</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolReserve2>
+    <OaHeadVolReserve3 Ref="245" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>4.6,0,4.4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolReserve3</Name>
+     <Page isRef="0" />
+     <Parent isRef="242" />
+     <Text>Terminal / busbar</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolReserve3>
+    <OaHeadVolReserve4 Ref="246" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>9,0,2.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolReserve4</Name>
+     <Page isRef="0" />
+     <Parent isRef="242" />
+     <Text>Reserve to the lower limit</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolReserve4>
+    <OaHeadVolReserve5 Ref="247" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>11.2,0,2.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolReserve5</Name>
+     <Page isRef="0" />
+     <Parent isRef="242" />
+     <Text>Reserve to the upper limit</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolReserve5>
+    <OaHeadVolReserve6 Ref="248" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>13.4,0,2.4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolReserve6</Name>
+     <Page isRef="0" />
+     <Parent isRef="242" />
+     <Text>Voltage</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolReserve6>
+    <OaHeadVolReserve7 Ref="249" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>15.8,0,2.4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolReserve7</Name>
+     <Page isRef="0" />
+     <Parent isRef="242" />
+     <Text>Voltage band</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolReserve7>
+    <OaHeadVolReserve8 Ref="250" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>18.2,0,2.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolReserve8</Name>
+     <Page isRef="0" />
+     <Parent isRef="242" />
+     <Text>Time</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolReserve8>
+    <OaHeadVolReserve9 Ref="251" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>21,0,2.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolReserve9</Name>
+     <Page isRef="0" />
+     <Parent isRef="242" />
+     <Text>Change against Reference</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolReserve9>
+    <OaHeadVolReserve10 Ref="252" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>23.2,0,3.5,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadVolReserve10</Name>
+     <Page isRef="0" />
+     <Parent isRef="242" />
+     <Text>Contingency</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadVolReserve10>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaVolReserve_HeaderBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+  </OaVolReserve_HeaderBand>
+  <OaVolReserve_DataBand Ref="253" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,43.1,27,0.55</ClientRectangle>
+   <Components isList="true" count="10">
+    <OaCellVolReserve1 Ref="254" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,3.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedReserves.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedReserves.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolReserve1</Name>
+     <Page isRef="0" />
+     <Parent isRef="253" />
+     <Text>{ScriptedReserves.case_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolReserve1>
+    <OaCellVolReserve2 Ref="255" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3.2,0,1.4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedReserves.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedReserves.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolReserve2</Name>
+     <Page isRef="0" />
+     <Parent isRef="253" />
+     <Text>{ScriptedReserves.level}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolReserve2>
+    <OaCellVolReserve3 Ref="256" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>4.6,0,4.4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedReserves.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedReserves.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolReserve3</Name>
+     <Page isRef="0" />
+     <Parent isRef="253" />
+     <Text>{ScriptedReserves.element_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolReserve3>
+    <OaCellVolReserve4 Ref="257" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>9,0,2.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedReserves.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedReserves.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolReserve4</Name>
+     <Page isRef="0" />
+     <Parent isRef="253" />
+     <Text>{ScriptedReserves.lower_reserve_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolReserve4>
+    <OaCellVolReserve5 Ref="258" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>11.2,0,2.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedReserves.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedReserves.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolReserve5</Name>
+     <Page isRef="0" />
+     <Parent isRef="253" />
+     <Text>{ScriptedReserves.upper_reserve_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolReserve5>
+    <OaCellVolReserve6 Ref="259" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>13.4,0,2.4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedReserves.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedReserves.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolReserve6</Name>
+     <Page isRef="0" />
+     <Parent isRef="253" />
+     <Text>{ScriptedReserves.value_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolReserve6>
+    <OaCellVolReserve7 Ref="260" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>15.8,0,2.4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedReserves.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedReserves.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolReserve7</Name>
+     <Page isRef="0" />
+     <Parent isRef="253" />
+     <Text>{ScriptedReserves.limit_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolReserve7>
+    <OaCellVolReserve8 Ref="261" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>18.2,0,2.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedReserves.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedReserves.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolReserve8</Name>
+     <Page isRef="0" />
+     <Parent isRef="253" />
+     <Text>{ScriptedReserves.time_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolReserve8>
+    <OaCellVolReserve9 Ref="262" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>21,0,2.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedReserves.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedReserves.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolReserve9</Name>
+     <Page isRef="0" />
+     <Parent isRef="253" />
+     <Text>{ScriptedReserves.change_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolReserve9>
+    <OaCellVolReserve10 Ref="263" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>23.2,0,3.5,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedReserves.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedReserves.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellVolReserve10</Name>
+     <Page isRef="0" />
+     <Parent isRef="253" />
+     <Text>{ScriptedReserves.contingency_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellVolReserve10>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedReserves</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="1">
+    <value>ScriptedReserves.element_type_x0020__x003D__x003D__x0020__x0022_Node_x0022_</value>
+   </Filters>
+   <Name>OaVolReserve_DataBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaVolReserve_DataBand>
+  <OaVolReserveNone_Band Ref="266" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,46.25,27,1</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextVolReserveNone Ref="267" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>[247:248:250]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextVolReserveNone</Name>
+     <Page isRef="0" />
+     <Parent isRef="266" />
+     <Text>No reserve list: no values were calculated.</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextVolReserveNone>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedReportMeta</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="1">
+    <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedReserves_x002C__x0022__x0029_</value>
+   </Filters>
+   <Name>OaVolReserveNone_Band</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaVolReserveNone_Band>
  </Components>
  <Conditions isList="true" count="0" />
  <Expressions isList="true" count="0" />

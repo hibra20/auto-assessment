@@ -338,12 +338,12 @@ class App:
 
 def test_table_contract_is_single_versioned_contract_seven():
     assert re.fullmatch(r"\d+\.\d+\.\d+", version.PUBLISHER_VERSION)
-    assert oa_config.TEMPLATE_VERSION == "7.5.0"
-    assert oa_config.DATA_CONTRACT_VERSION == "7.5"
+    assert oa_config.TEMPLATE_VERSION == "7.6.0"
+    assert oa_config.DATA_CONTRACT_VERSION == "7.6"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
     assert not [field for _, fields in contract.TABLES for field, _ in fields if any(char.isdigit() for char in field)]
     assert not [name for name, _ in contract.TABLES if any(char.isdigit() for char in name)], "nor table names"
-    assert len(contract.TABLES) == 47
+    assert len(contract.TABLES) == 51
     # Contract 7.0: the statistics of the reporting core for the main (H02-H10) and the detail report (D01-D12).
     for name in ("ScriptedCaseStatistics", "ScriptedCaseStatusCounts", "ScriptedCoverage", "ScriptedScope", "ScriptedOutageWindows",
                  "ScriptedReferenceFindings", "ScriptedCriticalLines", "ScriptedCriticalTransformers", "ScriptedCriticalNodes",

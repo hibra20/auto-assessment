@@ -36,7 +36,8 @@ def test_the_outages_are_compared_with_the_reference_at_the_same_time_steps():
     ref, own = _runs([("line", "L1", [90.0, 50.0, 60.0, 90.0])], [("line", "L1", [90.0, 70.0, 101.0, 90.0])])
     found = _table(ref, own)
     case = found["runs"][1]
-    _low, high, _mean, hours, _at_low, at_high, classes, outages = case["elements"][0]
+    _low, high, _mean, hours, _at_low, at_high, classes, outages, change = case["elements"][0]
+    assert change == 41.0, 'the largest change at one time step, not the difference of the highest values (31.0)'
     assert (high, hours) == (101.0, 1.0) and at_high.endswith("02:00") and sum(classes[1:]) == 4
     assert [side[1:] for side in outages] == [[70.0, 101.0], [50.0, 60.0]]
     assert case["windows"] == [[1.0, 3.0]]

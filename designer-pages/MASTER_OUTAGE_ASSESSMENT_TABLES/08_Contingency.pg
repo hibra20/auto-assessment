@@ -2,7 +2,7 @@
 <StiSerializer version="1.02" type="Net" application="StiPage">
  <Border>None;Black;2;Solid;False;4;Black</Border>
  <Brush>Transparent</Brush>
- <Components isList="true" count="12">
+ <Components isList="true" count="20">
   <BandPageHeader_Contingency Ref="1" type="PageHeaderBand" isKey="true">
    <Brush>Transparent</Brush>
    <ClientRectangle>0,0.4,27,1</ClientRectangle>
@@ -569,7 +569,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
   </BandPageHeader_Contingency>
   <BandPageFooter_Contingency Ref="6" type="PageFooterBand" isKey="true">
    <Brush>Transparent</Brush>
-   <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
+   <ClientRectangle>0,29.47,27,0.9</ClientRectangle>
    <Components isList="true" count="3">
     <TextN1_638 Ref="7" type="Text" isKey="true">
      <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
@@ -1594,6 +1594,409 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
    <Parent isRef="0" />
    <Sort isList="true" count="0" />
   </N1ElementNone_Band>
+  <OaConFinding_SubheadingBand Ref="79" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,13.9,27,0.9</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextConFinding Ref="80" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,11,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextConFinding</Name>
+     <Page isRef="0" />
+     <Parent isRef="79" />
+     <Text>Findings by element</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextConFinding>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaConFinding_SubheadingBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <PrintOnAllPages>False</PrintOnAllPages>
+  </OaConFinding_SubheadingBand>
+  <OaConFinding_HeaderBand Ref="81" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,15.6,27,1</ClientRectangle>
+   <Components isList="true" count="8">
+    <OaHeadConFinding1 Ref="82" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConFinding1</Name>
+     <Page isRef="0" />
+     <Parent isRef="81" />
+     <Text>Case</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConFinding1>
+    <OaHeadConFinding2 Ref="83" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3,0,4.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConFinding2</Name>
+     <Page isRef="0" />
+     <Parent isRef="81" />
+     <Text>Element</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConFinding2>
+    <OaHeadConFinding3 Ref="84" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>7.2,0,1.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConFinding3</Name>
+     <Page isRef="0" />
+     <Parent isRef="81" />
+     <Text>Quantity</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConFinding3>
+    <OaHeadConFinding4 Ref="85" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>9,0,3.6,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConFinding4</Name>
+     <Page isRef="0" />
+     <Parent isRef="81" />
+     <Text>Classes observed</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConFinding4>
+    <OaHeadConFinding5 Ref="86" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>12.6,0,3.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConFinding5</Name>
+     <Page isRef="0" />
+     <Parent isRef="81" />
+     <Text>Worst value</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConFinding5>
+    <OaHeadConFinding6 Ref="87" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>16.4,0,3.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConFinding6</Name>
+     <Page isRef="0" />
+     <Parent isRef="81" />
+     <Text>Worst new finding</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConFinding6>
+    <OaHeadConFinding7 Ref="88" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>20.2,0,3.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConFinding7</Name>
+     <Page isRef="0" />
+     <Parent isRef="81" />
+     <Text>Worst worsened finding</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConFinding7>
+    <OaHeadConFinding8 Ref="89" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>24,0,2.7,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConFinding8</Name>
+     <Page isRef="0" />
+     <Parent isRef="81" />
+     <Text>Largest increase at the same time</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConFinding8>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaConFinding_HeaderBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+  </OaConFinding_HeaderBand>
+  <OaConFinding_DataBand Ref="90" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,17.4,27,0.55</ClientRectangle>
+   <Components isList="true" count="8">
+    <OaCellConFinding1 Ref="91" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedNminusElement.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedNminusElement.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConFinding1</Name>
+     <Page isRef="0" />
+     <Parent isRef="90" />
+     <Text>{ScriptedNminusElement.case_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConFinding1>
+    <OaCellConFinding2 Ref="92" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3,0,4.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedNminusElement.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedNminusElement.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConFinding2</Name>
+     <Page isRef="0" />
+     <Parent isRef="90" />
+     <Text>{ScriptedNminusElement.element_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConFinding2>
+    <OaCellConFinding3 Ref="93" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>7.2,0,1.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedNminusElement.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedNminusElement.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConFinding3</Name>
+     <Page isRef="0" />
+     <Parent isRef="90" />
+     <Text>{ScriptedNminusElement.criterion}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConFinding3>
+    <OaCellConFinding4 Ref="94" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>9,0,3.6,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedNminusElement.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedNminusElement.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConFinding4</Name>
+     <Page isRef="0" />
+     <Parent isRef="90" />
+     <Text>{ScriptedNminusElement.observed_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConFinding4>
+    <OaCellConFinding5 Ref="95" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>12.6,0,3.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedNminusElement.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedNminusElement.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConFinding5</Name>
+     <Page isRef="0" />
+     <Parent isRef="90" />
+     <Text>{ScriptedNminusElement.worst_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConFinding5>
+    <OaCellConFinding6 Ref="96" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>16.4,0,3.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedNminusElement.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedNminusElement.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConFinding6</Name>
+     <Page isRef="0" />
+     <Parent isRef="90" />
+     <Text>{ScriptedNminusElement.worst_new_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConFinding6>
+    <OaCellConFinding7 Ref="97" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>20.2,0,3.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedNminusElement.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedNminusElement.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConFinding7</Name>
+     <Page isRef="0" />
+     <Parent isRef="90" />
+     <Text>{ScriptedNminusElement.worst_worsened_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConFinding7>
+    <OaCellConFinding8 Ref="98" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>24,0,2.7,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedNminusElement.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedNminusElement.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConFinding8</Name>
+     <Page isRef="0" />
+     <Parent isRef="90" />
+     <Text>{ScriptedNminusElement.increase_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConFinding8>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedNminusElement</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="0" />
+   <Name>OaConFinding_DataBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaConFinding_DataBand>
+  <OaConFindingNote_Band Ref="99" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,18.75,27,1</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextConFindingNote Ref="100" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>[247:248:250]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextConFindingNote</Name>
+     <Page isRef="0" />
+     <Parent isRef="99" />
+     <Text>The status in the list above is the most severe class observed (new before worsened before pre-existing, improved and resolved); it hides none of the classes counted here.</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextConFindingNote>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedReportMeta</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="0" />
+   <Name>OaConFindingNote_Band</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaConFindingNote_Band>
   <N1Register_HeaderBand Ref="63" type="HeaderBand" isKey="true">
    <Brush>Transparent</Brush>
    <ClientRectangle>0,13.4,27,0.62</ClientRectangle>
@@ -1737,7 +2140,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
    <Brush>Transparent</Brush>
    <BusinessObjectGuid isNull="true" />
    <CanBreak>True</CanBreak>
-   <ClientRectangle>0,14.82,27,0.55</ClientRectangle>
+   <ClientRectangle>0,21.47,27,0.55</ClientRectangle>
    <Components isList="true" count="7">
     <TextN1_51 Ref="72" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
@@ -1900,6 +2303,567 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
    <Parent isRef="0" />
    <Sort isList="true" count="0" />
   </N1Register_DataBand>
+  <OaConRegister_SubheadingBand Ref="101" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,22.82,27,0.9</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextConRegister Ref="102" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,11,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextConRegister</Name>
+     <Page isRef="0" />
+     <Parent isRef="101" />
+     <Text>Contingency register: every defined contingency</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextConRegister>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaConRegister_SubheadingBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <PrintOnAllPages>False</PrintOnAllPages>
+  </OaConRegister_SubheadingBand>
+  <OaConRegister_HeaderBand Ref="103" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,24.52,27,1</ClientRectangle>
+   <Components isList="true" count="12">
+    <OaHeadConRegister1 Ref="104" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,2.6,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister1</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Case</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister1>
+    <OaHeadConRegister2 Ref="105" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>2.6,0,1,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister2</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Level</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister2>
+    <OaHeadConRegister3 Ref="106" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3.6,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister3</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Contingency (equipment)</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister3>
+    <OaHeadConRegister4 Ref="107" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>6.6,0,2.4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister4</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Result</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister4>
+    <OaHeadConRegister5 Ref="108" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>9,0,2.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister5</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Times examined / applicable</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister5>
+    <OaHeadConRegister6 Ref="109" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>11.2,0,1.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister6</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Times failed / missing</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister6>
+    <OaHeadConRegister7 Ref="110" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>13,0,1.6,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister7</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Times not applicable</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister7>
+    <OaHeadConRegister8 Ref="111" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>14.6,0,1.5,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister8</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Critical times</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister8>
+    <OaHeadConRegister9 Ref="112" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>16.1,0,1.6,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister9</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Elements affected</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister9>
+    <OaHeadConRegister10 Ref="113" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>17.7,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister10</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Worst value</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister10>
+    <OaHeadConRegister11 Ref="114" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>20.7,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister11</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Worst new</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister11>
+    <OaHeadConRegister12 Ref="115" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>23.7,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadConRegister12</Name>
+     <Page isRef="0" />
+     <Parent isRef="103" />
+     <Text>Worst worsened</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadConRegister12>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaConRegister_HeaderBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+  </OaConRegister_HeaderBand>
+  <OaConRegister_DataBand Ref="116" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,26.32,27,0.55</ClientRectangle>
+   <Components isList="true" count="12">
+    <OaCellConRegister1 Ref="117" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,2.6,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister1</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.case_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister1>
+    <OaCellConRegister2 Ref="118" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>2.6,0,1,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister2</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.level}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister2>
+    <OaCellConRegister3 Ref="119" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3.6,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister3</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.contingency_name} ({ScriptedContingencyRegister.equipment_name})</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister3>
+    <OaCellConRegister4 Ref="120" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>6.6,0,2.4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister4</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.status_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister4>
+    <OaCellConRegister5 Ref="121" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>9,0,2.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister5</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.examined_times} / {ScriptedContingencyRegister.applicable_times}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister5>
+    <OaCellConRegister6 Ref="122" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>11.2,0,1.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister6</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.failed_times} / {ScriptedContingencyRegister.missing_times}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister6>
+    <OaCellConRegister7 Ref="123" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>13,0,1.6,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister7</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.not_applicable_times}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister7>
+    <OaCellConRegister8 Ref="124" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>14.6,0,1.5,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister8</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.critical_times}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister8>
+    <OaCellConRegister9 Ref="125" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>16.1,0,1.6,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister9</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.affected_elements}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister9>
+    <OaCellConRegister10 Ref="126" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>17.7,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister10</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.worst_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister10>
+    <OaCellConRegister11 Ref="127" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>20.7,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister11</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.worst_new_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister11>
+    <OaCellConRegister12 Ref="128" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>23.7,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedContingencyRegister.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellConRegister12</Name>
+     <Page isRef="0" />
+     <Parent isRef="116" />
+     <Text>{ScriptedContingencyRegister.worst_worsened_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellConRegister12>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedContingencyRegister</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="0" />
+   <Name>OaConRegister_DataBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaConRegister_DataBand>
+  <OaConRegisterNone_Band Ref="129" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,27.67,27,1</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextConRegisterNone Ref="130" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>[247:248:250]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextConRegisterNone</Name>
+     <Page isRef="0" />
+     <Parent isRef="129" />
+     <Text>No contingency register: no contingency analysis result.</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextConRegisterNone>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedReportMeta</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="1">
+    <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedContingencyRegister_x002C__x0022__x0029_</value>
+   </Filters>
+   <Name>OaConRegisterNone_Band</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaConRegisterNone_Band>
  </Components>
  <Conditions isList="true" count="0" />
  <Expressions isList="true" count="0" />

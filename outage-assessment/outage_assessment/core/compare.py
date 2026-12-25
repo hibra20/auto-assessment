@@ -76,6 +76,12 @@ def _tolerance(item):
     return change_tolerance(item['category'])
 
 
+def _band_distance(item):
+    """How far a voltage lies beyond its band; negative inside it, the larger the nearer to a limit."""
+    lower, upper = voltage_limits(item)
+    return lambda value: max(lower - value, value - upper)
+
+
 def step_status(item, ref_value, case_value):
     """Classify one time step; both values belong to the same element at the same instant."""
     measure = excess_function(item)
@@ -130,14 +136,24 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
     tolerance = _tolerance(item)
     statuses = []
     caused_rows = []
+    violated_rows = []
+    new_rows = []
+    worsened_rows = []
     findings = []
     caused = violated = ref_violated = dark = 0.0
     best = lowest = None
+    # The highest value of each side (of a node: the one furthest from its band) with the other side at that step.
+    size_of = (lambda value: value) if is_loading else _band_distance(item)
+    case_peak = ref_peak = None
     for row in rows:
         case_value = array_value(case_values, row) if case_values is not None else None
         ref_value = array_value(ref_values, row) if ref_values is not None else None
         if case_value is None and ref_value is None:
             continue
+        if case_value is not None and (case_peak is None or size_of(case_value) > case_peak[0]):
+            case_peak = size_of(case_value), case_value, labels[row], ref_value
+        if ref_value is not None and (ref_peak is None or size_of(ref_value) > ref_peak[0]):
+            ref_peak = size_of(ref_value), ref_value, labels[row], case_value
         in_case = None if case_value is None else measure(case_value)
         in_ref = None if ref_value is None else measure(ref_value)
         status = _classify(in_ref, in_case, tolerance, _changes_edge(item, in_ref, in_case, ref_value, case_value))
@@ -150,10 +166,15 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
         if status in CAUSED_STATUSES:
             caused += weight
             caused_rows.append(row)
+            if status == STATUS_NEW:
+                new_rows.append(row)
+            elif status == STATUS_WORSENED:
+                worsened_rows.append(row)
         if status == STATUS_DEENERGIZED:
             dark += weight
         if in_case is not None and in_case > 0:
             violated += weight
+            violated_rows.append(row)
         if in_ref is not None and in_ref > 0:
             ref_violated += weight
         if case_value is not None and ref_value is not None:
@@ -171,9 +192,13 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
     return {'item': item, 'ref': ref_stats, 'outage': case_stats, 'status': status,
             'coincident_delta': best[1] if best else None, 'coincident_time': best[2] if best else '',
             'coincident_drop': lowest[0] if lowest else None, 'drop_time': lowest[1] if lowest else '',
-            'maxima_difference': difference, 'caused_hours': caused, 'violation_hours': violated,
+            'maxima_difference': difference, 'case_peak': case_peak and case_peak[1:],
+            'ref_peak': ref_peak and ref_peak[1:], 'caused_hours': caused, 'violation_hours': violated,
             'ref_violation_hours': ref_violated, 'deenergized_hours': dark, 'out_of_service': out_of_service,
             'caused_rows': caused_rows if status != STATUS_OUT_OF_SERVICE else [],
+            'violated_rows': violated_rows if status != STATUS_OUT_OF_SERVICE else [],
+            'new_rows': new_rows if status != STATUS_OUT_OF_SERVICE else [],
+            'worsened_rows': worsened_rows if status != STATUS_OUT_OF_SERVICE else [],
             'episodes': [] if status == STATUS_OUT_OF_SERVICE else build_episodes(item, findings, steps, gaps)}
 
 
@@ -333,10 +358,17 @@ def compare_case(result, reference, windows, out_of_service_keys=()):
             item, case_item['values'] if case_item else None, ref_item['values'] if ref_item else None,
             rows, steps, labels, key in out_of_service_keys, gaps))
     caused_rows = set()
+    # {row: element keys} at each time step, for what is beyond a limit during an outage state
+    beyond = {'violated': {}, 'new': {}, 'worsened': {}}
     for records in comparison.values():
         for record in records:
             caused_rows.update(record.pop('caused_rows'))
+            for name, found in beyond.items():
+                for row in record.pop(name + '_rows'):
+                    found.setdefault(row, set()).add(record['item']['key'])
+    assessment['rows_beyond'] = beyond
     assessment['caused_hours'] = sum(steps[row] for row in caused_rows)
+    assessment['violating_hours'] = sum(steps[row] for row in beyond['violated'])
     result['comparison'] = comparison
     result['assessment'] = assessment
     if reference is not None:

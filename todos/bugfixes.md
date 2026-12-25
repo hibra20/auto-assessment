@@ -14,6 +14,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 
 ## Offene Fehler
 
+- [ ] **B28** PDF: ab der vierten Seite kann die Kopfzeile ohne Studien-, Netz- und Laufname erscheinen
+      (`Study:   |  Model:   |  Run:`). Gesehen im Textausdruck der Stimulsoft-Engine, auch mit den Seiten aus dem
+      letzten Commit. In PowerFactory prüfen. (25.12.)
 - [ ] **B27** Grenzwerte nach einem Ausfall: PowerFactorys Post-Fault-Spannungsgrenzen werden nicht gelesen, n-1/(n-1)′
       nutzen das Band von n-0. Bei der Auslastung ist ungeprüft, ob die 100 % sich auf das Post-Fault-Rating beziehen.
       Beides steht so im HTML-Bericht. Klären, ob eigene Werte gebraucht werden. (25.12.)

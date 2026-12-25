@@ -74,119 +74,6 @@ def ensure_environment(folder, note):
         return Path(sys.executable)
 
 
-# The assessments of a case as the report tables write them; this program reads the tables only.
-CAUSED = ('OVERLOAD', 'VOLTAGE BAND', 'OVERLOAD + VOLTAGE BAND', 'DE-ENERGISED NODES', 'DE-ENERGISED')
-UNFINISHED = ('INCOMPLETE COVERAGE', 'NOT EVALUATED', 'NO RESULT DATA IN WINDOW')
-NOT_JUDGED = ('NOT SIMULATED', 'NOT EVALUATED', 'NO RESULT DATA IN WINDOW')
-STATUSES = ('new', 'worsened', 'de-energised', 'exceeded', 'pre-existing', 'improved', 'resolved')
-
-
-def _status_counts(texts):
-    """{status: elements} of texts such as '2 new · 1 pre-existing'."""
-    counts = dict.fromkeys(STATUSES, 0)
-    for text in texts:
-        for part in str(text or '').split(' \u00b7 '):
-            number, _, status = part.partition(' ')
-            if status in counts and number.isdigit():
-                counts[status] += int(number)
-    return counts
-
-
-def _counts_text(counts):
-    return ' \u00b7 '.join('{} {}'.format(counts[status], status) for status in STATUSES if counts[status]) or 'no violation'
-
-
-def _worst_loading(elements):
-    """The highest loading after a contingency with its element and contingency; '-' without one."""
-    worst = None
-    for row in elements:
-        text = row.get('case_text') if row.get('case_text') not in (None, '', '-') else row.get('reference_text')
-        try:
-            value = float(str(text).split()[0])
-        except (ValueError, IndexError):
-            continue
-        if row.get('criterion') == 'loading' and (worst is None or value > worst[0]):
-            worst = value, '{} \u00b7 {} after {}'.format(text, row.get('element_name'), row.get('contingency_name'))
-    return worst[1] if worst else '-'
-
-
-def _case_assessment(case, summaries, elements, coverage):
-    reference = case.get('case_order') == 0
-    assessment = case.get('assessment')
-    n0_judged = assessment not in NOT_JUDGED
-    n0 = _status_counts(case.get(field) for field in ('lines_text', 'transformers_text', 'nodes_text'))
-    n1 = _status_counts('1 ' + str(row.get('status', '')).lower() for row in elements)
-    issues = []
-    if assessment in UNFINISHED:
-        issues.append("(n-0)': {}{}".format(assessment.lower(), ' (' + case['assessment_reason'] + ')'
-                                            if case.get('assessment_reason') else ''))
-    if reference and case.get('coverage_text') not in (None, '', 'whole period'):
-        issues.append('n-0: ' + case['coverage_text'])
-    if case.get('nodes_text') == 'not assessed':
-        issues.append('voltages not assessed')
-    evaluated = [row for row in summaries if row.get('level_text') != '-']
-    for row in summaries:
-        basis = str(row.get('basis_text') or '')
-        if row.get('level_text') == '-':
-            issues.append('n-1 ' + basis.replace('NOT EVALUATED', 'not evaluated'))
-        elif 'INCOMPLETE:' in basis:
-            issues.append('n-1 incomplete: ' + basis.split('INCOMPLETE:', 1)[1].strip())
-        if str(row.get('open_count') or '').isdigit() and int(row['open_count']):
-            issues.append('n-1: {} element(s) not fully assessable'.format(row['open_count']))
-    if not summaries and str(case.get('nminus_text') or '').endswith('NOT EVALUATED'):
-        issues.append('n-1 not evaluated')
-    for row in coverage:
-        level, required = row.get('level'), row.get('cells_required') or 0
-        if level == 'n-0':
-            continue
-        gaps = sum(row.get(field) or 0 for field in ('failed_cells', 'not_evaluated_cells', 'not_comparable_cells'))
-        if gaps and required:
-            share = 100 * gaps / required
-            issues.append('{}: {} of the values not assessable'.format(
-                level, 'less than 0.1 %' if share < 0.1 else '{:.1f} %'.format(share)))
-        missed = (row.get('times_requested') or 0) - (row.get('times_calculated') or 0)
-        if missed > 0:
-            issues.append('{}: {} of {} study times not calculated'.format(level, missed, row['times_requested']))
-
-    if not n0_judged and not evaluated:
-        result = 'NOT CALCULATED'
-    elif assessment in CAUSED or any(counts[status] for counts in (n0, n1)
-                                     for status in ('new', 'worsened', 'de-energised')):
-        result = 'NEW OR WORSE'
-    elif n0['exceeded'] or n1['exceeded']:
-        result = 'LIMIT VIOLATED'
-    elif assessment == 'NO ADDITIONAL VIOLATION' or any(counts[status] for counts in (n0, n1)
-                                                        for status in ('pre-existing', 'improved')):
-        result = 'EXISTING VIOLATIONS'
-    elif issues:
-        result = 'INCOMPLETE'
-    elif not reference and not evaluated:
-        result = "NO VIOLATION IN (N-0)'"
-    elif not n0_judged:
-        result = 'NO VIOLATION IN N-1'
-    else:
-        result = 'NO VIOLATION FOUND'
-    n1_text = ('-' if reference else _counts_text(n1) if evaluated else
-               'not evaluated' if summaries or issues and str(case.get('nminus_text') or '').endswith('NOT EVALUATED')
-               else 'not calculated')
-    return {'case_name': case.get('case_name'), 'result': result,
-            'n0': _counts_text(n0) if n0_judged else 'not calculated', 'n1': n1_text,
-            'n0_loading': ' \u00b7 '.join(str(case[field]) for field in ('max_loading_text', 'max_loading_element')
-                                          if case.get(field) not in (None, '', '-')) or '-',
-            'n0_hours': case.get('violation_hours_text') or '-', 'n1_worst': _worst_loading(elements),
-            'quality': '; '.join(issues) or 'complete'}
-
-
-def assessment(tables):
-    """One row per case that joins (n-0)', n-1 and the data quality: the result at a glance."""
-    def of(name, case):
-        return [row for row in tables.get(name) or () if row.get('case_name') == case.get('case_name')]
-
-    return [_case_assessment(case, of('ScriptedNminusSummary', case), of('ScriptedNminusElement', case),
-                             of('ScriptedCoverage', case))
-            for case in tables.get('ScriptedCaseSummary') or ()]
-
-
 # Rows the page takes from a table that grows with the network, per case where the table has cases. The PowerFactory
 # report and the result objects keep everything.
 PAGE_ROWS = dict.fromkeys(('ScriptedContingencyEvents', 'ScriptedContingencyEpisodes', 'ScriptedNminusElement',
@@ -194,10 +81,25 @@ PAGE_ROWS = dict.fromkeys(('ScriptedContingencyEvents', 'ScriptedContingencyEpis
                            'ScriptedChangeVoltage', 'ScriptedAppendixLine', 'ScriptedAppendixTransformer',
                            'ScriptedAppendixVoltage', 'ScriptedCriticalLines', 'ScriptedCriticalTransformers',
                            'ScriptedCriticalNodes', 'ScriptedDetailLines', 'ScriptedDetailTransformers',
-                           'ScriptedDetailVoltageLow', 'ScriptedDetailVoltageHigh', 'ScriptedClassificationMatrix'), 2000)
+                           'ScriptedDetailVoltageLow', 'ScriptedDetailVoltageHigh', 'ScriptedClassificationMatrix',
+                           'ScriptedReserves'), 2000)
 PAGE_ROWS.update(ScriptedContingencyRegister=500, ScriptedContingencyRanking=100, ScriptedLineLoadingBars=30,
                  ScriptedTopLinesByCase=30)
-QUIET = ('violation_events', 'critical_times', 'failed_times', 'missing_times')
+
+
+PICKED_ROWS = 200  # outages the flow estimate picked, per topology on the page; the highest estimates first
+
+
+def shorten_picks(blocks):
+    """The picked outages of every topology cut to PICKED_ROWS, with 'total' = how many there were."""
+    shown = []
+    for block in blocks:
+        estimate = block.get('estimate')
+        if estimate:
+            block = dict(block, estimate=dict(estimate, rows=estimate['rows'][:PICKED_ROWS],
+                                              total=len(estimate['rows'])))
+        shown.append(block)
+    return shown
 
 
 def _severity(row):
@@ -215,9 +117,6 @@ def shorten(tables):
     shown, shortened = {}, {}
     for name, rows in tables.items():
         kept = rows
-        if name == 'ScriptedContingencyRegister':
-            # Without a finding, a failure or a gap a contingency says nothing here.
-            kept = [row for row in rows if any(row.get(field) for field in QUIET)]
         limit = PAGE_ROWS.get(name)
         if limit is not None and len(kept) > limit:
             cases = {}
@@ -228,12 +127,196 @@ def shorten(tables):
                 # Episodes come ordered by element, not by severity; every other list has its worst rows first.
                 if name in ('ScriptedContingencyEpisodes', 'ScriptedEpisodes'):
                     places = sorted(places, key=lambda place: _severity(kept[place]))
+                # Reserves come grouped by level and type; the smallest of every group stay.
+                elif name == 'ScriptedReserves':
+                    places = sorted(places, key=lambda place: kept[place]['rank_in_group'])
                 taken.update(places[:limit])
             kept = [row for place, row in enumerate(kept) if place in taken]
         shown[name] = kept
         if len(kept) < len(rows):
             shortened[name] = [len(kept), len(rows)]
     return shown, shortened
+
+
+# What the charts show is counted from the complete tables, before long lists are cut for the page.
+EVENT_STATUSES = ('NEW', 'WORSENED', 'PRE_EXISTING', 'EXCEEDED', 'IMPROVED', 'RESOLVED')
+RANKED = 20
+FLOW_NAMES = 14
+
+
+def _case_groups(rows):
+    """{'': every row, case name: its rows}."""
+    groups = {'': list(rows)}
+    for row in rows:
+        if row.get('case_name'):
+            groups.setdefault(row['case_name'], []).append(row)
+    return groups
+
+
+def _overloads(events):
+    """[(percentage points above the limit, status, row)] of every single finding with a loading beyond its limit."""
+    found = []
+    for row in events:
+        text = str(row.get('violation_text') or '').split()
+        status = str(row.get('status') or '').replace('-', '_')
+        if len(text) != 2 or text[1] != 'pp' or status not in EVENT_STATUSES:
+            continue
+        excess = float(text[0])
+        if excess > 0:
+            found.append((excess, status, row))
+    return found
+
+
+def _ranking(found, field):
+    """([name, worst excess, status, findings, element, value, time, contingency] of the worst names, names in all)."""
+    best, count = {}, {}
+    for excess, status, row in found:
+        name = row.get(field)
+        count[name] = count.get(name, 0) + 1
+        if name not in best or excess > best[name][0]:
+            best[name] = excess, status, row
+    order = sorted(best, key=lambda name: (-best[name][0], -count[name], str(name)))
+    return [[name, best[name][0], best[name][1], count[name], *(best[name][2].get(key) for key in (
+        'element_name', 'scenario_text', 'time_label', 'contingency_name'))] for name in order[:RANKED]], len(order)
+
+
+def _overload_summary(rows):
+    found = _overloads(rows)
+    sizes = {}
+    for excess, status, _row in found:
+        counted = sizes.setdefault(str(int(excess // 5)), {})
+        counted[status] = counted.get(status, 0) + 1
+    contingencies, elements = _ranking(found, 'contingency_name'), _ranking(found, 'element_name')
+    return {'sizes': sizes, 'contingency_name': contingencies[0], 'element_name': elements[0],
+            'total': {'contingency_name': contingencies[1], 'element_name': elements[1]}}
+
+
+def _flow(rows):
+    """[contingency, element, status, elements] of the elements beyond a limit; rare names joined as 'others'."""
+    def grouped(field):
+        count = {}
+        for row in rows:
+            count[row.get(field)] = count.get(row.get(field), 0) + 1
+        top = sorted(count, key=lambda name: -count[name])
+        kept = set(top[:FLOW_NAMES])
+        others = '{} others'.format(len(top) - FLOW_NAMES)
+        return lambda row: (str(row.get(field) or '-') if len(top) <= FLOW_NAMES + 1 or row.get(field) in kept
+                            else others)
+    contingency, element = grouped('contingency_name'), grouped('element_name')
+    links = {}
+    for row in rows:
+        key = contingency(row), element(row), str(row.get('status') or '').replace('-', '_')
+        links[key] = links.get(key, 0) + 1
+    return [[*key, number] for key, number in links.items()]
+
+
+# The contingency matrix shows the worst contingencies against the worst affected elements; the register has them all.
+MATRIX_ROWS, MATRIX_COLUMNS = 15, 10
+_STATUS_ORDER = ('NEW', 'WORSENED', 'EXCEEDED', 'PRE-EXISTING', 'IMPROVED', 'RESOLVED')
+
+
+def _value(text):
+    """The number a cell such as '+0.030 p.u.' starts with, None without one."""
+    try:
+        return float(str(text).split()[0])
+    except (ValueError, IndexError):
+        return None
+
+
+def _status_rank(status):
+    text = str(status).replace('_', '-')
+    return _STATUS_ORDER.index(text) if text in _STATUS_ORDER else len(_STATUS_ORDER)
+
+
+def _take(cell, event):
+    """Add one finding to the cell of a contingency and element."""
+    cell['moments'].add(event.get('time_label'))
+    excess = _value(event.get('violation_text'))
+    if excess is not None and (cell['size'] is None or excess > cell['size']):
+        cell.update(size=excess, value=event.get('scenario_text'), excess=event.get('violation_text'))
+    change = _value(event.get('change_text'))
+    if change is not None:
+        worse = -change if str(event.get('criterion')).lower().endswith('low') else change
+        if cell['worse'] is None or worse > cell['worse']:
+            cell.update(worse=worse, change=event.get('change_text'))
+    if cell['status'] is None or _status_rank(event.get('status')) < _status_rank(cell['status']):
+        cell['status'] = event.get('status')
+
+
+def _matrix(events, register):
+    """Per case, level and quantity: contingencies against elements, counted from every finding.
+
+    A row without any finding is listed when its contingency is incomplete: its cells are unknown, not clear.
+    """
+    groups = {}
+    for event in events:
+        quantity = 'Loading' if str(event.get('criterion', '')).lower() == 'loading' else 'Voltage'
+        key = event.get('case_order'), event.get('case_name'), event.get('level'), quantity
+        element = event.get('element_path') or event.get('element_name')
+        cells = groups.setdefault(key, ({}, {}))
+        cells[1][element] = event.get('element_name')
+        cell = cells[0].setdefault((event.get('contingency_name'), element), {
+            'size': None, 'value': None, 'excess': None, 'worse': None, 'change': None, 'status': None,
+            'moments': set()})
+        _take(cell, event)
+    found = []
+    for (case_order, case, level, quantity), (cells, names) in groups.items():
+        states = {row.get('contingency_name'): str(row.get('status_text') or '') for row in register
+                  if (row.get('case_name'), row.get('level')) == (case, level)}
+        worst_of = lambda side: {name: max(cell['size'] or 0.0 for key, cell in cells.items() if key[side] == name)
+                                 for name in {key[side] for key in cells}}
+        contingencies, elements = worst_of(0), worst_of(1)
+        order = lambda sizes: sorted(sizes, key=lambda name: (-sizes[name], str(name)))
+        columns = order(elements)[:MATRIX_COLUMNS]
+        unknown = [name for name, state in states.items() if 'incomplete' in state and name not in contingencies]
+        rows = []
+        for name in (order(contingencies) + unknown)[:MATRIX_ROWS]:
+            line = []
+            for element in columns:
+                cell = cells.get((name, element))
+                line.append(cell and {'value': cell['value'], 'excess': cell['excess'], 'change': cell['change'],
+                                      'status': cell['status'], 'times': len(cell['moments'])})
+            rows.append({'name': name, 'state': states.get(name, ''), 'cells': line})
+        found.append({'case_order': case_order, 'case': case, 'level': level, 'quantity': quantity,
+                      'elements': [names[element] for element in columns], 'rows': rows,
+                      'findings': len(contingencies), 'element_count': len(elements), 'incomplete': len(unknown),
+                      'not_applicable': sum(1 for state in states.values() if state == 'not applicable')})
+    return sorted(found, key=lambda group: (group['case_order'] or 0, str(group['level']), group['quantity']))
+
+
+def aggregates(tables, shown):
+    """What the page shows of the complete lists: distributions, rankings, flows and what the page leaves out."""
+    events = tables.get('ScriptedContingencyEvents') or []
+    worst = {}
+    for excess, _status, row in _overloads(events):
+        key = '\n'.join(str(row.get(name)) for name in ('case_name', 'level', 'contingency_name'))
+        if key not in worst or excess > worst[key][0]:
+            worst[key] = excess, '{} \u00b7 {}'.format(row.get('scenario_text'), row.get('element_name'))
+    left_out = {}
+    for name, rows in tables.items():
+        if len(shown.get(name, rows)) < len(rows):
+            all_rows, kept = _case_groups(rows), _case_groups(shown[name])
+            left_out[name] = {case: [len(kept.get(case, ())), len(found)] for case, found in all_rows.items()}
+    return {'overloads': {case: _overload_summary(rows) for case, rows in _case_groups(events).items()},
+            'flow': {case: _flow(rows) for case, rows in
+                     _case_groups(tables.get('ScriptedNminusElement') or []).items()},
+            'worst': {key: text for key, (_excess, text) in worst.items()}, 'left_out': left_out,
+            'matrix': _matrix(events, tables.get('ScriptedContingencyRegister') or [])}
+
+
+def numbered(tables, profiles):
+    """(tables, profiles) with a number in place of every element path: the page needs only to tell them apart."""
+    numbers = {}
+
+    def number(path):
+        return numbers.setdefault(path, len(numbers) + 1) if path else None
+
+    tables = {name: [dict(row, element_path=number(row['element_path'])) if 'element_path' in row else row
+                     for row in rows] for name, rows in tables.items()}
+    if profiles and profiles.get('elements'):
+        profiles = dict(profiles, elements=[dict(element, key=number(element.get('key')))
+                                            for element in profiles['elements']])
+    return tables, profiles
 
 
 def compact(tables):
@@ -250,9 +333,16 @@ def write_report(source, target):
     with open(source, encoding='utf-8') as stream:
         saved = json.load(stream)
     # "<" would allow a name of the network to end the script element that holds the data.
-    # The overall result is counted from the complete tables, the page shows the worst rows of the long ones.
+    # The assessment is in the tables already (counted from the complete results); here only long lists are cut.
     shown, shortened = shorten(saved['tables'])
-    data = json.dumps(dict(saved, tables=compact(shown), assessment=assessment(saved['tables']), shortened=shortened), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    counted = aggregates(saved['tables'], shown)
+    shown, profiles = numbered(shown, saved.get('profiles'))
+    if saved.get('study_times'):
+        saved = dict(saved, study_times=shorten_picks(saved['study_times']))
+    if profiles is not None:
+        saved = dict(saved, profiles=profiles)
+    data = json.dumps(dict(saved, tables=compact(shown), shortened=shortened,
+                           aggregates=counted), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     before, after = TEMPLATE.read_text(encoding='utf-8').split(PLACE)
     handle, partial = tempfile.mkstemp(prefix=Path(target).name, suffix='.part', dir=Path(target).parent)
     try:

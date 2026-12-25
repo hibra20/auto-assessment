@@ -22,6 +22,7 @@ INSTALL_FOLDER = r'C:\LocalData\OutageAssessment'
 PYTHON_EXECUTABLE = r''
 
 PACKAGE = 'outage_assessment'
+GIT_MISSING = 'Git was not found on this computer. Install Git for Windows with "Git on PATH" and restart PowerFactory'
 
 
 class InstallationError(Exception):
@@ -48,8 +49,11 @@ def run_program(arguments, step, timeout=60):
 
 def update_clone(clone):
     """Bring the downloaded code to the state of the server. Without the server the installed code starts."""
+    if REPOSITORY_URL.startswith('<') or not (clone / '.git').is_dir():
+        return
     git = shutil.which('git')
-    if REPOSITORY_URL.startswith('<') or not git or not (clone / '.git').is_dir():
+    if not git:
+        say('[OA] WARNING: {}. No update; the installed code starts.'.format(GIT_MISSING))
         return
 
     def run(*arguments, seconds=60):
@@ -81,7 +85,7 @@ def fetch_package(home):
         raise InstallationError('Write the address of the repository into REPOSITORY_URL at the top of this script')
     git = shutil.which('git')
     if not git:
-        raise InstallationError('Git is required for the first download. Install Git for Windows with Git on PATH.')
+        raise InstallationError('{}. Without it the code cannot be downloaded'.format(GIT_MISSING))
     say('[OA] Downloading Outage Assessment to {}.'.format(clone))
     home.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix='download-', dir=home) as staging:

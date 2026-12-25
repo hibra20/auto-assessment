@@ -123,12 +123,13 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
         started = time.monotonic()
 
         estimated = {}      # {study time: contingencies the flow estimate found critical}
+        trace = []          # per side and topology what it picked, see screen_n1_e
 
         def screen(method, times, sides, plan):
             began = time.monotonic()
             with run_state.RUN_STATS.measure("n-1: screening"):
                 found = n1_screening.screen_n1_e(app, study_case, qds, command, times, grid[2], sides, own_records,
-                                    plan['windows'], excluded, say, estimated)
+                                    plan['windows'], excluded, say, estimated, trace)
             say('{} took {:.1f}s: {} contingency x time pairs to calculate in AC.'.format(
                 N1_METHOD_NAMES[method], time.monotonic() - began, sum(len(keys) for keys in found.values())))
             return found
@@ -142,6 +143,8 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
                                           (study_case, result_objects.name_for(plan['id']), result_objects.study_mark()), notify=say, screen=screen)
             if entry.get('method') == N1_METHOD_E:
                 entry['estimated'] = estimated
+                levels = ([] if alone else [N1_REFERENCE]) + ([N1_PRIME] if prime else [])  # the order of the sides
+                entry['estimate_trace'] = [dict(item, level=levels[item['side']]) for item in trace]
         except StateRestoreError:
             raise
         except OutageAssessmentError as exc:

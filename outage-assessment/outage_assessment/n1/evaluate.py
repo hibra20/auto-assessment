@@ -132,8 +132,9 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
     if method != N1_METHOD_FULL:
         result['details'].insert(0, screening_text(method))
     result['method'] = method
-    if entry.get('estimated') is not None:
-        result['estimated'] = entry['estimated']
+    for name in ('estimated', 'estimate_trace', 'names'):  # for the study times of the HTML report
+        if entry.get(name) is not None:
+            result[name] = entry[name]
     screened = method != N1_METHOD_FULL
     partial = entry.get('only_critical') or any(
         N1_ONLY_MARK in object_description(part['kept'])

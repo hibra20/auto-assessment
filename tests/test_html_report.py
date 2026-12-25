@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -40,6 +41,16 @@ def test_every_row_and_every_missing_value_reaches_the_page(tmp_path):
     assert table["fields"] == ["case_order", "case_name", "max", "note"]
     assert table["rows"] == [[1, ROWS[0]["case_name"], 101.5, None], [2, "C2", None, "line one\u2028two"]]
     assert not list(tmp_path.glob("*.part"))
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node checks the script of the page")
+def test_the_script_of_the_page_parses(tmp_path):
+    # a browser shows an empty page for a single syntax error, such as a name declared twice
+    page = (PACKAGE / "html_report" / "template.html").read_text(encoding="utf-8")
+    script = tmp_path / "page.js"
+    script.write_text(page.split("<script>", 1)[1].rsplit("</script>", 1)[0], encoding="utf-8")
+    checked = subprocess.run([shutil.which("node"), "--check", str(script)], capture_output=True, text=True)
+    assert checked.returncode == 0, checked.stderr
 
 
 def test_the_page_loads_nothing_from_outside(tmp_path):
@@ -213,93 +224,6 @@ def test_without_a_desktop_the_user_folder_takes_the_report(tmp_path, monkeypatc
 
 
 # ---------------------------------------------------------------------------
-# Overall result: (n-0)', n-1 and the data quality of every case together
-# ---------------------------------------------------------------------------
-def _case(name='C1', assessment=oa_config.ASSESSMENT_OK, lines='none', nminus_text='', **more):
-    return dict({'case_order': 1, 'case_name': name, 'assessment': assessment, 'assessment_reason': '',
-                 'lines_text': lines, 'transformers_text': 'none', 'nodes_text': 'none', 'coverage_text': '100 %',
-                 'max_loading_text': '92.2 %', 'max_loading_element': 'L1', 'violation_hours_text': '0.00 h',
-                 'nminus_text': nminus_text}, **more)
-
-
-def _n1(name='C1', basis='38 contingencies, 48 study time(s)', level="(n-1)' against n-1"):
-    return {'case_name': name, 'level_text': level, 'basis_text': basis}
-
-
-def _element(status, value, element='L2', contingency='L3', criterion='loading', name='C1'):
-    return {'case_name': name, 'status': status, 'criterion': criterion, 'case_text': value, 'reference_text': '-',
-            'element_name': element, 'contingency_name': contingency}
-
-
-def _overall(summary, **tables):
-    names = {'n1': 'ScriptedNminusSummary', 'elements': 'ScriptedNminusElement', 'coverage': 'ScriptedCoverage'}
-    found = make_report.assessment(dict({names[key]: rows for key, rows in tables.items()},
-                                        ScriptedCaseSummary=[summary]))
-    row, = found
-    return row
-
-
-def test_a_case_without_a_finding_and_without_a_gap_is_clear():
-    row = _overall(_case(), n1=[_n1()])
-    assert row['result'] == 'NO VIOLATION FOUND'
-    assert (row['n0'], row['n1'], row['quality']) == ('no violation', 'no violation', 'complete')
-
-
-def test_new_findings_after_a_contingency_outweigh_a_clean_n_0():
-    row = _overall(_case(), n1=[_n1()], elements=[
-        _element('NEW', '126.1 %'), _element('NEW', '105.0 %', 'L4'), _element('PRE-EXISTING', '110.0 %', 'L5')])
-    assert row['result'] == 'NEW OR WORSE'
-    assert row['n0'] == 'no violation'
-    assert row['n1'] == '2 new · 1 pre-existing'
-    assert row['n1_worst'] == '126.1 % · L2 after L3'
-
-
-def test_a_violation_that_was_there_before_is_not_called_new():
-    row = _overall(_case(assessment=oa_config.ASSESSMENT_PREEXISTING, lines='1 pre-existing'), n1=[_n1()])
-    assert row['result'] == 'EXISTING VIOLATIONS'
-
-
-def test_without_a_comparison_an_exceeded_limit_is_still_a_violation():
-    reference = _case('Reference', assessment='BASELINE', lines='2 exceeded')
-    assert _overall(reference)['result'] == 'LIMIT VIOLATED'
-
-
-def test_nothing_found_with_values_missing_is_not_called_clear():
-    gaps = {'case_name': 'C1', 'level': "(n-1)'", 'cells_required': 1000, 'failed_cells': 0,
-            'not_evaluated_cells': 38, 'not_comparable_cells': 0, 'times_requested': 48, 'times_calculated': 48}
-    row = _overall(_case(), n1=[_n1()], coverage=[gaps])
-    assert row['result'] == 'INCOMPLETE'
-    assert row['quality'] == "(n-1)': 3.8 % of the values not assessable"
-
-
-@pytest.mark.parametrize('basis,level', [('NOT EVALUATED: no result', '-'),
-                                         ('1 contingencies, 1 study time(s); INCOMPLETE: stopped', "(n-1)' against n-1")])
-def test_an_n_1_that_did_not_finish_is_not_called_clear(basis, level):
-    row = _overall(_case(), n1=[_n1(basis=basis, level=level)])
-    assert row['result'] == 'INCOMPLETE'
-
-
-def test_a_run_without_n_1_says_so_in_the_result():
-    row = _overall(_case(nminus_text='n-1: not assessed'))
-    assert row['result'] == "NO VIOLATION IN (N-0)'"
-    assert row['n1'] == 'not calculated'
-
-
-def test_a_case_that_was_not_calculated_has_no_verdict():
-    row = _overall(_case(assessment=oa_config.ASSESSMENT_NOT_EVALUATED, lines='', transformers_text='', nodes_text='',
-                         assessment_reason='a rule is broken'))
-    assert row['result'] == 'NOT CALCULATED'
-    assert 'a rule is broken' in row['quality']
-
-
-def test_the_page_carries_the_overall_result(tmp_path):
-    source, report = _tables(tmp_path), tmp_path / 'run.html'
-    make_report.write_report(source, report)
-    raw = re.search(r'id="data">(.*?)</script>', report.read_text(encoding='utf-8'), re.S).group(1)
-    assert [row['case_name'] for row in json.loads(raw)['assessment']] == [row['case_name'] for row in ROWS]
-
-
-# ---------------------------------------------------------------------------
 # A large network: the page assesses it, it does not carry every row
 # ---------------------------------------------------------------------------
 def test_the_page_keeps_the_worst_rows_of_a_long_list(monkeypatch):
@@ -311,29 +235,98 @@ def test_the_page_keeps_the_worst_rows_of_a_long_list(monkeypatch):
     assert shortened == {'ScriptedContingencyEpisodes': [3, 4]}
 
 
-def test_a_contingency_without_a_finding_or_a_gap_is_not_on_the_page():
-    register = [{'case_order': 1, 'contingency_name': name, 'violation_events': found, 'critical_times': 0,
-                 'failed_times': failed, 'missing_times': 0} for name, found, failed in
-                (('quiet', 0, 0), ('loud', 3, 0), ('broken', 0, 1))]
+def test_every_contingency_of_the_register_is_on_the_page():
+    register = [{'case_order': 1, 'contingency_name': name, 'violation_events': found, 'failed_times': failed}
+                for name, found, failed in (('quiet', 0, 0), ('loud', 3, 0), ('broken', 0, 1))]
     shown, shortened = make_report.shorten({'ScriptedContingencyRegister': register, 'ScriptedCaseSummary': ROWS})
-    assert [row['contingency_name'] for row in shown['ScriptedContingencyRegister']] == ['loud', 'broken']
-    assert shown['ScriptedCaseSummary'] == ROWS
-    assert shortened == {'ScriptedContingencyRegister': [2, 3]}
+    assert shown['ScriptedContingencyRegister'] == register and not shortened
 
 
-def test_the_overall_result_counts_the_rows_the_page_leaves_out(tmp_path, monkeypatch):
-    monkeypatch.setitem(make_report.PAGE_ROWS, 'ScriptedNminusElement', 1)
+# ---------------------------------------------------------------------------
+# Charts and counts come from the complete lists, whatever the page carries of them
+# ---------------------------------------------------------------------------
+def _event(contingency, excess, element='L1', status='NEW', case='C1', level="(n-1)'"):
+    return {'case_order': 1, 'case_name': case, 'level': level, 'contingency_name': contingency, 'element_name': element,
+            'status': status, 'violation_text': '{} pp'.format(excess), 'scenario_text': '{} %'.format(100 + excess),
+            'time_label': '2027-02-01 10:00', 'violation': 1}
+
+
+def _page_data(tmp_path, tables):
     source, report = tmp_path / 'run.json', tmp_path / 'run.html'
-    source.write_text(json.dumps({'tables': {
-        'ScriptedCaseSummary': [_case()], 'ScriptedNminusSummary': [_n1()],
-        'ScriptedNminusElement': [_element('NEW', '120.0 %'), _element('NEW', '110.0 %')]}}), encoding='utf-8')
+    source.write_text(json.dumps({'tables': tables}), encoding='utf-8')
     make_report.write_report(source, report)
-    data = json.loads(re.search(r'id="data">(.*?)</script>', report.read_text(encoding='utf-8'), re.S).group(1))
-    assert data['assessment'][0]['n1'] == '2 new'
-    assert len(data['tables']['ScriptedNminusElement']['rows']) == 1
-    assert data['shortened'] == {'ScriptedNminusElement': [1, 2]}
+    return json.loads(re.search(r'id="data">(.*?)</script>', report.read_text(encoding='utf-8'), re.S).group(1))
 
 
-def test_elements_with_open_results_are_part_of_the_data_quality():
-    row = _overall(_case(), n1=[dict(_n1(), open_count='57')])
-    assert (row['result'], row['quality']) == ('INCOMPLETE', 'n-1: 57 element(s) not fully assessable')
+def test_the_charts_count_every_finding_of_a_shortened_list(tmp_path, monkeypatch):
+    monkeypatch.setitem(make_report.PAGE_ROWS, 'ScriptedContingencyEvents', 1)
+    events = [_event('K1', 12.0), _event('K2', 4.0, 'L2', 'WORSENED'), _event('K2', 3.0, 'L2', 'WORSENED')]
+    data = _page_data(tmp_path, {'ScriptedContingencyEvents': events})
+    assert len(data['tables']['ScriptedContingencyEvents']['rows']) == 1
+    found = data['aggregates']['overloads']['']
+    assert found['sizes'] == {'2': {'NEW': 1}, '0': {'WORSENED': 2}}
+    assert [(row[0], row[1], row[3]) for row in found['contingency_name']] == [('K1', 12.0, 1), ('K2', 4.0, 2)]
+    assert found['total'] == {'contingency_name': 2, 'element_name': 2}
+    assert data['aggregates']['left_out']['ScriptedContingencyEvents'] == {'': [1, 3], 'C1': [1, 3]}
+    assert data['aggregates']['worst']["C1\n(n-1)'\nK2"] == '104.0 % \u00b7 L2'
+
+
+def test_the_flow_from_contingency_to_element_counts_every_element(tmp_path, monkeypatch):
+    monkeypatch.setitem(make_report.PAGE_ROWS, 'ScriptedNminusElement', 1)
+    rows = [dict(_element_row(name), case_order=1) for name in ('L1', 'L2', 'L3')]
+    data = _page_data(tmp_path, {'ScriptedNminusElement': rows})
+    flow = data['aggregates']['flow']['']
+    assert sorted(flow) == [['K1', 'L1', 'NEW', 1], ['K1', 'L2', 'NEW', 1], ['K1', 'L3', 'NEW', 1]]
+
+
+def _element_row(name):
+    return {'case_name': 'C1', 'element_name': name, 'contingency_name': 'K1', 'status': 'NEW', 'violation': 1}
+
+
+def test_a_long_list_of_picked_outages_is_cut_on_the_page_and_says_how_many_there_were(tmp_path, monkeypatch):
+    monkeypatch.setattr(make_report, "PICKED_ROWS", 2)
+    rows = [{"outage": "O{}".format(number), "element": "L1", "value": 100.0 - number, "worst": 0, "at": [0]}
+            for number in range(5)]
+    saved = {"tables": {}, "study_times": [{"topology": "A", "estimate": {"rows": rows}},
+                                           {"topology": "B", "estimate": None}]}
+    source, report = tmp_path / "tables.json", tmp_path / "report.html"
+    source.write_text(json.dumps(saved), encoding="utf-8")
+
+    make_report.write_report(source, report)
+
+    page = re.search(r'id="data">(.*?)</script>', report.read_text(encoding="utf-8"), re.S).group(1)
+    first, second = json.loads(page)["study_times"]
+    assert [row["outage"] for row in first["estimate"]["rows"]] == ["O0", "O1"]
+    assert first["estimate"]["total"] == 5 and second["estimate"] is None
+
+
+def test_the_page_shows_which_outages_the_estimate_picked_and_when():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    for text in ("Outages the estimate picked", "Picked outages by study time", "estimateFlow(", "name: 'picked'"):
+        assert text in template, text
+
+
+def test_the_contingency_matrix_is_built_from_every_finding_and_keeps_unknown_apart(tmp_path, monkeypatch):
+    monkeypatch.setitem(make_report.PAGE_ROWS, "ScriptedContingencyEvents", 1)
+    events = [dict(_event("K1", 5.0, "L1", "WORSENED"), criterion="Loading", change_text="+2.0 pp"),
+              dict(_event("K1", 12.0, "L1", "NEW"), criterion="Loading", change_text="+1.0 pp",
+                   time_label="2027-02-01 11:00"),
+              dict(_event("K2", 3.0, "L2"), criterion="Loading", change_text="-"),
+              dict(_event("K2", 0.08, "N1"), criterion="Voltage low", violation_text="0.080 p.u.",
+                   scenario_text="0.820 p.u.", change_text="-0.050 p.u.")]
+    register = [{"case_order": 1, "case_name": "C1", "level": "(n-1)'", "contingency_name": name, "status_text": state}
+                for name, state in (("K1", "critical"), ("K2", "critical, incomplete"), ("K3", "incomplete"),
+                                    ("K4", "not applicable"), ("K5", "examined, not critical"))]
+    data = _page_data(tmp_path, {"ScriptedContingencyEvents": events, "ScriptedContingencyRegister": register})
+
+    loading, voltage = data["aggregates"]["matrix"]
+
+    assert (loading["quantity"], loading["elements"]) == ("Loading", ["L1", "L2"])
+    assert [(row["name"], row["state"]) for row in loading["rows"]] == [
+        ("K1", "critical"), ("K2", "critical, incomplete"), ("K3", "incomplete")]
+    assert loading["rows"][0]["cells"] == [
+        {"value": "112.0 %", "excess": "12.0 pp", "change": "+2.0 pp", "status": "NEW", "times": 2}, None]
+    assert loading["rows"][2]["cells"] == [None, None]
+    assert (loading["findings"], loading["incomplete"], loading["not_applicable"]) == (2, 1, 1)
+    assert voltage["rows"][0]["cells"][0]["change"] == "-0.050 p.u.", "a falling voltage is the worse direction"
+    assert "Contingency matrix" in make_report.TEMPLATE.read_text(encoding="utf-8")

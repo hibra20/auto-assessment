@@ -9,7 +9,7 @@ from ..runtime import environment
 from ..values import finite_number
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError
-from ..pf.objects import class_name, object_key, safe_attr
+from ..pf.objects import class_name, object_key, object_name, safe_attr
 from ..pf.columns import _status_pair
 from ..pf.restore import StateGuard
 from ..core.operation import analysed_contingencies, n1_not_in_operation
@@ -264,12 +264,17 @@ def _active_at(records, active_keys, windows, moment):
 
 
 def screen_n1_e(app, study_case, qds, command, times, step, sides, records, windows, excluded, notify=None,
-                estimated=None):
+                estimated=None, trace=None):
     """E: LODF estimates from the n-0 flows; {study time: keys to calculate in AC}.
 
     Contingencies the DC model cannot estimate (generators, loads, three-winding transformers and others, and every
     outage that splits the network) are selected at every study time. A dict `estimated` is filled with {study time:
     number of contingencies the estimate found critical there}, on either side.
+
+    A list `trace` gets one dict per side and topology: 'side' (position in `sides`), its 'moments', the number
+    'estimable' of contingencies the estimate covers, the keys it calculates 'always', the 'unusable' moments without
+    a flow result, and 'picked' = {moment: {contingency key: (estimated loading in %, name of the branch that lies
+    furthest above its threshold)}}.
     """
     if qds is None:
         raise OutageAssessmentError('the flow estimate needs the quasi-dynamic simulation (ComStatsim) for the n-0/(n-0)\' flows')
@@ -280,7 +285,7 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                 if safe_attr(branch, 'outserv', 0) != 1]
     selection = {moment: set() for moment in times}
     picked = {moment: set() for moment in times}
-    for active_keys in sides:
+    for side, active_keys in enumerate(sides):
         groups = {}
         for moment in times:
             groups.setdefault(_active_at(records, active_keys, windows, moment), []).append(moment)
@@ -300,6 +305,10 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
             if notify:
                 notify("Flow estimate: n-0/(n-0)' simulation for {} study time(s); {} contingencies estimated, {} always "
                        "calculated (no estimate).".format(len(moments), len(modelled_outages), len(always)))
+            topology = {'side': side, 'moments': list(moments), 'estimable': len(modelled_outages),
+                        'always': sorted(always), 'unusable': [], 'picked': {}}
+            if trace is not None:
+                trace.append(topology)
             first, p, q, loading, unusable = _n0_flows(study_case, qds, modelled, moments, step, active_keys, records)
             thresholds = [_loading_limit_of('line' if class_name(branch) == 'ElmLne' else 'transformer')
                           - N1_SCREEN_MARGIN_E for branch in modelled]
@@ -307,6 +316,7 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                 row = int(round((moment - first) / step))
                 selection[moment] |= always
                 if unusable[row]:
+                    topology['unusable'].append(moment)
                     selection[moment] |= set(modelled_outages)
                     continue
                 estimate = lodf_estimate(p[row], q[row], loading[row], lodf, rating)
@@ -314,6 +324,11 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                 found = [key for key, number in modelled_outages.items() if critical[number]]
                 picked[moment].update(found)
                 selection[moment].update(found)
+                if trace is not None:
+                    worst = (estimate - thresholds).argmax(axis=1)
+                    topology['picked'][moment] = {key: (
+                        float(estimate[modelled_outages[key]][worst[modelled_outages[key]]]),
+                        object_name(modelled[worst[modelled_outages[key]]])) for key in found}
     if estimated is not None:
         estimated.update({moment: len(keys) for moment, keys in picked.items()})
     return selection

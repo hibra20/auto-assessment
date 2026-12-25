@@ -200,3 +200,17 @@ def test_pure_function_does_not_change_its_inputs():
     classify(reference, scenario)
 
     assert (reference, scenario) == before
+
+
+@pytest.mark.parametrize("reference, scenario, status", [
+    (90.0, 105.0, "NEW"),
+    (105.0, 120.0, "WORSENED"),
+    (110.0, 110.0, "PRE_EXISTING"),
+    (120.0, 110.0, "IMPROVED"),        # still beyond the limit
+    (110.0, 95.0, "RESOLVED"),
+    (70.0, 95.0, "OK"),                # near the limit is no violation
+    (None, 110.0, "NOT_EVALUATED"),    # never NEW without a reference value
+    (90.0, None, "NOT_EVALUATED"),
+])
+def test_the_classification_table_of_the_assessment(reference, scenario, status):
+    assert classify(side(reference), side(scenario))["status"] == status

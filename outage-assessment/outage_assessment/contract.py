@@ -58,7 +58,13 @@ CHANGE_FIELDS = (
     ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("element_name", "string"),
     ("location_text", "string"), ("status", "string"), ("reference_text", "string"), ("case_text", "string"),
     ("reference_hours_text", "string"), ("case_hours_text", "string"), ("change_text", "string"),
-    ("change_time", "string"), ("violation", "integer"))
+    ("change_time", "string"), ("violation", "integer"),
+    # Contract 7.6: the two peaks of the assessed time, each with the other side at the same time step.
+    ("case_peak_text", "string"), ("case_time", "string"), ("reference_at_case_text", "string"),
+    ("peak_change_text", "string"), ("reference_peak_text", "string"), ("reference_time", "string"),
+    ("case_at_reference_text", "string"), ("maxima_difference_text", "string"),
+    # The path of the element: two elements of one name stay two. Not printed; the page links by it.
+    ("element_path", "string"))
 CHANGE_TABLES = (('line', 'ScriptedChangeLine'), ('transformer', 'ScriptedChangeTransformer'),
                  ('voltage', 'ScriptedChangeVoltage'))
 
@@ -127,7 +133,9 @@ TABLES = (
         ("pairs_examined", "integer"), ("pairs_not_applicable", "integer"), ("pairs_failed", "integer"),
         ("pairs_missing", "integer"), ("cells_required", "integer"), ("cells_evaluated", "integer"),
         ("failed_cells", "integer"), ("not_evaluated_cells", "integer"), ("not_applicable_cells", "integer"),
-        ("not_comparable_cells", "integer"), ("coverage_text", "string"), ("violation", "integer"))),
+        ("not_comparable_cells", "integer"), ("coverage_text", "string"), ("violation", "integer"),
+        # Contract 7.6: evaluated of the applicable values (expected without the not applicable ones).
+        ("applicable_cells", "integer"), ("evaluated_share_text", "string"), ("open_share_text", "string"))),
     ("ScriptedScope", (
         ("case_order", "integer"), ("case_name", "string"), ("level", "string"), ("grid_name", "string"),
         ("voltage_level", "string"), ("element_class", "string"), ("monitored", "integer"), ("critical", "integer"),
@@ -155,7 +163,10 @@ TABLES = (
         ("contingency_name", "string"), ("equipment_name", "string"), ("examined_times", "integer"),
         ("not_applicable_times", "integer"), ("failed_times", "integer"), ("missing_times", "integer"),
         ("affected_elements", "integer"), ("critical_times", "integer"), ("new_events", "integer"),
-        ("worsened_events", "integer"), ("violation_events", "integer"), ("worst_text", "string"), ("violation", "integer"))),
+        ("worsened_events", "integer"), ("violation_events", "integer"), ("worst_text", "string"), ("violation", "integer"),
+        # Contract 7.6: every defined contingency, with what is known about it.
+        ("status_text", "string"), ("study_times", "integer"), ("applicable_times", "integer"),
+        ("worst_new_text", "string"), ("worst_worsened_text", "string"))),
     ("ScriptedContingencyRanking", (("rank", "integer"), ("contingency_name", "string"), ("finding_count", "integer"))),
     ("ScriptedContingencyEvents", (
         ("case_order", "integer"), ("case_name", "string"), ("row_order", "integer"), ("level", "string"),
@@ -163,7 +174,8 @@ TABLES = (
         ("phase", "string"), ("element_name", "string"), ("element_type", "string"), ("criterion", "string"), ("unit", "string"),
         ("reference_text", "string"), ("scenario_text", "string"), ("limit_text", "string"), ("violation_text", "string"),
         ("change_text", "string"), ("status", "string"), ("source_text", "string"),
-        ("violation", "integer"))),
+        ("violation", "integer"),
+        ("element_path", "string"))),
     ("ScriptedContingencyEpisodes", (
         ("case_order", "integer"), ("case_name", "string"), ("row_order", "integer"), ("level", "string"),
         ("contingency_name", "string"), ("element_name", "string"), ("element_type", "string"), ("criterion", "string"),
@@ -195,7 +207,8 @@ TABLES = (
         ("element_name", "string"), ("location_text", "string"), ("element_type", "string"), ("criterion", "string"),
         ("start_text", "string"), ("end_text", "string"), ("duration_text", "string"), ("peak_text", "string"),
         ("peak_time", "string"), ("reference_text", "string"), ("delta_text", "string"), ("status", "string"),
-        ("violation", "integer"))),
+        ("violation", "integer"),
+        ("element_path", "string"))),
     # Contract 7.3: lines and transformers over their limit per case, counted by the share of the period over it.
     ("ScriptedTimeShare", (
         ("case_order", "integer"), ("case_name", "string"), ("share_low", "integer"), ("share_mid", "integer"),
@@ -208,12 +221,51 @@ TABLES = (
     ("ScriptedNminusSummary", (
         ("case_order", "integer"), ("case_name", "string"), ("level_text", "string"), ("new_count", "string"),
         ("worsened_count", "string"), ("preexisting_count", "string"), ("improved_count", "string"),
-        ("resolved_count", "string"), ("open_count", "string"), ("basis_text", "string"), ("violation", "integer"))),
+        ("resolved_count", "string"), ("open_count", "string"), ("basis_text", "string"), ("violation", "integer"),
+        # Contract 7.6: elements with at least one such finding, whatever their first status is.
+        ("any_new_count", "string"), ("any_worsened_count", "string"))),
     ("ScriptedNminusElement", (
         ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("element_name", "string"),
         ("element_type", "string"), ("criterion", "string"), ("status", "string"), ("contingency_name", "string"),
         ("time_label", "string"), ("reference_text", "string"), ("case_text", "string"), ("limit_text", "string"),
-        ("change_text", "string"), ("violation", "integer"))),
+        ("change_text", "string"), ("violation", "integer"),
+        # Contract 7.6: what else was observed at the element, so that its first status hides nothing.
+        ("observed_text", "string"), ("worst_text", "string"), ("worst_new_text", "string"),
+        ("worst_worsened_text", "string"), ("increase_text", "string"),
+        ("element_path", "string"))),
+    # Contract 7.6: how far the elements that matter stay from their limit; rank 1 is the smallest reserve of a type.
+    ("ScriptedReserves", (
+        ("case_order", "integer"), ("row_order", "integer"), ("rank_in_group", "integer"), ("case_name", "string"),
+        ("level", "string"), ("element_name", "string"), ("element_type", "string"),
+        ("thermal_reserve_text", "string"), ("lower_reserve_text", "string"), ("upper_reserve_text", "string"),
+        ("value_text", "string"), ("limit_text", "string"), ("warning_text", "string"), ("time_text", "string"),
+        ("change_text", "string"), ("contingency_name", "string"), ("violation", "integer"))),
+    # Contract 7.6: the stretches of time with one set of active planned outages, and the hours of each case.
+    ("ScriptedOutageStates", (
+        ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("state_text", "string"),
+        ("start_text", "string"), ("end_text", "string"), ("duration_text", "string"),
+        ("outage_count_text", "string"), ("outage_text", "string"), ("equipment_text", "string"),
+        ("step_count_text", "string"), ("violation_text", "string"), ("caused_text", "string"),
+        ("nminus_time_count_text", "string"), ("nminus_violation_text", "string"), ("nminus_caused_text", "string"),
+        ("contingency_name", "string"), ("quality_text", "string"), ("violation", "integer"))),
+    ("ScriptedDurations", (
+        ("case_order", "integer"), ("case_name", "string"), ("period_text", "string"),
+        ("outage_window_text", "string"), ("violation_hours_text", "string"),
+        ("window_violation_hours_text", "string"), ("new_hours_text", "string"), ("worsened_hours_text", "string"),
+        ("element_hours_text", "string"), ("period_share_text", "string"), ("window_share_text", "string"),
+        ("nminus_time_count_text", "string"), ("nminus_critical_count_text", "string"),
+        ("nminus_new_count_text", "string"), ("violation", "integer"))),
+    # Contract 7.6: per case and level the absolute state, the effect of the planned outages and the completeness.
+    ("ScriptedCaseOverview", (
+        ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("level", "string"),
+        ("summary_text", "string"), ("absolute_text", "string"), ("impact_text", "string"),
+        ("completeness_text", "string"), ("max_line_text", "string"), ("max_line_element", "string"),
+        ("max_transformer_text", "string"), ("max_transformer_element", "string"), ("min_voltage_text", "string"),
+        ("min_voltage_element", "string"), ("max_voltage_text", "string"), ("max_voltage_element", "string"),
+        ("critical_text", "string"), ("new_text", "string"), ("worsened_text", "string"),
+        ("contingency_name", "string"), ("contingency_count_text", "string"), ("time_count_text", "string"),
+        ("violation_hours_text", "string"), ("coverage_text", "string"), ("period_text", "string"),
+        ("gap_text", "string"), ("limitation_text", "string"), ("violation", "integer"))),
     # Contract 7.5: which hours n-1 and (n-1)' were calculated for, one row per case, level and day.
     ("ScriptedNminusHours", (
         ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("day_text", "string"),
@@ -222,6 +274,11 @@ TABLES = (
         *(("state_" + letter, "string") for letter in string.ascii_lowercase[:24]))),
 )
 REQUIRED_FIELDS = {
+    "ScriptedReserves": ("case_order", "case_name", "level", "element_name", "value_text", "limit_text"),
+    "ScriptedOutageStates": ("case_order", "case_name", "state_text", "start_text", "end_text", "outage_text"),
+    "ScriptedDurations": ("case_order", "case_name", "period_text"),
+    "ScriptedCaseOverview": (
+        "case_order", "row_order", "case_name", "level", "summary_text", "absolute_text", "completeness_text", "violation"),
     "ScriptedNminusHours": ("case_order", "row_order", "case_name", "day_text", "level_text"),
     "ScriptedNminusSummary": ("case_order", "case_name", "basis_text", "violation"),
     "ScriptedNminusElement": ("case_order", "row_order", "case_name", "element_name", "status", "violation"),
@@ -294,11 +351,15 @@ UNPUBLISHED_FIELDS = {
     "ScriptedTopLinesByCase": ("violation",),
     "ScriptedCaseStatistics": ("new_events", "worsened_events", "preexisting_events", "improved_events", "resolved_events",
                                "quality_events", "critical_contingencies", "critical_times", "episodes"),
-    "ScriptedCoverage": ("pairs_examined", "pairs_not_applicable", "pairs_failed", "pairs_missing", "cells_required",
-                         "cells_evaluated"),
+    "ScriptedCoverage": ("pairs_examined", "pairs_not_applicable", "pairs_failed", "pairs_missing"),
     "ScriptedReferenceFindings": ("status", "source_text"),
     "ScriptedContingencyRegister": ("violation_events",),
-    "ScriptedContingencyEvents": ("phase", "unit", "source_text", "element_type"),
+    "ScriptedContingencyEvents": ("phase", "unit", "source_text", "element_type", "element_path"),
+    "ScriptedEpisodes": ("element_path",),
+    "ScriptedNminusElement": ("element_path",),
+    "ScriptedChangeLine": ("element_path",),
+    "ScriptedChangeTransformer": ("element_path",),
+    "ScriptedChangeVoltage": ("element_path",),
     "ScriptedContingencyEpisodes": ("phase", "source_text", "element_type"),
     "ScriptedTimeCriticality": ("chart_title", "unit"),
     "ScriptedAssessmentSettings": ("setting_key",),

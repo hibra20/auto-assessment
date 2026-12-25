@@ -947,6 +947,7 @@ def test_a_run_uses_the_chosen_method_and_calls_its_screening_with_fitting_argum
             called.append(key)
             times = arguments[4]
             arguments[11].update({times[0]: 1})
+            arguments[12].append({"side": 0, "moments": list(times)})
             return {moment: set() for moment in times}
         return screen
 
@@ -963,6 +964,7 @@ def test_a_run_uses_the_chosen_method_and_calls_its_screening_with_fitting_argum
     assert called == (["E"] if method == "E" else []), "DC screening runs inside the contingency analysis itself"
     assert entries["C1"]["method"] == method
     assert list((entries["C1"].get("estimated") or {}).values()) == ([1] if method == "E" else [])
+    assert [item["level"] for item in entries["C1"].get("estimate_trace") or ()] == (["n-1"] if method == "E" else [])
 
 
 def test_dc_screening_is_the_default_and_every_method_can_be_chosen_and_stays():
@@ -2104,3 +2106,47 @@ def test_the_flow_estimate_tells_how_many_outages_it_found_critical_at_every_stu
 
     assert estimated == {START: 1, START + H: 0}
     assert [len(selection[moment]) for moment in (START, START + H)] == [2, 1], "the generator is always calculated"
+
+
+def test_the_flow_estimate_keeps_which_outage_it_picked_when_and_because_of_which_branch(monkeypatch):
+    class Rows(list):     # the estimate [outage, branch] of one study time, without numpy
+        def __sub__(self, thresholds):
+            return Rows([value - limit for value, limit in zip(row, thresholds)] for row in self)
+
+        def __ge__(self, thresholds):
+            return Rows([value >= limit for value, limit in zip(row, thresholds)] for row in self)
+
+        def any(self, axis):
+            return [any(row) for row in self]
+
+        def argmax(self, axis):
+            return [max(range(len(row)), key=row.__getitem__) for row in self]
+
+    lines = [Obj(name, "ElmLne") for name in ("L0", "L1")]
+    generator = Obj("G", "ElmSym")
+    outages = [(Obj("fail " + element.loc_name, "ComOutage"), [element]) for element in (*lines, generator)]
+    keys = [pf_objects.object_key(outage) for outage, _elements in outages]
+    monkeypatch.setattr(n1_screening, "contingency_equipment", lambda _command: outages)
+    monkeypatch.setattr(n1_screening, "network_model", lambda *_a: (lines, None, None, None, None))
+    monkeypatch.setattr(n1_screening, "lodf_matrix", lambda *_a: (None, set()))
+    monkeypatch.setattr(n1_screening, "_n0_flows", lambda *_a: (START, [0, 1], [0, 1], [0, 1], [False, False]))
+    estimates = [Rows([[0.0, 97.0], [50.0, 0.0]]), Rows([[0.0, 40.0], [50.0, 0.0]])]
+    monkeypatch.setattr(n1_screening, "lodf_estimate", lambda p, *_a: estimates[p])
+    app = types.SimpleNamespace(GetCalcRelevantObjects=lambda kind: lines if kind == "*.ElmLne" else [])
+    trace = []
+
+    n1_screening.screen_n1_e(app, None, object(), None, [START, START + H], H, [set()], [], {}, [], None, None, trace)
+
+    [topology] = trace
+    assert (topology["side"], topology["moments"], topology["estimable"]) == (0, [START, START + H], 2)
+    assert topology["always"] == [keys[2]] and topology["unusable"] == []
+    assert topology["picked"] == {START: {keys[0]: (97.0, "L1")}, START + H: {}}
+
+
+def test_the_evaluation_passes_on_what_the_estimate_picked_and_the_names_of_the_outages():
+    analysis, records, plan, *_ = _scenario()
+    entry = n1_calculate.calculate_n1_case(analysis, plan, {"background": [], "assessments": ["n-0", "n-1", "(n-1)'"]},
+                                           records, GRID, [], True, {})
+    entry.update(estimated={START: 1}, estimate_trace=[{"level": "n-1"}], names={"k": "Outage K"})
+    result = n1_evaluate.evaluate_n1_case(entry, plan, {})
+    assert (result["estimate_trace"], result["names"]) == ([{"level": "n-1"}], {"k": "Outage K"})

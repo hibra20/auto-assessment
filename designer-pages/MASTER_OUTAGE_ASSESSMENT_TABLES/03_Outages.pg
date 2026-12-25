@@ -2,7 +2,7 @@
 <StiSerializer version="1.02" type="Net" application="StiPage">
  <Border>None;Black;2;Solid;False;4;Black</Border>
  <Brush>Transparent</Brush>
- <Components isList="true" count="6">
+ <Components isList="true" count="14">
   <BandPageHeader_Outages Ref="1" type="PageHeaderBand" isKey="true">
    <Brush>Transparent</Brush>
    <ClientRectangle>0,0.4,27,1</ClientRectangle>
@@ -569,7 +569,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
   </BandPageHeader_Outages>
   <BandPageFooter_Outages Ref="6" type="PageFooterBand" isKey="true">
    <Brush>Transparent</Brush>
-   <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
+   <ClientRectangle>0,23.12,27,0.9</ClientRectangle>
    <Components isList="true" count="3">
     <Text110 Ref="7" type="Text" isKey="true">
      <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
@@ -957,6 +957,1204 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
    <Parent isRef="0" />
    <Sort isList="true" count="0" />
   </OutagesNone_Band>
+  <OaOutState_SubheadingBand Ref="32" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,9.82,27,0.9</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextOutState Ref="33" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,11,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextOutState</Name>
+     <Page isRef="0" />
+     <Parent isRef="32" />
+     <Text>Outage states: what is switched off at the same time</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextOutState>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaOutState_SubheadingBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <PrintOnAllPages>False</PrintOnAllPages>
+  </OaOutState_SubheadingBand>
+  <OaOutState_HeaderBand Ref="34" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,11.52,27,1</ClientRectangle>
+   <Components isList="true" count="13">
+    <OaHeadOutState1 Ref="35" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,2.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState1</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>Case</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState1>
+    <OaHeadOutState2 Ref="36" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>2.2,0,1.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState2</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>State</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState2>
+    <OaHeadOutState3 Ref="37" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3.4,0,2.1,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState3</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>From</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState3>
+    <OaHeadOutState4 Ref="38" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>5.5,0,2.1,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState4</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>Until</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState4>
+    <OaHeadOutState5 Ref="39" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>7.6,0,1.3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState5</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>Length</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState5>
+    <OaHeadOutState6 Ref="40" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>8.9,0,3.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState6</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>Active planned outages</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState6>
+    <OaHeadOutState7 Ref="41" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>12.1,0,2.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState7</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>Equipment out</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState7>
+    <OaHeadOutState8 Ref="42" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>14.9,0,1,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState8</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>Time steps</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState8>
+    <OaHeadOutState9 Ref="43" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>15.9,0,2.4,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState9</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>Beyond a limit</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState9>
+    <OaHeadOutState10 Ref="44" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>18.3,0,1.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState10</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>New or worsened</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState10>
+    <OaHeadOutState11 Ref="45" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>20.1,0,3,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState11</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>After a contingency</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState11>
+    <OaHeadOutState12 Ref="46" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>23.1,0,1.7,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState12</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>Critical contingency</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState12>
+    <OaHeadOutState13 Ref="47" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>24.8,0,1.9,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutState13</Name>
+     <Page isRef="0" />
+     <Parent isRef="34" />
+     <Text>Data quality</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutState13>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaOutState_HeaderBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+  </OaOutState_HeaderBand>
+  <OaOutState_DataBand Ref="48" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,13.32,27,0.55</ClientRectangle>
+   <Components isList="true" count="13">
+    <OaCellOutState1 Ref="49" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,2.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState1</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.case_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState1>
+    <OaCellOutState2 Ref="50" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>2.2,0,1.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState2</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.state_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState2>
+    <OaCellOutState3 Ref="51" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3.4,0,2.1,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState3</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.start_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState3>
+    <OaCellOutState4 Ref="52" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>5.5,0,2.1,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState4</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.end_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState4>
+    <OaCellOutState5 Ref="53" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>7.6,0,1.3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState5</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.duration_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState5>
+    <OaCellOutState6 Ref="54" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>8.9,0,3.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState6</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.outage_count_text}: {ScriptedOutageStates.outage_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState6>
+    <OaCellOutState7 Ref="55" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>12.1,0,2.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState7</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.equipment_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState7>
+    <OaCellOutState8 Ref="56" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>14.9,0,1,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState8</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.step_count_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState8>
+    <OaCellOutState9 Ref="57" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>15.9,0,2.4,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState9</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.violation_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState9>
+    <OaCellOutState10 Ref="58" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>18.3,0,1.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState10</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.caused_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState10>
+    <OaCellOutState11 Ref="59" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>20.1,0,3,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState11</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.nminus_violation_text} / {ScriptedOutageStates.nminus_caused_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState11>
+    <OaCellOutState12 Ref="60" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>23.1,0,1.7,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState12</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.contingency_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState12>
+    <OaCellOutState13 Ref="61" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>24.8,0,1.9,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedOutageStates.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedOutageStates.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutState13</Name>
+     <Page isRef="0" />
+     <Parent isRef="48" />
+     <Text>{ScriptedOutageStates.quality_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutState13>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedOutageStates</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="0" />
+   <Name>OaOutState_DataBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaOutState_DataBand>
+  <OaOutStateNone_Band Ref="62" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,14.67,27,1</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextOutStateNone Ref="63" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>[247:248:250]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextOutStateNone</Name>
+     <Page isRef="0" />
+     <Parent isRef="62" />
+     <Text>No outage state: no planning case holds planned outages.</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextOutStateNone>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedReportMeta</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="1">
+    <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedOutageStates_x002C__x0022__x0029_</value>
+   </Filters>
+   <Name>OaOutStateNone_Band</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaOutStateNone_Band>
+  <OaOutDuration_SubheadingBand Ref="64" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,16.47,27,0.9</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextOutDuration Ref="65" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0.2,26.7,0.6</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,11,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextOutDuration</Name>
+     <Page isRef="0" />
+     <Parent isRef="64" />
+     <Text>Violation duration by case</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextOutDuration>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaOutDuration_SubheadingBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <PrintOnAllPages>False</PrintOnAllPages>
+  </OaOutDuration_SubheadingBand>
+  <OaOutDuration_HeaderBand Ref="66" type="HeaderBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <ClientRectangle>0,18.17,27,1</ClientRectangle>
+   <Components isList="true" count="13">
+    <OaHeadOutDuration1 Ref="67" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,3.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration1</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Case</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration1>
+    <OaHeadOutDuration2 Ref="68" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3.2,0,1.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration2</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Simulated time</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration2>
+    <OaHeadOutDuration3 Ref="69" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>5,0,1.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration3</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Time with planned outages</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration3>
+    <OaHeadOutDuration4 Ref="70" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>6.8,0,2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration4</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Time with a violation</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration4>
+    <OaHeadOutDuration5 Ref="71" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>8.8,0,2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration5</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Violation inside the outage time</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration5>
+    <OaHeadOutDuration6 Ref="72" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>10.8,0,1.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration6</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Share of the simulated time</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration6>
+    <OaHeadOutDuration7 Ref="73" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>12.6,0,1.8,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration7</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Share of the outage time</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration7>
+    <OaHeadOutDuration8 Ref="74" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>14.4,0,1.7,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration8</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Time with new</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration8>
+    <OaHeadOutDuration9 Ref="75" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>16.1,0,1.7,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration9</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Time with worsened</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration9>
+    <OaHeadOutDuration10 Ref="76" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>17.8,0,1.9,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration10</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Element hours</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration10>
+    <OaHeadOutDuration11 Ref="77" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>19.7,0,2.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration11</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Study times after contingencies</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration11>
+    <OaHeadOutDuration12 Ref="78" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>21.9,0,2.2,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration12</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Critical study times</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration12>
+    <OaHeadOutDuration13 Ref="79" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>24.1,0,2.6,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadOutDuration13</Name>
+     <Page isRef="0" />
+     <Parent isRef="66" />
+     <Text>Study times with new findings</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadOutDuration13>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <Expressions isList="true" count="0" />
+   <Name>OaOutDuration_HeaderBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+  </OaOutDuration_HeaderBand>
+  <OaOutDuration_DataBand Ref="80" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,19.97,27,0.55</ClientRectangle>
+   <Components isList="true" count="13">
+    <OaCellOutDuration1 Ref="81" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0,0,3.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration1</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.case_name}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration1>
+    <OaCellOutDuration2 Ref="82" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>3.2,0,1.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration2</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.period_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration2>
+    <OaCellOutDuration3 Ref="83" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>5,0,1.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration3</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.outage_window_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration3>
+    <OaCellOutDuration4 Ref="84" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>6.8,0,2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration4</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.violation_hours_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration4>
+    <OaCellOutDuration5 Ref="85" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>8.8,0,2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration5</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.window_violation_hours_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration5>
+    <OaCellOutDuration6 Ref="86" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>10.8,0,1.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration6</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.period_share_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration6>
+    <OaCellOutDuration7 Ref="87" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>12.6,0,1.8,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration7</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.window_share_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration7>
+    <OaCellOutDuration8 Ref="88" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>14.4,0,1.7,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration8</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.new_hours_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration8>
+    <OaCellOutDuration9 Ref="89" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>16.1,0,1.7,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration9</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.worsened_hours_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration9>
+    <OaCellOutDuration10 Ref="90" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>17.8,0,1.9,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration10</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.element_hours_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration10>
+    <OaCellOutDuration11 Ref="91" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>19.7,0,2.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration11</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.nminus_time_count_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration11>
+    <OaCellOutDuration12 Ref="92" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>21.9,0,2.2,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration12</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.nminus_critical_count_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration12>
+    <OaCellOutDuration13 Ref="93" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>24.1,0,2.6,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedDurations.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedDurations.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellOutDuration13</Name>
+     <Page isRef="0" />
+     <Parent isRef="80" />
+     <Text>{ScriptedDurations.nminus_new_count_text}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellOutDuration13>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedDurations</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="0" />
+   <Name>OaOutDuration_DataBand</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaOutDuration_DataBand>
+  <OaOutDurationNote_Band Ref="94" type="DataBand" isKey="true">
+   <Brush>Transparent</Brush>
+   <BusinessObjectGuid isNull="true" />
+   <CanBreak>True</CanBreak>
+   <ClientRectangle>0,21.32,27,1</ClientRectangle>
+   <Components isList="true" count="1">
+    <OaTextOutDurationNote Ref="95" type="Text" isKey="true">
+     <Border>None;Transparent;0;None;False;4;Black</Border>
+     <Brush>[247:248:250]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>0.2,0.1,26.3,0.8</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaTextOutDurationNote</Name>
+     <Page isRef="0" />
+     <Parent isRef="94" />
+     <Text>Two outages at the same time count once; element hours count every element for itself. Study times after a contingency are moments, not a duration.</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaTextOutDurationNote>
+   </Components>
+   <Conditions isList="true" count="0" />
+   <DataSourceName>ScriptedReportMeta</DataSourceName>
+   <Expressions isList="true" count="0" />
+   <Filters isList="true" count="0" />
+   <Name>OaOutDurationNote_Band</Name>
+   <Page isRef="0" />
+   <Parent isRef="0" />
+   <Sort isList="true" count="0" />
+  </OaOutDurationNote_Band>
  </Components>
  <Conditions isList="true" count="0" />
  <Expressions isList="true" count="0" />

@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import os
 
-PUBLISHER_VERSION = '9.1.11'
+PUBLISHER_VERSION = '9.2.1'
 
 
 def script_identity():

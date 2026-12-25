@@ -20,8 +20,47 @@ def _active(records, windows, moment):
     return found
 
 
+def _estimate(trace, names, level, moments):
+    """What the flow estimate picked at the `moments` of one topology and level, None when it left no trace.
+
+    'rows' = one per picked contingency: {outage, element (the branch furthest above its threshold at the highest
+    estimate), value (that estimate in %), worst (position of that study time in `moments`), at (positions of every
+    study time it was picked at)}; the highest estimate first. 'pairs' = contingencies the estimate covers times the
+    study times with a flow result, 'picked_pairs' = how many of them it picked.
+    """
+    screened = {round(moment): item for item in trace if item['level'] == level for moment in item['moments']}
+    rows, always = {}, set()
+    estimable = pairs = picked_pairs = unusable = 0
+    seen = False
+    for position, moment in enumerate(moments):
+        item = screened.get(round(moment))
+        if item is None:
+            continue
+        seen = True
+        estimable = max(estimable, item['estimable'])
+        always.update(item['always'])
+        if round(moment) in {round(other) for other in item['unusable']}:
+            unusable += 1
+            continue
+        pairs += item['estimable']
+        picked = {round(other): found for other, found in item['picked'].items()}.get(round(moment), {})
+        picked_pairs += len(picked)
+        for key, (value, element) in picked.items():
+            row = rows.setdefault(key, {'outage': names.get(key, key), 'element': element, 'value': value,
+                                        'worst': position, 'at': []})
+            row['at'].append(position)
+            if value > row['value']:
+                row.update(element=element, value=value, worst=position)
+    if not seen:
+        return None
+    return {'estimable': estimable, 'always': sorted((names.get(key, key) for key in always), key=str.casefold),
+            'unusable': unusable, 'pairs': pairs, 'picked_pairs': picked_pairs,
+            'rows': sorted(rows.values(), key=lambda row: (-row['value'], row['outage']))}
+
+
 def report_study_times(results, background):
-    """One row per case, level and topology: {case, level, method, topology, off, times, counts, states, found}.
+    """One row per case, level and topology: {case, level, method, topology, off, times, counts, states, found,
+    estimate (_estimate)}.
 
     A topology is the set of equipment switched off, with the same letter wherever it occurs. `counts` are the
     contingencies calculated in AC at each study time, `found` how many of them the flow estimate found critical there
@@ -56,7 +95,9 @@ def report_study_times(results, background):
             block['states'].append(state)
             if estimated is not None:
                 block['found'].append(estimated.get(moment, 0))
-        for block in blocks.values():
+        for (level, _off), block in blocks.items():
+            block['estimate'] = _estimate(entry.get('estimate_trace') or (), entry.get('names') or {}, level,
+                                          block['moments'])
             block['times'] = unique_time_labels([moment / 3600.0 for moment in block.pop('moments')])
             rows.append(block)
     return rows

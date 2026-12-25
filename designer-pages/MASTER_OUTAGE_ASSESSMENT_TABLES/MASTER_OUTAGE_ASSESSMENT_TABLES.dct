@@ -9,7 +9,7 @@
    <Name>SQLite</Name>
   </SQLite>
  </Databases>
- <DataSources isList="true" count="47">
+ <DataSources isList="true" count="51">
   <ScriptedReportMeta Ref="2" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedReportMeta</Alias>
    <Columns isList="true" count="25">
@@ -412,7 +412,7 @@
   </ScriptedCaseStatusCounts>
   <ScriptedCoverage Ref="19" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedCoverage</Alias>
-   <Columns isList="true" count="13">
+   <Columns isList="true" count="18">
     <value>case_order,System.Int32</value>
     <value>case_name,System.String</value>
     <value>level,System.String</value>
@@ -420,12 +420,17 @@
     <value>times_calculated,System.Int32</value>
     <value>contingencies_defined,System.Int32</value>
     <value>contingencies_applicable,System.Int32</value>
+    <value>cells_required,System.Int32</value>
+    <value>cells_evaluated,System.Int32</value>
     <value>failed_cells,System.Int32</value>
     <value>not_evaluated_cells,System.Int32</value>
     <value>not_applicable_cells,System.Int32</value>
     <value>not_comparable_cells,System.Int32</value>
     <value>coverage_text,System.String</value>
     <value>violation,System.Int32</value>
+    <value>applicable_cells,System.Int32</value>
+    <value>evaluated_share_text,System.String</value>
+    <value>open_share_text,System.String</value>
    </Columns>
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />
@@ -718,7 +723,7 @@
   </ScriptedClassificationMatrix>
   <ScriptedContingencyRegister Ref="31" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedContingencyRegister</Alias>
-   <Columns isList="true" count="16">
+   <Columns isList="true" count="21">
     <value>case_order,System.Int32</value>
     <value>case_name,System.String</value>
     <value>row_order,System.Int32</value>
@@ -735,6 +740,11 @@
     <value>worsened_events,System.Int32</value>
     <value>worst_text,System.String</value>
     <value>violation,System.Int32</value>
+    <value>status_text,System.String</value>
+    <value>study_times,System.Int32</value>
+    <value>applicable_times,System.Int32</value>
+    <value>worst_new_text,System.String</value>
+    <value>worst_worsened_text,System.String</value>
    </Columns>
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />
@@ -1004,7 +1014,7 @@
   </ScriptedTimeShare>
   <ScriptedChangeLine Ref="43" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedChangeLine</Alias>
-   <Columns isList="true" count="13">
+   <Columns isList="true" count="21">
     <value>case_order,System.Int32</value>
     <value>row_order,System.Int32</value>
     <value>case_name,System.String</value>
@@ -1018,6 +1028,14 @@
     <value>change_text,System.String</value>
     <value>change_time,System.String</value>
     <value>violation,System.Int32</value>
+    <value>case_peak_text,System.String</value>
+    <value>case_time,System.String</value>
+    <value>reference_at_case_text,System.String</value>
+    <value>peak_change_text,System.String</value>
+    <value>reference_peak_text,System.String</value>
+    <value>reference_time,System.String</value>
+    <value>case_at_reference_text,System.String</value>
+    <value>maxima_difference_text,System.String</value>
    </Columns>
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />
@@ -1029,7 +1047,7 @@
   </ScriptedChangeLine>
   <ScriptedChangeTransformer Ref="44" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedChangeTransformer</Alias>
-   <Columns isList="true" count="13">
+   <Columns isList="true" count="21">
     <value>case_order,System.Int32</value>
     <value>row_order,System.Int32</value>
     <value>case_name,System.String</value>
@@ -1043,6 +1061,14 @@
     <value>change_text,System.String</value>
     <value>change_time,System.String</value>
     <value>violation,System.Int32</value>
+    <value>case_peak_text,System.String</value>
+    <value>case_time,System.String</value>
+    <value>reference_at_case_text,System.String</value>
+    <value>peak_change_text,System.String</value>
+    <value>reference_peak_text,System.String</value>
+    <value>reference_time,System.String</value>
+    <value>case_at_reference_text,System.String</value>
+    <value>maxima_difference_text,System.String</value>
    </Columns>
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />
@@ -1054,7 +1080,7 @@
   </ScriptedChangeTransformer>
   <ScriptedChangeVoltage Ref="45" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedChangeVoltage</Alias>
-   <Columns isList="true" count="13">
+   <Columns isList="true" count="21">
     <value>case_order,System.Int32</value>
     <value>row_order,System.Int32</value>
     <value>case_name,System.String</value>
@@ -1068,6 +1094,14 @@
     <value>change_text,System.String</value>
     <value>change_time,System.String</value>
     <value>violation,System.Int32</value>
+    <value>case_peak_text,System.String</value>
+    <value>case_time,System.String</value>
+    <value>reference_at_case_text,System.String</value>
+    <value>peak_change_text,System.String</value>
+    <value>reference_peak_text,System.String</value>
+    <value>reference_time,System.String</value>
+    <value>case_at_reference_text,System.String</value>
+    <value>maxima_difference_text,System.String</value>
    </Columns>
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />
@@ -1079,7 +1113,7 @@
   </ScriptedChangeVoltage>
   <ScriptedNminusSummary Ref="46" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedNminusSummary</Alias>
-   <Columns isList="true" count="11">
+   <Columns isList="true" count="13">
     <value>case_order,System.Int32</value>
     <value>case_name,System.String</value>
     <value>level_text,System.String</value>
@@ -1091,6 +1125,8 @@
     <value>open_count,System.String</value>
     <value>basis_text,System.String</value>
     <value>violation,System.Int32</value>
+    <value>any_new_count,System.String</value>
+    <value>any_worsened_count,System.String</value>
    </Columns>
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />
@@ -1168,7 +1204,7 @@
   </ScriptedNminusHours>
   <ScriptedNminusElement Ref="47" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedNminusElement</Alias>
-   <Columns isList="true" count="14">
+   <Columns isList="true" count="19">
     <value>case_order,System.Int32</value>
     <value>row_order,System.Int32</value>
     <value>case_name,System.String</value>
@@ -1183,6 +1219,11 @@
     <value>limit_text,System.String</value>
     <value>change_text,System.String</value>
     <value>violation,System.Int32</value>
+    <value>observed_text,System.String</value>
+    <value>worst_text,System.String</value>
+    <value>worst_new_text,System.String</value>
+    <value>worst_worsened_text,System.String</value>
+    <value>increase_text,System.String</value>
    </Columns>
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />
@@ -1192,6 +1233,133 @@
    <Parameters isList="true" count="0" />
    <SqlCommand>SELECT * FROM "ScriptedNminusElement" ORDER BY "case_order", "row_order"</SqlCommand>
   </ScriptedNminusElement>
+  <ScriptedCaseOverview Ref="49" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedCaseOverview</Alias>
+   <Columns isList="true" count="28">
+    <value>case_order,System.Int32</value>
+    <value>row_order,System.Int32</value>
+    <value>case_name,System.String</value>
+    <value>level,System.String</value>
+    <value>summary_text,System.String</value>
+    <value>absolute_text,System.String</value>
+    <value>impact_text,System.String</value>
+    <value>completeness_text,System.String</value>
+    <value>max_line_text,System.String</value>
+    <value>max_line_element,System.String</value>
+    <value>max_transformer_text,System.String</value>
+    <value>max_transformer_element,System.String</value>
+    <value>min_voltage_text,System.String</value>
+    <value>min_voltage_element,System.String</value>
+    <value>max_voltage_text,System.String</value>
+    <value>max_voltage_element,System.String</value>
+    <value>critical_text,System.String</value>
+    <value>new_text,System.String</value>
+    <value>worsened_text,System.String</value>
+    <value>contingency_name,System.String</value>
+    <value>contingency_count_text,System.String</value>
+    <value>time_count_text,System.String</value>
+    <value>violation_hours_text,System.String</value>
+    <value>coverage_text,System.String</value>
+    <value>period_text,System.String</value>
+    <value>gap_text,System.String</value>
+    <value>limitation_text,System.String</value>
+    <value>violation,System.Int32</value>
+   </Columns>
+   <CommandTimeout>30</CommandTimeout>
+   <Dictionary isRef="0" />
+   <Key>c1fa072d48c2f3f92f1e0f808821ac7c</Key>
+   <Name>ScriptedCaseOverview</Name>
+   <NameInSource>SQLite</NameInSource>
+   <Parameters isList="true" count="0" />
+   <SqlCommand>SELECT * FROM "ScriptedCaseOverview" ORDER BY "row_order"</SqlCommand>
+  </ScriptedCaseOverview>
+  <ScriptedOutageStates Ref="50" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedOutageStates</Alias>
+   <Columns isList="true" count="19">
+    <value>case_order,System.Int32</value>
+    <value>row_order,System.Int32</value>
+    <value>case_name,System.String</value>
+    <value>state_text,System.String</value>
+    <value>start_text,System.String</value>
+    <value>end_text,System.String</value>
+    <value>duration_text,System.String</value>
+    <value>outage_count_text,System.String</value>
+    <value>outage_text,System.String</value>
+    <value>equipment_text,System.String</value>
+    <value>step_count_text,System.String</value>
+    <value>violation_text,System.String</value>
+    <value>caused_text,System.String</value>
+    <value>nminus_time_count_text,System.String</value>
+    <value>nminus_violation_text,System.String</value>
+    <value>nminus_caused_text,System.String</value>
+    <value>contingency_name,System.String</value>
+    <value>quality_text,System.String</value>
+    <value>violation,System.Int32</value>
+   </Columns>
+   <CommandTimeout>30</CommandTimeout>
+   <Dictionary isRef="0" />
+   <Key>8fc86b5fbca80e91a3b7ecc45a09180c</Key>
+   <Name>ScriptedOutageStates</Name>
+   <NameInSource>SQLite</NameInSource>
+   <Parameters isList="true" count="0" />
+   <SqlCommand>SELECT * FROM "ScriptedOutageStates" ORDER BY "row_order"</SqlCommand>
+  </ScriptedOutageStates>
+  <ScriptedDurations Ref="51" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedDurations</Alias>
+   <Columns isList="true" count="15">
+    <value>case_order,System.Int32</value>
+    <value>case_name,System.String</value>
+    <value>period_text,System.String</value>
+    <value>outage_window_text,System.String</value>
+    <value>violation_hours_text,System.String</value>
+    <value>window_violation_hours_text,System.String</value>
+    <value>new_hours_text,System.String</value>
+    <value>worsened_hours_text,System.String</value>
+    <value>element_hours_text,System.String</value>
+    <value>period_share_text,System.String</value>
+    <value>window_share_text,System.String</value>
+    <value>nminus_time_count_text,System.String</value>
+    <value>nminus_critical_count_text,System.String</value>
+    <value>nminus_new_count_text,System.String</value>
+    <value>violation,System.Int32</value>
+   </Columns>
+   <CommandTimeout>30</CommandTimeout>
+   <Dictionary isRef="0" />
+   <Key>cc538e5d4271fe1f2bcbc20785df0c2b</Key>
+   <Name>ScriptedDurations</Name>
+   <NameInSource>SQLite</NameInSource>
+   <Parameters isList="true" count="0" />
+   <SqlCommand>SELECT * FROM "ScriptedDurations" ORDER BY "case_order"</SqlCommand>
+  </ScriptedDurations>
+  <ScriptedReserves Ref="52" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedReserves</Alias>
+   <Columns isList="true" count="17">
+    <value>case_order,System.Int32</value>
+    <value>row_order,System.Int32</value>
+    <value>rank_in_group,System.Int32</value>
+    <value>case_name,System.String</value>
+    <value>level,System.String</value>
+    <value>element_name,System.String</value>
+    <value>element_type,System.String</value>
+    <value>thermal_reserve_text,System.String</value>
+    <value>lower_reserve_text,System.String</value>
+    <value>upper_reserve_text,System.String</value>
+    <value>value_text,System.String</value>
+    <value>limit_text,System.String</value>
+    <value>warning_text,System.String</value>
+    <value>time_text,System.String</value>
+    <value>change_text,System.String</value>
+    <value>contingency_name,System.String</value>
+    <value>violation,System.Int32</value>
+   </Columns>
+   <CommandTimeout>30</CommandTimeout>
+   <Dictionary isRef="0" />
+   <Key>74612bf5e12ec87d9b8d9e746b8d6fc0</Key>
+   <Name>ScriptedReserves</Name>
+   <NameInSource>SQLite</NameInSource>
+   <Parameters isList="true" count="0" />
+   <SqlCommand>SELECT * FROM "ScriptedReserves" ORDER BY "row_order"</SqlCommand>
+  </ScriptedReserves>
  </DataSources>
  <Relations isList="true" count="0" />
  <Resources isList="true" count="0" />

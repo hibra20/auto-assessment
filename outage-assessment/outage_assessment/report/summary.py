@@ -20,8 +20,8 @@ from ..core.compare import (
 from ..core.judgement import judged, limit_status, verdict_violation
 from ..n1.describe import N1_ONLY_TEXT
 from .texts import (
-    CATEGORY_TYPES, _time_text, criterion_limit_text, criterion_value_text, planning_results, status_text,
-    status_violation)
+    CATEGORY_TYPES, _names, _time_text, change_amount_text, criterion_limit_text, criterion_value_text,
+    planning_results, status_text, status_violation)
 
 
 def _status_counts_text(statuses):
@@ -116,6 +116,67 @@ def _n1_hour_rows(order, case_name, entry):
     return rows
 
 
+# What was observed at an element after the contingencies; OK and NOT_APPLICABLE say nothing about it.
+_OBSERVED = ('NEW', 'WORSENED', 'PRE_EXISTING', 'IMPROVED', 'RESOLVED', 'FAILED', 'NOT_EVALUATED', 'NOT_COMPARABLE')
+
+
+def _element_findings(statistics):
+    """{(element, quantity): every observed status and the worst single findings}, from the complete statistics.
+
+    The status of an element is its most severe one (N1_SEVERITY: new before worsened); what this hides stays here.
+    """
+    found = {}
+
+    def record(element, criterion):
+        quantity = 'loading' if criterion == 'loading' else 'voltage'
+        return found.setdefault((element, quantity), {'counts': {}, 'worst': None, 'new': None, 'worsened': None,
+                                                      'increase': None})
+    for element, counts in statistics.get('element_status', {}).items():
+        for (criterion, status), count in counts.items():
+            totals = record(element, criterion)['counts']
+            totals[status] = totals.get(status, 0) + count
+    for event in statistics.get('events_top', ()):
+        entry = record(event['element'], event['criterion'])
+        size = event['violation'] if event['violation'] is not None else float('-inf')
+        for name in ('worst',) + (('new',) if event['status'] == 'NEW' else
+                                  ('worsened',) if event['status'] == 'WORSENED' else ()):
+            if entry[name] is None or size > entry[name][0]:
+                entry[name] = size, event
+        change = event['change']
+        if change is not None and change > 0 and (entry['increase'] is None or change > entry['increase'][0]):
+            entry['increase'] = change, event
+    return found
+
+
+def _finding_text(entry, name, meta, amount=None):
+    """'125.0 % · time · contingency' of one of the worst findings, `amount(event)` in place of the value; '-' without."""
+    if entry is None or entry[name] is None:
+        return '-'
+    event = entry[name][1]
+    value = amount(event) if amount else criterion_value_text(event['criterion'], event['scenario_value'])
+    contingency = meta['contingencies'].get(event['contingency'], event['contingency'])
+    return ' \u00b7 '.join((value, _time_text(event['time']), str(contingency)))
+
+
+def _observed(entry, meta, prime):
+    """The five cells of an element row that say what else was observed; without (n-1)' against n-1 only what exceeds."""
+    counts = entry['counts'] if entry else {}
+    if not prime:
+        exceeded = counts.get('PRE_EXISTING', 0)
+        return {'observed_text': '{} {}'.format(N1_EXCEEDED, exceeded) if exceeded else '-',
+                'worst_text': _finding_text(entry, 'worst', meta), 'worst_new_text': '-', 'worst_worsened_text': '-',
+                'increase_text': '-'}
+    return {
+        'observed_text': ' \u00b7 '.join('{} {}'.format(status_text(status), counts[status])
+                                         for status in _OBSERVED if counts.get(status)) or '-',
+        'worst_text': _finding_text(entry, 'worst', meta),
+        'worst_new_text': _finding_text(entry, 'new', meta),
+        'worst_worsened_text': _finding_text(entry, 'worsened', meta),
+        'increase_text': _finding_text(entry, 'increase', meta,
+                                       lambda event: change_amount_text(event['criterion'], event['change'])),
+    }
+
+
 def _n1_tables(payload, results, request):
     """ScriptedNminusSummary (per case with n-1), ScriptedNminusElement (every violating element) and ScriptedNminusHours."""
     for order, case in planning_results(results):
@@ -124,7 +185,7 @@ def _n1_tables(payload, results, request):
             continue
         row = {'case_order': order, 'case_name': case['name'], 'level_text': '-', 'violation': 2,
                'new_count': '-', 'worsened_count': '-', 'preexisting_count': '-', 'improved_count': '-',
-               'resolved_count': '-', 'open_count': '-'}
+               'resolved_count': '-', 'open_count': '-', 'any_new_count': '-', 'any_worsened_count': '-'}
         payload['ScriptedNminusSummary'].append(row)
         if entry.get('status') != 'EVALUATED':
             row['basis_text'] = 'NOT EVALUATED: {}'.format(entry.get('reason') or 'no result')
@@ -147,9 +208,15 @@ def _n1_tables(payload, results, request):
         if prime:       # without (n-1)' there is nothing a case could have changed
             row.update(new_count=str(counts['NEW']), worsened_count=str(counts['WORSENED']),
                        improved_count=str(counts['IMPROVED']), resolved_count=str(counts['RESOLVED']))
+            statistics = entry.get('statistics')
+            if statistics:
+                row.update(any_new_count=str(sum(statistics['new_elements'].values())),
+                           any_worsened_count=str(sum(statistics['worsened_elements'].values())))
         payload['ScriptedNminusHours'].extend(_n1_hour_rows(order, case['name'], entry))
         found = [item for item in entry['comparison']['elements'].values() if 'finding' in item]
         found.sort(key=lambda item: (_n1_finding_order(item['finding']), str(item['name']).casefold(), item['quantity']))
+        observed = _element_findings(entry['statistics']) if entry.get('statistics') else {}
+        meta = _names(entry) if entry.get('statistics') else {'contingencies': {}}
         for row_order, item in enumerate(found, 1):
             finding = item['finding']
             criterion, limit_text, texts = _n1_value_texts(finding, item['quantity'])
@@ -160,13 +227,15 @@ def _n1_tables(payload, results, request):
                 change = ('{:+.1f} pp' if item['quantity'] == 'loading' else '{:+.3f} p.u.').format(difference)
             payload['ScriptedNminusElement'].append({
                 'case_order': order, 'row_order': row_order, 'case_name': case['name'], 'element_name': item['name'],
+                'element_path': finding['identity']['element'],
                 'element_type': CATEGORY_TYPES.get(item.get('category'), 'Element'), 'criterion': criterion,
                 'status': status_text(finding['status']) if prime else N1_EXCEEDED,
                 'contingency_name': finding['contingency_name'],
                 'time_label': _time_text(finding['identity']['time']),
                 'reference_text': '-' if alone else texts[0], 'case_text': texts[1] if prime or alone else '-',
                 'limit_text': limit_text, 'change_text': change,
-                'violation': status_violation(finding['status'])})
+                'violation': status_violation(finding['status']),
+                **_observed(observed.get((item.get('element'), item['quantity'])), meta, prime)})
 
 
 def _summary_row(case_order, case_id, case_name, assessment, reason=''):

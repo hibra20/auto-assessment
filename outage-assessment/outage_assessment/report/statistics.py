@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..config import (
     ASSESSMENT_NOT_EVALUATED, ASSESSMENT_NO_DATA, ASSESSMENT_SKIPPED, LEVEL_N0, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE,
-    REFERENCE_NAME)
+    REFERENCE_NAME, COVERAGE_COMPLETE)
 from ..values import percent_text
 from ..core.series import time_step_counts, time_steps_gap_text, usable_steps
 from ..core.criteria import QUALITY_STATUSES
@@ -139,10 +139,20 @@ def coverage_text_of(case):
     return 'outage time covered: ' + percent_text(coverage) if coverage is not None else 'whole simulated period'
 
 
+def applicable_cells(coverage):
+    """The values that should exist: everything expected without what does not apply."""
+    return coverage['cells_required'] - (coverage.get('cells_quality') or {}).get('NOT_APPLICABLE', 0)
+
+
+def evaluated_share(coverage):
+    """Evaluated of the applicable values; a value that does not apply is no gap. None without an applicable one."""
+    applicable = applicable_cells(coverage)
+    return coverage['cells_evaluated'] / applicable if applicable > 0 else None
+
+
 def _pair_coverage_text(coverage):
-    required = coverage['cells_required']
-    share = coverage['cells_evaluated'] / required if required else None
-    return '{} of {} study times; {} of {} contingencies applicable; {} of cells evaluated'.format(
+    share = evaluated_share(coverage)
+    return '{} of {} study times; {} of {} contingencies applicable; {} of the applicable values evaluated'.format(
         coverage['times_calculated'], coverage['times_requested'], coverage['contingencies_applicable'],
         coverage['contingencies_defined'], percent_text(share) if share is not None else 'none')
 
@@ -182,26 +192,42 @@ def _time_steps_text(text, counts):
 
 
 def _coverage_row(order, name, level, requested, calculated, coverage, text):
+    """A row of ScriptedCoverage. Values are counted after a contingency only; a level without them has none, not 0."""
     quality = coverage.get('cells_quality') or {}
-    missing = (coverage.get('times_requested', requested or 0) - coverage.get('times_calculated', calculated or 0))
+    requested = coverage.get('times_requested', requested or 0)
+    calculated = coverage.get('times_calculated', calculated or 0)
+    missing = requested - calculated
+
+    def counted(value):
+        return value if coverage else None
+
+    if coverage:
+        share, unit = evaluated_share(coverage), 'values'
+    else:
+        share, unit = (calculated / requested if requested else None), 'time steps' if level == LEVEL_N0 else 'study times'
+    open_share = None if share is None else 0.0 if share >= COVERAGE_COMPLETE else 1.0 - share
+    tail = '' if coverage else ' of the ' + unit
     return {
         'case_order': order,
         'case_name': name,
         'level': level,
-        'times_requested': coverage.get('times_requested', requested or 0),
-        'times_calculated': coverage.get('times_calculated', calculated or 0),
-        'contingencies_defined': coverage.get('contingencies_defined', 0),
-        'contingencies_applicable': coverage.get('contingencies_applicable', 0),
-        'pairs_examined': coverage.get('pairs_examined', 0),
-        'pairs_not_applicable': coverage.get('pairs_not_applicable', 0),
-        'pairs_failed': coverage.get('pairs_failed', 0),
-        'pairs_missing': coverage.get('pairs_missing_time', 0),
-        'cells_required': coverage.get('cells_required', 0),
-        'cells_evaluated': coverage.get('cells_evaluated', 0),
-        'failed_cells': quality.get('FAILED', 0),
-        'not_evaluated_cells': quality.get('NOT_EVALUATED', 0),
-        'not_applicable_cells': quality.get('NOT_APPLICABLE', 0),
-        'not_comparable_cells': quality.get('NOT_COMPARABLE', 0),
+        'times_requested': requested,
+        'times_calculated': calculated,
+        'contingencies_defined': counted(coverage.get('contingencies_defined', 0)),
+        'contingencies_applicable': counted(coverage.get('contingencies_applicable', 0)),
+        'pairs_examined': counted(coverage.get('pairs_examined', 0)),
+        'pairs_not_applicable': counted(coverage.get('pairs_not_applicable', 0)),
+        'pairs_failed': counted(coverage.get('pairs_failed', 0)),
+        'pairs_missing': counted(coverage.get('pairs_missing_time', 0)),
+        'cells_required': counted(coverage.get('cells_required', 0)),
+        'applicable_cells': applicable_cells(coverage) if coverage else None,
+        'cells_evaluated': counted(coverage.get('cells_evaluated', 0)),
+        'failed_cells': counted(quality.get('FAILED', 0)),
+        'not_evaluated_cells': counted(quality.get('NOT_EVALUATED', 0)),
+        'not_applicable_cells': counted(quality.get('NOT_APPLICABLE', 0)),
+        'not_comparable_cells': counted(quality.get('NOT_COMPARABLE', 0)),
+        'evaluated_share_text': '-' if share is None else percent_text(share) + tail,
+        'open_share_text': '-' if open_share is None else percent_text(open_share) + tail,
         'coverage_text': text,
         'violation': 2 if missing > 0 or text.startswith('not evaluated') or any(
             quality.get(status) for status in ('FAILED', 'NOT_EVALUATED', 'NOT_COMPARABLE')) else 0,

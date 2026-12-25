@@ -28,6 +28,9 @@ from .findings import (
 from .registers import _assessment_settings, _result_provenance, _time_criticality
 from .changes import _change_tables, _n0_episodes
 from .summary import _case_summary, _n1_tables
+from .case_overview import _case_overview
+from .states import _outage_tables
+from .reserves import _reserves
 
 
 def empty_payload():
@@ -151,6 +154,9 @@ def _mark_voltages_off(payload):
     for row in payload['ScriptedCaseSummary']:
         row['nodes_text'] = row['voltage_range_text'] = 'not assessed'
         row['assessment_reason'] = ' '.join(filter(None, (row['assessment_reason'], VOLTAGES_OFF_TEXT)))
+    for row in payload['ScriptedCaseOverview']:
+        for field in ('min_voltage_text', 'max_voltage_text'):
+            row[field] = 'not assessed'
     for row in payload['ScriptedNminusSummary']:
         row['basis_text'] = '{}. {}'.format(row['basis_text'], VOLTAGES_OFF_TEXT)
     empty = {field: '-' for field, kind in dict(TABLES)['ScriptedChangeVoltage'] if kind == 'string'}
@@ -232,6 +238,9 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
     _case_summary(payload, results, request)
     _n0_episodes(payload, results)
     _n1_tables(payload, results, request)
+    _case_overview(payload, results, request)
+    _outage_tables(payload, results, request)
+    _reserves(payload, results)
     if not voltages_assessed():
         _mark_voltages_off(payload)
     meta = payload['ScriptedReportMeta'][0]

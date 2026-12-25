@@ -112,6 +112,19 @@ def _during_outages(item, reference, rows, numpy):
     return sides
 
 
+def _largest_change(item, reference, rows):
+    """The largest change against the reference at one time step inside `rows`: an increase of a loading, the largest
+    move of a voltage either way; None without a step with both values."""
+    other = ((reference or {}).get('item_by_key') or {}).get((item['category'], item['key'])) or {}
+    values, found = item['values'], other.get('values') or ()
+    if len(found) != len(values):
+        return None
+    changes = [values[row] - found[row] for row in rows if values[row] != MISSING and found[row] != MISSING]
+    if not changes:
+        return None
+    return max(changes) if item['category'] in LOADING_CATEGORIES else max(changes, key=abs)
+
+
 def _beyond(item):
     """[first row, rows, ...] of the stretches in which the element is beyond its limit or outside its voltage band."""
     values = item['values']
@@ -152,7 +165,8 @@ def run_profile(result, others=(), reference=None):
                 'meta': _meta(item), 'classes': value_classes(category, item['values'], numpy), 'min': stats['min'],
                 'max': stats['max'], 'mean': stats['mean'], 'hours': stats.get('hours_over') or 0.0,
                 'time_min': stats['time_min'], 'time_max': stats['time_max'],
-                'outages': _during_outages(item, reference, rows, numpy)}
+                'outages': _during_outages(item, reference, rows, numpy),
+                'change': _largest_change(item, reference, rows)}
             if every:
                 courses[key] = _scaled(item['values'], scale)
             elif key in others or notable(item, stats):
@@ -260,7 +274,7 @@ def report_profiles(results):
         for key, element in result['profile']['elements'].items():
             if key in named and key not in numbers:
                 numbers[key] = len(elements)
-                elements.append(element['meta'])
+                elements.append(dict(element['meta'], key=key[1]))  # the path, as the tables carry it
     reference = next((result['profile'] for result in shown if result['id'] == REFERENCE_ID), None)
     for result in shown:
         profile = result['profile']
@@ -277,7 +291,7 @@ def report_profiles(results):
             'flags': {name: sorted(rows_of(result)) for name, rows_of in (
                 ('nonconverged', nonconverged_rows), ('unknown', convergence_unknown_rows), ('unvalued', unvalued_rows))},
             'elements': {numbers[key]: [element[name] for name in (
-                'min', 'max', 'mean', 'hours', 'time_min', 'time_max', 'classes', 'outages')]
+                'min', 'max', 'mean', 'hours', 'time_min', 'time_max', 'classes', 'outages', 'change')]
                 for key, element in profile['elements'].items() if key in listed},
             'courses': {numbers[key]: values for key, values in profile['courses'].items() if key in listed},
             'spread': _spread(profile, reference, result['id'] == REFERENCE_ID),
