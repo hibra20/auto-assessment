@@ -61,6 +61,14 @@ class ReportPage:
         self.html_folder_note = self.label('', 'hint', wrap=True)
         card.addWidget(self.html_folder_note)
         card.addWidget(self.html_open_check)
+        card.addSpacing(8)
+        card.addWidget(self.label('Database and dashboard', 'sectionTitle'))
+        # Not connected yet: the place for the export to the Grid Analysis dashboard after a calculation.
+        self.dashboard_button = widgets.QPushButton('Export to dashboard')
+        self.dashboard_button.setEnabled(False)
+        self.tip(self.dashboard_button, HELP_TEXTS['dashboard'])
+        card.addLayout(self.row(self.dashboard_button))
+        card.addWidget(self.label('Not available yet.', 'hint', wrap=True))
         self.fill_html_report()
         for check in (self.html_check, self.html_open_check):
             check.toggled.connect(lambda *_args: self.safe(self.apply_html_report)())

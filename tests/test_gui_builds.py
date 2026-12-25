@@ -240,6 +240,7 @@ def test_saving_and_loading_bring_every_step_back(window):
 
 def test_the_html_report_is_off_until_ticked_and_comes_back_with_the_configuration(window):
     assert not window.html_check.isChecked() and not window.html_open_check.isEnabled()
+    assert not window.dashboard_button.isEnabled(), "the export to the dashboard is only announced"
     assert window.editor.request()["html_report"] is False
     window.html_check.setChecked(True)
     window.html_open_check.setChecked(True)

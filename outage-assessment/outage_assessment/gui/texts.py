@@ -89,6 +89,8 @@ HELP_TEXTS = {
                   "the kept result objects: OA_<date-time>_<study>_<case>. PowerFactory keeps at most 40 characters of a "
                   "name, so a long study name is shortened there; the description of the object has it in full.\n"
                   "Empty: the HTML report is named after the project.",
+    'dashboard': "Planned: after the calculation the results are exported to a database and evaluated in the Grid Analysis "
+                 "dashboard. Not available yet.",
     'html_folder': "Where the HTML report is saved. Empty: C:\\LocalData\\Outage-Assessments, in a folder named after the "
                    "study. If the chosen folder cannot be used when the run ends, the report goes there and the log says so.",
     'html_report': "One HTML file for the browser: overview, distributions, courses over time, violations, n-1 results, every "

@@ -2,8 +2,8 @@
 <html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Outage Assessment – Code-Callflow</title>
 <style>
-:root{--bg:#f4f6f8;--card:#fff;--ink:#1d2733;--mut:#5f6b7a;--line:#8a97a6;--edge:#cfd6de;--acc:#0b63c5;--err:#b5123e;--if:#a86400;--ifbg:#fff4dd;--pf:#6d3fb0;--pfbg:#f1eafb;--ok:#1f7a48;--okbg:#e5f4ea;--errbg:#fdeaee;--loop:#0d7580;--loopbg:#e2f4f5;--proc:#c2367a;--procbg:#fce8f2}
-@media(prefers-color-scheme:dark){:root{--bg:#12171d;--card:#1c242d;--ink:#e6ebf0;--mut:#9aa7b5;--line:#75828f;--edge:#38434f;--acc:#6db0ff;--err:#ff7d97;--if:#f0b957;--ifbg:#332a17;--pf:#c0a0f2;--pfbg:#2a2238;--ok:#74cf98;--okbg:#17301f;--errbg:#371c24;--loop:#6cd0da;--loopbg:#143034;--proc:#ff8cc4;--procbg:#3a1c2d}}
+:root{--bg:#f4f6f8;--card:#fff;--ink:#1d2733;--mut:#5f6b7a;--line:#8a97a6;--edge:#cfd6de;--acc:#0b63c5;--err:#b5123e;--if:#a86400;--ifbg:#fff4dd;--pf:#6d3fb0;--pfbg:#f1eafb;--ok:#1f7a48;--okbg:#e5f4ea;--errbg:#fdeaee;--loop:#0d7580;--loopbg:#e2f4f5;--proc:#c2367a;--procbg:#fce8f2;--sel:#e06c00;--selbg:#ffe9cc}
+@media(prefers-color-scheme:dark){:root{--bg:#12171d;--card:#1c242d;--ink:#e6ebf0;--mut:#9aa7b5;--line:#75828f;--edge:#38434f;--acc:#6db0ff;--err:#ff7d97;--if:#f0b957;--ifbg:#332a17;--pf:#c0a0f2;--pfbg:#2a2238;--ok:#74cf98;--okbg:#17301f;--errbg:#371c24;--loop:#6cd0da;--loopbg:#143034;--proc:#ff8cc4;--procbg:#3a1c2d;--sel:#ffa23e;--selbg:#4a3112}}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{font:14px/1.45 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
 header{padding:10px 16px;background:var(--card);border-bottom:1px solid var(--edge);display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}
@@ -31,6 +31,8 @@ svg text{fill:var(--ink)}.mono{font:600 13px Consolas,Menlo,monospace}.sub{font:
 .k-step .box{fill:var(--acc);stroke:var(--acc)}.k-step text{fill:var(--card)!important}
 .k-proc .box{fill:var(--procbg);stroke:var(--proc);stroke-width:2.6;stroke-dasharray:9 4}.k-proc .sub{fill:var(--proc)!important;font-weight:700}
 .fork{stroke:var(--proc);stroke-width:2.6;stroke-dasharray:9 4;fill:none;marker-end:url(#c)}.mark{font:700 16px sans-serif;fill:var(--proc)!important}
+#calc{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}#calc b{color:var(--sel)}#calc select{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--edge);border-radius:6px;padding:3px 6px}
+.lit .box{stroke:var(--sel)!important;stroke-width:4!important;fill:var(--selbg)}.way .box{stroke:var(--sel)!important;stroke-width:2.4!important}.dim{opacity:.18}
 #procs{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center}#procs b{color:var(--proc)}#procs button{border-color:var(--proc)}
 .next{stroke:var(--line);stroke-width:1.6;fill:none;marker-end:url(#a)}.into{stroke:var(--acc);stroke-width:1.4;fill:none;marker-end:url(#b)}
 .lbl{font:600 11px "Segoe UI",system-ui,sans-serif;fill:var(--if)!important}
@@ -44,7 +46,14 @@ aside table{border-collapse:collapse;width:100%;font-size:12.5px}aside td{border
 <button id="more">Eine Ebene weiter aufklappen</button><button id="reset">Zurücksetzen</button>
 <label><input type="checkbox" id="helpers"> Hilfsfunktionen zeigen</label><label><input type="checkbox" id="ios" checked> Eingaben und Ausgaben zeigen</label>
 <span class="key"><i style="border-color:var(--line)"></i>Funktion</span><span class="key"><i style="border-color:var(--if);background:var(--ifbg)"></i>Bedingung</span><span class="key"><i style="border-color:var(--loop);background:var(--loopbg)"></i>Schleife</span><span class="key"><i style="border-color:var(--pf);background:var(--pfbg)"></i>PowerFactory-Aufruf</span><span class="key"><i style="border-color:var(--err);background:var(--errbg)"></i>Fehler</span><span class="key"><i style="border-color:var(--proc);background:var(--procbg);border-style:dashed"></i>Paralleler Prozess</span>
-<small id="info"></small><div id="procs"></div></header>
+<small id="info"></small>
+<div id="calc"><b>Berechnung markieren:</b>
+<label><input type="checkbox" data-c="n0"> n-0/(n-0)′</label><label><input type="checkbox" data-c="n1"> n-1</label><label><input type="checkbox" data-c="prime"> (n-1)′</label>
+<label>Verfahren <select id="method"><option value="P">DC screening</option><option value="E">Flow estimate</option><option value="full">Full AC</option></select></label>
+<label><input type="checkbox" data-c="only"> n-1 nur wo (n-1)′ kritisch</label><label><input type="checkbox" data-c="html"> HTML-Bericht</label>
+<button id="way">Weg aufklappen</button><button id="clear">Markierung aus</button>
+<span class="key"><i style="border-color:var(--sel);background:var(--selbg)"></i>nur bei dieser Auswahl</span><span class="key"><i style="border-color:var(--sel)"></i>Weg dorthin</span><span class="key">blass: läuft dabei nicht</span></div>
+<div id="procs"></div></header>
 <main><svg id="map"><defs>
 <marker id="a" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--line)"/></marker>
 <marker id="b" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L8 4L0 8Z" fill="var(--acc)"/></marker>
@@ -94,6 +103,52 @@ function writes(id) {        // does this function or one it calls change PowerF
   const walk = steps => steps.some(s => s.k === 'pf' ? s.w : (s.k === 'call' && !s.c && writes(s.f)) || walk(s.y || []) || walk(s.e || []));
   return W[id] = F[id].w.length > 0 || walk(F[id].s);
 }
+const chosen = new Set();
+const active = () => ['n0', 'n1', 'prime', 'only', 'html'].some(c => chosen.has(c));
+function holds(flag) {
+  if (flag[0] === '!') return !holds(flag.slice(1));
+  return flag.split('|').some(f => f === 'P' || f === 'E' ? $('method').value === f : chosen.has(f));
+}
+const runs = id => !F[id].ch || F[id].ch.every(holds);
+const special = id => !!F[id].ch && runs(id);
+function leads(id, seen) {   // does a function reached from here run only because of the selection?
+  if (special(id)) return true;
+  if (seen.has(id)) return false;
+  seen.add(id);
+  const walk = steps => steps.some(s => (s.k === 'call' && runs(s.f) && leads(s.f, seen)) || walk(s.y || []) || walk(s.e || []));
+  return walk(F[id].s);
+}
+function mark(n) {           // '', 'lit' (only with this selection), 'way' (leads there) or 'dim' (does not run)
+  if (!active()) return '';
+  if (n.parent && mark(n.parent) === 'dim') return 'dim';
+  if (n.k === 'call') return !runs(n.s.f) ? 'dim' : special(n.s.f) ? 'lit' : leads(n.s.f, new Set()) ? 'way' : '';
+  const calls = []; (function walk(steps) { steps.forEach(s => { if (s.k === 'call') calls.push(s.f); walk(s.y || []); walk(s.e || []); }); })([n.s]);
+  if (calls.length && !calls.some(runs)) return 'dim';
+  return calls.some(f => runs(f) && leads(f, new Set())) ? 'way' : '';
+}
+function openWay() {         // open the way to what belongs to the selection, every function once, at its highest place
+  const done = new Set([D.start]), queue = [root[1]];
+  root[1].open = true;
+  const look = (n, card) => {
+    let found = false;
+    for (const g of kids(n)) for (const c of g.items) {
+      if (mark(c) === 'dim') continue;
+      if (c.k !== 'call') { if (look(c, card)) { c.open = true; found = true; } continue; }
+      if (special(c.s.f)) found = true;
+      if (!done.has(c.s.f) && leads(c.s.f, new Set())) { done.add(c.s.f); queue.push(c); c.open = true; found = true; }
+    }
+    return found;
+  };
+  while (queue.length) { const card = queue.shift(); look(card, card); }
+}
+function showWay() {         // draw and go to the first card that belongs to the selection, at a readable size
+  draw();
+  const first = view._all.filter(n => mark(n) === 'lit').sort((a, b) => a.y - b.y || a.x - b.x)[0];
+  T = {x: 40, y: 30, k: active() ? .7 : 1};
+  if (first) { const r = svg.getBoundingClientRect(); T.x = r.width * .45 - first.x * T.k; T.y = r.height * .3 - first.y * T.k; }
+  place();
+}
+function select() { $('side').classList.remove('open'); start(); if (active()) openWay(); showWay(); }
 const P = {};
 function spawns(id) {        // does this function or one it calls start a second process?
   if (id in P) return P[id];
@@ -136,7 +191,7 @@ function draw() {
     all.push(n);
     if (i && !['raise', 'return'].includes(items[i - 1].k)) { const p = items[i - 1]; lines.push(`<path class="next" d="M${p.x + 16} ${p.y + p.h}V${n.y - 1}"/>`); }
     const more = has(n);
-    cards.push(`<g class="n k-${n.proc ? 'proc' : n.k}${n === selected ? ' sel' : ''}" data-i="${all.length - 1}" transform="translate(${n.x} ${n.y})"><title>${esc(n.title)}${n.in ? '\nein: ' + esc(n.in) + '\naus: ' + esc(n.out) : ''}</title><rect class="box" width="${n.w}" height="${n.h}" rx="${n.k === 'if' ? 18 : 6}"/><text class="mono" x="14" y="18">${esc(n.label)}</text><text class="sub" x="14" y="33">${esc(n.sub)}</text>${n.io.map(([h, v], j) => `<text class="io" x="14" y="${51 + 16 * j}"><tspan class="h">${h}</tspan><tspan x="44">${esc(v)}</tspan></text>`).join('')}${n.k === 'call' && !n.proc && spawns(n.s.f) ? `<text class="mark" x="${n.w - 26}" y="19">⇉</text>` : ''}${more ? `<g class="plus" data-t="1" transform="translate(${n.w} 21)"><circle r="9"/><text text-anchor="middle" y="4.5">${n.open ? '−' : '+'}</text></g>` : ''}</g>`);
+    cards.push(`<g class="n k-${n.proc ? 'proc' : n.k} ${mark(n)}${n === selected ? ' sel' : ''}" data-i="${all.length - 1}" transform="translate(${n.x} ${n.y})"><title>${esc(n.title)}${n.in ? '\nein: ' + esc(n.in) + '\naus: ' + esc(n.out) : ''}</title><rect class="box" width="${n.w}" height="${n.h}" rx="${n.k === 'if' ? 18 : 6}"/><text class="mono" x="14" y="18">${esc(n.label)}</text><text class="sub" x="14" y="33">${esc(n.sub)}</text>${n.io.map(([h, v], j) => `<text class="io" x="14" y="${51 + 16 * j}"><tspan class="h">${h}</tspan><tspan x="44">${esc(v)}</tspan></text>`).join('')}${n.k === 'call' && !n.proc && spawns(n.s.f) ? `<text class="mark" x="${n.w - 26}" y="19">⇉</text>` : ''}${more ? `<g class="plus" data-t="1" transform="translate(${n.w} 21)"><circle r="9"/><text text-anchor="middle" y="4.5">${n.open ? '−' : '+'}</text></g>` : ''}</g>`);
     if (n.open && more) for (const g of kids(n)) {
       const c = g.items[0], x = n.x + n.w + 9, m = x + 16;
       for (const item of g.items) if (item.proc) lines.push(`<path class="fork" d="M${x} ${n.y + 21}H${m}V${item.y + 21}H${item.x - 1}"/>`);
@@ -283,10 +338,14 @@ document.addEventListener('click', e => {
   const process = e.target.closest('[data-proc]');
   if (process) showProcess(+process.dataset.proc);
   if (e.target.id === 'overview') overview();
+  if (e.target.id === 'way') { openWay(); showWay(); }
+  if (e.target.id === 'clear') { chosen.clear(); document.querySelectorAll('[data-c]').forEach(x => x.checked = false); select(); }
   if (e.target.id === 'close') $('side').classList.remove('open');
   if (!e.target.closest('#find')) $('hits').style.display = 'none';
 });
 $('procs').innerHTML = '<b>⇉ Parallele Prozesse:</b>' + D.processes.map((p, i) => `<button data-proc="${i}">${esc(p.name)} · ${esc(p.short)}</button>`).join('') + '<button id="overview">Übersicht</button>';
+document.querySelectorAll('[data-c]').forEach(x => { x.checked = false; x.onchange = () => { x.checked ? chosen.add(x.dataset.c) : chosen.delete(x.dataset.c); select(); }; });
+$('method').onchange = select;
 start(); draw(); place(); overview();
 const wanted = decodeURIComponent(location.hash.slice(1)); if (F[wanted]) go(wanted); else if (wanted === 'fit') fit();
 </script></body></html>

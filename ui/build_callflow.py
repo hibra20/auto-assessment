@@ -50,6 +50,35 @@ PROCESSES = {
         'data': 'Tabellen als JSON unter OutageAssessment\\reports im Benutzerordner',
         'wait': 'niemand; der Prozess läuft auch nach dem Ende des Laufs weiter'},
 }
+# Functions that run only for some choices in the case manager, for the highlighting in the page. Every entry of a list
+# must hold; 'a|b' is one of both, '!a' is not ticked. 'kept' stands for evaluating earlier results again, which no
+# choice of a calculation includes. The build fails when a function here no longer exists.
+N0, N1, BOTH = ['n0'], ['n1|prime'], ['n1', 'prime']
+CHOICES = {
+    'qds.recording.ensure_default_variables': N0,
+    'qds.recording.enable_parallel_computation': N0,
+    'qds.period.set_qds_step': N0,
+    'qds.period.set_qds_span': N0,
+    'qds.run_size.check_run_size': N0,
+    'qds.run._calculate_reference': N0,
+    'qds.run._calculate_case': N0,
+    'qds.evaluate.evaluate_runs': N0,
+    'n1.describe.n1_only_grid': ['!n0', 'n1|prime'],
+    'core.cases.n0_skipped_case': ['!n0'],
+    'n1.run.calculate_n1': N1,
+    'n1.run.evaluate_n1': N1,
+    'n1.calculate.calculate_n1_case.reference_sweep': ['n1'],
+    'n1.calculate.calculate_n1_case.scenario_sweep': ['prime'],
+    'n1.sweep._set_screening': ['n1|prime', 'P'],
+    'n1.sweep._screen_base_loading': ['n1|prime', 'P'],
+    'n1.screening.calculate_screened_out': ['prime', 'P'],
+    'n1.screening.screen_n1_e': ['n1|prime', 'E'],
+    'runtime.environment.wait_for_numerical_packages': ['n1|prime', 'E'],
+    'n1.screening._case_targets': BOTH + ['only'],
+    'html_report.launch.target_folder': ['html'],
+    'html_report.launch.start_html_report': ['html'],
+    'app.kept_runs.kept_runs': ['kept'],
+}
 # Text, log and settings helpers: hidden until asked for, like every function called from many places.
 HELPER_MODULES = ('values', 'runtime.logger', 'runtime.stats', 'runtime.errors', 'settings', 'version', 'contract', 'gui.texts',
                   'gui.theme')
@@ -343,6 +372,11 @@ def build():
         if process['f'] not in functions or index not in set(started(steps)):
             raise SystemExit('PROCESSES no longer matches the code: {} -> {}'.format(caller, process['f']))
         processes.append(dict(process, caller=owner))
+    missing = set(CHOICES) - set(functions)
+    if missing:
+        raise SystemExit('CHOICES names functions that do not exist: ' + ', '.join(sorted(missing)))
+    for key, wanted in CHOICES.items():
+        functions[key]['ch'] = wanted
     for key, entry in functions.items():
         if key not in NEVER_HELPER and (entry['m'] in HELPER_MODULES or callers[key] >= HELPER_CALLERS):
             entry['h'] = 1

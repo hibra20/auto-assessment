@@ -5,6 +5,10 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.1.9
+
+- Step 3 shows 'Export to dashboard', still without a function and greyed out.
+
 ## 9.1.8
 
 - HTML report: without a chosen folder it goes to `C:\LocalData\Outage-Assessments\<study>` instead of the desktop.
