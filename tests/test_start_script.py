@@ -296,6 +296,50 @@ def test_a_first_installation_without_an_address_says_where_to_write_it(powerfac
     assert not (tmp_path / "OutageAssessment" / "source").exists()
 
 
+def test_the_downloaded_code_follows_the_server_and_starts_without_it(powerfactory, tmp_path):
+    git = shutil.which("git")
+    if not git:
+        pytest.skip("Git is needed to exercise an update")
+    upstream = tmp_path / "upstream"
+    upstream.mkdir()
+    marker = upstream / "outage-assessment" / PACKAGE / "marker.py"
+    marker.parent.mkdir(parents=True)
+    (marker.parent / "__init__.py").touch()
+    (marker.parent / "app").mkdir()
+    (marker.parent / "app" / "main.py").touch()
+
+    def publish(text):
+        marker.write_text(text, encoding="utf-8")
+        for args in (["add", "-A"], ["-c", "user.name=OA Test", "-c", "user.email=oa@example.invalid",
+                                     "-c", "commit.gpgsign=false", "commit", "-m", text]):
+            subprocess.run([git, *args], cwd=upstream, check=True, capture_output=True)
+
+    subprocess.run([git, "init", "-b", "main"], cwd=upstream, check=True, capture_output=True)
+    publish("first")
+    starter = {"__name__": "installed_starter"}
+    exec(compile(START.read_text(encoding="utf-8"), str(START), "exec"), starter)
+    starter.update(REPOSITORY_URL=upstream.as_uri())
+    home = tmp_path / "home"
+    home.mkdir()
+    installed = starter["fetch_package"](home) / PACKAGE / "marker.py"
+    assert installed.read_text(encoding="utf-8") == "first"
+
+    publish("second")
+    starter["fetch_package"](home)
+    assert installed.read_text(encoding="utf-8") == "second"
+
+    installed.write_text("changed here", encoding="utf-8")
+    publish("third")
+    starter["fetch_package"](home)
+    assert installed.read_text(encoding="utf-8") == "changed here"
+    assert "local changes" in powerfactory.lines[-1]
+
+    starter.update(REPOSITORY_URL=(tmp_path / "gone").as_uri())
+    starter["fetch_package"](home)
+    assert installed.read_text(encoding="utf-8") == "changed here"
+    assert "No update" in powerfactory.lines[-1]
+
+
 @pytest.mark.parametrize("found, waits", [(True, 0), (False, 1)])
 def test_the_flow_estimate_waits_only_without_own_numpy_and_scipy(monkeypatch, found, waits):
     waited = []

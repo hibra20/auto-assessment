@@ -41,7 +41,8 @@ weitgehend, Versionsangaben und einzelne Regeln nicht.
    `%USERPROFILE%\OutageAssessment\source`. Es legt unter `%USERPROFILE%\OutageAssessment\runtime` eine venv für die
    Python-Version und Architektur von PowerFactory an. Die Einrichtung läuft in einem Hintergrundprozess. Der Fallmanager
    öffnet sich mit dem vorhandenen PyQt oder sobald PyQt6 installiert ist. NumPy und SciPy werden parallel weiter
-   installiert. Folgeläufe verwenden die lokale Installation wieder.
+   installiert. Folgeläufe verwenden die lokale Installation wieder und holen vorher den neuesten Stand. Ist der Server nicht
+   erreichbar, startet der vorhandene. Geänderte Dateien in `source` überschreibt das Skript nicht.
 3. Im Fallmanager Planungsfälle, Referenz, Berechnungsarten und Netzfilter prüfen und starten.
 4. Vorlage laden. Am schnellsten als eine Datei: `.venv/bin/python ui/pack_report.py` packt Dictionary und alle Seiten
    nach `output/report/MASTER_OUTAGE_ASSESSMENT_TABLES.mrt`; im Stimulsoft-Designer diese Datei öffnen. Das ersetzt die

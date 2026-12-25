@@ -12,7 +12,7 @@ from pathlib import Path
 
 # Optional local folder containing outage_assessment. An adjacent copy also works.
 PACKAGE_FOLDER = r''
-# Address of the Azure DevOps repository, needed for the first installation. Git uses its existing sign-in; no credentials
+# Address of the Azure DevOps repository, for the first installation and the updates. Git uses its existing sign-in; no credentials
 # in the address.
 REPOSITORY_URL = '<AZURE-DEVOPS-URL>'
 REPOSITORY_REF = 'main'
@@ -44,10 +44,35 @@ def run_program(arguments, step, timeout=60):
     return result.stdout.strip()
 
 
+def update_clone(clone):
+    """Bring the downloaded code to the state of the server. Without the server the installed code starts."""
+    git = shutil.which('git')
+    if REPOSITORY_URL.startswith('<') or not git or not (clone / '.git').is_dir():
+        return
+
+    def run(*arguments, seconds=60):
+        return run_program([git, '-C', str(clone), *arguments], 'git ' + arguments[0], seconds)
+
+    try:
+        run('fetch', '--depth', '1', '--', REPOSITORY_URL, REPOSITORY_REF, seconds=90)
+        installed, latest = run('rev-parse', 'HEAD'), run('rev-parse', 'FETCH_HEAD')
+        if installed == latest:
+            return
+        if run('status', '--porcelain', '--untracked-files=no'):
+            say('[OA] WARNING: {} has local changes, so it was not updated.'.format(clone))
+            return
+        run('checkout', '--quiet', '--detach', latest)
+        say('[OA] Updated Outage Assessment from {} to {}.'.format(installed[:7], latest[:7]))
+    except InstallationError as error:
+        say('[OA] WARNING: No update, the installed code starts. {}'.format(error))
+
+
 def fetch_package(home):
+    """The downloaded code: cloned on the first start, updated on every later one."""
     clone = home / 'source'
     folder = clone / 'outage-assessment'
     if clone.exists():
+        update_clone(clone)
         return folder
     if REPOSITORY_URL.startswith('<'):
         raise InstallationError('Write the address of the repository into REPOSITORY_URL at the top of this script')

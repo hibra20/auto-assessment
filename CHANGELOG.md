@@ -5,6 +5,10 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.1.4
+
+- The start script updates the downloaded code on every start. `setup_outage_assessment.py` and its `.ini` are removed.
+
 ## 9.1.3
 
 - One `ComPython` gets Outage Assessment from Git and starts a background process to set up a per-user venv. The
