@@ -341,6 +341,9 @@
       dialog p {
         white-space: pre-line;
       }
+      dialog h2:focus {
+        outline: none;
+      }
       .info {
         width: 20px;
         height: 20px;
@@ -353,6 +356,44 @@
         line-height: 1;
         vertical-align: middle;
         color: var(--mut);
+      }
+      .conv {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 22px;
+        margin: 8px 0 4px;
+      }
+      .conv button {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 4px;
+        width: 210px;
+        padding: 2px 0 2px 14px;
+        border: 0;
+        border-left: 3px solid var(--good);
+        border-radius: 0;
+        background: none;
+        color: var(--text);
+        font: inherit;
+        text-align: left;
+        cursor: pointer;
+      }
+      .conv button.bad {
+        border-left-color: var(--new);
+      }
+      .conv button.warn {
+        border-left-color: var(--pre);
+      }
+      .conv button.none {
+        border-left-color: var(--open);
+      }
+      .conv svg {
+        width: 150px;
+      }
+      .conv small {
+        color: var(--mut);
+        font-size: 13px;
       }
       .chips {
         display: flex;
@@ -668,6 +709,8 @@
       const tip = document.getElementById('tip');
       function hover(e, text) {
         e.addEventListener('pointermove', (v) => {
+          const host = e.closest('dialog') || document.body;
+          if (tip.parentNode !== host) host.append(tip);
           tip.hidden = false;
           tip.textContent = text;
           const w = tip.offsetWidth,
@@ -952,6 +995,7 @@
       }
       const dlg = document.getElementById('detail');
       function detail(r) {
+        widen();
         dlg.replaceChildren(
           $('h2', {}, String(r.element_name || r.contingency_name || r.case_name || 'Details')),
           $(
@@ -965,9 +1009,12 @@
         );
         dlg.showModal();
       }
-      function explain(title, content) {
+      const widen = (width) => (dlg.style.width = dlg.style.maxWidth = width ? `min(${width}px, 96vw)` : '');
+      dlg.addEventListener('close', () => (tip.hidden = true));
+      function explain(title, content, width) {
+        widen(width);
         dlg.replaceChildren(
-          $('h2', {}, title),
+          $('h2', { tabindex: -1, autofocus: true }, title), // the window opens at its title, not at a search field
           typeof content === 'string' ? $('p', {}, content) : content,
           $('button', { type: 'button', onclick: () => dlg.close() }, 'Close'),
         );
@@ -2563,6 +2610,286 @@
         );
       }
 
+      // ---- convergence of n-0 and (n-0)': the flag of PowerFactory for every time step, never the values ----
+      // [flag of the run, name, colour]; the worst comes first
+      const CONVERGENCE = [
+        ['nonconverged', 'not converged', 'var(--new)'],
+        ['unknown', 'convergence not recorded', 'var(--pre)'],
+        ['unvalued', 'converged without values', 'var(--open)'],
+        ['', 'converged', 'var(--good)'],
+      ];
+      const CONVERGED = CONVERGENCE.length - 1;
+      function stepStates(run) {
+        const states = axisOf(run).labels.map(() => CONVERGED);
+        for (let k = CONVERGED - 1; k >= 0; k--) for (const row of run.flags[CONVERGENCE[k][0]]) states[row] = k;
+        return states;
+      }
+      // time steps the simulation period should have and the result has no row for
+      function missingSteps(run) {
+        const h = axisOf(run).hours,
+          gaps = h.slice(1).map((v, i) => v - h[i]),
+          step = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)];
+        return step ? gaps.reduce((n, gap) => (gap >= 1.5 * step ? n + Math.round(gap / step) - 1 : n), 0) : 0;
+      }
+      // where every time step lies in a picture of days (columns) and hours of the day (rows)
+      function dayGrid(labels) {
+        const dated = /^\d{4}-\d\d-\d\d \d\d:/.test(labels[0] || ''),
+          day = (label) => Date.UTC(+label.slice(0, 4), label.slice(5, 7) - 1, +label.slice(8, 10)),
+          first = dated ? Math.min(...labels.map(day)) : 0,
+          place = labels.map((label, k) => (dated ? [Math.round((day(label) - first) / 864e5), hourOf(label)] : [Math.floor(k / 24), k % 24]));
+        return { dated, first, place, columns: Math.max(...place.map(([x]) => x)) + 1 };
+      }
+      // squares: [{x, y, label, fill, opacity, tip}]
+      function heatmap(grid, squares, name) {
+        const L = 44,
+          cw = Math.max(2, Math.min(22, Math.floor(10400 / grid.columns) / 10)),
+          ch = 13,
+          W = Math.round(L + grid.columns * cw + 30),
+          H = 24 * ch + 30,
+          every = Math.ceil(52 / cw),
+          text = (x, y, value, anchor) => S('text', { x, y, 'text-anchor': anchor, 'font-size': 11, fill: 'var(--mut)' }, value),
+          drawing = [];
+        for (let hour = 0; hour < 24; hour += 3) drawing.push(text(L - 6, hour * ch + 10, String(hour).padStart(2, '0') + (grid.dated ? ':00' : ''), 'end'));
+        for (let x = 0; x < grid.columns; x += every)
+          drawing.push(text(L + x * cw, H - 12, grid.dated ? new Date(grid.first + x * 864e5).toISOString().slice(5, 10) : String(x * 24 + 1), 'start'));
+        for (const c of squares)
+          drawing.push(
+            S('rect', {
+              x: L + c.x * cw,
+              y: c.y * ch,
+              width: cw > 5 ? cw - 2 : cw,
+              height: ch - 2,
+              fill: c.fill,
+              opacity: c.opacity,
+              stroke: c.stroke || 'none',
+              'stroke-width': 1.5,
+              tip: `${grid.dated ? c.label.slice(0, 13) + ':00' : c.label}\n${c.tip}`,
+            }),
+          );
+        return { width: W, svg: S('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': name }, ...drawing) };
+      }
+      // the time steps of a run in that picture; the worst state of a square counts
+      function calendar(run) {
+        const labels = axisOf(run).labels,
+          states = stepStates(run),
+          grid = dayGrid(labels),
+          cells = new Map();
+        labels.forEach((label, k) => {
+          const [x, y] = grid.place[k],
+            cell = cells.get(x + ' ' + y) || { x, y, label, state: CONVERGED, steps: 0, flagged: 0 };
+          cell.state = Math.min(cell.state, states[k]);
+          cell.steps++;
+          if (states[k] !== CONVERGED) cell.flagged++;
+          cells.set(x + ' ' + y, cell);
+        });
+        return { ...grid, cells: [...cells.values()], states };
+      }
+      const BADGE = {
+        ok: ['var(--good)', 'M-4 0l3 3 5-6'],
+        warn: ['var(--pre)', 'M0-4.5v5m0 3.5v.1'],
+        bad: ['var(--new)', 'M-3.5-3.5l7 7m0-7l-7 7'],
+        none: ['var(--open)', 'M-4 0h8'],
+      };
+      // the picture of a run: its own heatmap in small, with the verdict on the corner
+      function convergenceIcon(run, level) {
+        const grid = run && calendar(run),
+          squares = [];
+        for (let i = 0; i < 12; i++) {
+          for (let j = 0; j < 6; j++) {
+            let worst = null;
+            if (grid) {
+              const from = Math.floor((i * grid.columns) / 12),
+                to = Math.max(from, Math.floor(((i + 1) * grid.columns) / 12) - 1);
+              for (const c of grid.cells)
+                if (c.x >= from && c.x <= to && c.y >= 4 * j && c.y < 4 * j + 4) worst = worst == null ? c.state : Math.min(worst, c.state);
+            }
+            squares.push(
+              S('rect', {
+                x: i * 11,
+                y: 12 + j * 13,
+                width: 9,
+                height: 11,
+                rx: 2,
+                fill: worst == null ? 'var(--openbg)' : CONVERGENCE[worst][2],
+                opacity: worst === CONVERGED ? 0.6 : 1,
+              }),
+            );
+          }
+        }
+        return S(
+          'svg',
+          { viewBox: '0 0 150 90', 'aria-hidden': 'true' },
+          ...squares,
+          S('circle', { cx: 137, cy: 13, r: 11, fill: BADGE[level][0] }),
+          S('path', { d: BADGE[level][1], transform: 'translate(137 13)', fill: 'none', stroke: '#fff', 'stroke-width': 2.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }),
+        );
+      }
+      function convergenceWindow(run, title) {
+        const grid = calendar(run),
+          labels = axisOf(run).labels,
+          states = grid.states,
+          picture = heatmap(
+            grid,
+            grid.cells.map((c) => ({
+              ...c,
+              fill: CONVERGENCE[c.state][2],
+              opacity: c.state === CONVERGED ? 0.6 : 1,
+              tip: CONVERGENCE[c.state][1] + (c.steps > 1 ? `\n${c.flagged} of ${c.steps} time steps without a usable result` : ''),
+            })),
+            'Convergence by day and hour',
+          );
+        const affected = labels.flatMap((label, k) => (states[k] === CONVERGED ? [] : [{ Time: label, Convergence: CONVERGENCE[states[k]][1] }]));
+        explain(
+          title,
+          $(
+            'div',
+            {},
+            legend(CONVERGENCE.map(([, name, colourOf]) => [name, colourOf]).reverse()),
+            picture.svg,
+            affected.length
+              ? table(affected, ['Time', 'Convergence'], { name: 'convergence' })
+              : $('p', {}, `All ${labels.length.toLocaleString('en')} time steps converged.`),
+          ),
+          Math.max(560, picture.width + 40),
+        );
+      }
+      function convergenceTile(run, name, level, line) {
+        const title = 'Convergence · ' + name;
+        return $(
+          'button',
+          {
+            type: 'button',
+            class: level,
+            onclick: () => (run ? convergenceWindow(run, title) : explain(title, line)),
+          },
+          convergenceIcon(run, level),
+          $('strong', {}, name),
+          $('small', {}, line),
+        );
+      }
+      function runTile(run) {
+        const total = axisOf(run).labels.length,
+          missing = missingSteps(run),
+          parts = CONVERGENCE.slice(0, CONVERGED)
+            .filter(([flag]) => run.flags[flag].length)
+            .map(([flag, name]) => `${run.flags[flag].length.toLocaleString('en')} ${name}`)
+            .concat(missing ? [`${missing.toLocaleString('en')} missing`] : []);
+        return convergenceTile(
+          run,
+          run.reference ? 'n-0 · ' + run.name : "(n-0)' · " + run.name,
+          run.flags.nonconverged.length ? 'bad' : parts.length ? 'warn' : 'ok',
+          parts.length ? `${(total + missing).toLocaleString('en')} time steps: ${parts.join(', ')}` : `All ${total.toLocaleString('en')} time steps converged`,
+        );
+      }
+      function convergence() {
+        const planned = cases.filter((c) => c.case_order && (chosen === '' || String(c.case_order) === String(chosen))),
+          simulated = RUNS.length || planned.some((c) => c.assessment !== 'NOT SIMULATED');
+        const tiles = !simulated
+          ? []
+          : [
+              REF ? runTile(REF) : convergenceTile(null, 'n-0 · Reference', 'bad', 'No result for the reference.'),
+              ...planned.map((c) => {
+                const run = RUNS.find((r) => !r.reference && r.id === c.case_id);
+                if (run) return runTile(run);
+                const skipped = c.assessment === 'NOT SIMULATED';
+                return convergenceTile(null, "(n-0)' · " + c.case_name, skipped ? 'none' : 'bad', skipped ? 'Not calculated in this run.' : c.assessment_reason ? 'No result: ' + c.assessment_reason : 'No result.');
+              }),
+            ];
+        return card(
+          "Convergence of n-0 and (n-0)'",
+          terms([
+            ['What decides', "PowerFactory's convergence flag (b:noconv) of every time step, never the values."],
+            ['Picture', 'The time steps of the run: days from left to right, hours of the day from top to bottom. A square covers several steps and shows the worst of them.'],
+            ['Click', 'A picture opens every day and hour, and the list of the steps without a usable result.'],
+          ]),
+          tiles.length
+            ? $('div', {}, $('p', {}, 'Are the results reliable?'), $('div', { class: 'conv' }, tiles))
+            : none("n-0 and (n-0)' were not calculated in this run."),
+        );
+      }
+
+      // ---- n-1: which study times of which topology were calculated ----
+      const STUDY = RAW.study_times || [],
+        TOPOLOGY_COLOURS = ['var(--s1)', 'var(--s2)', 'var(--worse)', 'var(--good)', 'var(--pre)', 'var(--open)'],
+        STATE_TEXT = { all: 'every contingency', part: 'screened selection', open: 'result missing or not converged' };
+      // one colour per letter, A to Z and then AA on
+      const LETTERS = [...new Set(STUDY.map((b) => b.topology))].sort((a, b) => a.length - b.length || a.localeCompare(b)),
+        topologyColour = (letter) => TOPOLOGY_COLOURS[LETTERS.indexOf(letter) % TOPOLOGY_COLOURS.length];
+      const spread = (counts) => {
+        const low = counts.reduce((a, b) => Math.min(a, b)),
+          high = counts.reduce((a, b) => Math.max(a, b));
+        return low === high ? String(low) : `${low} to ${high}`;
+      };
+      function studyWindow(block) {
+        const same = STUDY.filter((b) => b.case === block.case && b.level === block.level),
+          all = same.flatMap((b) => b.times.map((label, k) => ({ b, label, count: b.counts[k], found: b.found && b.found[k] }))),
+          grid = dayGrid(all.map((t) => t.label)),
+          picture = heatmap(
+            grid,
+            all.map((t, k) => ({
+              x: grid.place[k][0],
+              y: grid.place[k][1],
+              label: t.label,
+              fill: t.count ? topologyColour(t.b.topology) : 'var(--openbg)',
+              opacity: t.b === block ? 1 : 0.3,
+              // an hour of this topology at which nothing was calculated stays visible as an outline
+              stroke: !t.count && t.b === block ? topologyColour(block.topology) : null,
+              tip: `topology ${t.b.topology}\n${t.count} contingencies calculated` + (t.found == null ? '' : `\n${t.found} found critical by the flow estimate`),
+            })),
+            'Study times by day and hour',
+          ),
+          times = block.times.map((label, k) => ({
+            Time: label,
+            Calculated: block.counts[k],
+            ...(block.found ? { 'Found critical': block.found[k] } : {}),
+            State: STATE_TEXT[block.states[k]] || block.states[k],
+          }));
+        explain(
+          `${block.case} · ${block.level} · topology ${block.topology}`,
+          $(
+            'div',
+            {},
+            $('p', {}, 'Switched off: ' + (block.off.join(', ') || 'nothing')),
+            legend([...new Map(same.map((b) => [b.topology, ['topology ' + b.topology, topologyColour(b.topology)]])).values()].concat([['nothing calculated', 'var(--openbg)']])),
+            picture.svg,
+            table(times, Object.keys(times[0]), { name: 'studytimes' }),
+          ),
+          Math.max(820, picture.width + 40),
+        );
+      }
+      function studyTimes() {
+        const BLOCK = Symbol('block'),
+          list = STUDY.filter((b) => chosen === '' || String((cases.find((c) => c.case_name === b.case) || {}).case_order) === String(chosen)),
+          estimate = list.some((b) => b.found),
+          body = list.map((b) => ({
+            Case: b.case,
+            Level: b.level,
+            Topology: b.topology,
+            'Switched off': b.off.join(', ') || 'nothing',
+            'Study times': b.times.length,
+            'With a calculation': b.counts.filter((n) => n > 0).length,
+            'Contingencies per study time': spread(b.counts),
+            ...(estimate ? { 'With a find of the estimate': b.found ? b.found.filter((n) => n > 0).length : '-' } : {}),
+            Method: b.method,
+            [BLOCK]: b,
+          }));
+        return card(
+          'Study times calculated, by topology',
+          terms([
+            ['Topology', 'The equipment switched off at a study time. The same letter is the same topology, on n-1 and (n-1)\' and across cases.'],
+            ['With a calculation', "Study times at which at least one contingency was calculated in AC, counted from the result rows."],
+            ['With a find of the estimate', 'Flow estimate only: study times at which it found a contingency critical, on n-1 or (n-1)\'. Contingencies it cannot estimate are calculated at every study time.'],
+            ['Click', 'A row opens every day and hour of the case and the list of its study times: how many contingencies were calculated, and how many the estimate found critical.'],
+          ]),
+          table(body, body.length ? Object.keys(body[0]) : [], {
+            name: 'topologies',
+            wrap: true,
+            empty: 'No study time of n-1 in this run.',
+            click: (r) => studyWindow(r[BLOCK]),
+          }),
+        );
+      }
+
       // ---- (n-0)': tables first ----
       function beyondRows() {
         return [
@@ -2731,6 +3058,7 @@
           cover(),
           calculated(),
           overall(),
+          convergence(),
           folded('Chart: highest line loading', 'The 30 highest loaded lines over all cases.', loading()),
           folded("Chart: n-1 and (n-1)' findings per case", 'Counted per element and quantity, by status against the reference.', statuses()),
         ],
@@ -2785,6 +3113,7 @@
               { name: 'nminus_summary', empty: n1Nothing('No summary.') },
             ),
           ),
+          studyTimes(),
           beyondAfter(),
           contingencies(),
           folded(

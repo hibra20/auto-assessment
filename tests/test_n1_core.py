@@ -946,6 +946,7 @@ def test_a_run_uses_the_chosen_method_and_calls_its_screening_with_fitting_argum
             inspect.signature(real).bind(*arguments)  # the run passes what the real screening takes
             called.append(key)
             times = arguments[4]
+            arguments[11].update({times[0]: 1})
             return {moment: set() for moment in times}
         return screen
 
@@ -961,6 +962,7 @@ def test_a_run_uses_the_chosen_method_and_calls_its_screening_with_fitting_argum
 
     assert called == (["E"] if method == "E" else []), "DC screening runs inside the contingency analysis itself"
     assert entries["C1"]["method"] == method
+    assert list((entries["C1"].get("estimated") or {}).values()) == ([1] if method == "E" else [])
 
 
 def test_dc_screening_is_the_default_and_every_method_can_be_chosen_and_stays():
@@ -2072,3 +2074,33 @@ def test_a_refused_element_leaves_no_empty_contingency_and_is_named():
     assert reason is None and [outage.loc_name for outage in made] == ["L1", "L2"]
     assert len(n1_contingencies.defined_elements(command)) == 2
     assert any(level == "WARNING" and message.endswith("their outage: L3.") for level, message in logger.lines)
+
+
+def test_the_flow_estimate_tells_how_many_outages_it_found_critical_at_every_study_time(monkeypatch):
+    class Estimate:     # which contingencies push a branch beyond its limit; stands for the numpy matrix
+        def __init__(self, critical):
+            self.critical = critical
+
+        def __ge__(self, _thresholds):
+            return self
+
+        def any(self, axis):
+            return self.critical
+
+    lines = [Obj(name, "ElmLne") for name in ("L0", "L1")]
+    generator = Obj("G", "ElmSym")
+    outages = [(Obj("fail " + element.loc_name, "ComOutage"), [element]) for element in (*lines, generator)]
+    monkeypatch.setattr(n1_screening, "contingency_equipment", lambda _command: outages)
+    monkeypatch.setattr(n1_screening, "network_model", lambda *_a: (lines, None, None, None, None))
+    monkeypatch.setattr(n1_screening, "lodf_matrix", lambda *_a: (None, set()))
+    flows = [[True, False], [False, False]]     # at the first study time the first line is critical
+    monkeypatch.setattr(n1_screening, "_n0_flows", lambda *_a: (START, flows, flows, flows, [False, False]))
+    monkeypatch.setattr(n1_screening, "lodf_estimate", lambda p, *_a: Estimate(p))
+    app = types.SimpleNamespace(GetCalcRelevantObjects=lambda kind: lines if kind == "*.ElmLne" else [])
+    estimated = {}
+
+    selection = n1_screening.screen_n1_e(app, None, object(), None, [START, START + H], H, [set()], [], {}, [], None,
+                                         estimated)
+
+    assert estimated == {START: 1, START + H: 0}
+    assert [len(selection[moment]) for moment in (START, START + H)] == [2, 1], "the generator is always calculated"

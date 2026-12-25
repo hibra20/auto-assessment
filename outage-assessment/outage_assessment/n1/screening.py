@@ -263,11 +263,13 @@ def _active_at(records, active_keys, windows, moment):
     return frozenset(off)
 
 
-def screen_n1_e(app, study_case, qds, command, times, step, sides, records, windows, excluded, notify=None):
+def screen_n1_e(app, study_case, qds, command, times, step, sides, records, windows, excluded, notify=None,
+                estimated=None):
     """E: LODF estimates from the n-0 flows; {study time: keys to calculate in AC}.
 
     Contingencies the DC model cannot estimate (generators, loads, three-winding transformers and others, and every
-    outage that splits the network) are selected at every study time.
+    outage that splits the network) are selected at every study time. A dict `estimated` is filled with {study time:
+    number of contingencies the estimate found critical there}, on either side.
     """
     if qds is None:
         raise OutageAssessmentError('the flow estimate needs the quasi-dynamic simulation (ComStatsim) for the n-0/(n-0)\' flows')
@@ -277,6 +279,7 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
     branches = [branch for kind in ('ElmLne', 'ElmTr2') for branch in app.GetCalcRelevantObjects('*.' + kind) or []
                 if safe_attr(branch, 'outserv', 0) != 1]
     selection = {moment: set() for moment in times}
+    picked = {moment: set() for moment in times}
     for active_keys in sides:
         groups = {}
         for moment in times:
@@ -287,16 +290,16 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                 raise OutageAssessmentError('no line or transformer could be modelled for the screening')
             lodf, bridges = lodf_matrix(ends, nodes, reactance)
             position = {object_key(branch): number for number, branch in enumerate(modelled)}
-            estimated, always = {}, set()
+            modelled_outages, always = {}, set()
             for outage, elements in defined:
                 number = position.get(object_key(elements[0])) if len(elements) == 1 else None
                 if number is None or number in bridges:
                     always.add(object_key(outage))
                 else:
-                    estimated[object_key(outage)] = number
+                    modelled_outages[object_key(outage)] = number
             if notify:
                 notify("Flow estimate: n-0/(n-0)' simulation for {} study time(s); {} contingencies estimated, {} always "
-                       "calculated (no estimate).".format(len(moments), len(estimated), len(always)))
+                       "calculated (no estimate).".format(len(moments), len(modelled_outages), len(always)))
             first, p, q, loading, unusable = _n0_flows(study_case, qds, modelled, moments, step, active_keys, records)
             thresholds = [_loading_limit_of('line' if class_name(branch) == 'ElmLne' else 'transformer')
                           - N1_SCREEN_MARGIN_E for branch in modelled]
@@ -304,11 +307,15 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                 row = int(round((moment - first) / step))
                 selection[moment] |= always
                 if unusable[row]:
-                    selection[moment] |= set(estimated)
+                    selection[moment] |= set(modelled_outages)
                     continue
                 estimate = lodf_estimate(p[row], q[row], loading[row], lodf, rating)
                 critical = (estimate >= thresholds).any(axis=1)
-                selection[moment].update(key for key, number in estimated.items() if critical[number])
+                found = [key for key, number in modelled_outages.items() if critical[number]]
+                picked[moment].update(found)
+                selection[moment].update(found)
+    if estimated is not None:
+        estimated.update({moment: len(keys) for moment, keys in picked.items()})
     return selection
 
 

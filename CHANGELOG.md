@@ -5,6 +5,13 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.1.11
+
+- HTML report, page n-1/(n-1)': the study times calculated, grouped by topology (equipment switched off), with the number
+  of contingencies per study time and, with the flow estimate, how many it found critical. A row opens days and hours.
+- HTML report: the Overview shows the convergence of n-0 and (n-0)' as one small heatmap per run. A click opens every
+  day and hour and lists the time steps without a usable result.
+
 ## 9.1.10
 
 - HTML report: the Overview starts with what was calculated (every case with all of its planned outages as timeline and

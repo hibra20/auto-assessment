@@ -16,7 +16,7 @@ from ..config import LOADING_CATEGORIES, REFERENCE_ID
 from ..runtime.environment import site_packages
 from ..settings import loading_limit, loading_warning, voltage_limits
 from .cases import CONVERGED, is_critical
-from .series import MISSING, row_steps, window_rows
+from .series import MISSING, convergence_unknown_rows, nonconverged_rows, row_steps, unvalued_rows, window_rows
 
 # Width of one class of the distributions: 1 % loading, 0.005 p.u. voltage.
 CLASSES_PER_PU = 200
@@ -274,6 +274,8 @@ def report_profiles(results):
         runs.append({
             'id': result['id'], 'name': result['name'], 'reference': result['id'] == REFERENCE_ID, 'axis': axes.index(axis),
             'windows': windows,
+            'flags': {name: sorted(rows_of(result)) for name, rows_of in (
+                ('nonconverged', nonconverged_rows), ('unknown', convergence_unknown_rows), ('unvalued', unvalued_rows))},
             'elements': {numbers[key]: [element[name] for name in (
                 'min', 'max', 'mean', 'hours', 'time_min', 'time_max', 'classes', 'outages')]
                 for key, element in profile['elements'].items() if key in listed},

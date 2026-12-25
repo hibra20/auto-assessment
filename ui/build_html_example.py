@@ -22,6 +22,7 @@ from outage_assessment.core import compare as core_compare  # noqa: E402
 from outage_assessment.core import judgement as core_judgement  # noqa: E402
 from outage_assessment.core import profiles as core_profiles  # noqa: E402
 from outage_assessment.core import series as core_series  # noqa: E402
+from outage_assessment.core import study_times as core_study_times  # noqa: E402
 from outage_assessment.html_report import launch, make_report  # noqa: E402
 from outage_assessment.n1 import evaluate as n1_evaluate  # noqa: E402
 from outage_assessment.report import payload as report_payload  # noqa: E402
@@ -158,22 +159,25 @@ def kilovolts(name):
     return 380.0 if '380' in name or name.startswith('T ') else 110.0
 
 
-def run(network, case_id, name, outages):
+def run(network, case_id, name, outages, diverged=()):
     """The quasi-dynamic result of one run, as the package takes it over from PowerFactory."""
     hours = [START + hour for hour in range(HOURS)]
     labels = oa_values.unique_time_labels(hours)
     found = [network.at(hour, off_at(outages, hour)) for hour in range(HOURS)]
     items = []
     for element in NAMES + BUSES:
-        values = core_series.value_array([row[element in BUSES][element] for row in found])
+        values = core_series.value_array(
+            [None if hour in diverged else row[element in BUSES][element] for hour, row in enumerate(found)])
         items.append({
             'category': category(element), 'key': '\\Example\\' + element, 'element_id': element, 'element_name': element,
             'location': location(element), 'voltage_level': '{:.0f} kV'.format(kilovolts(element)),
             'nominal_kv': kilovolts(element), 'unit': 'p.u.' if element in BUSES else '%', 'variable': 'Loading',
             'limits': (0.9, 1.1) if element in BUSES else None, 'points': [], 'values': values,
             'statistics': core_series.array_statistics(values, labels)})
-    return core_cases.case_result({'id': case_id, 'name': name, 'hours': hours, 'absolute': True}, items, labels,
-                                  [float(hour) for hour in range(HOURS)], 'h')
+    return core_cases.case_result(
+        {'id': case_id, 'name': name, 'hours': hours, 'absolute': True,
+         'counters': {'nonconverged_rows': list(diverged)}},
+        items, labels, [float(hour) for hour in range(HOURS)], 'h')
 
 
 def sweep(network, outages, hours):
@@ -200,14 +204,29 @@ def sweep(network, outages, hours):
     return found
 
 
-def n1_result(network, plan, outages):
+def screen(sides):
+    """Keep what an estimate would pick: the contingencies near a loading limit on either side; {study time: number}."""
+    estimated = {}
+    for moment in sides[0]['times']:
+        picked = {contingency for side in sides for (contingency, _element, quantity), value in side['times'][moment].items()
+                  if quantity == 'loading' and value >= 98}
+        for side in sides:
+            side['times'][moment] = {key: value for key, value in side['times'][moment].items() if key[0] in picked}
+            side['present'][moment] &= picked
+        estimated[moment] = len(picked)
+    return estimated
+
+
+def n1_result(network, plan, outages, screened=False):
     hours = [hour for hour in range(HOURS) if off_at(outages, hour)]
     sides = sweep(network, (), hours), sweep(network, outages, hours)
+    entry = {'status': 'CALCULATED', 'kind': N1_PRIME, 'reference': {}, 'scenario': {}, 'times': len(hours)}
+    if screened:
+        entry.update(method='E', estimated=screen(sides))
     kept, n1_evaluate.load_sides = n1_evaluate.load_sides, lambda *_sweeps: sides
     try:
         return n1_evaluate.evaluate_n1_case(
-            {'status': 'CALCULATED', 'kind': N1_PRIME, 'reference': {}, 'scenario': {}, 'times': len(hours)}, plan,
-            {'\\Example\\Fail ' + name: {'\\Example\\' + name} for name in NAMES}, 'EXAMPLE')
+            entry, plan, {'\\Example\\Fail ' + name: {'\\Example\\' + name} for name in NAMES}, 'EXAMPLE')
     finally:
         n1_evaluate.load_sides = kept
 
@@ -225,11 +244,11 @@ def example():
                    for outage, equipment, first, last in outages]
         plan = {'id': case_id, 'name': name, 'status': PLAN_READY, 'reason': '', 'description': '', 'members': records,
                 'windows': {record['key']: record['window'] for record in records}, 'warnings': []}
-        case = run(network, case_id, name, outages)
+        case = run(network, case_id, name, outages, (210, 211, 212) if case_id == 'C3' else ())
         case['plan'] = plan
         core_compare.compare_case(case, reference, list(plan['windows'].values()),
                                   {key for record in records for key in record['component_keys']})
-        case['n1'] = n1_result(network, plan, outages)
+        case['n1'] = n1_result(network, plan, outages, screened=case_id == 'C2')
         case['profile'] = core_profiles.run_profile(case, core_profiles.notable_keys(reference), reference)
         results.append(case)
         plans.append(plan)
@@ -250,7 +269,8 @@ def example():
     payload = report_payload.build_cases_payload(StudyCase(), results, 'Invented network', 'Invented results', request,
                                                  'example', 'EXAMPLE - NOT A POWERFACTORY RESULT')
     report_publish.validate_payload(payload)
-    return payload, {'study': STUDY, 'profiles': core_profiles.report_profiles(results)}
+    return payload, {'study': STUDY, 'profiles': core_profiles.report_profiles(results),
+                     'study_times': core_study_times.report_study_times(results, [])}
 
 
 if __name__ == '__main__':

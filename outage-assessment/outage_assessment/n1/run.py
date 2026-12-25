@@ -8,7 +8,8 @@ from datetime import datetime
 from .. import state as run_state
 from . import screening as n1_screening
 from ..config import (
-    DEFINED_CONTINGENCIES, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, SNAPSHOT_PREFIX, n1_prime_alone)
+    DEFINED_CONTINGENCIES, N1_METHOD_E, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, SNAPSHOT_PREFIX,
+    n1_prime_alone)
 from ..values import clip_text, times_text
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
@@ -121,11 +122,13 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
         logger.case("n-1/(n-1)' · Case {} · {}".format(plan['id'], plan['name']))
         started = time.monotonic()
 
+        estimated = {}      # {study time: contingencies the flow estimate found critical}
+
         def screen(method, times, sides, plan):
             began = time.monotonic()
             with run_state.RUN_STATS.measure("n-1: screening"):
                 found = n1_screening.screen_n1_e(app, study_case, qds, command, times, grid[2], sides, own_records,
-                                    plan['windows'], excluded, say)
+                                    plan['windows'], excluded, say, estimated)
             say('{} took {:.1f}s: {} contingency x time pairs to calculate in AC.'.format(
                 N1_METHOD_NAMES[method], time.monotonic() - began, sum(len(keys) for keys in found.values())))
             return found
@@ -137,6 +140,8 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
                 own_records = own
                 entry = calculate_n1_case(command, plan, request, own, grid, excluded, prime, references,
                                           (study_case, result_objects.name_for(plan['id']), result_objects.study_mark()), notify=say, screen=screen)
+            if entry.get('method') == N1_METHOD_E:
+                entry['estimated'] = estimated
         except StateRestoreError:
             raise
         except OutageAssessmentError as exc:

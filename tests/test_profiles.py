@@ -136,3 +136,11 @@ def test_a_long_run_keeps_only_as_many_courses_as_the_page_can_hold(monkeypatch)
     found = _table(ref, own)
     names = [element["name"] for element in found["elements"]]
     assert [names[number] for number in found["runs"][1]["courses"]] == ["L2"]
+
+
+def test_the_convergence_flags_of_every_time_step_travel_with_the_run():
+    ref, own = _runs([("line", "L1", [50.0] * 4)], [("line", "L1", [50.0, None, None, 50.0])])
+    own["counters"] = {"nonconverged_rows": [1], "convergence_unknown_rows": [2], "unvalued_rows": []}
+    assert [run["flags"] for run in _table(ref, own)["runs"]] == [
+        {"nonconverged": [], "unknown": [], "unvalued": []},
+        {"nonconverged": [1], "unknown": [2], "unvalued": []}]

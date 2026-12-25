@@ -48,6 +48,7 @@ from ..report.cases import _reference_text
 from ..report.publish import publish_report, validate_payload
 from ..html_report.launch import start_html_report, target_folder, work_folder
 from ..core.profiles import report_profiles
+from ..core.study_times import report_study_times
 from .request import _generated_by, read_once, saved_log_level
 from .log_results import _log_context, _log_findings, _log_plan, _log_results
 from .kept_runs import kept_runs
@@ -65,7 +66,8 @@ def write_html_report(payload, request, project, logger, results=()):
                 problem, folder), 7, "WARNING")
         with run_state.RUN_STATS.measure("hand over the HTML report"):
             path = start_html_report(payload, study or project, request["run_id"], request.get("html_open"), folder,
-                                     {"study": study, "profiles": report_profiles(results)})
+                                     {"study": study, "profiles": report_profiles(results),
+                                      "study_times": report_study_times(results, request.get("background") or [])})
     except Exception as exc:
         logger.write("REPORT", "The HTML report could not be started ({}: {}). The calculation and the PowerFactory report "
                      "are not affected.".format(type(exc).__name__, exc), 7, "WARNING")
