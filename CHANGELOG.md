@@ -5,6 +5,8 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.3
+
 - Network variations: the tool no longer activates or deactivates them (9.3.2 did for an unticked one). Unticking now
   only means that the variation gets no network state of its own: no study time is set to read the network and its LODF
   for it, and it is not shown in the timelines. PowerFactory keeps applying its active variations in every calculation.
