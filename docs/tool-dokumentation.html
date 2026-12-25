@@ -105,7 +105,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <body class="full">
 <header>
   <h1>Outage Assessment: von den Fällen bis zum Bericht</h1>
-  <p class="sub">Outage Assessment 9.1.2 · PowerFactory 2026 SP3 · Stand 25.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
+  <p class="sub">Outage Assessment 9.1.3 · PowerFactory 2026 SP3 · Stand 25.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
   <div class="bar" id="views"></div>
   <div class="bar">
     <button id="full" aria-pressed="true">Details auf den Karten</button><span class="sep"></span>
@@ -321,7 +321,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <tr><td><b>Assess voltages</b></td><td>Haken weg: nur Auslastungen werden bewertet. Keine Spannungsgrenzen, keine Meldung spannungsloser Knoten; der Bericht schreibt „not assessed“. Aufgezeichnet werden die Spannungen trotzdem, „Neu bewerten“ kann sie später dazunehmen.</td></tr>
 <tr><td><b>Equipment in the report</b></td><td><b>Every grid</b> oder <b>Selected grids</b>: welche Netze im Bericht stehen. Ändert die Rechnung nicht.</td></tr>
 <tr><td><b>Output</b></td><td>Die Tabellen für den PowerFactory-Bericht werden immer geschrieben; das PDF entsteht in PowerFactory als eigener Schritt.</td></tr>
-<tr><td><b>Interactive HTML report</b></td><td>Aus (Vorgabe). Haken: Nach dem Lauf entsteht zusätzlich eine HTML-Datei für den Browser mit Übersicht, Verteilungen, Verläufen, Verletzungen über der Zeit, n-1-Ergebnissen und allen Tabellen zum Suchen und Filtern. Sie braucht kein Internet. Geschrieben wird sie von einem eigenen Programm neben PowerFactory, der Lauf wartet nicht darauf. Beim ersten Mal legt es seine Python-Umgebung <code>report_env</code> neben dem Programmordner an; das Python von PowerFactory bleibt unverändert. Geht etwas schief, steht der Grund in der <code>.log</code>-Datei daneben; Rechnung und PDF sind davon nicht betroffen.</td></tr>
+<tr><td><b>Interactive HTML report</b></td><td>Aus (Vorgabe). Haken: Nach dem Lauf entsteht zusätzlich eine HTML-Datei für den Browser mit Übersicht, Verteilungen, Verläufen, Verletzungen über der Zeit, n-1-Ergebnissen und allen Tabellen zum Suchen und Filtern. Sie braucht kein Internet. Geschrieben wird sie von einem eigenen Programm neben PowerFactory, der Lauf wartet nicht darauf. Es läuft in der Python-Umgebung der Einrichtung, solange diese noch nicht fertig ist im Basis-Python; das Python von PowerFactory bleibt unverändert. Geht etwas schief, steht der Grund in der <code>.log</code>-Datei daneben; Rechnung und PDF sind davon nicht betroffen.</td></tr>
 <tr><td><b>Save in folder</b>, <b>Browse...</b></td><td>Ordner der HTML-Datei. Leer: Desktop. Ein Ordner, der nicht nutzbar ist, wird rot; der Bericht geht dann auf den Desktop, und das Log warnt.</td></tr>
 <tr><td><b>Open when finished</b></td><td>Öffnet den HTML-Bericht im Browser, sobald er fertig ist.</td></tr>
 </tbody></table></div>
@@ -558,14 +558,14 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <li>Aktives Projekt und aktiver Studienfall.</li>
 <li>Für n-0/(n-0)′: ein konfiguriertes <code>ComStatsim</code> (Zeitschritt) mit der Option „Planned Outages“ (<code>iopt_maint</code>).</li>
 <li>Planned Outages mit Zeitfenstern.</li>
-<li>PyQt6 oder PyQt5 in der Python-Umgebung von PowerFactory.</li>
+<li>Für die erste Einrichtung: Git im <code>PATH</code>, Zugriff auf das Azure-DevOps-Repository und den Paketindex, Python ab 3.11 passend zu PowerFactory mit <code>venv</code> und <code>pip</code>.</li>
 </ul>
 <h3>Einmalige Einrichtung</h3>
 <ol>
-<li>Den Ordner <code>outage-assessment</code> vollständig kopieren, zum Beispiel nach <code>C:\Tools\outage-assessment</code>. Er enthält das Startskript und den Programmordner <code>outage_assessment</code>.</li>
-<li>Im Projekt einen Bericht (<code>IntReport</code>) anlegen und darunter ein <code>ComPython</code>. Als Skriptdatei <code>start_outage_assessment.py</code> eintragen. Wird stattdessen der Text eingefügt, den Ordner oben in <code>PACKAGE_FOLDER</code> schreiben.</li>
-<li>Wer prüfen will, ob alles da ist: <code>setup_outage_assessment.py</code> als eigenes <code>ComPython</code> ausführen. Es prüft Python-Version, PyQt, numpy, scipy und die Dateien. Ohne Konfiguration ändert es nichts. Das Fenster läuft im Python von PowerFactory und braucht dort PyQt: Fehlt es, <code>setup_outage_assessment.ini</code> als <code>OutageAssessment\setup.ini</code> in den Benutzerordner kopieren und <code>install_packages = PyQt6</code> eintragen (mit <code>PyQt6, numpy</code> bildet der HTML-Bericht seine Verteilungen schneller), dann installiert das Skript es dorthin; danach PowerFactory neu starten. Mit <code>update_code = yes</code> holt es den Code aus Azure DevOps.</li>
-<li>Im Stimulsoft-Designer zuerst das Dictionary <code>MASTER_OUTAGE_ASSESSMENT_TABLES.dct</code> laden, dann die Seiten <code>00_Cover.pg</code> bis <code>10_Settings.pg</code> in Dateinamenreihenfolge (Ordner <code>designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES</code>).</li>
+<li>Im Projekt einen Bericht (<code>IntReport</code>) anlegen und darunter ein <code>ComPython</code>. Als Skriptdatei <code>start_outage_assessment.py</code> eintragen oder den Text dort einfügen. Mehr muss nicht auf den Rechner kopiert werden.</li>
+<li>Oben im Skript bei <code>REPOSITORY_URL</code> die Adresse des Azure-DevOps-Repositorys eintragen, ohne Zugangsdaten.</li>
+<li>Ausführen. Beim ersten Mal holt das Skript den Code nach <code>OutageAssessment\source</code> im Benutzerordner und richtet unter <code>OutageAssessment\runtime</code> im Hintergrund eine eigene Python-Umgebung mit PyQt6, NumPy und SciPy ein. Der Fallmanager öffnet sich mit dem vorhandenen PyQt oder sobald PyQt6 installiert ist. Spätere Läufe verwenden beides wieder; neuen Code holt das Skript erst, wenn der Ordner <code>source</code> umbenannt wird.</li>
+<li>Im Stimulsoft-Designer zuerst das Dictionary <code>MASTER_OUTAGE_ASSESSMENT_TABLES.dct</code> laden, dann die Seiten <code>00_Cover.pg</code> bis <code>12_Settings.pg</code> in Dateinamenreihenfolge (Ordner <code>designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES</code>).</li>
 </ol>
 </details>
 <details class="sec" id="html-bericht"><summary>HTML-Bericht</summary>
@@ -574,8 +574,6 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <div class="n script"><b>Tabellen fertig und übergeben</b><small>dieselben Tabellen wie im PowerFactory-Bericht</small></div><div class="a"></div>
 <div class="n script"><b>Tabellen speichern</b><small>Tabellen, Verteilungen und Zeitverläufe; OutageAssessment/reports/Studie_Lauf.json im Benutzerordner</small></div><div class="a"></div>
 <div class="n script"><b>Eigenes Programm starten</b><small>der Lauf endet, ohne darauf zu warten</small></div><div class="a"></div>
-<div class="n dec"><b>Gibt es die Umgebung report_env?</b><small>neben dem Programmordner outage_assessment</small></div>
-<div class="split"><div class="branch"><div class="lbl">ja</div><div class="n system"><b>Verwenden</b></div></div><div class="branch"><div class="lbl">nein</div><div class="n system"><b>Einmal anlegen</b><small>geht das nicht (z. B. kein Schreibrecht), schreibt das installierte Python den Bericht</small></div></div></div><div class="a"></div>
 <div class="n ok"><b>HTML-Datei fertig</b><small>im gewählten Ordner, sonst auf dem Desktop: Studie_Lauf.html; erscheint erst, wenn sie vollständig ist, die gespeicherten Tabellen werden gelöscht</small></div>
 </div>
 <p>Scheitert etwas, bleiben die gespeicherten Tabellen in <code>OutageAssessment/reports</code> liegen und die <code>.log</code>-Datei daneben nennt den Grund. Rechnung und PDF sind nie betroffen. Es werden keine zusätzlichen Python-Pakete gebraucht und keine Daten ins Internet geschickt. Die Datei enthält alle Ergebnisse: beim Weitergeben wie das PDF behandeln.</p>

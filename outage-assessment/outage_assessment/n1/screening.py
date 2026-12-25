@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 from ..config import N1_METHOD_P, PLANNED_OUTAGE_OPTION, SNAPSHOT_PREFIX
+from ..runtime import environment
 from ..values import finite_number
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError
@@ -124,10 +125,11 @@ def network_model(app, branches, switched_off):
 
 def lodf_matrix(ends, nodes, reactance):
     """(LODF[k, j] of every branch pair from the DC model, branches whose outage splits the network)."""
-    import numpy as np
-    from scipy.sparse import coo_matrix
-    from scipy.sparse.csgraph import connected_components
-    from scipy.sparse.linalg import splu
+    with environment.site_packages():
+        import numpy as np
+        from scipy.sparse import coo_matrix
+        from scipy.sparse.csgraph import connected_components
+        from scipy.sparse.linalg import splu
 
     count = len(ends)
     rows = np.repeat(np.arange(count), 2)

@@ -1,10 +1,9 @@
 """Turns the saved report tables into one interactive HTML file.
 
-A program of its own: the run starts it and does not wait for it. It needs only the Python standard library, knows nothing of
-PowerFactory and never writes into its Python. On the first use it creates the environment `report_env` beside the package
-and works in it from then on.
+The run starts this program in the managed environment and does not wait for it. The program uses only the standard
+library. When called directly without `--inside`, it prepares an environment for the report and runs there.
 
-    python make_report.py <tables.json> <report.html> <environment folder> [--open]
+    python make_report.py <tables.json> <report.html> <environment folder> [--inside] [--open]
 """
 
 import json

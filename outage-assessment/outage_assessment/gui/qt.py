@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..runtime.errors import OutageAssessmentError
+from ..runtime import environment
 from .widgets import _build_qt_toolkit
 
 
@@ -20,6 +21,21 @@ _QT_APPLICATION = None
 
 def load_qt():
     """(binding, QtCore, QtGui, QtWidgets) of one PyQt binding; CaseManagerUnavailable when none can be loaded."""
+    with environment.site_packages(qt_only=True):
+        qt = find_qt()
+    if qt is None and environment.wait_for_qt():
+        with environment.site_packages(qt_only=True):
+            qt = find_qt()
+    if qt is not None:
+        return qt
+    import platform
+    import sys
+    raise CaseManagerUnavailable('Neither PyQt6 nor PyQt5 is installed in the Python environment of PowerFactory '
+                                 '(Python {}, {}).'.format(platform.python_version(), sys.prefix))
+
+
+def find_qt():
+    """Try the Qt bindings already available to this interpreter, preserving any binding already loaded."""
     import importlib
     import sys
     if QT_BINDING not in ('auto',) + QT_BINDINGS:
@@ -46,9 +62,7 @@ def load_qt():
             raise CaseManagerUnavailable('{} could not be loaded: {}. Check the Python version, the architecture and '
                                          'the Qt installation.'.format(name, exc)) from None
         return (name,) + tuple(modules)
-    import platform
-    raise CaseManagerUnavailable('Neither PyQt6 nor PyQt5 is installed in the Python environment of PowerFactory '
-                                 '(Python {}, {}).'.format(platform.python_version(), sys.prefix))
+    return None
 
 
 def qt_toolkit():

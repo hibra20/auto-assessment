@@ -13,12 +13,13 @@ import re
 import subprocess
 import sys
 
-from ..n1.worker import n1_worker_program
+from ..n1 import worker
+from ..runtime.environment import worker_program
 from ..runtime.folders import desktop_folder, folder_problem
 
 PACKAGE_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROGRAM = os.path.join(PACKAGE_FOLDER, 'html_report', 'make_report.py')
-# Beside the package, so that the Python of PowerFactory stays as it is.
+# Used for runs outside the managed ComPython launcher.
 ENVIRONMENT = os.path.join(os.path.dirname(PACKAGE_FOLDER), 'report_env')
 
 
@@ -72,7 +73,11 @@ def start_html_report(payload, name, stamp, open_when_finished=False, folder='',
     with open(tables, 'w', encoding='utf-8') as stream:
         json.dump(dict(extras or {}, tables={table: _json_rows(rows) for table, rows in payload.items()}),
                   stream, ensure_ascii=False, default=str)
-    command = [n1_worker_program() or sys.executable, '-I', '-B', '-X', 'utf8', PROGRAM, tables, report, ENVIRONMENT]
+    managed = worker_program()
+    program = managed or worker.n1_worker_program() or sys.executable
+    command = [program, '-I', '-B', '-X', 'utf8', PROGRAM, tables, report, ENVIRONMENT]
+    if managed:
+        command.append('--inside')
     if open_when_finished:
         command.append('--open')
     subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,

@@ -3,6 +3,14 @@
 Versions of the publisher (`PUBLISHER_VERSION` in `outage-assessment/outage_assessment/version.py`). Template and data
 contract versions are named where they change.
 
+## Unreleased
+
+## 9.1.3
+
+- One `ComPython` gets Outage Assessment from Git and starts a background process to set up a per-user venv. The
+  case manager opens as soon as Qt is available. The process finishes installing NumPy and SciPy alongside it.
+  The HTML report and the n-1 worker reuse the venv once it is ready.
+
 ## 9.1.2
 
 - HTML report: new tab 'Time of day'. By part of the day, weekday and weekend or month, reference beside case: share of

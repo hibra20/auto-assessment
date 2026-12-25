@@ -21,8 +21,10 @@ START = 'start_outage_assessment'
 INDIRECT = {
     (START + '.start', 'entry.main'): 'app.main.main',
     (START + '.start', 'entry.exit_code'): 'app.main.exit_code',
+    (START + '.start', 'environment.active_runtime'): 'runtime.environment.active_runtime',
     ('n1.worker.run_n1_calculations', 'subprocess.run'): 'n1.worker.n1_worker_main',
 }
+BACKGROUND = {('runtime.environment.RuntimeSetup.start', 'subprocess.Popen'): 'runtime.environment.install_runtime'}
 # Text, log and settings helpers: hidden until asked for, like every function called from many places.
 HELPER_MODULES = ('values', 'runtime.logger', 'runtime.stats', 'runtime.errors', 'settings', 'version', 'contract', 'gui.texts',
                   'gui.theme')
@@ -176,8 +178,11 @@ class Flow:
                 passed.append({'k': 'call', 'f': named, 'l': node.lineno, 'c': 1})
         called = self.resolve(node.func)
         indirect = INDIRECT.get((self.key, written))
+        background = BACKGROUND.get((self.key, written))
         if called:
             steps.append({'k': 'call', 'f': called, 'l': node.lineno, 'i': self.inputs(node, called)})
+        elif background:
+            steps.append({'k': 'call', 'f': background, 'l': node.lineno, 'i': self.inputs(node, None), 'bg': 1})
         elif indirect:
             steps.append({'k': 'call', 'f': indirect, 'l': node.lineno, 'i': self.inputs(node, None)})
         elif self.api_method(node.func) is not None:

@@ -9,13 +9,14 @@ from .. import state as run_state
 from ..report import payload as report_payload
 from . import request as app_request
 from ..config import (
-    CLASSIFICATION_VERSION, N1_PRIME, PLANNED_OUTAGE_OPTION, PLAN_READY, SNAPSHOT_PREFIX, n1_prime_alone, n1_wanted)
+    CLASSIFICATION_VERSION, N1_METHOD_E, N1_PRIME, PLANNED_OUTAGE_OPTION, PLAN_READY, SNAPSHOT_PREFIX, n1_prime_alone, n1_wanted)
 from ..contract import TABLES
 from ..version import VERSION_TEXT
 from ..values import _format_pf_time
 from ..runtime.stats import RunStats
 from ..state import RUN_CONTEXT, reset_run_context
 from ..runtime.errors import OutageAssessmentError
+from ..runtime.environment import wait_for_numerical_packages
 from ..settings import SETTINGS_VERSION, activate_settings, current_setting, overrides_text, setting_value
 from ..runtime.logger import LOG_COMPACT, LOG_DETAILED, LOG_STANDARD, RunLogger, log_run_summary, set_log_level
 from ..pf.objects import (
@@ -177,6 +178,8 @@ def execute_outage_assessment(app):
     set_log_level(request.get("log_level"))
     # The settings are fixed here, after the case manager has closed, and apply to the whole run.
     request["settings_snapshot"] = activate_settings(request.get("settings"))
+    if not request.get("evaluate_stamp") and n1_wanted(request.get("assessments")) and current_setting("n1_method") == N1_METHOD_E:
+        wait_for_numerical_packages()
     request["contingency_scope"] = contingency_scope_text(
         contingencies(), current_setting("contingency_grids"), current_setting("monitoring_grids")) \
         if n1_wanted(request.get("assessments")) else "not read: n-1/(n-1)' is not selected"

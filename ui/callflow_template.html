@@ -66,7 +66,7 @@ function make(s, parent) {
   const n = {s, k: s.k, parent, open: 'y' in s};
   if (s.k === 'call') {
     n.title = (s.c ? '↪ ' : '') + short(s.f) + (F[s.f].cls ? '' : '()');
-    n.sub = F[s.f].m + '.py' + (s.c ? ' · als Funktion übergeben' : '');
+    n.sub = F[s.f].m + '.py' + (s.bg ? ' · im Hintergrundprozess' : s.c ? ' · als Funktion übergeben' : '');
   } else { n.title = s.n; n.sub = s.sub || ({if: 'if', loop: 'Schleife', pf: 'PowerFactory', step: 'Schritt', 'raise': 'Abbruch oder Fehler', 'except': 'nur bei Fehler', 'return': 'Rücksprung'})[s.k] || ''; }
   if (s.k === 'call' || s.k === 'pf') {
     n.in = s.i && s.i.length ? s.i.map(([p, v]) => !p || p === v ? v : p + '=' + v).join(', ') : s.c ? 'erhält ihre Werte beim späteren Aufruf' : 'keine';

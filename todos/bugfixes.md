@@ -14,6 +14,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 
 ## Offene Fehler
 
+- [ ] **B26** Einrichtung durch das Startskript, in PowerFactory und unter Windows ungeprüft: Azure-Adresse in
+      `REPOSITORY_URL` eintragen, auf einem Rechner ohne `OutageAssessment\source` starten. Einmal mit Flow estimate,
+      während die venv noch installiert. (25.12.)
 - [ ] **B20** 9.0.0, Rückstellung in PowerFactory ungeprüft. Zuerst: Liefert `Delete()` bei Erfolg 0 oder None? Sonst endet
       jeder Lauf mit „could not fully restore“. Dann: kommt der Break-Knopf als `KeyboardInterrupt` an, und bindet
       PowerFactory bei leerem `ComStatsim.results` selbst ein Objekt? (25.12.)

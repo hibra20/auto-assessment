@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
+from ..runtime.environment import RuntimeSetupError
 from .texts import CONTINGENCIES_NOT_READ
 from .editor import CaseEditor
 from .qt import CaseManagerUnavailable, qt_application, qt_toolkit
@@ -22,6 +23,8 @@ def run_case_manager(records, config, period, config_path, user='', qds_text='',
         qt_application(qt)
     except CaseManagerUnavailable:
         raise
+    except RuntimeSetupError as exc:
+        raise OutageAssessmentError(str(exc)) from None
     except Exception as exc:
         raise CaseManagerUnavailable('The case manager cannot open a window: {}'.format(_friendly_exception(exc))) from None
     dialog = CaseManagerDialog(qt, CaseEditor(records, config, period, qds_text, qds_info, grids, contingencies, kept,

@@ -93,8 +93,8 @@ HELP_TEXTS = {
                    "report goes to the desktop and the log says so.",
     'html_report': "One HTML file for the browser: overview, distributions, courses over time, violations, n-1 results, every "
                    "table with search and filter. It needs no internet and can be passed on.\n"
-                   "A program of its own writes it after the run. On first use it creates its Python environment (report_env) "
-                   "beside Outage Assessment; the Python of PowerFactory stays unchanged.",
+                   "A separate Python process writes it after the run. In PowerFactory it uses the Outage Assessment "
+                   "environment prepared by the start script.",
     'rule_kind': "must not overlap: a case with both outages is refused if their windows overlap.\n"
                  "second only after the first: the second may only start after the first has ended.\n"
                  "only together: a case with one of them must contain the other, at the same time.\n"

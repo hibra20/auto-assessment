@@ -14,6 +14,7 @@ from collections import Counter
 from itertools import compress, count
 
 from ..config import LOADING_CATEGORIES, REFERENCE_ID
+from ..runtime.environment import site_packages
 from ..settings import loading_limit, loading_warning, voltage_limits
 from .cases import CONVERGED, is_critical
 from .series import MISSING, row_steps, window_rows
@@ -29,7 +30,8 @@ COURSE_SCALE = {'line': 10, 'transformer': 10, 'voltage': 10000}
 def _numpy():
     """numpy where this Python has it, else None."""
     try:
-        import numpy
+        with site_packages():
+            import numpy
     except Exception:  # not installed, or its libraries do not load
         return None
     return numpy

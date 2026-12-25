@@ -14,7 +14,6 @@ n-1-Sicherheit, Versorgungssicherheit, Schutzkoordination oder sichere elektrisc
 |---|---|
 | Startskript für PowerFactory | [outage-assessment/start_outage_assessment.py](outage-assessment/start_outage_assessment.py) |
 | Programm (Package 9.1.2, Datenvertrag 7.5) | [outage-assessment/outage_assessment/](outage-assessment/outage_assessment) |
-| Einrichtung prüfen, Code holen | [outage-assessment/setup_outage_assessment.py](outage-assessment/setup_outage_assessment.py) |
 | Archiv: letzter Stand als ein Skript (8.15.0), wird nicht mehr geändert | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
 | Bericht, nur Tabellen | [designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES](designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES), Quelle: [designer-pages/EXPORT/ex.pg](designer-pages/EXPORT/ex.pg) |
 | Tests | [tests/](tests) |
@@ -36,11 +35,13 @@ weitgehend, Versionsangaben und einzelne Regeln nicht.
 
 1. Projekt und Studienfall aktivieren; `ComStatsim` mit Zeitraum, Zeitschritt und Ergebnisvariablen für
    Auslastungen und Spannungen konfigurieren.
-2. Den Ordner `outage-assessment` vollständig kopieren, zum Beispiel nach `C:\Tools\outage-assessment`.
-   `start_outage_assessment.py` daraus als Skriptdatei eines `ComPython` unter dem zugehörigen `IntReport` eintragen und
-   ausführen. PyQt6 oder PyQt5 muss in der Python-Umgebung von PowerFactory installiert sein;
-   `setup_outage_assessment.py` prüft das und installiert es auf Wunsch dort (`install_packages = PyQt6` in
-   `~/OutageAssessment/setup.ini`, Vorlage `setup_outage_assessment.ini`).
+2. Nur [`start_outage_assessment.py`](outage-assessment/start_outage_assessment.py) auf den PowerFactory-Rechner kopieren,
+   als Skriptdatei des `ComPython` unter dem zugehörigen `IntReport` eintragen und ausführen. Alternativ den Inhalt direkt
+   in dieses `ComPython` einfügen. Beim ersten Start holt das Skript den Code mit Git nach
+   `%USERPROFILE%\OutageAssessment\source`. Es legt unter `%USERPROFILE%\OutageAssessment\runtime` eine venv für die
+   Python-Version und Architektur von PowerFactory an. Die Einrichtung läuft in einem Hintergrundprozess. Der Fallmanager
+   öffnet sich mit dem vorhandenen PyQt oder sobald PyQt6 installiert ist. NumPy und SciPy werden parallel weiter
+   installiert. Folgeläufe verwenden die lokale Installation wieder.
 3. Im Fallmanager Planungsfälle, Referenz, Berechnungsarten und Netzfilter prüfen und starten.
 4. Vorlage laden. Am schnellsten als eine Datei: `.venv/bin/python ui/pack_report.py` packt Dictionary und alle Seiten
    nach `output/report/MASTER_OUTAGE_ASSESSMENT_TABLES.mrt`; im Stimulsoft-Designer diese Datei öffnen. Das ersetzt die
@@ -49,11 +50,19 @@ weitgehend, Versionsangaben und einzelne Regeln nicht.
    aktualisieren.
 5. Nach erfolgreicher Veröffentlichung den Bericht über `IntReport` erzeugen.
 
-Das Protokoll steht im Ausgabefenster von PowerFactory; Fallkonfigurationen liegen unter `~/OutageAssessment/cases`.
-Der HTML-Bericht (im Fallmanager in Schritt 3 einschaltbar) liegt im dort gewählten Ordner, ohne Angabe auf dem Desktop; sein
-Protokoll unter `~/OutageAssessment/reports`. Ihn schreibt ein
-eigenes Programm neben PowerFactory; dessen Python-Umgebung `report_env` entsteht beim ersten Mal im Ordner
-`outage-assessment`. Das Python von PowerFactory bleibt unverändert.
+Für die Ersteinrichtung braucht der Rechner Git im `PATH`, Zugriff auf das Git-Repository und auf den konfigurierten
+Paketindex sowie ein zur PowerFactory-Installation passendes Python ab 3.11 mit `venv` und `pip`. Standardmäßig verwendet
+der Starter den Branch `main`. Vor dem ersten Start die Adresse des Azure-DevOps-Repositorys oben im Starter bei
+`REPOSITORY_URL` eintragen; ein anderer Branch geht über `REPOSITORY_REF`. Git verwendet seine vorhandene Anmeldung. Falls der Starter das
+passende `python.exe` am Standardpfad nicht findet, lässt sich der Pfad unter `PYTHON_EXECUTABLE` eintragen. Eine bereits
+bereitgestellte Codekopie kann neben dem Starter liegen oder über `PACKAGE_FOLDER` gewählt werden.
+
+Das Protokoll steht im Ausgabefenster von PowerFactory. Fallkonfigurationen liegen unter `~/OutageAssessment/cases`.
+Der HTML-Bericht (im Fallmanager in Schritt 3 einschaltbar) liegt im dort gewählten Ordner, ohne Angabe auf dem Desktop.
+Der HTML-Bericht und der n-1-Hilfsprozess verwenden die venv aus Schritt 2, sobald sie vollständig eingerichtet ist.
+Der HTML-Bericht verwendet für die Zwischenzeit das Basis-Python. Die n-1-Methode *Flow estimate* wartet nach der
+Fallauswahl bei Bedarf auf NumPy und SciPy. Das Setup-Protokoll liegt unter `~/OutageAssessment/runtime`, das
+HTML-Protokoll unter `~/OutageAssessment/reports`.
 Berechnete `ElmRes`-Kopien bleiben im Studienfall (`OA_<Zeitstempel>_<Studie>_<Fall>`).
 
 ## Vorschau und Tests

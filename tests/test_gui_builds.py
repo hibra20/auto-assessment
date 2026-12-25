@@ -12,6 +12,24 @@ from outage_assessment.planning import case_config as planning_case_config
 from outage_assessment.runtime import folders
 
 
+@pytest.mark.parametrize("qt_available", [True, False])
+def test_case_manager_waits_for_setup_only_when_qt_is_missing(monkeypatch, qt_available):
+    binding = ("PyQt6", object(), object(), object())
+    available = qt_available
+    waits = []
+
+    def wait_for_qt():
+        nonlocal available
+        available = True
+        waits.append(True)
+        return True
+
+    monkeypatch.setattr(gui_qt, "find_qt", lambda: binding if available else None)
+    monkeypatch.setattr(gui_qt.environment, "wait_for_qt", wait_for_qt)
+
+    assert gui_qt.load_qt() == binding
+    assert len(waits) == int(not qt_available)
+
 
 def test_the_window_is_built_and_the_voltage_check_box_follows_the_setting(tmp_path, monkeypatch):
     pytest.importorskip("PyQt6")

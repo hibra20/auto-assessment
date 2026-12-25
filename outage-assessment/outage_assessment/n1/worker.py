@@ -14,6 +14,7 @@ from ..core import operation as core_operation
 from ..config import N1_PRIME_ALONE, N1_REFERENCE
 from ..core.comparison_n1 import compare_n1
 from ..core.statistics import compare_scenario, level_statistics
+from ..runtime.environment import worker_program
 from .results import LoadedSweep
 
 
@@ -76,6 +77,9 @@ def n1_calculations(job):
 
 def n1_worker_program():
     """python.exe for the calculations, or None to calculate here: only the Python inside PowerFactory is slow."""
+    managed = worker_program()
+    if managed:
+        return managed
     if not os.path.basename(sys.executable or '').lower().startswith('powerfactory'):
         return None
     return os.path.join(sys.base_prefix, 'python.exe')

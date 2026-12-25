@@ -8,10 +8,12 @@ import shutil
 import subprocess
 import sys
 import types
+import zipfile
 from pathlib import Path
 
 import pytest
 
+from outage_assessment.runtime import environment
 DELIVERED = Path(__file__).resolve().parents[1] / "outage-assessment"
 START = DELIVERED / "start_outage_assessment.py"
 PACKAGE = "outage_assessment"
@@ -210,6 +212,101 @@ def test_a_pasted_script_uses_the_folder_written_at_its_top(installed, powerfact
 def test_a_pasted_script_without_a_folder_says_where_to_write_it(powerfactory):
     assert pasted() == 1
     assert "PACKAGE_FOLDER" in "\n".join(powerfactory.lines)
+
+
+def write_test_wheel(folder, name, files):
+    metadata = name + "-1.0.dist-info/"
+    contents = dict(files)
+    contents[metadata + "WHEEL"] = "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
+    contents[metadata + "METADATA"] = "Metadata-Version: 2.1\nName: {}\nVersion: 1.0\n".format(name)
+    contents[metadata + "RECORD"] = "".join(path + ",,\n" for path in [*contents, metadata + "RECORD"])
+    with zipfile.ZipFile(folder / (name + "-1.0-py3-none-any.whl"), "w") as archive:
+        for path, content in contents.items():
+            archive.writestr(path, content)
+
+
+def test_one_script_installs_in_parallel_and_reuses_the_code_and_environment(powerfactory, tmp_path, monkeypatch):
+    git = shutil.which("git")
+    if not git:
+        pytest.skip("Git is needed to exercise a first installation")
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    wheels = tmp_path / "wheels"
+    wheels.mkdir()
+    release = tmp_path / "release-numerical-setup"
+    monkeypatch.setenv("PIP_NO_INDEX", "1")
+    monkeypatch.setenv("PIP_FIND_LINKS", str(wheels))
+    monkeypatch.setenv("PIP_CONFIG_FILE", os.devnull)
+    write_test_wheel(wheels, "PyQt6", {"PyQt6/__init__.py": "", "PyQt6/QtWidgets.py": ""})
+    write_test_wheel(wheels, "numpy", {"numpy/__init__.py": """import time
+from pathlib import Path
+release = Path({!r})
+deadline = time.monotonic() + 30
+while not release.exists() and time.monotonic() < deadline:
+    time.sleep(0.05)
+assert release.exists()
+""".format(str(release))})
+    write_test_wheel(wheels, "scipy", {"scipy/__init__.py": "", "scipy/sparse.py": ""})
+    upstream = tmp_path / "upstream"
+    package = write_package(upstream / "outage-assessment") / PACKAGE
+    (package / "runtime").mkdir()
+    (package / "runtime" / "__init__.py").touch()
+    shutil.copy(DELIVERED / PACKAGE / "runtime" / "environment.py", package / "runtime")
+    main = package / "app" / "main.py"
+    main.write_text(MAIN.replace("    return figures", """    from pathlib import Path
+    from ..runtime import environment
+    release = Path({!r})
+    assert environment.wait_for_qt()
+    with environment.site_packages(qt_only=True):
+        assert Path(environment.worker_program()).is_file()
+    if not release.exists():
+        assert not environment._ACTIVE.ready(), "the case manager may open while NumPy and SciPy are still installing"
+        release.touch()
+    environment._ACTIVE.wait()
+    assert Path(environment.worker_program()).is_relative_to(environment._ACTIVE.folder)
+    return figures""".format(str(release))), encoding="utf-8")
+    for args in (["init", "-b", "main"], ["add", "outage-assessment"],
+                 ["-c", "user.name=OA Test", "-c", "user.email=oa@example.invalid",
+                  "-c", "commit.gpgsign=false", "commit", "-m", "Test package"]):
+        subprocess.run([git, *args], cwd=upstream, check=True, capture_output=True)
+
+    starter = {"__name__": "installed_starter"}
+    exec(compile(START.read_text(encoding="utf-8"), str(START), "exec"), starter)
+    starter.update(in_powerfactory=lambda: True, REPOSITORY_URL=upstream.as_uri(), PYTHON_EXECUTABLE=sys.executable)
+    home = tmp_path / "OutageAssessment"
+    path_before = list(sys.path)
+    assert starter["start"]() == 0
+    logs = list((home / "runtime").glob("setup-*.log"))
+    assert len(logs) == 1
+    assert starter["start"]() == 0
+    assert list((home / "runtime").glob("setup-*.log")) == logs
+    assert sys.path == path_before
+    assert len(powerfactory.seen) == 2
+    assert all(Path(path).is_relative_to(home / "source") for _, path in powerfactory.seen)
+
+
+def test_a_first_installation_without_an_address_says_where_to_write_it(powerfactory, tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    starter = {"__name__": "installed_starter"}
+    exec(compile(START.read_text(encoding="utf-8"), str(START), "exec"), starter)
+    starter.update(in_powerfactory=lambda: True)
+    assert starter["start"]() == 1
+    assert "REPOSITORY_URL" in "\n".join(powerfactory.lines)
+    assert not (tmp_path / "OutageAssessment" / "source").exists()
+
+
+@pytest.mark.parametrize("found, waits", [(True, 0), (False, 1)])
+def test_the_flow_estimate_waits_only_without_own_numpy_and_scipy(monkeypatch, found, waits):
+    waited = []
+    runtime = types.SimpleNamespace(ready=lambda: False, wait=lambda: waited.append(True))
+    monkeypatch.setattr(environment, "_ACTIVE", runtime)
+    monkeypatch.setattr(environment.importlib.util, "find_spec", lambda name: object() if found else None)
+    for name in ("numpy", "scipy", "scipy.sparse"):
+        monkeypatch.setitem(sys.modules, name, types.ModuleType(name))
+    sys.modules["scipy"].sparse = sys.modules["scipy.sparse"]
+    environment.wait_for_numerical_packages()
+    assert len(waited) == waits
 
 
 def test_without_powerfactory_the_message_is_printed(installed, monkeypatch, capsys):

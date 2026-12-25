@@ -1,24 +1,86 @@
-"""Starts Outage Assessment in PowerFactory.
-
-Enter this file as the script file of the ComPython below the IntReport. It loads the package outage_assessment that
-lies in the same folder. If the text of this file is pasted into the ComPython instead, write that folder into
-PACKAGE_FOLDER.
-"""
+"""The only ComPython needed to install and run Outage Assessment under the IntReport."""
 
 import importlib
 import importlib.util
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
-# The folder that contains the folder outage_assessment; empty: the folder of this file.
+# Optional local folder containing outage_assessment. An adjacent copy also works.
 PACKAGE_FOLDER = r''
+# Address of the Azure DevOps repository, needed for the first installation. Git uses its existing sign-in; no credentials
+# in the address.
+REPOSITORY_URL = '<AZURE-DEVOPS-URL>'
+REPOSITORY_REF = 'main'
+# Optional path if PowerFactory's Python has no python.exe beside it.
+PYTHON_EXECUTABLE = r''
 
 PACKAGE = 'outage_assessment'
 
 
 class InstallationError(Exception):
     """The package cannot be loaded; the text says which file is the reason."""
+
+
+def in_powerfactory():
+    return os.path.basename(sys.executable or '').lower().startswith('powerfactory')
+
+
+def run_program(arguments, step, timeout=60):
+    try:
+        result = subprocess.run(arguments, stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                                encoding='utf-8', errors='replace', timeout=timeout,
+                                env=dict(os.environ, GIT_TERMINAL_PROMPT='0'),
+                                creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except (OSError, subprocess.TimeoutExpired) as error:
+        raise InstallationError('{}: {}'.format(step, error)) from None
+    if result.returncode:
+        detail = (result.stderr.strip() or result.stdout.strip())[-1600:]
+        raise InstallationError('{} (exit {}){}'.format(step, result.returncode, ': ' + detail if detail else ''))
+    return result.stdout.strip()
+
+
+def fetch_package(home):
+    clone = home / 'source'
+    folder = clone / 'outage-assessment'
+    if clone.exists():
+        return folder
+    if REPOSITORY_URL.startswith('<'):
+        raise InstallationError('Write the address of the repository into REPOSITORY_URL at the top of this script')
+    git = shutil.which('git')
+    if not git:
+        raise InstallationError('Git is required for the first download. Install Git for Windows with Git on PATH.')
+    say('[OA] Downloading Outage Assessment to {}.'.format(clone))
+    home.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='download-', dir=home) as staging:
+        incoming = Path(staging) / 'source'
+        run_program([git, 'clone', '--depth', '1', '--single-branch', '--branch', REPOSITORY_REF,
+                     '--', REPOSITORY_URL, str(incoming)],
+                    'Could not download {}. Check network and Git access to the repository'.format(REPOSITORY_URL), 600)
+        package = incoming / 'outage-assessment' / PACKAGE
+        if not (package / '__init__.py').is_file() or not (package / 'app' / 'main.py').is_file():
+            raise InstallationError('The downloaded repository does not contain outage-assessment/{}'.format(PACKAGE))
+        try:
+            incoming.rename(clone)
+        except OSError:
+            # Another launcher may have published its complete copy while Git was running.
+            if not (folder / PACKAGE / '__init__.py').is_file():
+                raise
+    return folder
+
+
+def prepare_source(folder, home):
+    if sys.version_info < (3, 11):
+        raise InstallationError('Outage Assessment requires Python 3.11 or later. Select it in PowerFactory.')
+    folder = folder or fetch_package(home)
+    if not (folder / PACKAGE / '__init__.py').is_file():
+        raise InstallationError('Missing {}. Check the package folder or rename the incomplete source folder '
+                                'before downloading it again'.format(folder / PACKAGE / '__init__.py'))
+    return folder
 
 
 def discard_modules():
@@ -92,6 +154,7 @@ def load(folder):
 
 def say(text):
     """One message in the output window of PowerFactory."""
+    text = re.sub(r"(://)[^\s'\"]*@", r'\1', text)
     try:
         import powerfactory
         powerfactory.GetApplication().PrintPlain(text)
@@ -102,19 +165,41 @@ def say(text):
 def start():
     """Run Outage Assessment; the exit code of the ComPython."""
     script = globals().get('__file__')
-    folder = PACKAGE_FOLDER or (os.path.dirname(os.path.abspath(script)) if script else '')
-    if not folder:
-        say('[OA] ERROR: PowerFactory does not tell this script its folder. Write the folder that contains the folder '
-            "{0} into PACKAGE_FOLDER at the top of this script, for example PACKAGE_FOLDER = r'C:\\Tools\\outage-assessment'. "
-            'Nothing was calculated or changed.'.format(PACKAGE))
+    folder = Path(script).absolute().parent if script else None
+    if PACKAGE_FOLDER:
+        folder = Path(PACKAGE_FOLDER).absolute()
+    managed = in_powerfactory()
+    download = managed and not PACKAGE_FOLDER and (folder is None or not (folder / PACKAGE).is_dir())
+    if download:
+        folder = None
+    if not managed and folder is None:
+        say('[OA] ERROR: Run this script from PowerFactory, or set PACKAGE_FOLDER to a local copy of Outage Assessment.')
+        return 1
+    home = Path.home() / 'OutageAssessment' if managed else None
+    try:
+        if managed:
+            folder = prepare_source(folder, home)
+    except (InstallationError, OSError) as error:
+        say('[OA] ERROR: Setup failed. {}. No calculation was started.'.format(error))
         return 1
     try:
         entry = load(folder)
     except InstallationError as error:
-        say('[OA] ERROR: Outage Assessment cannot start, its files in {} are incomplete.\n     {}\n     Copy the complete '
-            'folder {} there again, replacing the old one. Nothing was calculated or changed.'.format(folder, error, PACKAGE))
+        remedy = ('Rename the cached source folder {} and start again to download a fresh copy.'.format(folder.parent)
+                  if download else 'Copy the complete folder {} there again, replacing the old one.'.format(PACKAGE))
+        say('[OA] ERROR: Outage Assessment cannot start from {}.\n     {}\n     {} No calculation was started.'.format(
+            folder, error, remedy))
         return 1
-    return entry.exit_code(entry.main())
+    if not managed:
+        return entry.exit_code(entry.main())
+    try:
+        environment = importlib.import_module(PACKAGE + '.runtime.environment')
+    except ImportError as error:
+        say('[OA] ERROR: The installed code does not provide background setup ({}). '
+            'Update the source to match this starter. No calculation was started.'.format(error))
+        return 1
+    with environment.active_runtime(home, PYTHON_EXECUTABLE, say):
+        return entry.exit_code(entry.main())
 
 
 if __name__ == '__main__':

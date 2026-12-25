@@ -1,6 +1,9 @@
 {
 "start_outage_assessment.start": ["Ordner des Startskripts oder PACKAGE_FOLDER", "Exit-Code: 0 nach einem vollständigen Lauf, sonst 1", ""],
 "start_outage_assessment.load": ["Ordner, in dem outage_assessment liegt", "das geladene Modul app.main", "verwirft die Module des letzten Laufs"],
+"runtime.environment.active_runtime": ["Benutzerordner und ggf. Pfad zum passenden Python", "Start des Fallmanagers bei laufender Einrichtung", "startet den Hintergrundprozess, wenn die venv noch fehlt"],
+"runtime.environment.install_runtime": ["Zielordner der venv, Python-Version und Architektur", "PyQt6 zuerst, danach NumPy und SciPy", "meldet beide Installationsschritte getrennt als bereit"],
+"gui.qt.load_qt": ["im Prozess oder in der venv verfügbare Qt-Bindung", "Qt-Bindung und ihre Module", "wartet nur dann auf PyQt6, wenn noch keine Qt-Bindung verfügbar ist"],
 "app.main.main": ["nichts; holt sich PowerFactory selbst", "True nach einem vollständigen Lauf, sonst False", "schreibt den Grund eines Abbruchs ins Ausgabefenster"],
 "app.run.execute_outage_assessment": ["PowerFactory-Anwendung mit aktivem Studienfall", "Zeilenzahl je Berichtstabelle", "rechnet, stellt PowerFactory zurück und veröffentlicht die Tabellen"],
 "pf.outages.classify_planned_outages": ["Freischaltungen des Projekts, Zeitraum der Simulation", "alle Freischaltungen und die im Zeitraum", ""],

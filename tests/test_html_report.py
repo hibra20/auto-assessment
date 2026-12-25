@@ -115,6 +115,16 @@ def test_inside_powerfactory_the_installed_python_is_started(home, monkeypatch):
     assert "powerfactory" not in started[0][0].lower() and "python" in started[0][0].lower()
 
 
+def test_the_report_uses_the_managed_environment_when_the_starter_has_set_it_up(home, monkeypatch):
+    started = []
+    program = make_report.environment_python(home / "runtime")
+    monkeypatch.setattr(launch, "worker_program", lambda: str(program))
+    monkeypatch.setattr(launch.subprocess, "Popen", lambda command, **options: started.append(command))
+    launch.start_html_report({}, "Grid", "1")
+    assert started[0][0] == str(program)
+    assert started[0][-1] == "--inside"
+
+
 def test_on_windows_the_program_runs_without_a_console_and_from_the_scripts_folder():
     flags = launch.process_options(True)["creationflags"]
     assert flags & 0x08000000 and flags & 0x00000200
