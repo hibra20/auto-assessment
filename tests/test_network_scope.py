@@ -216,7 +216,7 @@ def test_the_filter_note_names_what_a_re_evaluation_can_still_do():
 
 
 def test_the_preview_of_a_large_model_stays_fast():
-    # 16 Nov 2026: the case manager of a European model with a contingency per element no longer opened.
+    # With a contingency per element, the case manager of a European model once no longer opened.
     import time
 
     info = {"command": oa_config.DEFINED_CONTINGENCIES, "defined": True, "contingencies": [

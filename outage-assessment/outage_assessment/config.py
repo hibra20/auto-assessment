@@ -159,7 +159,7 @@ OUTAGE_EQUIPMENT_ATTRIBUTES = (
 # ComStatsim carries the simulated period as epoch seconds.
 QDS_PERIOD_ATTRIBUTES = (("startTime", "endTime"), ("starttime", "endtime"))
 # The kind of time period (calcPeriod). 0 runs stepNumber steps from the day in `date` (YYYYMMDD); startTime and
-# endTime then keep the values of an earlier user-defined period (probe of 29 Oct 2026). 4 runs from startTime to
+# endTime then keep the values of an earlier user-defined period (seen in PowerFactory). 4 runs from startTime to
 # endTime, as for ComSimoutage. Other kinds are not verified: the period is then unknown and the planned outages
 # are judged against the result time axis.
 QDS_PERIOD_FROM_DATE, QDS_PERIOD_USER_DEFINED = 0, 4

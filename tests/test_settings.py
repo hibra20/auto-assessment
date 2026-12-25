@@ -46,7 +46,7 @@ def test_defaults_are_the_values_of_the_existing_code():
     assert (values["voltage_min_pu"], values["voltage_max_pu"]) == (0.9, 1.1)
     assert values["energized_min_pu"] == oa_config.ENERGIZED_MIN_PU
     assert values["run_reference"] is oa_config.RUN_REFERENCE_CASE
-    assert "loading_appendix_delta" not in values and "voltage_appendix_delta" not in values, "retired on 16 Nov 2026"
+    assert "loading_appendix_delta" not in values and "voltage_appendix_delta" not in values, "retired settings"
     assert values["loading_change_tolerance"] == oa_config.LOADING_DELTA_TOLERANCE == 0.1
     assert values["voltage_change_tolerance"] == oa_config.VOLTAGE_DELTA_TOLERANCE == 0.001
     assert values["n1_limit_mode"] == settings.N1_LIMITS_POWERFACTORY

@@ -667,7 +667,7 @@ class EmptyAnalysis(Obj):
 
 
 def test_the_study_cases_own_contingency_analysis_is_never_used_every_line_of_the_grid_gets_a_contingency():
-    # Log of 16 Nov 2026: "with contingency analysis 'Contingency Analysis': 0 contingencies" - PowerFactory then
+    # Seen in a PowerFactory log: "with contingency analysis 'Contingency Analysis': 0 contingencies" - PowerFactory then
     # warned "Could not find contingency cases". Now Outage Assessment defines one contingency per line of the grid.
     grid_a, grid_b = Obj("Grid A", "ElmNet"), Obj("Grid B", "ElmNet")
     lines = [Obj("L{}".format(number), "ElmLne", cpGrid=grid_a) for number in (1, 2, 3)]

@@ -1,4 +1,4 @@
-"""Reporting core (gate B): criteria, streaming n-1 comparison, statistics, episodes and coverage.
+"""Reporting core: criteria, streaming n-1 comparison, statistics, episodes and coverage.
 
 Uses only SYNTHETIC TEST DATA (tests/synthetic_grid.py) and hand-built sources; no PowerFactory.
 """

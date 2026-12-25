@@ -43,7 +43,7 @@ DEFAULT_VARIABLES = (('ElmLne', 'c:loading'), ('ElmTr2', 'c:loading'), ('ElmTr3'
 DEFAULT_MONITOR_PREFIX = SNAPSHOT_PREFIX + 'default_'
 
 
-# ComStatsim option 'Parallel computation' (attribute iEnableParal, probe 20 Nov 2026); off by default. Outage
+# ComStatsim option 'Parallel computation' (attribute iEnableParal); off by default. Outage
 # Assessment switches it on for the run and puts it back with the other QDS settings in step 5.
 PARALLEL_OPTION = 'iEnableParal'
 

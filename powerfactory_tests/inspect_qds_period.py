@@ -200,7 +200,7 @@ def report_command(app, index, qds, study_case, project, read_by_outage_assessme
         emit(app, "  {}: {}".format(name, value if value == "NOT_FOUND" else shown(value, origin)))
     start, end = number(read(qds, "startTime")[1]), number(read(qds, "endTime")[1])
     readable = start is not None and end is not None and end >= start
-    emit(app, "  startTime..endTime alone (read so before 29 Oct 2026): {}".format(
+    emit(app, "  startTime..endTime alone (the reading of earlier versions): {}".format(
         "YEAR {} .. YEAR {}".format(year_of(start), year_of(end)) if readable else "NOT READABLE"))
     begin, finish, source = outage_assessment_period(qds)
     emit(app, "  period as Outage Assessment reads it [{}]: {}".format(source, "{} .. {}, {:g} h".format(

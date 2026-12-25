@@ -171,7 +171,7 @@ PUBLICATION_LOG_INTERVAL_SECONDS = 5.0
 SNAPSHOT_PREFIX = 'OA_'
 
 FIELD_TYPES = {'string': 0, 'integer': 1, 'number': 2}
-# Report tables and texts are published complete (Hadi, 17 Nov 2026: "ich brauche alle Daten"). Only the log
+# Report tables and texts are published complete, because the engineer needs every value. Only the log
 # shortens: a diagnostic block, and a value in an object description.
 MAX_DIAGNOSTIC_LENGTH = 4000
 LOG_VALUE_LENGTH = 80
@@ -1771,11 +1771,9 @@ def parse_grids(key, value):
     return tuple(sorted(names, key=str.casefold)), None
 
 
-# Settings of earlier versions that no longer exist; a saved value is ignored, not an error. The n-1 element
-# filter went on 16 Nov 2026: n-1 has only the grid filter and defines a contingency for every element there.
-# The appendix thresholds went the same day: the element tables list exactly the elements over their limit.
-# The limits for planning cases and n-1 study times went on 23 Dec 2026: cases are fixed at MAX_CASES, study
-# times are not limited.
+# Settings of earlier versions that no longer exist; a saved value is ignored, not an error. n-1 has only the grid
+# filter and defines a contingency for every element there, and the element tables list exactly the elements over
+# their limit. The number of planning cases is fixed at MAX_CASES; study times are not limited.
 RETIRED_SETTINGS = ('contingency_elements', 'loading_appendix_delta', 'voltage_appendix_delta', 'max_cases',
                     'max_n1_times', 'top_n', 'max_plot_points',
                     'qds_step', 'n1_step', 'qds_period')
@@ -6934,7 +6932,7 @@ OUTAGE_EQUIPMENT_ATTRIBUTES = (
 # ComStatsim carries the simulated period as epoch seconds.
 QDS_PERIOD_ATTRIBUTES = (("startTime", "endTime"), ("starttime", "endtime"))
 # The kind of time period (calcPeriod). 0 runs stepNumber steps from the day in `date` (YYYYMMDD); startTime and
-# endTime then keep the values of an earlier user-defined period (probe of 29 Oct 2026). 4 runs from startTime to
+# endTime then keep the values of an earlier user-defined period (seen in PowerFactory). 4 runs from startTime to
 # endTime, as for ComSimoutage. Other kinds are not verified: the period is then unknown and the planned outages
 # are judged against the result time axis.
 QDS_PERIOD_FROM_DATE, QDS_PERIOD_USER_DEFINED = 0, 4
@@ -7076,7 +7074,7 @@ class RunLogger:
     a line shows when its verbosity is within the chosen level. Warnings, errors,
     section and case headings are always shown.
 
-    The layout keeps a long run readable (Hadi, 20 Nov 2026: blocks apart, nothing lost in dense lines):
+    The layout keeps a long run readable: blocks are set apart, so nothing is lost in dense lines.
 
         [OA 8.3.1] ==============================================  section: one step of the run
         [OA 8.3.1]  STEP 4/7 · Calculation
@@ -12828,12 +12826,12 @@ def monitor_text(elmres, limit=6):
 
 # The default variables of the quasi-dynamic simulation, as PowerFactory's "Add default variables" sets them:
 # one class-wide variable set (IntMon) per class. Outage Assessment adds those the result object does not select yet
-# in every run (Hadi, 20 Nov 2026: "create always"), and removes them again afterwards.
+# in every run, and removes them again afterwards.
 DEFAULT_VARIABLES = (('ElmLne', 'c:loading'), ('ElmTr2', 'c:loading'), ('ElmTr3', 'c:loading'), ('ElmTerm', 'm:u'))
 DEFAULT_MONITOR_PREFIX = SNAPSHOT_PREFIX + 'default_'
 
 
-# ComStatsim option 'Parallel computation' (attribute iEnableParal, probe 20 Nov 2026); off by default. Outage
+# ComStatsim option 'Parallel computation' (attribute iEnableParal); off by default. Outage
 # Assessment switches it on for the run and puts it back with the other QDS settings in step 5.
 PARALLEL_OPTION = 'iEnableParal'
 
@@ -13940,7 +13938,7 @@ def contingency_equipment(command):
 
 
 # Equipment Outage Assessment defines one contingency each for, in the n-1 grids: branches, transformers,
-# reactors, compensation, FACTS, generators and loads (Hadi, 16 Nov 2026: everything in the grid). Not: busbars
+# reactors, compensation, FACTS, generators and loads, that is everything in the grid. Not: busbars
 # and terminals, whose outage would take everything connected with it.
 N1_CONTINGENCY_CLASSES = ('ElmLne', 'ElmBranch', 'ElmZpu', 'ElmTr2', 'ElmTr3', 'ElmTr4', 'ElmSind', 'ElmScap',
                           'ElmShnt', 'ElmSvs', 'ElmVsc', 'ElmVscmono', 'ElmSym', 'ElmAsm', 'ElmGenstat', 'ElmPvsys',

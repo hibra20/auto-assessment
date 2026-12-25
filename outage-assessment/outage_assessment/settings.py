@@ -209,11 +209,9 @@ def parse_grids(key, value):
     return tuple(sorted(names, key=str.casefold)), None
 
 
-# Settings of earlier versions that no longer exist; a saved value is ignored, not an error. The n-1 element
-# filter went on 16 Nov 2026: n-1 has only the grid filter and defines a contingency for every element there.
-# The appendix thresholds went the same day: the element tables list exactly the elements over their limit.
-# The limits for planning cases and n-1 study times went on 23 Dec 2026: cases are fixed at MAX_CASES, study
-# times are not limited.
+# Settings of earlier versions that no longer exist; a saved value is ignored, not an error. n-1 has only the grid
+# filter and defines a contingency for every element there, and the element tables list exactly the elements over
+# their limit. The number of planning cases is fixed at MAX_CASES; study times are not limited.
 RETIRED_SETTINGS = ('contingency_elements', 'loading_appendix_delta', 'voltage_appendix_delta', 'max_cases',
                     'max_n1_times', 'top_n', 'max_plot_points',
                     'qds_step', 'n1_step', 'qds_period')

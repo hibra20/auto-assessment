@@ -5,6 +5,8 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.1.6
+
 ## 9.1.5
 
 ## 9.1.4

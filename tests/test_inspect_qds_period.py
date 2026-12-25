@@ -86,7 +86,7 @@ def test_shows_every_command_and_the_one_outage_assessment_reads():
     text = "\n".join(app.lines)
     assert "ComStatsim in the active study case: 2; elsewhere in the project: 1" in text
     assert "ComStatsim #1: ACTIVE_STUDY_CASE, READ BY OUTAGE ASSESSMENT" in text
-    assert "startTime..endTime alone (read so before 29 Oct 2026): YEAR 2002 .. YEAR 2003" in text
+    assert "startTime..endTime alone (the reading of earlier versions): YEAR 2002 .. YEAR 2003" in text
     assert "ComStatsim #2: ACTIVE_STUDY_CASE\n" in text + "\n"
     assert "ComStatsim #3: OTHER_PLACE_IN_PROJECT" in text
     assert "SetTime.cDate year: 2028" in text
