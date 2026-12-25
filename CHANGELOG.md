@@ -5,6 +5,8 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.1.5
+
 ## 9.1.4
 
 - The start script updates the downloaded code on every start. `setup_outage_assessment.py` and its `.ini` are removed.
