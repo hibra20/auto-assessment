@@ -13,7 +13,7 @@ n-1-Sicherheit, Versorgungssicherheit, Schutzkoordination oder sichere elektrisc
 | Was | Wo |
 |---|---|
 | Startskript für PowerFactory | [outage-assessment/start_outage_assessment.py](outage-assessment/start_outage_assessment.py) |
-| Programm (Package 9.0.0, Datenvertrag 7.5) | [outage-assessment/outage_assessment/](outage-assessment/outage_assessment) |
+| Programm (Package 9.1.0, Datenvertrag 7.5) | [outage-assessment/outage_assessment/](outage-assessment/outage_assessment) |
 | Einrichtung prüfen, Code holen | [outage-assessment/setup_outage_assessment.py](outage-assessment/setup_outage_assessment.py) |
 | Archiv: letzter Stand als ein Skript (8.15.0), wird nicht mehr geändert | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
 | Bericht, nur Tabellen | [designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES](designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES), Quelle: [designer-pages/EXPORT/ex.pg](designer-pages/EXPORT/ex.pg) |
@@ -50,10 +50,11 @@ weitgehend, Versionsangaben und einzelne Regeln nicht.
 5. Nach erfolgreicher Veröffentlichung den Bericht über `IntReport` erzeugen.
 
 Das Protokoll steht im Ausgabefenster von PowerFactory; Fallkonfigurationen liegen unter `~/OutageAssessment/cases`.
-Der HTML-Bericht (im Fallmanager in Schritt 3 einschaltbar) liegt unter `~/OutageAssessment/reports`. Ihn schreibt ein
+Der HTML-Bericht (im Fallmanager in Schritt 3 einschaltbar) liegt im dort gewählten Ordner, ohne Angabe auf dem Desktop; sein
+Protokoll unter `~/OutageAssessment/reports`. Ihn schreibt ein
 eigenes Programm neben PowerFactory; dessen Python-Umgebung `report_env` entsteht beim ersten Mal im Ordner
 `outage-assessment`. Das Python von PowerFactory bleibt unverändert.
-Berechnete `ElmRes`-Kopien bleiben im Studienfall (Präfix `OA_<Zeitstempel>_`).
+Berechnete `ElmRes`-Kopien bleiben im Studienfall (`OA_<Zeitstempel>_<Studie>_<Fall>`).
 
 ## Vorschau und Tests
 
@@ -62,6 +63,7 @@ Berechnete `ElmRes`-Kopien bleiben im Studienfall (Präfix `OA_<Zeitstempel>_`).
 .venv/bin/python -m pytest -q        # Tests; native GUI-Tests nur mit --run-gui
 .venv/bin/python -m ruff check .
 .venv/bin/python ui/render_demo.py   # Seiten mit erfundenen Daten rendern (braucht gültige Stimulsoft-Lizenz für ein lesbares PDF)
+.venv/bin/python ui/build_html_example.py  # Beispiel des HTML-Berichts mit erfundenem Netz nach output/html-bericht/
 .venv/bin/python ui/build_callflow.py  # docs/callflow.html (Aufrufablauf, Ein- und Ausgaben) aus dem Code neu erzeugen
 ```
 

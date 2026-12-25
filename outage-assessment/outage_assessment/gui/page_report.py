@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+
+from ..runtime.folders import desktop_folder
 from .texts import HELP_TEXTS, SETTING_HELP, setting_help
 
 
@@ -47,8 +50,17 @@ class ReportPage:
         self.html_open_check = widgets.QCheckBox('Open when finished')
         self.tip(self.html_check, HELP_TEXTS['html_report'])
         card.addWidget(self.html_check)
-        card.addWidget(self.label('One file for the browser, written by a program beside PowerFactory and saved in '
-                                  'OutageAssessment/reports of your user folder.', 'hint', wrap=True))
+        card.addWidget(self.label('One file for the browser, written by a program beside PowerFactory.', 'hint', wrap=True))
+        card.addWidget(self.label('Save in folder', 'sectionTitle'))
+        self.html_folder_input = widgets.QLineEdit()
+        self.html_folder_input.setPlaceholderText('Desktop: {}'.format(desktop_folder()))
+        self.html_folder_input.editingFinished.connect(self.safe(self.apply_html_folder))
+        self.html_folder_button = self.button('Browse...', self.browse_html_folder)
+        for widget in (self.html_folder_input, self.html_folder_button):
+            self.tip(widget, HELP_TEXTS['html_folder'])
+        card.addLayout(self.row(self.html_folder_input, self.html_folder_button, stretch=False))
+        self.html_folder_note = self.label('', 'hint', wrap=True)
+        card.addWidget(self.html_folder_note)
         card.addWidget(self.html_open_check)
         self.fill_html_report()
         for check in (self.html_check, self.html_open_check):
@@ -65,9 +77,33 @@ class ReportPage:
             check.blockSignals(True)
             check.setChecked(value)
             check.blockSignals(False)
-        self.html_open_check.setEnabled(write)
+        self.html_folder_input.setText(self.editor.html_folder())
+        self.show_html_folder()
+
+    def show_html_folder(self):
+        """What belongs to the HTML report can be used only with its tick; a folder that cannot be used is red."""
+        write, _open_it = self.editor.html_report()
+        text, wrong = self.editor.html_folder_note()
+        for widget in (self.html_folder_input, self.html_folder_button, self.html_folder_note, self.html_open_check):
+            widget.setEnabled(write)
+        self.html_folder_note.setText(text)
+        self.set_property(self.html_folder_input, 'invalid', write and wrong)
+
+    def apply_html_folder(self):
+        if self.html_folder_input.text().strip() != self.editor.html_folder():
+            self.editor.set_html_folder(self.html_folder_input.text())
+            self.html_folder_input.setText(self.editor.html_folder())
+            self.show_html_folder()
+            self.refresh_overview()
+
+    def browse_html_folder(self):
+        chosen = self.qt.QtWidgets.QFileDialog.getExistingDirectory(
+            self.window, 'Folder of the HTML report', self.editor.html_folder() or desktop_folder())
+        if chosen:
+            self.html_folder_input.setText(os.path.normpath(chosen))
+            self.apply_html_folder()
 
     def apply_html_report(self):
         self.editor.set_html_report(self.html_check.isChecked(), self.html_open_check.isChecked())
-        self.html_open_check.setEnabled(self.html_check.isChecked())
+        self.show_html_folder()
         self.refresh_overview()

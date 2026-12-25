@@ -37,6 +37,13 @@
         --headrow: #f7f8fa;
         --rule: #9b9b9b;
         --statustext: #910d30;
+        --outage: #ecebe6;
+        --h0: #dbe7f4;
+        --h1: #9dc0e4;
+        --h2: #4f88c4;
+        --q1: #f0b3c4;
+        --q2: #d25478;
+        --q3: #8a0c2e;
       }
       :root[data-theme='dark'] {
         color-scheme: dark;
@@ -66,6 +73,13 @@
         --headrow: #26282d;
         --rule: #6b6f78;
         --statustext: #ffd3de;
+        --outage: #2c2e33;
+        --h0: #26323f;
+        --h1: #35587d;
+        --h2: #5a9be0;
+        --q1: #6b2a3e;
+        --q2: #c23a61;
+        --q3: #ff9db6;
       }
       * {
         box-sizing: border-box;
@@ -316,6 +330,9 @@
           system-ui,
           sans-serif;
       }
+      svg {
+        overflow: visible;
+      }
       svg text {
         fill: var(--text);
       }
@@ -395,6 +412,31 @@
         .tbl {
           max-height: none;
         }
+      }
+      h3 {
+        font-size: 14px;
+        margin: 14px 0 2px;
+      }
+      .halo {
+        paint-order: stroke;
+        stroke: var(--card);
+        stroke-width: 4px;
+      }
+      .tight {
+        gap: 4px 26px;
+      }
+      .pickers {
+        margin: 0 0 14px;
+        gap: 18px;
+      }
+      .pick {
+        color: var(--mut);
+      }
+      .pick select {
+        color: var(--text);
+      }
+      canvas {
+        display: block;
       }
       /* The look of the PowerFactory report: white pages, a crimson bar beside every title, grey rules. */
       header {
@@ -730,7 +772,7 @@
             const r = view[i],
               e = $(
                 'div',
-                { class: 'row', role: 'row', onclick: () => detail(r) },
+                { class: 'row', role: 'row', onclick: () => (o.click ? o.click(r) : o.plain ? null : detail(r)) },
                 cols.map((f) => {
                   const v =
                     r[f] == null || r[f] === ''
@@ -775,7 +817,7 @@
           },
           'Save as CSV',
         );
-        const wrap = $('div', {}, $('div', { class: 'bar' }, find, statuses.length > 1 ? pick : null, csv, count), box);
+        const wrap = $('div', {}, o.plain ? null : $('div', { class: 'bar' }, find, statuses.length > 1 ? pick : null, csv, count), box);
         box.style.height = Math.min(560, (data.length || 2) * H + H + 18) + 'px';
         update();
         return wrap;
@@ -1134,9 +1176,986 @@
         return s;
       }
 
+      // ---- distributions and courses of the equipment (only in this report) ----
+      const PROFILE = RAW.profiles || {},
+        RUNS = PROFILE.runs || [],
+        ELEMENTS = PROFILE.elements || [],
+        REF = RUNS.find((r) => r.reference),
+        KIND = { line: 'Lines', transformer: 'Transformers', voltage: 'Nodes' };
+      for (const r of RUNS) r.order = r.reference ? 0 : (cases.find((c) => c.case_id === r.id) || {}).case_order;
+      const caseRuns = () => RUNS.filter((r) => !r.reference && (chosen === '' || String(r.order) === String(chosen))),
+        shownRuns = () => (caseRuns().length ? caseRuns() : REF ? [REF] : []),
+        axisOf = (run) => PROFILE.axes[run.axis],
+        unitOf = (cat) => (cat === 'voltage' ? 'p.u.' : '%'),
+        show = (v, cat) => (v == null ? '-' : cat === 'voltage' ? v.toFixed(3) + ' p.u.' : v.toFixed(1) + ' %'),
+        hoursText = (h) => (h >= 100 ? h.toFixed(0) : +h.toFixed(2)) + ' h',
+        noProfile = () => none('Needs the quasi-dynamic simulation (n-0) of this run.');
+      const state = { cat: 'line', grid: '', span: 'outages', zoom: null, element: null };
+      const select = (label, options, value, change) => {
+        const e = $(
+          'select',
+          { 'aria-label': label, onchange: (v) => change(v.target.value) },
+          options.map(([v, t]) => $('option', { value: v, selected: v === value }, t)),
+        );
+        return $('label', { class: 'pick' }, label + ' ', e);
+      };
+      const switchTo = (key) => (v) => {
+        state[key] = v;
+        render();
+      };
+      const kinds = () => Object.entries(KIND).filter(([k]) => ELEMENTS.some((e) => e.category === k));
+      if (!ELEMENTS.some((e) => e.category === state.cat) && kinds().length) state.cat = kinds()[0][0];
+      const grids = () => [...new Set(ELEMENTS.map((e) => e.grid))].sort();
+      const inScope = (i) => ELEMENTS[i].category === state.cat && (!state.grid || ELEMENTS[i].grid === state.grid);
+
+      function ticks(lo, hi, n) {
+        const raw = (hi - lo) / n || 1,
+          p = 10 ** Math.floor(Math.log10(raw)),
+          step = [1, 2, 2.5, 5, 10].find((f) => f * p >= raw - 1e-12) * p,
+          out = [];
+        for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-6; v += step) out.push(+v.toFixed(10));
+        return out;
+      }
+      function frame(o) {
+        // axes with light rules; returns the drawing and its two scales
+        const W = o.w || 560,
+          H = o.h || 250,
+          L = o.left || 46,
+          R = 14,
+          T0 = 12,
+          B = o.xname ? 40 : 26,
+          x = (v) => L + ((v - o.x0) / (o.x1 - o.x0 || 1)) * (W - L - R),
+          y = (v) => T0 + (1 - (v - o.y0) / (o.y1 - o.y0 || 1)) * (H - T0 - B),
+          s = S('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': o.title || '' });
+        for (const v of ticks(o.y0, o.y1, 5))
+          s.append(
+            S('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'g' }),
+            S('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end', class: 'm' }, o.yText ? o.yText(v) : v),
+          );
+        for (const [v, t] of o.xTicks || ticks(o.x0, o.x1, 8).map((v) => [v, v]))
+          s.append(S('text', { x: x(v), y: H - B + 15, 'text-anchor': 'middle', class: 'm' }, t));
+        if (o.xname) s.append(S('text', { x: (L + W - R) / 2, y: H - 5, 'text-anchor': 'middle', class: 'm' }, o.xname));
+        return { s, x, y, W, H, L, R, T: T0, B };
+      }
+      function limits(f, values, across) {
+        // [value, text, colour] as a dashed line; `across` for a limit on the vertical axis
+        for (const [v, t, c] of values) {
+          const at = across ? f.y(v) : f.x(v);
+          if (across ? at < f.T || at > f.H - f.B : at < f.L || at > f.W - f.R) continue;
+          f.s.append(
+            S('line', {
+              ...(across ? { x1: f.L, x2: f.W - f.R, y1: at, y2: at } : { x1: at, x2: at, y1: f.T, y2: f.H - f.B }),
+              stroke: `var(${c})`,
+              'stroke-width': 1.5,
+              'stroke-dasharray': '5 4',
+            }),
+          );
+          if (t)
+            f.s.append(
+              S(
+                'text',
+                {
+                  ...(across ? { x: f.W - f.R, y: at - 4, 'text-anchor': 'end' } : { x: at + 4, y: f.T + 9 }),
+                  class: 'm halo',
+                },
+                t,
+              ),
+            );
+        }
+      }
+      const limitLines = (cat, limit) =>
+        cat === 'voltage'
+          ? [
+              [limit[0], 'lower limit', '--new'],
+              [limit[1], 'upper limit', '--new'],
+            ]
+          : [
+              [limit[0], 'warning', '--pre'],
+              [limit[1], 'limit', '--new'],
+            ];
+      const CASE_COLOUR = 'var(--s2)',
+        REF_COLOUR = 'var(--s1)';
+      const pairLegend = (run, more) =>
+        legend([
+          ...(REF ? [['Reference', REF_COLOUR]] : []),
+          ...(run && !run.reference ? [[run.name, CASE_COLOUR]] : []),
+          ...(more || []),
+        ]);
+
+      // [classes of the case, classes of the reference] of one element over the chosen time span
+      function pair(run, i) {
+        const own = run.elements[i],
+          ref = REF && REF.elements[i];
+        if (state.span === 'outages' && !run.reference)
+          return own && own[7] ? { own: own[7][0], ref: own[7][1] } : null;
+        const side = (e) => e && [e[6], e[0], e[1]];
+        return { own: run.reference ? null : side(own), ref: side(ref) };
+      }
+      const inClasses = (cat, side, width, add) => {
+        // the fine classes of the file joined into those of the chart
+        const per = cat === 'voltage' ? PROFILE.classes_per_pu : 1,
+          [first, ...counts] = side[0];
+        counts.forEach((n, k) => add(Math.floor((first + k) / per / width + 1e-9), n));
+      };
+      function histogram(run, what) {
+        const cat = state.cat,
+          width = cat === 'voltage' ? 0.01 : 10,
+          own = new Map(),
+          ref = new Map(),
+          sum = { own: 0, ref: 0 };
+        let limit = null;
+        ELEMENTS.forEach((e, i) => {
+          if (!inScope(i)) return;
+          const p = pair(run, i);
+          if (!p) return;
+          limit = limit || e.limit;
+          for (const [name, m] of [
+            ['own', own],
+            ['ref', ref],
+          ]) {
+            if (!p[name]) continue;
+            if (what === 'time')
+              inClasses(cat, p[name], width, (c, n) => {
+                m.set(c, (m.get(c) || 0) + n);
+                sum[name] += n;
+              });
+            else {
+              const v = cat === 'voltage' ? p[name][1] : p[name][2],
+                c = Math.floor(v / width + 1e-9);
+              m.set(c, (m.get(c) || 0) + 1);
+              sum[name]++;
+            }
+          }
+        });
+        const keys = [...own.keys(), ...ref.keys()];
+        if (!keys.length) return none('No value in this selection.');
+        const lo = Math.min(...keys),
+          hi = Math.max(...keys, cat === 'voltage' ? lo : 10) + 1,
+          part = (m, c, n) => (what === 'time' ? (sum[n] ? (100 * (m.get(c) || 0)) / sum[n] : 0) : m.get(c) || 0),
+          top = Math.max(...Array.from({ length: hi - lo }, (_, k) => Math.max(part(own, lo + k, 'own'), part(ref, lo + k, 'ref'))));
+        const every = Math.ceil((hi - lo) / 12),
+          text = (c) => (cat === 'voltage' ? (c * width).toFixed(2) : c * width);
+        const f = frame({
+          x0: lo,
+          x1: hi,
+          y0: 0,
+          y1: top * 1.05,
+          xTicks: Array.from({ length: hi - lo + 1 }, (_, k) => lo + k)
+            .filter((c) => (c - lo) % every === 0)
+            .map((c) => [c, text(c)]),
+          yText: (v) => (what === 'time' ? v + ' %' : Number.isInteger(v) ? v : ''),
+          xname:
+            (what === 'time' ? 'Value in ' : cat === 'voltage' ? 'Lowest voltage in ' : 'Highest loading in ') + unitOf(cat),
+          title: 'Histogram, ' + run.name,
+        });
+        const both = own.size && ref.size,
+          full = f.x(1) - f.x(0),
+          bar = both ? full / 2 - 2.5 : full - 3;
+        for (let c = lo; c < hi; c++) {
+          const x = f.x(c) + 1.5;
+          [
+            [ref, 'ref', REF_COLOUR, 0],
+            [own, 'own', CASE_COLOUR, both ? bar + 2 : 0],
+          ].forEach(([m, n, colourOf, shift]) => {
+            const v = part(m, c, n);
+            if (v > 0)
+              f.s.append(
+                S('rect', {
+                  x: x + shift,
+                  y: Math.min(f.y(v), f.y(0) - 1.5),
+                  width: Math.max(1, bar),
+                  height: Math.max(1.5, f.y(0) - f.y(v)),
+                  rx: 2,
+                  fill: colourOf,
+                }),
+              );
+          });
+          const say = (m, n, label) =>
+            sum[n]
+              ? `\n${label}: ` + (what === 'time' ? part(m, c, n).toFixed(2) + ' % of the time' : `${m.get(c) || 0} of ${sum[n]}`)
+              : '';
+          f.s.append(
+            S('rect', {
+              x: f.x(c),
+              y: f.T,
+              width: full,
+              height: f.H - f.T - f.B,
+              fill: 'transparent',
+              tip: `${text(c)} to ${text(c + 1)} ${unitOf(cat)}` + say(ref, 'ref', 'Reference') + (run.reference ? '' : say(own, 'own', run.name)),
+            }),
+          );
+        }
+        if (limit)
+          limits(
+            f,
+            limitLines(cat, limit).map(([v, t, c]) => [v / width, t, c]),
+          );
+        return $('div', {}, pairLegend(run), f.s);
+      }
+      function scatter(run) {
+        // one dot per element: reference across, case up; above the diagonal the case is higher
+        const cat = state.cat,
+          dots = [];
+        let limit = null;
+        ELEMENTS.forEach((e, i) => {
+          if (!inScope(i)) return;
+          const p = pair(run, i);
+          if (!p || !p.own || !p.ref) return;
+          limit = limit || e.limit;
+          const at = cat === 'voltage' ? 1 : 2;
+          dots.push([p.ref[at], p.own[at], i]);
+        });
+        if (!dots.length) return none('Needs the reference and a case.');
+        const all = dots.flatMap((d) => [d[0], d[1]]),
+          pad = cat === 'voltage' ? 0.005 : 4,
+          lo = cat === 'voltage' ? Math.min(...all) - pad : 0,
+          hi = Math.max(...all) + pad,
+          f = frame({
+            h: 330,
+            x0: lo,
+            x1: hi,
+            y0: lo,
+            y1: hi,
+            yText: (v) => (cat === 'voltage' ? +v.toFixed(4) : v),
+            xname: `Reference: ${cat === 'voltage' ? 'lowest voltage in p.u.' : 'highest loading in %'}`,
+            title: 'Reference against ' + run.name,
+          });
+        f.s.append(S('line', { x1: f.x(lo), y1: f.y(lo), x2: f.x(hi), y2: f.y(hi), stroke: 'var(--mut)' }));
+        limits(f, limitLines(cat, limit), true);
+        const names_ = dots
+          .slice()
+          .sort((a, b) => Math.abs(b[1] - b[0]) - Math.abs(a[1] - a[0]))
+          .slice(0, 3);
+        for (const [a, b, i] of dots)
+          f.s.append(
+            S('circle', {
+              cx: f.x(a),
+              cy: f.y(b),
+              r: 5,
+              fill: CASE_COLOUR,
+              'fill-opacity': 0.75,
+              stroke: 'var(--card)',
+              'stroke-width': 1.5,
+              style: 'cursor:pointer',
+              tip: `${ELEMENTS[i].name} (${ELEMENTS[i].location})\nReference: ${show(a, cat)}\n${run.name}: ${show(b, cat)}`,
+              onclick: () => openElement(i),
+            }),
+          );
+        for (const [a, b, i] of names_)
+          f.s.append(
+            S(
+              'text',
+              { x: f.x(a) + (f.x(a) > f.W * 0.7 ? -9 : 9), y: f.y(b) + 4, 'text-anchor': f.x(a) > f.W * 0.7 ? 'end' : 'start', class: 'halo' },
+              ELEMENTS[i].name,
+            ),
+          );
+        return f.s;
+      }
+      function rowsInOutages(run) {
+        const h = axisOf(run).hours;
+        if (state.span !== 'outages' || !run.windows.length) return h.map((_, k) => k);
+        return h.map((_, k) => k).filter((k) => run.windows.some(([a, b]) => (a == null || h[k] >= a - 1e-6) && (b == null || h[k] < b - 1e-6)));
+      }
+      const outerKey = () => (state.cat === 'voltage' ? 'voltage low' : state.cat + ' high');
+      function duration(run) {
+        // the highest (voltage: lowest) value of the network, sorted: for how many hours is it at least this high?
+        const cat = state.cat,
+          scale = PROFILE.scale[cat],
+          sign = cat === 'voltage' ? 1 : -1,
+          line = (r, rowsOf) => {
+            const o = r && r.outer[outerKey()];
+            if (!o) return null;
+            const steps = axisOf(r).steps;
+            return rowsOf
+              .filter((k) => o[0][k] != null)
+              .map((k) => [o[0][k] / scale, steps[k]])
+              .sort((a, b) => sign * (a[0] - b[0]));
+          };
+        const chosenRows = rowsInOutages(run),
+          same = REF && REF.axis === run.axis,
+          list = [
+            ['Reference', same || run.reference ? line(REF, chosenRows) : null, REF_COLOUR],
+            [run.name, run.reference ? null : line(run, chosenRows), CASE_COLOUR],
+          ].filter((l) => l[1] && l[1].length);
+        if (!list.length) return none('No value in this selection.');
+        const total = Math.max(...list.map((l) => l[1].reduce((a, p) => a + p[1], 0))),
+          every = list.flatMap((l) => [l[1][0][0], l[1][l[1].length - 1][0]]),
+          limit = (ELEMENTS.find((e) => e.category === cat) || {}).limit,
+          pad = cat === 'voltage' ? 0.005 : 5,
+          f = frame({
+            x0: 0,
+            x1: total,
+            y0: cat === 'voltage' ? Math.min(...every, limit[0]) - pad : 0,
+            y1: Math.max(...every, cat === 'voltage' ? 0 : limit[0]) + pad,
+            yText: (v) => (cat === 'voltage' ? +v.toFixed(4) : v + ' %'),
+            xname: 'Hours',
+            title: 'Duration curve, ' + run.name,
+          });
+        limits(f, limitLines(cat, limit), true);
+        for (const [, points, c] of list) {
+          let t = 0,
+            d = '';
+          for (const [v, h] of points) {
+            d += `${d ? 'L' : 'M'}${f.x(t).toFixed(1)} ${f.y(v).toFixed(1)}L${f.x(t + h).toFixed(1)} ${f.y(v).toFixed(1)}`;
+            t += h;
+          }
+          f.s.append(S('path', { d, fill: 'none', stroke: c, 'stroke-width': 2 }));
+        }
+        crosshair(f, 0, total, (h) => [
+          h,
+          `${hoursText(h)}\n` +
+            list
+              .map(([n, points]) => {
+                let t = 0;
+                const p = points.find((q) => (t += q[1]) >= h);
+                return `${n}: ${p ? (cat === 'voltage' ? 'at most ' : 'at least ') + show(p[0], cat) : '-'}`;
+              })
+              .join('\n'),
+        ]);
+        return $('div', {}, pairLegend(run), f.s);
+      }
+      function crosshair(f, lo, hi, at) {
+        const line = S('line', { y1: f.T, y2: f.H - f.B, stroke: 'var(--mut)', visibility: 'hidden', 'pointer-events': 'none' });
+        f.s.append(line);
+        f.value = (e) => {
+          const b = f.s.getBoundingClientRect(),
+            v = lo + ((((e.clientX - b.left) / b.width) * f.W - f.L) / (f.W - f.L - f.R)) * (hi - lo);
+          return Math.min(hi, Math.max(lo, v));
+        };
+        f.s.addEventListener('pointermove', (e) => {
+          const [v, text] = at(f.value(e));
+          line.setAttribute('x1', f.x(v));
+          line.setAttribute('x2', f.x(v));
+          line.setAttribute('visibility', 'visible');
+          place(e, text);
+        });
+        f.s.addEventListener('pointerleave', () => {
+          tip.hidden = true;
+          line.setAttribute('visibility', 'hidden');
+        });
+      }
+      function place(e, text) {
+        tip.hidden = false;
+        tip.textContent = text;
+        tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px';
+        tip.style.top = (e.clientY + tip.offsetHeight + 24 > innerHeight ? e.clientY - tip.offsetHeight - 12 : e.clientY + 16) + 'px';
+      }
+      function timeTicks(axis, a, b) {
+        const span = b - a,
+          every = [1, 2, 3, 6, 12, 24, 48, 72, 168, 336, 720, 1440].find((h) => span / h <= 9) || 2160,
+          out = [];
+        let last = -Infinity;
+        axis.hours.forEach((h, k) => {
+          const text = axis.labels[k],
+            m = text.match(/(\d\d):(\d\d)/),
+            clock = m ? +m[1] + m[2] / 60 : 0;
+          if (h < a || h > b || h - last < every - 1e-6) return;
+          if (m && (every >= 24 ? clock !== 0 : clock % every !== 0) && span >= every) return;
+          out.push([h, every >= 24 ? text.slice(5, 10) : span > 24 ? text.slice(5, 16) : text.slice(11, 16) || text]);
+          last = h;
+        });
+        return out;
+      }
+      function timeCourse(run, lines, o) {
+        // lines: [name, values, colour, name of the element per time step]; drag to zoom, double click for the whole period
+        const axis = axisOf(run),
+          H = axis.hours,
+          full = [H[0], H[H.length - 1] + axis.steps[H.length - 1]],
+          [a, b] = state.zoom && state.zoom[1] > full[0] && state.zoom[0] < full[1] ? state.zoom : full,
+          scale = PROFILE.scale[o.cat],
+          inside = H.map((h, k) => k).filter((k) => H[k] + axis.steps[k] > a && H[k] < b),
+          values = lines.flatMap((l) => [
+            Math.max(...inside.map((k) => l[1][k] ?? -Infinity)) / scale,
+            Math.min(...inside.map((k) => l[1][k] ?? Infinity)) / scale,
+          ]).filter(Number.isFinite);
+        if (!values.length) return none('No value in this time range.');
+        const pad = o.cat === 'voltage' ? 0.005 : 5,
+          f = frame({
+            w: 1200,
+            h: o.h || 240,
+            x0: a,
+            x1: b,
+            y0: o.cat === 'voltage' ? Math.min(...values) - pad : 0,
+            y1: Math.max(...values, o.cat === 'voltage' ? 0 : o.limit[0]) + pad,
+            xTicks: timeTicks(axis, a, b),
+            yText: (v) => (o.cat === 'voltage' ? +v.toFixed(4) : v + ' %'),
+            title: o.title,
+          });
+        for (const [p, q] of run.windows) {
+          const l = Math.max(a, p ?? a),
+            r = Math.min(b, q ?? b);
+          if (r > l)
+            f.s.insertBefore(
+              S('rect', { x: f.x(l), y: f.T, width: f.x(r) - f.x(l), height: f.H - f.T - f.B, fill: 'var(--outage)' }),
+              f.s.firstChild,
+            );
+        }
+        limits(f, limitLines(o.cat, o.limit), true);
+        for (const [, v, c] of lines) {
+          let d = '',
+            pen = false,
+            end = null;
+          for (const k of inside) {
+            if (v[k] == null || (end != null && H[k] - end > 1e-6)) pen = false;
+            end = H[k] + axis.steps[k];
+            if (v[k] == null) continue;
+            const y = f.y(v[k] / scale).toFixed(1);
+            d += `${pen ? 'L' : 'M'}${f.x(Math.max(a, H[k])).toFixed(1)} ${y}L${f.x(Math.min(b, end)).toFixed(1)} ${y}`;
+            pen = true;
+          }
+          f.s.append(S('path', { d, fill: 'none', stroke: c, 'stroke-width': 1.8, 'stroke-linejoin': 'round' }));
+        }
+        crosshair(f, a, b, (h) => {
+          let k = inside.findIndex((q) => H[q] > h);
+          k = k === -1 ? inside[inside.length - 1] : k ? inside[k - 1] : inside[0];
+          return [
+            Math.min(b, Math.max(a, H[k])),
+            axis.labels[k] +
+              '\n' +
+              lines
+                .map(([n, v, , who]) => `${n}: ${v[k] == null ? 'no value' : show(v[k] / scale, o.cat)}${who && who[k] != null ? ' · ' + ELEMENTS[who[k]].name : ''}`)
+                .join('\n'),
+          ];
+        });
+        const mark = S('rect', { y: f.T, height: f.H - f.T - f.B, fill: 'var(--s1)', 'fill-opacity': 0.15, visibility: 'hidden', 'pointer-events': 'none' });
+        f.s.append(mark);
+        let from = null;
+        f.s.style.cursor = 'crosshair';
+        f.s.style.touchAction = 'pan-y';
+        f.s.addEventListener('pointerdown', (e) => {
+          from = f.value(e);
+          f.s.setPointerCapture(e.pointerId);
+        });
+        f.s.addEventListener('pointermove', (e) => {
+          if (from == null) return;
+          const to = f.value(e);
+          mark.setAttribute('x', f.x(Math.min(from, to)));
+          mark.setAttribute('width', Math.abs(f.x(to) - f.x(from)));
+          mark.setAttribute('visibility', 'visible');
+        });
+        f.s.addEventListener('pointerup', (e) => {
+          const to = f.value(e),
+            start = from;
+          from = null;
+          mark.setAttribute('visibility', 'hidden');
+          if (start == null || Math.abs(to - start) < (b - a) / 100) return;
+          state.zoom = [Math.min(start, to), Math.max(start, to)];
+          render(true);
+        });
+        f.s.addEventListener('dblclick', () => {
+          state.zoom = null;
+          render(true);
+        });
+        return f.s;
+      }
+      const wholePeriod = () =>
+        state.zoom
+          ? $(
+              'button',
+              {
+                type: 'button',
+                onclick: () => {
+                  state.zoom = null;
+                  render(true);
+                },
+              },
+              'Show the whole period',
+            )
+          : null;
+      const outageLegend = (run) => (run.windows.length ? [['planned outage active', 'var(--outage)']] : []);
+      function envelope(run, cat, side) {
+        const own = run.outer[`${cat} ${side}`],
+          ref = REF && REF.axis === run.axis && REF.outer[`${cat} ${side}`],
+          lines = [
+            ref ? ['Reference', ref[0], REF_COLOUR, ref[1]] : null,
+            run.reference || !own ? null : [run.name, own[0], CASE_COLOUR, own[1]],
+          ].filter(Boolean),
+          e = ELEMENTS.find((x) => x.category === cat);
+        if (!lines.length || !e) return null;
+        return $('div', {}, pairLegend(run, outageLegend(run)), timeCourse(run, lines, { cat, limit: e.limit, title: run.name }));
+      }
+
+      // ---- heat maps, drawn on a canvas because they have thousands of cells ----
+      const LOADING = [
+        [0, '--h0', 'below 40 %'],
+        [40, '--h1', '40 to 60 %'],
+        [60, '--h2', '60 % to the warning threshold'],
+        ['warning', '--pre', 'from the warning threshold'],
+        ['limit', '--new', 'above the limit'],
+      ];
+      const loadingColour = (v, limit) =>
+        v > limit[1] ? '--new' : v >= limit[0] ? '--pre' : v >= 60 ? '--h2' : v >= 40 ? '--h1' : '--h0';
+      const loadingLegend = () => legend(LOADING.map(([, c, t]) => [t, `var(${c})`]));
+      function heat(o) {
+        // o: rows, cols, cell(r, c) -> [colour variable, text] or null, rowText, colText, cw, ch, left, top
+        const css = getComputedStyle(document.documentElement),
+          paint = (v) => css.getPropertyValue(v).trim(),
+          left = o.left ?? 150,
+          topSpace = o.top ?? 18,
+          W = left + o.cols * o.cw + 8,
+          H = topSpace + o.rows * o.ch + 4,
+          ratio = Math.min(2, devicePixelRatio || 1),
+          e = $('canvas', { width: W * ratio, height: H * ratio, style: `width:${W}px;height:${H}px`, role: 'img', 'aria-label': o.title }),
+          g = e.getContext('2d'),
+          gap = o.cw > 5 && o.ch > 5 ? 1 : 0;
+        g.scale(ratio, ratio);
+        g.font = "12px 'Segoe UI', system-ui, sans-serif";
+        g.textBaseline = 'middle';
+        for (let r = 0; r < o.rows; r++) {
+          g.fillStyle = paint('--text');
+          g.textAlign = 'right';
+          if (r % Math.ceil(12 / o.ch) === 0) g.fillText(cut(o.rowText(r), Math.floor(left / 6.4)), left - 6, topSpace + (r + 0.5) * o.ch);
+          for (let c = 0; c < o.cols; c++) {
+            const v = o.cell(r, c);
+            if (!v) continue;
+            g.fillStyle = paint(v[0]);
+            g.fillRect(left + c * o.cw, topSpace + r * o.ch, gap ? o.cw - gap : Math.ceil(o.cw), o.ch - gap);
+          }
+        }
+        g.fillStyle = paint('--mut');
+        g.textAlign = 'left';
+        for (const [c, t] of o.colTicks || []) {
+          if (o.turned) {
+            g.save();
+            g.translate(left + (c + 0.5) * o.cw, topSpace - 4);
+            g.rotate(-Math.PI / 3);
+            g.fillText(t, 0, 0);
+            g.restore();
+          } else g.fillText(t, left + c * o.cw, 8);
+        }
+        const find = (v) => {
+          const b = e.getBoundingClientRect(),
+            c = Math.floor((v.clientX - b.left - left) / o.cw),
+            r = Math.floor((v.clientY - b.top - topSpace) / o.ch);
+          return r >= 0 && r < o.rows && c >= 0 && c < o.cols ? [r, c, o.cell(r, c)] : null;
+        };
+        e.addEventListener('pointermove', (v) => {
+          const at = find(v);
+          if (at && at[2]) place(v, at[2][1]);
+          else tip.hidden = true;
+        });
+        e.addEventListener('pointerleave', () => (tip.hidden = true));
+        if (o.click) {
+          e.style.cursor = 'pointer';
+          e.addEventListener('click', (v) => {
+            const at = find(v);
+            if (at) o.click(at[0], at[1]);
+          });
+        }
+        return $('div', { class: 'scroll' }, e);
+      }
+      function dayMap(run, cat) {
+        // hour of the day against the day: when is the network under strain?
+        const outer = run.outer[cat + ' high'],
+          axis = axisOf(run),
+          limit = (ELEMENTS.find((e) => e.category === cat) || {}).limit;
+        if (!outer) return null;
+        const days = [],
+          cell = new Map();
+        axis.labels.forEach((t, k) => {
+          const m = t.match(/(\d{4}-\d\d-\d\d) (\d\d):/);
+          if (!m || outer[0][k] == null) return;
+          if (days[days.length - 1] !== m[1]) days.push(m[1]);
+          const id = days.length - 1 + '|' + +m[2],
+            old = cell.get(id);
+          if (!old || outer[0][k] > old[0]) cell.set(id, [outer[0][k], k]);
+        });
+        if (days.length < 2) return null;
+        const cw = Math.max(3, Math.min(60, Math.floor(1130 / days.length))),
+          every = Math.ceil(44 / cw);
+        return heat({
+          title: 'Highest loading by hour and day, ' + run.name,
+          rows: 24,
+          cols: days.length,
+          cw,
+          ch: 11,
+          left: 48,
+          rowText: (r) => String(r).padStart(2, '0') + ':00',
+          colTicks: days.map((d, c) => [c, d.slice(5)]).filter(([c]) => c % every === 0),
+          cell: (r, c) => {
+            const v = cell.get(c + '|' + r);
+            return v && [loadingColour(v[0] / 10, limit), `${axis.labels[v[1]]}\n${show(v[0] / 10)} · ${ELEMENTS[outer[1][v[1]]].name}`];
+          },
+        });
+      }
+      function strainMap(run) {
+        // every element that reaches its warning threshold against time
+        const axis = axisOf(run),
+          list = Object.keys(run.courses)
+            .map(Number)
+            .filter((i) => ELEMENTS[i].category !== 'voltage' && run.elements[i][1] >= ELEMENTS[i].limit[0])
+            .sort((a, b) => run.elements[b][1] - run.elements[a][1]);
+        if (!list.length) return none('No line or transformer reaches its warning threshold.');
+        const n = axis.labels.length,
+          per = Math.max(1, Math.ceil(n / 1000)),
+          cols = Math.ceil(n / per),
+          cw = Math.max(1, Math.min(16, 1130 / cols));
+        const most = list.map((i) =>
+          Array.from({ length: cols }, (_, c) => {
+            let best = null;
+            for (let k = c * per; k < Math.min(n, (c + 1) * per); k++) {
+              const v = run.courses[i][k];
+              if (v != null && (!best || v > best[0])) best = [v, k];
+            }
+            return best;
+          }),
+        );
+        const mark = timeTicks(axis, axis.hours[0], axis.hours[n - 1]).map(([h, t]) => [Math.floor(axis.hours.indexOf(h) / per), t]);
+        return heat({
+          title: 'Loading over time, ' + run.name,
+          rows: list.length,
+          cols,
+          cw,
+          ch: 17,
+          rowText: (r) => ELEMENTS[list[r]].name,
+          colTicks: mark,
+          click: (r) => openElement(list[r]),
+          cell: (r, c) => {
+            const v = most[r][c];
+            return v && [loadingColour(v[0] / 10, ELEMENTS[list[r]].limit), `${ELEMENTS[list[r]].name}\n${axis.labels[v[1]]}\n${show(v[0] / 10)}`];
+          },
+        });
+      }
+
+      // ---- one element ----
+      function openElement(i) {
+        state.element = i;
+        tab = 'Equipment';
+        render();
+        const place = document.getElementById('element');
+        if (place) place.scrollIntoView({ block: 'start' });
+      }
+      function share(side, cat, limit) {
+        // the value that 95 % of the time steps do not exceed (voltage: do not fall below)
+        const [first, ...n] = side,
+          total = n.reduce((a, b) => a + b, 0),
+          per = cat === 'voltage' ? PROFILE.classes_per_pu : 1;
+        let seen = 0;
+        if (cat === 'voltage') {
+          for (let k = 0; k < n.length; k++) if ((seen += n[k]) > total * 0.05) return (first + k) / per;
+        } else for (let k = 0; k < n.length; k++) if ((seen += n[k]) >= total * 0.95) return (first + k + 1) / per;
+        return limit;
+      }
+      function elementCard() {
+        const i = state.element,
+          e = ELEMENTS[i],
+          cat = e.category,
+          v = cat === 'voltage',
+          list = RUNS.filter((r) => r.elements[i] && (r.reference || chosen === '' || String(r.order) === String(chosen)));
+        const facts = list.map((r) => {
+          const d = r.elements[i];
+          return {
+            Run: r.name,
+            Lowest: show(d[0], cat),
+            Mean: show(d[2], cat),
+            Highest: show(d[1], cat),
+            'Time of the highest': d[5],
+            'Time of the lowest': d[4],
+            [v ? '95 % of the time above about' : '95 % of the time below about']: show(share(d[6], cat), cat),
+            'Beyond the limit': hoursText(d[3]),
+          };
+        });
+        const charts = shownRuns().map((r) => {
+          const own = r.reference ? null : r.courses[i],
+            ref = REF && REF.axis === r.axis ? REF.courses[i] : null,
+            lines = [ref ? ['Reference', ref, REF_COLOUR] : null, own ? [r.name, own, CASE_COLOUR] : null].filter(Boolean);
+          return $(
+            'div',
+            {},
+            $('h3', {}, r.name),
+            lines.length
+              ? [pairLegend(r, outageLegend(r)), timeCourse(r, lines, { cat, limit: e.limit, title: e.name })]
+              : none(
+                  v
+                    ? 'The voltage stays within its band; its course is not kept in a study of this size.'
+                    : 'The loading stays below the warning threshold; its course is not kept in a study of this size.',
+                ),
+          );
+        });
+        const after = by('ScriptedContingencyEvents', (r) => mine(r) && r.element_name === e.name);
+        return $(
+          'section',
+          { id: 'element' },
+          $('h2', {}, e.name),
+          $('p', { class: 'hint' }, `${KIND[cat].replace(/s$/, '')} · ${e.location}${e.kv ? ' · ' + e.kv + ' kV' : ''} · ${v ? `band ${e.limit[0]} to ${e.limit[1]} p.u.` : `warning ${e.limit[0]} %, limit ${e.limit[1]} %`}`),
+          table(facts, Object.keys(facts[0] || {}), { name: 'element', plain: true }),
+          $('div', { class: 'bar' }, $('span', { class: 'hint' }, 'Drag across a chart to zoom in, double-click for the whole period.'), wholePeriod()),
+          charts,
+          $('h3', {}, 'After a contingency'),
+          table(
+            after,
+            ['case_name', 'time_label', 'contingency_name', 'criterion', 'reference_text', 'scenario_text', 'limit_text', 'violation_text', 'status'],
+            { name: 'element_nminus', empty: 'No finding of this element, or n-1 was not calculated.' },
+          ),
+        );
+      }
+      function equipment() {
+        if (!RUNS.length) return [card('Equipment', null, noProfile())];
+        const cat = state.cat,
+          v = cat === 'voltage',
+          at = v ? 0 : 1,
+          list = ELEMENTS.map((e, i) => i)
+            .filter(inScope)
+            .map((i) => {
+              const row = { Element: ELEMENTS[i].name, Location: ELEMENTS[i].location, 'Rated kV': ELEMENTS[i].kv, [ID]: i },
+                ref = REF && REF.elements[i];
+              if (ref) row['Reference'] = show(ref[at], cat);
+              let largest = null,
+                hours = ref ? ref[3] : 0;
+              for (const r of caseRuns()) {
+                const d = r.elements[i];
+                if (!d) continue;
+                row[r.name] = show(d[at], cat);
+                hours = Math.max(hours, d[3]);
+                if (ref && (largest == null || Math.abs(d[at] - ref[at]) > Math.abs(largest))) largest = d[at] - ref[at];
+              }
+              if (largest != null)
+                row['Largest change'] = (largest > 0 ? '+' : '') + (v ? largest.toFixed(3) + ' p.u.' : largest.toFixed(1) + ' pp');
+              row['Longest beyond the limit'] = hoursText(hours);
+              row[SIZE] = Math.max(...RUNS.map((r) => (r.elements[i] ? (v ? -1 : 1) * r.elements[i][at] : -Infinity)));
+              return row;
+            })
+            .sort((a, b) => b[SIZE] - a[SIZE]);
+        if (state.element == null || !inScope(state.element)) state.element = list.length ? list[0][ID] : null;
+        return [
+          pickers(false),
+          card(
+            v ? 'Lowest voltage of every node' : 'Highest loading of every ' + (cat === 'line' ? 'line' : 'transformer'),
+            'A click on a row shows the element below, with its course over time in every case.',
+            table(list, list.length ? Object.keys(list[0]) : [], { name: 'equipment', click: (r) => openElement(r[ID]), empty: 'No element in this selection.' }),
+          ),
+          state.element != null ? elementCard() : null,
+        ].filter(Boolean);
+      }
+      const ID = Symbol('element'),
+        SIZE = Symbol('size');
+      function pickers(withSpan) {
+        return $(
+          'div',
+          { class: 'bar pickers' },
+          select('Show', kinds(), state.cat, switchTo('cat')),
+          select('Grid', [['', 'Every grid'], ...grids().map((g) => [g, g])], state.grid, switchTo('grid')),
+          withSpan
+            ? select('Time', [['outages', 'During the planned outages of the case'], ['all', 'Whole period']], state.span, switchTo('span'))
+            : null,
+        );
+      }
+      const perRun = (draw) => $('div', { class: 'grid tight' }, shownRuns().map((r) => $('div', {}, $('h3', {}, r.name), draw(r))));
+      function distributions() {
+        if (!RUNS.length) return [card('Distributions', null, noProfile())];
+        const v = state.cat === 'voltage',
+          what = KIND[state.cat].toLowerCase();
+        return [
+          pickers(true),
+          card(
+            'How often each value occurs',
+            `All ${what} at all time steps. Bars further ${v ? 'left' : 'right'} than in the reference: the case shifts the whole network towards its limit.`,
+            perRun((r) => histogram(r, 'time')),
+          ),
+          card(
+            v ? 'How low each node gets' : 'How high each element gets',
+            `Number of ${what} by their ${v ? 'lowest voltage' : 'highest loading'}.`,
+            perRun((r) => histogram(r, 'peak')),
+          ),
+          card(
+            'Reference against case',
+            `One dot per element. ${v ? 'Below' : 'Above'} the diagonal the case is worse than the reference. The three largest changes are named; a click opens the element.`,
+            perRun(scatter),
+          ),
+          card(
+            v ? 'Duration curve of the lowest voltage' : 'Duration curve of the highest loading',
+            `The ${v ? 'lowest voltage' : 'highest loading'} of all ${what} per time step, sorted: for how many hours is a level reached? Not limited to the chosen grid.`,
+            perRun(duration),
+          ),
+        ];
+      }
+      function overTime() {
+        if (!RUNS.length) return [];
+        const parts = [];
+        for (const [cat, side, title] of [
+          ['line', 'high', 'Highest line loading at every time step'],
+          ['transformer', 'high', 'Highest transformer loading at every time step'],
+          ['voltage', 'low', 'Lowest voltage at every time step'],
+          ['voltage', 'high', 'Highest voltage at every time step'],
+        ]) {
+          const drawn = shownRuns()
+            .map((r) => [r, envelope(r, cat, side)])
+            .filter((x) => x[1]);
+          if (drawn.length)
+            parts.push(
+              card(
+                title,
+                'The pointer names the element. Drag across a chart to zoom in, double-click for the whole period.',
+                wholePeriod(),
+                drawn.map(([r, c]) => $('div', {}, $('h3', {}, r.name), c)),
+              ),
+            );
+        }
+        const maps = shownRuns()
+          .map((r) => [r, dayMap(r, 'line')])
+          .filter((x) => x[1]);
+        return [
+          ...parts.slice(0, 1),
+          card(
+            'Loading over time, element by element',
+            'Lines and transformers that reach their warning threshold, the most loaded first. A click opens the element.',
+            loadingLegend(),
+            shownRuns().map((r) => $('div', {}, $('h3', {}, r.name), strainMap(r))),
+          ),
+          maps.length
+            ? card(
+                'When the network is under strain',
+                'Highest line loading by hour of the day and day. Rows of the same colour show a daily pattern, single columns show an outage.',
+                loadingLegend(),
+                maps.map(([r, c]) => $('div', {}, $('h3', {}, r.name), c)),
+              )
+            : null,
+          ...parts.slice(1),
+        ].filter(Boolean);
+      }
+
+      // ---- contingencies ----
+      const EVENT = ['NEW', 'WORSENED', 'PRE_EXISTING', 'EXCEEDED', 'IMPROVED', 'RESOLVED'];
+      const events = () => by('ScriptedContingencyEvents', (r) => mine(r) && EVENT.includes(norm(r.status)));
+      const eventLegend = (d) =>
+        legend(EVENT.filter((s) => d.some((r) => norm(r.status) === s)).map((s) => [s.replace('_', ' ').toLowerCase(), colour(s)]));
+      const countBy = (d, key) => {
+        const m = new Map();
+        for (const r of d) {
+          const k = key(r);
+          if (!m.has(k)) m.set(k, []);
+          m.get(k).push(r);
+        }
+        return m;
+      };
+      function ranking(field, title) {
+        const d = events();
+        if (!d.length) return none('No finding, or n-1 was not calculated.');
+        const all = [...countBy(d, (r) => r[field])].sort((a, b) => b[1].length - a[1].length),
+          list = all.slice(0, 20),
+          W = 640,
+          L = 170,
+          h = 24,
+          max = list[0][1].length,
+          s = S('svg', { viewBox: `0 0 ${W} ${list.length * h + 6}`, role: 'img', 'aria-label': title });
+        list.forEach(([name, rowsOf], i) => {
+          let x = L;
+          s.append(S('text', { x: L - 8, y: i * h + 17, 'text-anchor': 'end' }, cut(name, 24)));
+          for (const st of EVENT) {
+            const n = rowsOf.filter((r) => norm(r.status) === st).length;
+            if (!n) continue;
+            const w = (n / max) * (W - L - 60);
+            s.append(
+              S('rect', { x, y: i * h + 4, width: Math.max(1.5, w - 1.5), height: 16, rx: 2, fill: colour(st), tip: `${name}\n${n} × ${st.replace('_', ' ').toLowerCase()}` }),
+            );
+            x += w;
+          }
+          s.append(S('text', { x: x + 6, y: i * h + 17, class: 'm' }, rowsOf.length));
+        });
+        return $(
+          'div',
+          {},
+          eventLegend(d),
+          s,
+          all.length > list.length ? $('p', { class: 'hint' }, `The first ${list.length} of ${all.length}; the tables below hold all of them.`) : null,
+        );
+      }
+      function severity() {
+        const d = events().filter((r) => /pp/.test(r.violation_text) && parseFloat(r.violation_text) > 0);
+        if (!d.length) return none('No loading beyond its limit after a contingency.');
+        const size = (r) => Math.floor(parseFloat(r.violation_text) / 5),
+          hi = Math.max(...d.map(size)) + 1,
+          per = countBy(d, size),
+          f = frame({
+            w: 1200,
+            h: 240,
+            x0: 0,
+            x1: hi,
+            y0: 0,
+            y1: Math.max(...[...per.values()].map((v) => v.length)) * 1.05,
+            xTicks: Array.from({ length: hi + 1 }, (_, k) => [k, k * 5]).filter(([k]) => k % Math.ceil(hi / 12) === 0),
+            yText: (v) => (Number.isInteger(v) ? v : ''),
+            xname: 'Percentage points above the limit',
+            title: 'Size of the overloads after a contingency',
+          }),
+          width = f.x(1) - f.x(0);
+        for (const [k, rowsOf] of per) {
+          let base = 0;
+          for (const st of EVENT) {
+            const n = rowsOf.filter((r) => norm(r.status) === st).length;
+            if (!n) continue;
+            f.s.append(
+              S('rect', { x: f.x(k) + 1.5, y: f.y(base + n), width: width - 3, height: Math.max(1, f.y(base) - f.y(base + n) - 1), fill: colour(st) }),
+            );
+            base += n;
+          }
+          f.s.append(
+            S('rect', {
+              x: f.x(k),
+              y: f.T,
+              width,
+              height: f.H - f.T - f.B,
+              fill: 'transparent',
+              tip: `${k * 5} to ${k * 5 + 5} percentage points above the limit\n` + EVENT.map((st) => [st, rowsOf.filter((r) => norm(r.status) === st).length]).filter((x) => x[1]).map(([st, n]) => `${st.replace('_', ' ').toLowerCase()}: ${n}`).join('\n'),
+            }),
+          );
+        }
+        return $('div', {}, eventLegend(d), f.s);
+      }
+      function contingencyMap() {
+        const d = events().filter((r) => /%/.test(r.scenario_text) && !/^(RESOLVED)$/.test(norm(r.status)));
+        if (!d.length) return none('No loading beyond its limit after a contingency.');
+        const order = (field) => [...countBy(d, (r) => r[field])].sort((a, b) => b[1].length - a[1].length).map((x) => x[0]),
+          across = order('element_name'),
+          down = order('contingency_name'),
+          worst = new Map();
+        for (const r of d) {
+          const id = r.contingency_name + '\n' + r.element_name,
+            v = parseFloat(r.scenario_text),
+            old = worst.get(id);
+          if (!old || v > old.v) worst.set(id, { v, r, n: (old ? old.n : 0) + 1 });
+          else old.n++;
+        }
+        return $(
+          'div',
+          {},
+          legend([
+            ['up to 110 %', 'var(--q1)'],
+            ['110 to 125 %', 'var(--q2)'],
+            ['above 125 %', 'var(--q3)'],
+          ]),
+          heat({
+            title: 'Contingency against overloaded element',
+            rows: down.length,
+            cols: across.length,
+            cw: 24,
+            ch: 20,
+            left: 160,
+            top: 110,
+            turned: true,
+            rowText: (r) => down[r],
+            colTicks: across.map((n, c) => [c, cut(n, 18)]),
+            cell: (r, c) => {
+              const w = worst.get(down[r] + '\n' + across[c]);
+              return (
+                w && [
+                  w.v > 125 ? '--q3' : w.v > 110 ? '--q2' : '--q1',
+                  `${down[r]} fails: ${across[c]} ${w.r.scenario_text}\nn-1 without the planned outages: ${w.r.reference_text}\n${w.r.time_label} · ${w.r.case_name}\n${w.n} finding(s), ${w.r.status}`,
+                ]
+              );
+            },
+            click: (r, c) => {
+              const w = worst.get(down[r] + '\n' + across[c]);
+              if (w) detail(w.r);
+            },
+          }),
+        );
+      }
+
       const meta = rows('ScriptedReportMeta')[0] || {};
       function cover() {
         const facts = [
+          ['Study', RAW.study],
           ['Study case', meta.study_name],
           ['Network model', meta.model_name],
           ['Model version', meta.model_version],
@@ -1236,6 +2255,7 @@
           ),
         ],
         "n-0/(n-0)'": () => [
+          ...overTime(),
           card(
             'When a limit is violated',
             'One bar per violation. A click shows the details.',
@@ -1278,7 +2298,25 @@
             ),
           ),
         ],
+        Distributions: distributions,
+        Equipment: equipment,
         "n-1/(n-1)'": () => [
+          $(
+            'div',
+            { class: 'grid' },
+            card(
+              'Contingencies with the most findings',
+              'One finding: one element beyond its limit at one study time.',
+              ranking('contingency_name', 'Findings per contingency'),
+            ),
+            card('Elements with the most findings', 'Where violations after a contingency accumulate.', ranking('element_name', 'Findings per element')),
+          ),
+          card('How large the overloads are', 'Findings by how far the loading lies above its limit.', severity()),
+          card(
+            'Which contingency overloads which element',
+            'Highest loading of all study times. A click shows the details.',
+            contingencyMap(),
+          ),
           card(
             'From the contingency to the finding',
             'Width: number of findings (element, quantity and case) of the worst contingency each. Rare names are joined as "others"; the table below lists all of them.',
@@ -1450,10 +2488,12 @@
         $('option', { value: '' }, 'Every case'),
         cases.map((c) => $('option', { value: c.case_order }, c.case_name)),
       );
-      function render() {
+      function render(stay) {
+        const y = scrollY;
         tip.hidden = true;
         nav.querySelectorAll('[role=tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.t === tab));
         main.replaceChildren(...TABS[tab]());
+        if (stay === true) scrollTo(0, y);
       }
       function choose(v) {
         chosen = String(v);
@@ -1480,19 +2520,22 @@
         $('label', {}, 'Case ', filter),
       );
       document.getElementById('meta').textContent = [
-        meta.study_name,
+        RAW.study || meta.study_name,
         meta.model_name,
         meta.simulation_start && `${meta.simulation_start} to ${meta.simulation_end}`,
         'created ' + meta.generation_date,
       ]
         .filter(Boolean)
         .join('  ·  ');
-      document.title = 'Outage Assessment · ' + (meta.study_name || '');
+      document.title = 'Outage Assessment · ' + (RAW.study || meta.study_name || '');
       const root = document.documentElement;
       root.dataset.theme = 'light'; // like the PowerFactory report
       document
         .getElementById('theme')
-        .addEventListener('click', () => (root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark'));
+        .addEventListener('click', () => {
+          root.dataset.theme = root.dataset.theme === 'dark' ? 'light' : 'dark';
+          render(true); // the heat maps are drawn in the colours of the theme
+        });
       render();
     </script>
   </body>

@@ -14,6 +14,7 @@ import subprocess
 import sys
 
 from ..n1.worker import n1_worker_program
+from ..runtime.folders import desktop_folder, folder_problem
 
 PACKAGE_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROGRAM = os.path.join(PACKAGE_FOLDER, 'html_report', 'make_report.py')
@@ -21,13 +22,23 @@ PROGRAM = os.path.join(PACKAGE_FOLDER, 'html_report', 'make_report.py')
 ENVIRONMENT = os.path.join(os.path.dirname(PACKAGE_FOLDER), 'report_env')
 
 
-def report_folder():
+def work_folder():
+    """Where the saved tables and the log of the program lie; the report itself goes where the user wants it."""
     return os.path.join(os.path.expanduser('~'), 'OutageAssessment', 'reports')
 
 
-def _file_name(project, stamp):
-    """The name of the project as far as every file system accepts it, then the stamp of the run."""
-    return '{}_{}'.format(re.sub(r'[^\w-]+', '_', str(project)).strip('_')[:60] or 'project',
+def target_folder(chosen):
+    """(folder of the report, why it is not the chosen one). An empty choice is the desktop."""
+    desktop = desktop_folder()
+    if not chosen:
+        return desktop, ''
+    problem = folder_problem(chosen)
+    return (desktop, '{}: {}'.format(chosen, problem)) if problem else (chosen, '')
+
+
+def _file_name(name, stamp):
+    """The study name as far as every file system accepts it, then the stamp of the run."""
+    return '{}_{}'.format(re.sub(r'[^\w-]+', '_', str(name)).strip('_')[:60] or 'study',
                           re.sub(r'[^\w-]+', '_', str(stamp)))
 
 
@@ -45,22 +56,25 @@ def process_options(windows):
     return {'start_new_session': True}
 
 
-def start_html_report(payload, project, stamp, open_when_finished=False):
-    """Save the tables and start the program. Returns the path the report will have; raises when it cannot start."""
-    folder = report_folder()
-    os.makedirs(folder, exist_ok=True)
-    base = name = os.path.join(folder, _file_name(project, stamp))
+def start_html_report(payload, name, stamp, open_when_finished=False, folder='', extras=None):
+    """Save the tables and start the program. Returns the path the report will have; raises when it cannot start.
+
+    `extras` is what only this report shows: the study name and the distributions and time courses of the equipment.
+    """
+    work = work_folder()
+    os.makedirs(work, exist_ok=True)
+    base = name = _file_name(name, stamp)
     number = 1
-    while any(os.path.exists(name + ending) for ending in ('.json', '.html')):
+    while os.path.exists(os.path.join(work, name + '.json')) or os.path.exists(os.path.join(folder or work, name + '.html')):
         number += 1
         name = '{}_{}'.format(base, number)
-    tables, report = name + '.json', name + '.html'
+    tables, report = os.path.join(work, name + '.json'), os.path.join(folder or work, name + '.html')
     with open(tables, 'w', encoding='utf-8') as stream:
-        json.dump({'tables': {table: _json_rows(rows) for table, rows in payload.items()}},
+        json.dump(dict(extras or {}, tables={table: _json_rows(rows) for table, rows in payload.items()}),
                   stream, ensure_ascii=False, default=str)
     command = [n1_worker_program() or sys.executable, '-I', '-B', '-X', 'utf8', PROGRAM, tables, report, ENVIRONMENT]
     if open_when_finished:
         command.append('--open')
     subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                     cwd=folder, close_fds=True, **process_options(os.name == 'nt'))
+                     cwd=work, close_fds=True, **process_options(os.name == 'nt'))
     return report

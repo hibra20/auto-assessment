@@ -9,6 +9,7 @@ from outage_assessment.gui import editor as gui_editor
 from outage_assessment.gui import qt as gui_qt
 from outage_assessment.gui import texts as gui_texts
 from outage_assessment.planning import case_config as planning_case_config
+from outage_assessment.runtime import folders
 
 
 
@@ -227,12 +228,37 @@ def test_the_html_report_is_off_until_ticked_and_comes_back_with_the_configurati
     request = window.editor.request()
     assert (request["html_report"], request["html_open"]) == (True, True)
     shown = {row[0].text(): row[1].text() for row in window.summary_rows if not row[0].isHidden()}
-    assert shown["Report"] == "PowerFactory report (PDF) and interactive HTML report, opened when finished"
+    assert shown["Report"] == "PowerFactory report (PDF) and interactive HTML report in {}, opened when finished".format(
+        folders.desktop_folder())
     window.save()
     window.html_check.setChecked(False)
     assert not window.html_open_check.isEnabled() and window.saved_label.text().endswith("unsaved changes")
     window.load_saved()
     assert window.html_check.isChecked() and window.html_open_check.isChecked() and window.html_open_check.isEnabled()
+
+
+def test_the_study_name_and_the_folder_of_the_html_report_come_back_with_the_configuration(window, tmp_path):
+    assert not window.html_folder_input.isEnabled() and not window.html_folder_button.isEnabled()
+    window.html_check.setChecked(True)
+    assert window.html_folder_input.isEnabled() and window.html_folder_button.isEnabled()
+    window.study_input.setText("  Winter   2027 ")
+    window.study_input.editingFinished.emit()
+    window.html_folder_input.setText(str(tmp_path / "missing"))
+    window.html_folder_input.editingFinished.emit()
+    assert window.html_folder_input.property("invalid") and "desktop" in window.html_folder_note.text()
+    window.html_folder_input.setText(str(tmp_path))
+    window.html_folder_input.editingFinished.emit()
+    assert not window.html_folder_input.property("invalid")
+    assert window.html_folder_note.text() == "Saved as Winter 2027_<date-time>.html"
+    request = window.editor.request()
+    assert (request["study_name"], request["html_folder"]) == ("Winter 2027", str(tmp_path))
+    shown = {row[0].text(): row[1].text() for row in window.summary_rows if not row[0].isHidden()}
+    assert "Winter 2027" in shown["Study"] and str(tmp_path) in shown["Report"]
+    window.save()
+    window.study_input.setText("Other")
+    window.study_input.editingFinished.emit()
+    window.load_saved()
+    assert window.study_input.text() == "Winter 2027" and window.html_folder_input.text() == str(tmp_path)
 
 
 def test_every_step_of_the_tour_finds_what_it_explains(window):

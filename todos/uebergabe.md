@@ -1,4 +1,4 @@
-# Übergabe: Stand 25.12.2026, Package 9.0.0
+# Übergabe: Stand 25.12.2026, Package 9.1.0
 
 ## Stand
 
@@ -7,12 +7,12 @@
   Noch nichts davon lief in PowerFactory.
 - Prüfen: `.venv/bin/python -m pytest -q`, `.venv/bin/python -m ruff check .`. Laufen zwei Testläufe gleichzeitig, bricht der
   Wächter (60 s je Test) den großen Speichertest ab; dann `--gui-timeout=600`.
-- Was sich geändert hat: [CHANGELOG.md](../CHANGELOG.md), Abschnitt 9.0.0.
+- Was sich geändert hat: [CHANGELOG.md](../CHANGELOG.md), Abschnitte 9.1.0 und 9.0.0.
 
 ## Als Nächstes
 
 0. Dasselbe Projekt mit `main_qt.py` und mit dem Package rechnen, gleiche Einstellungen. Statuszahlen vergleichen,
-   Ergebnisobjekte mit `powerfactory_tests/compare_result_objects.py`. Danach B20, B21, B18, B22 in
+   Ergebnisobjekte mit `powerfactory_tests/compare_result_objects.py`. Danach B20, B21, B18, B25, B22 in
    [bugfixes.md](bugfixes.md). Einmal zweimal hintereinander starten, ohne PowerFactory zu schließen.
 - Offen aus 8.15.0: Log des Jahreslaufs auswerten (Laufzeit, Speicher, ob der parallele Sweep dabei lohnt).
 1. 8.12.0 am IEEE39 ohne Spannungen mit „DC screening“ und einmal mit „Full AC“ laufen lassen. NEW und WORSENED

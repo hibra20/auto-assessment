@@ -32,6 +32,10 @@ die geführte Tour.
 
 ## Schritt 1: Cases
 
+**Study name** oben benennt mit Datum und Uhrzeit die HTML-Datei und die erhaltenen Ergebnisobjekte
+(`OA_<stamp>_<Studie>_<Fall>`). PowerFactory erlaubt 40 Zeichen je Name; ein langer Studienname wird dort gekürzt und steht
+vollständig in der Beschreibung des Objekts. Leer: Die HTML-Datei heißt wie das Projekt.
+
 **Links die Planungsfälle**, höchstens fünf.
 
 - *Run* angekreuzt: der Fall wird gerechnet und berichtet. Leer: er bleibt gespeichert, wird aber ausgelassen.
@@ -73,9 +77,9 @@ Kein Fall erbt von einem anderen. Für eine Variante den Fall kopieren und die K
   Verletzung gilt; Bemessungswerte und Netzmodell bleiben unverändert.
 - **Equipment in the report**: jedes Netz oder ausgewählte Netze. Ohne Wirkung auf die Rechnung.
 - **Output**: Die Ergebnistabellen werden immer für den PowerFactory-Bericht geschrieben; das PDF entsteht in PowerFactory
-  als eigener Schritt. *Interactive HTML report* schreibt zusätzlich eine HTML-Datei für den Browser nach
-  `~/OutageAssessment/reports`, *Open when finished* öffnet sie danach. Beides ist aus, bis man es anhakt, und wird mit der
-  Konfiguration gespeichert.
+  als eigener Schritt. *Interactive HTML report* schreibt zusätzlich eine HTML-Datei für den Browser. *Save in folder*
+  legt den Ordner fest; leer heißt Desktop. Ist der Ordner am Ende des Laufs nicht nutzbar, landet die Datei auf dem Desktop
+  und das Log warnt. *Open when finished* öffnet sie danach. Alles wird mit der Konfiguration gespeichert.
 
 ## Schritt 4: Check and start
 

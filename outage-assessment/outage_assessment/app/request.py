@@ -75,7 +75,8 @@ def _as_saved(config):
         ("cases", []), ("background", []), ("rules", []), ("settings", {}), ("assessments", ["n-0"]))}
     found["assessments"] = sorted(found["assessments"])
     return json.loads(json.dumps(dict(found, log_level=normalized_log_level(config.get("log_level")),
-                                      **{name: bool(config.get(name)) for name in ("html_report", "html_open")})))
+                                      **{name: bool(config.get(name)) for name in ("html_report", "html_open")},
+                                      **{name: str(config.get(name) or "") for name in ("study_name", "html_folder")})))
 
 
 @timed("prepare the request")

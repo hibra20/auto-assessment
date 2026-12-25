@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..config import (
-    N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, REFERENCE_CASE_ID, REFERENCE_NAME, SNAPSHOT_PREFIX, n1_prime_alone,
+    N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, REFERENCE_CASE_ID, REFERENCE_NAME, n1_prime_alone,
     n1_wanted)
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError
@@ -11,7 +11,7 @@ from ..settings import setting_value
 from ..runtime.logger import LOG_COMPACT
 from ..pf.objects import _contents, object_key, object_name
 from ..core.operation import outage_windows
-from ..qds.store import result_fingerprint
+from ..qds.store import result_fingerprint, run_prefix
 from ..qds.run import _case_info, reference_fingerprint
 from ..n1.results import N1_COMMAND_CLASS
 from ..n1.contingencies import contingency_equipment, excluded_contingencies
@@ -47,15 +47,15 @@ def _not_usable(obj, level, plan, stamp):
 
 
 @timed("find kept results")
-def kept_runs(study_case, stamp, request, ready, logger, grid=None, n0=True):
+def kept_runs(study_case, stamp, request, ready, logger, grid=None, n0=True, part=''):
     """Phase 1 without a calculation: the runs and n-1 entries from the result objects of an earlier run.
 
-    Every object is found by its name OA_<stamp>_<case>; a case whose
+    Every object is found by its name OA_<stamp>_<case>, with a study OA_<stamp>_<part>_<case>; a case whose
     outages or windows changed since (another fingerprint) or whose object is
     missing is not evaluated, with the reason. A changed REF stops the run.
     """
     objects = {object_name(obj): obj for obj in _contents(study_case, '*.ElmRes')}
-    prefix = "{}{}_".format(SNAPSHOT_PREFIX, stamp)
+    prefix = run_prefix(stamp, part)
     logger.write("CALCULATION", "Re-evaluating the kept results of the run {}: no calculation, PowerFactory is not "
                  "changed.".format(stamp), 4, verbosity=LOG_COMPACT)
     runs = []

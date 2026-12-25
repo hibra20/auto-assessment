@@ -87,9 +87,9 @@ def compact(tables):
 def write_report(source, target):
     """Write the HTML file; it appears complete or not at all."""
     with open(source, encoding='utf-8') as stream:
-        tables = json.load(stream)['tables']
+        saved = json.load(stream)
     # "<" would allow a name of the network to end the script element that holds the data.
-    data = json.dumps({'tables': compact(tables)}, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
+    data = json.dumps(dict(saved, tables=compact(saved['tables'])), ensure_ascii=False, separators=(',', ':'), allow_nan=False)
     before, after = TEMPLATE.read_text(encoding='utf-8').split(PLACE)
     handle, partial = tempfile.mkstemp(prefix=Path(target).name, suffix='.part', dir=Path(target).parent)
     try:
@@ -105,7 +105,7 @@ def write_report(source, target):
 
 def main(arguments):
     source, target, environment = (Path(item).absolute() for item in arguments[:3])
-    log = target.with_suffix('.log')
+    log = source.with_suffix('.log')
 
     def note(text):
         with open(log, 'a', encoding='utf-8') as stream:

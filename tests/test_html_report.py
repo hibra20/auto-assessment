@@ -13,6 +13,7 @@ from _paths import PACKAGE
 
 from outage_assessment.app import run as app_run
 from outage_assessment.html_report import launch, make_report
+from outage_assessment.runtime import folders
 
 PROGRAM = PACKAGE / "html_report" / "make_report.py"
 ROWS = [{"case_order": 1, "case_name": "</script><b>Söder & Co", "max": 101.5},
@@ -55,9 +56,9 @@ def test_the_program_creates_its_environment_once_and_removes_the_saved_tables(t
         assert done.returncode == 0, done.stderr
         assert _data(report)["ScriptedCaseSummary"]["rows"]
         assert not source.exists()
-        log = report.with_suffix(".log").read_text(encoding="utf-8")
+        log = source.with_suffix(".log").read_text(encoding="utf-8")
         assert str(environment) in log
-        assert ("Creating the report environment" in log) == (number == 0)
+        assert log.count("Creating the report environment") == 1, "only the first report creates it"
     assert not (tmp_path / "report_env.lock").exists()
 
 
@@ -81,7 +82,7 @@ def test_a_failure_keeps_the_tables_and_says_why(tmp_path):
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
-    monkeypatch.setattr(launch, "report_folder", lambda: str(tmp_path / "reports"))
+    monkeypatch.setattr(launch, "work_folder", lambda: str(tmp_path / "reports"))
     monkeypatch.setattr(launch, "ENVIRONMENT", str(tmp_path / "report_env"))
     return tmp_path
 
@@ -135,10 +136,40 @@ def test_the_run_starts_the_report_only_when_asked_and_survives_a_failure(monkey
     app_run.write_html_report({}, {"run_id": "1"}, "Grid", log)
     assert not calls and not log.lines
     app_run.write_html_report({}, {"run_id": "1", "html_report": True, "html_open": True}, "Grid", log)
-    assert calls == [({}, "Grid", "1", True)] and "report.html" in log.lines[-1][1]
+    assert calls == [({}, "Grid", "1", True, launch.desktop_folder(), {"study": "", "profiles": {}})]
+    assert "report.html" in log.lines[-1][1]
 
     def fails(*_values):
         raise FileNotFoundError("python.exe")
     monkeypatch.setattr(app_run, "start_html_report", fails)
     app_run.write_html_report({}, {"run_id": "1", "html_report": True}, "Grid", log)
     assert log.lines[-1][0] == "WARNING" and "python.exe" in log.lines[-1][1]
+
+
+def test_the_report_goes_to_the_chosen_folder_and_carries_the_study_name(home, monkeypatch):
+    log, started = Log(), []
+    monkeypatch.setattr(launch.subprocess, "Popen", lambda command, **options: started.append(command))
+    monkeypatch.setattr(launch, "desktop_folder", lambda: str(home / "Desktop"))
+    chosen = home / "Studies"
+    chosen.mkdir()
+    request = {"run_id": "261225-101500", "html_report": True, "study_name": "Winter 2027 / North", "html_folder": str(chosen)}
+    app_run.write_html_report({}, request, "Grid", log)
+    tables, report = started[-1][6:8]
+    assert report == str(chosen / "Winter_2027_North_261225-101500.html")
+    assert tables == str(home / "reports" / "Winter_2027_North_261225-101500.json"), "the folder of the user stays tidy"
+    assert json.loads(open(tables, encoding="utf-8").read())["study"] == "Winter 2027 / North"
+
+    request["html_folder"] = str(home / "gone")
+    app_run.write_html_report({}, request, "Grid", log)
+    assert started[-1][7].startswith(str(home / "Desktop"))
+    assert any(level == "WARNING" and "does not exist" in text for level, text in log.lines)
+
+
+def test_without_a_desktop_the_user_folder_takes_the_report(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    monkeypatch.setattr(folders, "_windows_desktop", lambda: "")
+    assert folders.desktop_folder() == str(tmp_path)
+    (tmp_path / "Desktop").mkdir()
+    assert folders.desktop_folder() == str(tmp_path / "Desktop")
+    assert folders.folder_problem("Desktop") and not folders.folder_problem(str(tmp_path))

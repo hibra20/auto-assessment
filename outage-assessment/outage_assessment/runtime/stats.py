@@ -47,6 +47,7 @@ class RunStats:
         'critical time steps of each run for the report': ('Assessment', 'Find the critical time steps'),
         'n-0 statistics of REF for the report': ('Assessment', 'Summarise the reference'),
         'judge the cases': ('Assessment', 'Give each case its verdict'),
+        'distributions for the HTML report': ('Report', 'Distributions and time courses for the HTML report'),
         'log the results': ('Report', 'Write the results into this window'),
         'build report tables': ('Report', 'Build the report tables'),
         'publish report tables': ('Report', 'Hand the tables over to the report'),

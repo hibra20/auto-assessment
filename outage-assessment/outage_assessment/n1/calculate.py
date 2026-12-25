@@ -27,8 +27,8 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
 
     Both use the QDS steps inside the case's outage windows. `references`
     caches the n-1 sweep per set of study times, so cases with the same times
-    share one reference calculation. `keep` = (study case, name prefix, stamp
-    text) keeps every result as a copy named <prefix>_N1 and <prefix>_N1P
+    share one reference calculation. `keep` = (study case, name prefix, text on
+    the study) keeps every result as a copy named <prefix>_N1 and <prefix>_N1P
     (further window blocks with _2, _3, ...).
     """
     label = label or 'case ' + plan['id']
@@ -36,7 +36,8 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
     if not times:
         return {'status': 'NOT EVALUATED', 'reason': 'no {} lies inside the outage windows'.format(
             n1_steps_label()[:-1]), 'times': 0}
-    mark = 'Outage Assessment {}; case {} {{}}; fingerprint {}'.format(PUBLISHER_VERSION, plan['id'], plan['fingerprint'])
+    mark = 'Outage Assessment {}; case {} {{}}; fingerprint {}{}'.format(
+        PUBLISHER_VERSION, plan['id'], plan['fingerprint'], keep[2] if keep and len(keep) > 2 else '')
     background = {record['key'] for record in request['background']}
     alone = prime and n1_prime_alone(request.get('assessments'))
     method, selection = current_setting('n1_method'), None

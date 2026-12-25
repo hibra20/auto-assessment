@@ -41,7 +41,7 @@ def empty_case_config(project_key=''):
     return {'schema': CASE_CONFIG_SCHEMA, 'schema_version': CASE_CONFIG_SCHEMA_VERSION, 'revision': 0,
             'project': project_key, 'saved_at': '', 'saved_by': '', 'assessments': ['n-0'], 'background': [],
             'cases': [], 'rules': [], 'settings': {}, 'log_level': normalized_log_level(script_config.LOG_LEVEL),
-            'html_report': False, 'html_open': False}
+            'study_name': '', 'html_report': False, 'html_open': False, 'html_folder': ''}
 
 
 def _occurrence_window(record, plan_case):
@@ -150,6 +150,8 @@ def validate_case_config(config, max_cases=MAX_CASES):
         problems.append('log_level must be one of {}'.format(', '.join(LOG_LEVELS)))
     problems += ['{} must be true or false'.format(name) for name in ('html_report', 'html_open')
                  if type(config.get(name, False)) is not bool]
+    problems += ['{} must be text in one line'.format(name) for name in ('study_name', 'html_folder')
+                 if not isinstance(config.get(name, ''), str) or len(config.get(name, '').splitlines()) > 1]
     if not _is_text_list(config.get('background', [])):
         problems.append('background must be a list of planned outage paths')
     problems += ['settings: ' + problem for _, problem in validate_settings(config.get('settings', {}))]

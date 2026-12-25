@@ -202,6 +202,8 @@ def resolve_request(config, records, period=(None, None), source='gui', source_t
         'log_level': normalized_log_level(config.get('log_level')),
         'html_report': config.get('html_report', False),
         'html_open': config.get('html_open', False),
+        'html_folder': config.get('html_folder', '').strip(),
+        'study_name': config.get('study_name', '').strip(),
     }
 
 

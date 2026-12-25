@@ -2,7 +2,7 @@
 
 Bekannte Fehler, ungeprüfte Korrekturen und Reste. Neue Befunde kommen hier dazu, mit Datum. Erledigtes wird gelöscht.
 
-Stand 25.12.2026, Package 9.0.0. Geprüft wird am IEEE39. Das Archiv `main_qt.py` (8.15.0) behält die in 9.0.0 behobenen Fehler.
+Stand 25.12.2026, Package 9.1.0. Geprüft wird am IEEE39. Das Archiv `main_qt.py` (8.15.0) behält die in 9.0.0 behobenen Fehler.
 
 ## Beobachtungen am IEEE39 (24.12., Lauf mit 8.10.2)
 
@@ -22,8 +22,14 @@ Stand 25.12.2026, Package 9.0.0. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       eigenen Grenze? (25.12.)
 - [ ] **B22** Laufzeit 9.0.0 messen: Vergleich neben dem Lesen (IEEE39 vorher rund 12 s Wartezeit), Tabellenprüfung (vorher
       39 s). Danach entscheiden, ob auch „gelesene Ergebnisse zusammenfügen“ (32 s) in den zweiten Prozess soll. (25.12.)
-- [ ] **B23** Zu entscheiden: Eine Leitung, an deren Ende nur noch Verbraucher hängen, gilt als vom Netz abgetrennt
-      (`_dead_end`). (25.12.)
+- [ ] **B23** Später zu entscheiden (am 25.12. offen gelassen): Eine Leitung, an deren einem Ende durch die
+      Freischaltungen nur noch Verbraucher hängen, gilt als vom Netz abgetrennt (`_dead_end`). So lassen: Ihr Ausfall wird
+      in (n-1)′ nicht gerechnet, der Bericht nennt ihn „nicht anwendbar“. Dass die Verbraucher dabei ihre Versorgung
+      verlieren, steht dann nirgends. Ändern: Der Ausfall wird gerechnet wie jeder andere; mehr Lastflüsse, mögliche neue
+      Befunde und Knoten ohne Spannung. Bis zur Entscheidung bleibt es, wie es ist. (25.12.)
+- [ ] **B25** 9.1.0, in PowerFactory und unter Windows ungeprüft: Studienname eintragen, rechnen. Die Ergebnisobjekte
+      heißen `OA_<Lauf>_<Studie>_<Fall>`, die Beschreibung nennt den vollen Namen, „Re-evaluate the kept run“ findet
+      sie. HTML ohne Ordner: Datei auf dem Desktop (auch wenn OneDrive ihn verschoben hat); mit Ordner: dort. (25.12.)
 - [ ] **B24** Reste: Lehnt PowerFactory ein Betriebsmittel als Kontingenz ab, wird die Ausfallanalyse in jedem Lauf neu
       angelegt. In Läufen nur mit n-1 stehen auf der Qualitätsseite WARNING-Zeilen wie „No line evaluated“. (25.12.)
 - [ ] **B18** HTML-Bericht (Schritt 3, *Interactive HTML report*), unter Windows und in PowerFactory ungeprüft. Einmal mit

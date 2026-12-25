@@ -31,8 +31,29 @@ class CasesPage:
         self.outage_split.addWidget(timeline)
         self.panes.addWidget(cases)
         self.panes.addWidget(self.outage_split)
+        self.study_input = widgets.QLineEdit()
+        self.study_input.setMaxLength(100)
+        self.study_input.setPlaceholderText('e.g. Winter maintenance 2027')
+        self.study_input.setMinimumWidth(320)
+        self.study_input.editingFinished.connect(self.safe(self.apply_study_name))
+        self.tip(self.study_input, HELP_TEXTS['study_name'])
+        study = widgets.QWidget()
+        study.setLayout(self.row(self.label('Study name', 'sectionTitle'), self.study_input, self.label(
+            'names the HTML report and the results in PowerFactory, together with the date', 'hint'), spacing=10))
+        layout.addWidget(study)
+        self.fill_study_name()
         layout.addWidget(self.panes, 1)
-        self.guide_parts.update(cases=cases, outages=outages, timeline=timeline)
+        self.guide_parts.update(study=study, cases=cases, outages=outages, timeline=timeline)
+
+    def fill_study_name(self):
+        self.study_input.setText(self.editor.study_name())
+
+    def apply_study_name(self):
+        if self.study_input.text() != self.editor.study_name():
+            self.editor.set_study_name(self.study_input.text())
+            self.fill_study_name()
+            self.show_html_folder()
+            self.refresh_overview()
 
     def place_dividers(self):
         """The case list as wide as its columns, the outages twice as high as the timeline; the engineer can drag both."""

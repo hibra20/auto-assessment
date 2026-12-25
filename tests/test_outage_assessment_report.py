@@ -429,10 +429,11 @@ def test_the_html_report_shows_the_tables_of_a_complete_run(monkeypatch, tmp_pat
     """From the calculation to the finished file; the PowerFactory report stays the same."""
     app = App((PlannedOutage("Outage A"),))
     monkeypatch.setattr(oa_config, "RUN_REFERENCE_CASE", True)
-    monkeypatch.setattr(html_launch, "report_folder", lambda: str(tmp_path))
+    monkeypatch.setattr(html_launch, "work_folder", lambda: str(tmp_path))
     monkeypatch.setattr(html_launch, "ENVIRONMENT", str(tmp_path / "report_env"))
     ask = app_request.obtain_case_request
-    monkeypatch.setattr(app_request, "obtain_case_request", lambda *values: dict(ask(*values), html_report=True))
+    monkeypatch.setattr(app_request, "obtain_case_request", lambda *values: dict(
+        ask(*values), html_report=True, html_folder=str(tmp_path), study_name="Winter 2027"))
 
     counts = app_run.execute_outage_assessment(app)
 
@@ -444,7 +445,15 @@ def test_the_html_report_shows_the_tables_of_a_complete_run(monkeypatch, tmp_pat
     report, = tmp_path.glob("*.html")
     assert any(report.name in line for line in app.messages)
     data = re.search(r'id="data">(.*?)</script>', report.read_text(encoding="utf-8"), re.S).group(1)
-    assert {name: len(table["rows"]) for name, table in json.loads(data)["tables"].items()} == counts
+    data = json.loads(data)
+    assert {name: len(table["rows"]) for name, table in data["tables"].items()} == counts
+    assert report.name.startswith("Winter_2027_") and data["study"] == "Winter 2027"
+    reference, case = data["profiles"]["runs"]
+    assert reference["reference"] and not case["reference"]
+    assert set(case["elements"]) == set(reference["elements"]) and case["courses"]
+    # The kept results carry the study: shortened in the name, in full in the description.
+    assert all(re.match(r"OA_\d{6}-\d{6}_Winter-20_(REF|OUT)", copy.loc_name) for copy in app.study.copies)
+    assert all("; study Winter 2027" in copy.desc[0] for copy in app.study.copies)
 
 
 def test_direct_mode_with_no_outage_in_scope_does_not_calculate(monkeypatch):
@@ -2158,6 +2167,34 @@ def test_a_kept_run_is_re_evaluated_without_any_calculation(monkeypatch):
     text = "\n".join(app.messages)
     assert "Re-evaluating the kept results of the run {}".format(stamps[0]) in text
     assert "Report published successfully" in text
+
+
+def test_a_kept_run_with_a_study_name_is_found_again(monkeypatch):
+    app = App((PlannedOutage("FS1"),))
+    real, chosen = app_request.obtain_case_request, {"study_name": "Winter maintenance of the northern grid 2027"}
+    monkeypatch.setattr(app_request, "obtain_case_request", lambda *args, **kwargs: dict(real(*args, **kwargs), **chosen))
+    app_run.execute_outage_assessment(app)
+    (stamp, (study, part)), = qds_store.kept_studies(app.study).items()
+    assert study == chosen["study_name"] and part and study.replace(" ", "-").startswith(part)
+    assert all(len(copy.loc_name) <= 40 - qds_store.LONGEST_ENDING for copy in app.study.copies)
+    calculations = app.qds.execute_calls
+
+    chosen.update(study_name="", evaluate_stamp=stamp)
+    app.messages.clear()
+    app_run.execute_outage_assessment(app)
+    text = "\n".join(app.messages)
+    assert app.qds.execute_calls == calculations and "Report published successfully" in text
+    assert "kept no result object" not in text
+
+
+@pytest.mark.parametrize("study, ids, part", [
+    ("", ["C1"], ""), ("Ä/B  c", ["C1"], "Ä-B-c"), ("Winter maintenance 2027", ["C1"], "Winter-main"),
+    ("Winter", ["A" * 16], ""), ("a; method P {}", ["C1"], "a-method-P")])
+def test_the_study_name_never_makes_an_object_name_too_long(study, ids, part):
+    store = qds_store.ResultStore("261225-101500", study=study, case_ids=ids)
+    assert store.study_part == part
+    assert all(len(store.name_for(case_id) + "_N1PR_99") <= 41 for case_id in ids)
+    assert not set("{}") & set(store.study_mark()) and "; method" not in store.study_mark()
 
 
 def test_a_case_that_changed_since_the_kept_run_is_not_evaluated(monkeypatch):

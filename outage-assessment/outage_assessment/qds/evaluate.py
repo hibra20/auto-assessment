@@ -17,6 +17,7 @@ from ..pf.columns import READ_SERVICE
 from ..core.operation import operation_change_rows, set_offline
 from ..core.cases import CONVERGED, case_result, failed_case, is_critical
 from ..core.compare import reference_episodes
+from ..core.profiles import notable_keys, run_profile
 from .outages import _active_text
 from .run import _case_info
 from .extract import collect_series
@@ -104,8 +105,20 @@ def evaluate_qds(run, description, plan, logger):
     return result
 
 
+def add_profile(result, others, logger, reference=None):
+    """Keep the distributions and courses for the HTML report; without them it shows its tables only."""
+    if result.get('status') != CONVERGED:
+        return
+    try:
+        with run_state.RUN_STATS.measure("distributions for the HTML report"):
+            result['profile'] = run_profile(result, others, reference)
+    except Exception as exc:
+        logger.write("EXTRACTION", "The HTML report shows no distributions and courses of {}: {}. The assessment is not "
+                     "affected.".format(result['id'], _friendly_exception(exc)), 6, "WARNING")
+
+
 @timed("evaluate each case")
-def evaluate_case(run, reference, logger):
+def evaluate_case(run, reference, logger, profiled=False):
     """Phase 2 for one planning case: read its kept ElmRes and compare it with REF; a failure becomes a failed case."""
     plan = run["plan"]
     info = _case_info(plan)
@@ -161,6 +174,8 @@ def evaluate_case(run, reference, logger):
             raise OutageAssessmentError("{} was calculated, but its comparison with the reference failed: {}".format(
                 plan["id"], _friendly_exception(exc))) from None
         finally:
+            if profiled:
+                add_profile(result, notable_keys(reference), logger, reference)
             release_values(result)
         assessment = result.get("assessment") or {}
         if not assessment.get("mapped", True):
@@ -262,6 +277,7 @@ def evaluate_runs(runs, request, logger):
     """Phase 2 of the QDS: REF first, then every case from its kept result object, compared with REF."""
     results, by_id, reference = [], {}, None
     core_operation.OFFLINE.clear()
+    profiled = bool(request.get("html_report"))
     for run in runs:
         if run['id'] == REFERENCE_CASE_ID:
             logger.case("Evaluation · {} · {}".format(REFERENCE_CASE_ID, run.get('name', REFERENCE_NAME)))
@@ -282,7 +298,10 @@ def evaluate_runs(runs, request, logger):
                 results.append(_reused_result(source, run['plan'], request))
                 continue
             run = dict(run, failed='the case it shares its result with ({}) could not be evaluated'.format(run['reuse_of']))
-        result = evaluate_case(run, reference, logger)
+        result = evaluate_case(run, reference, logger, profiled)
         by_id[run['id']] = result
         results.append(result)
+    if profiled and reference is not None:
+        # REF last: it also shows the courses of the elements that only a case drives to their limit.
+        add_profile(reference, {key for result in results for key in (result.get('profile') or {}).get('courses', ())}, logger)
     return results

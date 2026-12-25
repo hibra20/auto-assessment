@@ -94,7 +94,7 @@ def _calculate_qds(app, study_case, qds, case_id, name, run_guard, logger, resul
     result_objects.append(snapshot, case_id)
     logger.detail("PowerFactory wrote {} into '{}'; kept as '{}' ({}).".format(
         case_id, object_name(produced), object_name(snapshot), monitor_text(snapshot)), verbosity=LOG_DETAILED)
-    mark_result_object(snapshot, case_id, fingerprint)
+    mark_result_object(snapshot, case_id, fingerprint, result_objects.study_mark())
     if not RUN_CONTEXT.get('recording_checked'):
         RUN_CONTEXT['recording_checked'] = True
         check_recording(snapshot, produced, qds, case_id, logger)

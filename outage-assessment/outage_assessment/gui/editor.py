@@ -7,6 +7,8 @@ import json
 from ..planning import requests as planning_requests
 from ..config import MAX_CASES, N1_METHOD_CHOICES, N1_METHOD_P, N1_PRIME, N1_REFERENCE, PLAN_READY, RESULTS_CALCULATE
 from ..values import _counted, _format_pf_time, clip_text, stamp_text
+from ..runtime.folders import desktop_folder, folder_problem
+from ..qds.store import study_part
 from ..runtime.errors import OutageAssessmentError
 from ..settings import (
     SETTINGS_BY_KEY, clean_overrides, current_overrides, default_settings, effective_settings, overrides_text,
@@ -36,6 +38,7 @@ class CaseEditor:
         # Stamps of earlier runs whose result objects are kept in the study case (kept_stamps), newest first,
         # and the one chosen for a re-evaluation without calculation (None: calculate now).
         self.kept_stamps = list(kept or ())
+        self.kept_studies = dict(kept) if isinstance(kept, dict) else {}
         self.evaluate_stamp = None
         # Names of the active grids (None: not read) and the contingencies of the study case
         # (read_contingencies; None: there is no ComSimoutage), both read before the window opened.
@@ -435,7 +438,7 @@ class CaseEditor:
                     'contingencies PowerFactory calculates.')
         return ('Re-evaluate the kept run of {}: the report filter applies in full. The n-1/(n-1)\' filters leave '
                 'contingencies out of the evaluation; contingencies that were not calculated then cannot be added '
-                'without calculating again.'.format(stamp_text(self.evaluate_stamp)))
+                'without calculating again.'.format(self.kept_text(self.evaluate_stamp)))
 
     def monitoring_text(self):
         grids = self.selected_grids('monitoring_grids')
@@ -462,10 +465,41 @@ class CaseEditor:
         """(write it, open it when it is finished)"""
         return bool(self.config.get('html_report')), bool(self.config.get('html_open'))
 
+    def set_html_folder(self, folder):
+        self.config['html_folder'] = str(folder or '').strip()
+
+    def html_folder(self):
+        """The folder of the HTML report as chosen; '' stands for the desktop."""
+        return self.config.get('html_folder') or ''
+
+    def html_folder_note(self):
+        """(what happens with the report, whether the chosen folder is a problem)"""
+        chosen = self.html_folder()
+        problem = folder_problem(chosen) if chosen else ''
+        if problem:
+            return 'The report would go to the desktop: {}.'.format(problem), True
+        return 'Saved as {}_<date-time>.html'.format(self.study_name() or '<project>'), False
+
+    def set_study_name(self, name):
+        self.config['study_name'] = ' '.join(str(name or '').split())
+
+    def study_name(self):
+        return self.config.get('study_name') or ''
+
     def report_text(self):
         write, open_it = self.html_report()
-        return 'PowerFactory report (PDF)' + (
-            ' and interactive HTML report' + (', opened when finished' if open_it else '') if write else '')
+        if not write:
+            return 'PowerFactory report (PDF)'
+        folder = self.html_folder()
+        return 'PowerFactory report (PDF) and interactive HTML report in {}{}'.format(
+            desktop_folder() if not folder or folder_problem(folder) else folder, ', opened when finished' if open_it else '')
+
+    def study_text(self):
+        """The study name and how the result objects of this run will begin."""
+        if not self.study_name():
+            return 'no name'
+        part = study_part(self.study_name(), self.case_ids())
+        return '{} \u00b7 results OA_<date-time>_{}<case>'.format(self.study_name(), part + '_' if part else '')
 
     def set_assessments(self, n0, n1=False, n1_prime=False):
         """The requested assessments; a problem as text, else None."""
@@ -496,8 +530,13 @@ class CaseEditor:
 
     def result_choices(self):
         """(label, stamp) of the Results choice: calculate now, or re-evaluate a kept run."""
-        return [(RESULTS_CALCULATE, None)] + [('Re-evaluate the kept run of ' + stamp_text(stamp), stamp)
+        return [(RESULTS_CALCULATE, None)] + [('Re-evaluate the kept run of ' + self.kept_text(stamp), stamp)
                                               for stamp in self.kept_stamps]
+
+    def kept_text(self, stamp):
+        """When a kept run was calculated and, when it has one, its study."""
+        study = self.kept_studies.get(stamp, ('',))[0]
+        return stamp_text(stamp) + (' \u00b7 ' + study if study else '')
 
     def set_evaluate_stamp(self, stamp):
         """Choose a kept run to re-evaluate (None: calculate now); a problem as text, else None."""
@@ -569,7 +608,7 @@ class CaseEditor:
     def _runs_text(self, calculated, reused):
         """The quasi-dynamic simulations "Start calculation" would run."""
         if self.evaluate_stamp:
-            return 'none, the kept run of {} is evaluated again'.format(stamp_text(self.evaluate_stamp))
+            return 'none, the kept run of {} is evaluated again'.format(self.kept_text(self.evaluate_stamp))
         if 'n-0' not in self.config['assessments']:
             return 'no QDS run, only {}'.format(' and '.join(self.config['assessments']))
         return '{} reference + {} case run(s){}'.format(
@@ -586,7 +625,8 @@ class CaseEditor:
         background = request['background']
         fixed = ', '.join(record['name'] for record in background) or 'none'
         lines = ['Results: ' + (RESULTS_CALCULATE if not self.evaluate_stamp else
-                                'Re-evaluate the kept run of {} (no calculation)'.format(stamp_text(self.evaluate_stamp))),
+                                'Re-evaluate the kept run of {} (no calculation)'.format(self.kept_text(self.evaluate_stamp))),
+                 'Study: ' + self.study_text(),
                  'Assessment: ' + assessments_text(self.config.get('assessments')),
                  'Log: ' + LOG_LEVEL_LABELS[self.log_level()],
                  'Report: ' + self.report_text(),
@@ -658,7 +698,8 @@ class CaseEditor:
             return [('cases', 'Cases', 'The configuration has problems; see below.')]
         overrides = self.settings_overrides()
         contingencies = any(item != 'n-0' for item in self.config['assessments'])
-        rows = [('cases', 'Cases', values['Cases selected']),
+        rows = [('cases', 'Study', self.study_text()),
+                ('cases', 'Cases', values['Cases selected']),
                 ('cases', 'Fixed in every case', values['Fixed background outages']),
                 ('calculation', 'Calculation', values['Assessment'])]
         if contingencies:
@@ -669,7 +710,7 @@ class CaseEditor:
                  ('calculation', 'Period', values['QDS period'])]
         if self.evaluate_stamp:
             rows.append(('calculation', 'Results', 'Nothing is calculated: the kept run of {} is evaluated again'.format(
-                stamp_text(self.evaluate_stamp))))
+                self.kept_text(self.evaluate_stamp))))
         elif 'n-0' in self.config['assessments']:
             rows.append(('calculation', 'QDS runs', values['Calculation runs']))
         rows += [('report', 'Assessed equipment', values['Assessed equipment']),

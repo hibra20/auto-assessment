@@ -1,0 +1,34 @@
+"""Folders of the user on this computer."""
+
+from __future__ import annotations
+
+import os
+
+CSIDL_DESKTOPDIRECTORY = 0x10
+
+
+def _windows_desktop():
+    """The desktop as Windows knows it: also when OneDrive or the company moved it."""
+    import ctypes
+    path = ctypes.create_unicode_buffer(260)
+    failed = ctypes.windll.shell32.SHGetFolderPathW(None, CSIDL_DESKTOPDIRECTORY, None, 0, path)
+    return '' if failed else path.value
+
+
+def desktop_folder():
+    """The desktop of the user, the user folder when there is none."""
+    home = os.path.expanduser('~')
+    try:
+        found = _windows_desktop() if os.name == 'nt' else ''
+    except Exception:
+        found = ''
+    return next((folder for folder in (found, os.path.join(home, 'Desktop')) if folder and os.path.isdir(folder)), home)
+
+
+def folder_problem(folder):
+    """Why no file can be written into `folder`; '' when it can. Nothing is created."""
+    if not os.path.isabs(folder):
+        return 'not a complete path'
+    if not os.path.isdir(folder):
+        return 'the folder does not exist'
+    return '' if os.access(folder, os.W_OK) else 'no permission to write there'

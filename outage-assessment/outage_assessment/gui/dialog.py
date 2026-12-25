@@ -346,6 +346,8 @@ class CaseManagerDialog(DialogParts, SettingsForm, CasesPage, CalculationPage, R
         focus = self.qt.QtWidgets.QApplication.focusWidget()
         if focus is self.case_description:
             self.apply_description()
+        self.apply_study_name()
+        self.apply_html_folder()
         view = self.case_table.view
         if view.state() == self.qt.enum('State.EditingState', self.qt.QtWidgets.QAbstractItemView):
             view.setFocus()  # commits the open name editor
@@ -385,6 +387,7 @@ class CaseManagerDialog(DialogParts, SettingsForm, CasesPage, CalculationPage, R
         self.fill_assessments()
         self.fill_log_level()
         self.fill_html_report()
+        self.fill_study_name()
         self._open_lists.clear()
         self.fill_settings()
         self.refresh_scope()

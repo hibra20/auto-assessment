@@ -52,7 +52,7 @@ HELP_TEXTS = {
                    "applies, Escape restores it.",
     'enabled': "Run flag: include this case in the calculation\n"
                "Ticked: the case is calculated and reported, in its own QDS run with the result object "
-               "OA_<stamp>_<case>. A case with exactly the same outages and windows as another is calculated "
+               "OA_<date-time>_<study>_<case>. A case with exactly the same outages and windows as another is calculated "
                "once and reported as REUSED.\n"
                "Unticked: status 'excluded'. The case stays in the configuration but is neither calculated nor "
                "reported. Other cases stay unchanged.",
@@ -85,8 +85,14 @@ HELP_TEXTS = {
                       "scripts or events is not included.",
     'output': "The result tables are always published for the PowerFactory report. The PDF is created in PowerFactory as "
               "a separate step.",
-    'html_report': "One HTML file for the browser: overview, violations over time, n-1 results, every table with search and "
-                   "filter. It needs no internet and can be passed on.\n"
+    'study_name': "The name of this study, saved with the cases. With the date and time of the run it names the HTML report and "
+                  "the kept result objects: OA_<date-time>_<study>_<case>. PowerFactory keeps at most 40 characters of a "
+                  "name, so a long study name is shortened there; the description of the object has it in full.\n"
+                  "Empty: the HTML report is named after the project.",
+    'html_folder': "Where the HTML report is saved. Empty: on your desktop. If the folder cannot be used when the run ends, the "
+                   "report goes to the desktop and the log says so.",
+    'html_report': "One HTML file for the browser: overview, distributions, courses over time, violations, n-1 results, every "
+                   "table with search and filter. It needs no internet and can be passed on.\n"
                    "A program of its own writes it after the run. On first use it creates its Python environment (report_env) "
                    "beside Outage Assessment; the Python of PowerFactory stays unchanged.",
     'rule_kind': "must not overlap: a case with both outages is refused if their windows overlap.\n"
@@ -111,7 +117,7 @@ HELP_TEXTS = {
     'log': "How much the output window shows during the run; saved with the cases of this project. Warnings and "
            "errors always show.\n" + "\n".join('{}: {}.'.format(LOG_LEVEL_LABELS[level], LOG_LEVEL_HELP[level])
                                                 for level in LOG_LEVELS),
-    'results': "Calculate now: every case is calculated into a new kept result object OA_<stamp>_<case>, then "
+    'results': "Calculate now: every case is calculated into a new kept result object OA_<date-time>_<study>_<case>, then "
                "evaluated.\nRe-evaluate a kept run: nothing is calculated and PowerFactory is not changed; the result "
                "objects of that run are read again and assessed with the current settings (limits, tolerances, grids). "
                "A case whose outages or windows changed since that run is reported as NOT EVALUATED.",
@@ -315,6 +321,9 @@ GUIDE_STEPS = (
      'The four steps on the left lead there: build cases, choose the calculation, check limits and report, start. You can '
      'open any step at any time. PowerFactory does the load flows; the results appear in the log and the reports.\n\n'
      'Nothing is calculated or changed until you press "Start calculation".'),
+    ('study', 0, 'Study name',
+     'Give the study a name. It names the HTML report and, with the date, the results that stay in PowerFactory, so you find '
+     'them again.'),
     ('cases', 0, 'Step 1: planning cases',
      'Each case is one variant to compare against the reference, at most five. "New case" creates one, "Copy" starts from '
      'the selected one, a double-click renames it. "More" can also create one case per planned outage.\n\n'
@@ -353,7 +362,7 @@ GUIDE_STEPS = (
     ('limits', 2, 'Step 3: evaluation and report',
      'From when a loading or a voltage counts as a violation, and which grids the report covers. An entry takes effect when '
      'you leave the field; an invalid one turns red.\n\n'
-     'Under "Output" you can also have an interactive HTML report written.'),
+     'Under "Output" you can also have an interactive HTML report written and choose its folder.'),
     ('summary', 3, 'Step 4: check',
      'What will be calculated, in short. "Change" leads to the step a line comes from, "Show details" lists the plan of '
      'every case.'),

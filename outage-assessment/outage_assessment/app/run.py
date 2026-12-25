@@ -34,7 +34,7 @@ from ..planning.requests import assign_definitions
 from ..qds.period import (
     follow_outage_statuses, qds_period, qds_period_source, qds_period_text, qds_time_info, set_qds_span, set_qds_step,
     span_grid)
-from ..qds.store import ResultStore, kept_stamps
+from ..qds.store import ResultStore, kept_studies
 from ..qds.recording import enable_parallel_computation, ensure_default_variables
 from ..qds.run_size import check_run_size
 from ..qds.run import _calculate_case, _calculate_reference, _case_info, _log_qds_settings
@@ -45,25 +45,32 @@ from ..n1.describe import n1_only_grid
 from ..n1.run import calculate_n1, evaluate_n1
 from ..report.cases import _reference_text
 from ..report.publish import publish_report, validate_payload
-from ..html_report.launch import start_html_report
+from ..html_report.launch import start_html_report, target_folder, work_folder
+from ..core.profiles import report_profiles
 from .request import _generated_by, read_once, saved_log_level
 from .log_results import _log_context, _log_findings, _log_plan, _log_results
 from .kept_runs import kept_runs
 
 
-def write_html_report(payload, request, project, logger):
+def write_html_report(payload, request, project, logger, results=()):
     """Start the program that writes the HTML report, if it was asked for. The run does not depend on it."""
     if not request.get("html_report"):
         return
     try:
+        folder, problem = target_folder(request.get("html_folder"))
+        if problem:
+            logger.write("REPORT", "The HTML report cannot be saved in the chosen folder ({}). It goes to {} "
+                         "instead.".format(problem, folder), 7, "WARNING")
+        study = request.get("study_name") or ""
         with run_state.RUN_STATS.measure("hand over the HTML report"):
-            path = start_html_report(payload, project, request["run_id"], request.get("html_open"))
+            path = start_html_report(payload, study or project, request["run_id"], request.get("html_open"), folder,
+                                     {"study": study, "profiles": report_profiles(results)})
     except Exception as exc:
         logger.write("REPORT", "The HTML report could not be started ({}: {}). The calculation and the PowerFactory report "
                      "are not affected.".format(type(exc).__name__, exc), 7, "WARNING")
         return
     logger.write("REPORT", "A separate program is writing the interactive HTML report: {} (if it is missing after a minute, "
-                 "the .log file beside it says why).".format(path), 7, verbosity=LOG_COMPACT)
+                 "the .log file in {} says why).".format(path, work_folder()), 7, verbosity=LOG_COMPACT)
 
 
 def execute_outage_assessment(app):
@@ -131,7 +138,6 @@ def execute_outage_assessment(app):
         _log_qds_settings(qds, original_result, study_time_state, logger)
     period = qds_period(qds) if qds is not None else (None, None)
     results = []
-    result_objects = ResultStore(study_case=study_case)
     logger.step(3, "Planned outages and planning cases")
     started = time.monotonic()
     with run_state.RUN_STATS.measure("read planned outages"):
@@ -146,7 +152,7 @@ def execute_outage_assessment(app):
     with run_state.RUN_STATS.measure("read grids and contingencies"):
         grids = project_grids(app)
         elements = []
-        kept = kept_stamps(study_case)
+        kept = kept_studies(study_case)
         stages = read_topology_stages(app)
     logger.write("CASES", "Read {} planned outage(s) in {:.1f}s and {} grid(s) in {:.1f}s.".format(
         len(records), outages_read - started, len(grids), time.monotonic() - outages_read), 3)
@@ -154,6 +160,10 @@ def execute_outage_assessment(app):
     contingencies = read_once(read_contingency_preview)
     request = app_request.obtain_case_request(app, records, candidates, period, logger, qds_time_info(qds, period), grids,
                                   contingencies, kept, elements, stages)
+    if request.get("evaluate_stamp") and not request.get("study_name"):
+        request["study_name"] = kept.get(request["evaluate_stamp"], ('',))[0]
+    result_objects = ResultStore(study_case=study_case, study=request.get("study_name", ""),
+                                 case_ids=[plan["id"] for plan in request["cases"]])
     # n-0 is the quasi-dynamic simulation (ComStatsim), n-1 the contingency analysis with its own time sweep
     # (ComSimoutage). Without n-0 no QDS runs: the n-1 study times then come from the outage windows.
     n0 = 'n-0' in (request.get("assessments") or ['n-0'])
@@ -171,6 +181,7 @@ def execute_outage_assessment(app):
         contingencies(), current_setting("contingency_grids"), current_setting("monitoring_grids")) \
         if n1_wanted(request.get("assessments")) else "not read: n-1/(n-1)' is not selected"
     logger.fields("Settings of this run", [
+        ("Study", request.get("study_name") or "no name"),
         ("Assessments", assessments_text(request.get("assessments"))),
         ("Reference", _reference_text(request)),
         ("Planning cases from", request["source_text"]),
@@ -202,7 +213,7 @@ def execute_outage_assessment(app):
     try:
         if evaluate_stamp:
             runs, n1_runs = kept_runs(study_case, evaluate_stamp, request, ready, logger,
-                                      span_grid(qds, ready) if n0 else n1_grid, n0)
+                                      span_grid(qds, ready) if n0 else n1_grid, n0, kept.get(evaluate_stamp, ("", ""))[1])
         elif not n0:
             request["qds_run_period"] = ("No quasi-dynamic simulation in this run: n-0/(n-0)' is not ticked, n-1/(n-1)' only. The n-1/(n-1)' "
                                          "time sweep samples the outage windows every {} h.".format(
@@ -358,7 +369,7 @@ def execute_outage_assessment(app):
             "COMPLETE",
             "Standalone run finished: {} report table(s) built, none published; {} planning case(s), {} calculated "
             "case(s).".format(len(counts), len(request["cases"]), len(results)), 7, verbosity=LOG_COMPACT)
-        write_html_report(payload, request, object_name(project) if project else "", logger)
+        write_html_report(payload, request, object_name(project) if project else "", logger, results)
         logger.table(("Table", "Rows (built, not published)"), [(name, count) for name, count in counts.items() if count], verbosity=LOG_DETAILED)
         log_run_summary(logger)
         return counts
@@ -373,7 +384,7 @@ def execute_outage_assessment(app):
         "{} calculated case(s). Generate the report now from the IntReport "
         "'{}' that contains this script.".format(
             len(counts), len(request["cases"]), len(results), object_name(report)), 7, verbosity=LOG_COMPACT)
-    write_html_report(payload, request, object_name(project) if project else "", logger)
+    write_html_report(payload, request, object_name(project) if project else "", logger, results)
     logger.table(
         ("Table", "Rows"),
         [(name, count) for name, count in counts.items() if count], verbosity=LOG_DETAILED)

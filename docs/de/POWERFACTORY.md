@@ -107,7 +107,8 @@ und nennt erwarteten und gefundenen Wert.
 
 Was Outage Assessment **anlegt** und im Study Case lässt:
 
-- `OA_<yymmdd-HHMMSS>_<Fall>` (`ElmRes`): je QDS-Lauf eine Kopie der Ergebnisse,
+- `OA_<yymmdd-HHMMSS>_<Fall>` (`ElmRes`): je QDS-Lauf eine Kopie der Ergebnisse; mit Studienname
+  `OA_<yymmdd-HHMMSS>_<Studie>_<Fall>`, gekürzt auf die 40 Zeichen von PowerFactory (auch bei den folgenden),
 - `OA_<stamp>_<Fall>_N1` und `_N1P` (`ElmRes`): Kopien der n-1- und (n-1)'-Ergebnisse,
 - `OA_<stamp>_N1` (`ComSimoutage`): nur wenn der Study Case keine Contingency Analysis hat.
 
@@ -264,8 +265,8 @@ copy.loc_name = "OA_<stamp>_<Fall>"
   `ElmRes.AddVariable(element, varname)` (je Objekt, nicht je Klasse), dokumentiert
   aber keine `butdefault`-Button-Aktion. Direkt nach dem ersten Lauf prüft Outage Assessment noch einmal, ob
   die Kopie Auslastung oder Spannung aufzeichnet (`check_recording`).
-- In die Beschreibung (`desc`) jeder Kopie schreibt Outage Assessment Version, Fall und
-  einen Fingerabdruck der Außerbetriebnahmen; damit kann ein erhaltener Lauf
+- In die Beschreibung (`desc`) jeder Kopie schreibt Outage Assessment Version, Fall,
+  Studienname und einen Fingerabdruck der Außerbetriebnahmen; damit kann ein erhaltener Lauf
   später ohne Rechnung neu ausgewertet werden (`kept_runs`).
 - PowerFactory setzt die Studienzeit nach der QDS auf den letzten Zeitpunkt;
   Outage Assessment setzt sie nach jedem Lauf zurück.

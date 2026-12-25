@@ -3,6 +3,18 @@
 Versions of the publisher (`PUBLISHER_VERSION` in `outage-assessment/outage_assessment/version.py`). Template and data
 contract versions are named where they change.
 
+## 9.1.0
+
+- Study name in step 1. It names the HTML report and the kept result objects, `OA_<date-time>_<study>_<case>`, shortened to
+  the 40 characters PowerFactory keeps; the description of the object has it in full. The list of kept runs shows it. Runs
+  kept without a study name are still found.
+- The HTML report is saved in a folder chosen in step 3, by default on the desktop. A folder that cannot be used at the end
+  of the run is replaced by the desktop, with a warning. The log of its program stays in `~/OutageAssessment/reports`.
+- HTML report: histograms, duration curves, reference against case, highest loading and voltages over time with zoom, heat
+  maps, a page per element, ranking and size of the violations after a contingency, contingency against element. The
+  comparison covers the hours of the planned outages or the whole period.
+- `ui/build_html_example.py` writes an example with an invented network.
+
 ## 9.0.0
 
 - The script is now the package `outage-assessment/outage_assessment`, started by `start_outage_assessment.py`.

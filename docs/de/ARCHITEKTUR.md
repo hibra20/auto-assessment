@@ -289,7 +289,7 @@ und verglichen):
 
 Objekte, die Outage Assessment **anlegt und behält**:
 
-- `OA_<stamp>_<Fall>` – Kopie jedes QDS-Ergebnisses (`ElmRes`)
+- `OA_<stamp>_<Fall>` – Kopie jedes QDS-Ergebnisses (`ElmRes`); mit Studienname `OA_<stamp>_<Studie>_<Fall>`
 - `OA_<stamp>_<Fall>_N1`, `…_N1P` – Kopien der n-1- und (n-1)'-Ergebnisse
 - `OA_<stamp>_N1` – eine Contingency Analysis mit einem Fehlerfall je
   Element, nur wenn der Study Case keine hat

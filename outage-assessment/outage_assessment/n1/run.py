@@ -136,7 +136,7 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
             with case_outages(plan, records, logger) as own:
                 own_records = own
                 entry = calculate_n1_case(command, plan, request, own, grid, excluded, prime, references,
-                                          (study_case, result_objects.name_for(plan['id'])), notify=say, screen=screen)
+                                          (study_case, result_objects.name_for(plan['id']), result_objects.study_mark()), notify=say, screen=screen)
         except StateRestoreError:
             raise
         except OutageAssessmentError as exc:
