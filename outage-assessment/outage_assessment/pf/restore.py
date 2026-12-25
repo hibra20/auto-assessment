@@ -21,6 +21,7 @@ RESTORE_VARIABLES = "Remove the default variables added for the run"
 RESTORE_OPTION = "Switch the 'Planned Outages' option back"
 RESTORE_PERIOD = "Put the QDS period and parallel computation back"
 RESTORE_LEFT = "Put back what a calculation left changed"
+RESTORE_VARIATIONS = "Activate the set-aside network variations again"
 
 
 def _log_kept_results(results_store, logger):
@@ -179,6 +180,21 @@ class _Added:
         return delete_object(obj)
 
 
+class _Deactivated:
+    """A network variation deactivated for the run."""
+
+    def __init__(self, scheme, label, part):
+        self.scheme, self.label, self.part = scheme, label, part
+
+    def undo(self):
+        """Activate it again; the problem when it stays deactivated, else None."""
+        if finite_number(_call(self.scheme, "IsActive")) != 1.0:
+            _call(self.scheme, "Activate")
+        if finite_number(_call(self.scheme, "IsActive")) == 1.0:
+            return None
+        return "{}: could not be activated again".format(self.label)
+
+
 def _call(obj, method):
     try:
         return getattr(obj, method)()
@@ -255,6 +271,12 @@ class StateGuard:
             return False
         self._changes.remove(change)
         return True
+
+    def deactivate(self, scheme, label):
+        """Deactivate a network variation until the end; False when PowerFactory keeps it active."""
+        self._changes.append(_Deactivated(scheme, label, RESTORE_VARIATIONS))
+        _call(scheme, "Deactivate")
+        return finite_number(_call(scheme, "IsActive")) == 0.0
 
     def keep(self):
         """Everything done so far stays."""

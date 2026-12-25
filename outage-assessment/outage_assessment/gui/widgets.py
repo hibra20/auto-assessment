@@ -565,7 +565,7 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
                 left = x(start)
                 bar = QtCore.QRectF(left, y + 6 * zoom, max(x(end) - left, 4), row_height - 12 * zoom)
                 painter.setPen(no_pen)
-                painter.setBrush(colour(Theme.PRIMARY if kind == 'case' else Theme.FIXED))
+                painter.setBrush(colour({'case': Theme.PRIMARY, 'variation': Theme.VARIATION}.get(kind, Theme.FIXED)))
                 painter.drawRoundedRect(bar, 4, 4)
                 self.bars.append((bar.adjusted(-2, -4, 2, 4), name, start, end, kind))
             painter.setPen(QtGui.QPen(colour(Theme.BORDER_STRONG), 1))
@@ -586,7 +586,8 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
                     if rect.contains(QtCore.QPointF(point)):
                         QtWidgets.QToolTip.showText(event.globalPos(), tooltip_html('{}\n{} to {}\n{}'.format(
                             name, _format_pf_time(start), _format_pf_time(end),
-                            'Case outage' if kind == 'case' else 'Fixed background outage')), self)
+                            {'case': 'Case outage', 'variation': 'Network variation, in force from its start on'}.get(
+                                kind, 'Fixed background outage'))), self)
                         return True
                 QtWidgets.QToolTip.showText(event.globalPos(), tooltip_html(
                     'Planning windows only. Hatched bands compress long gaps; bar lengths across those gaps are not '
@@ -633,6 +634,9 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
                 painter.setPen(QtGui.QPen(colour(Theme.PRIMARY if index == self.selected else Theme.BORDER_STRONG),
                                           2 if index == self.selected else 1))
                 painter.drawRect(block)
+                if index and set(segment['stages']) - set(self.segments[index - 1]['stages']):
+                    painter.setPen(QtGui.QPen(colour(Theme.VARIATION), 4))
+                    painter.drawLine(QtCore.QPointF(left + 1, 2), QtCore.QPointF(left + 1, 6 + height))
                 if block.width() > 16:
                     painter.setPen(colour(Theme.TEXT))
                     painter.drawText(block, enum('AlignmentFlag.AlignCenter'), segment['state'])

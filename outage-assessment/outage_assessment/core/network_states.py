@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import math
 
+from ..values import _format_pf_time
+
 
 def _dated(stages):
     return sorted((stage for stage in stages or () if stage.get('active') is not False),
@@ -22,6 +24,11 @@ def stage_label(stage):
 def stages_in_force(stages, moment):
     """The labels of the stages in force at `moment`, in the order they take effect."""
     return tuple(stage_label(stage) for stage in _dated(stages) if stage['time'] <= moment)
+
+
+def report_stages(stages):
+    """[{label, from}] of the active stages, the activation time as the report names times."""
+    return [{'label': stage_label(stage), 'from': _format_pf_time(stage['time'])} for stage in _dated(stages)]
 
 
 def changing_stages(stages, moments):

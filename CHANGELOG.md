@@ -5,6 +5,15 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.2
+
+- Case manager, step 2: the network variations of the project as a folder tree. An unticked variation is deactivated in
+  PowerFactory for the run and activated again at the end. Not verified in PowerFactory.
+- Network variations beside the planned outages: a violet bar in the case timeline, the cause of every change in
+  'Network states', and a lane per case in the HTML report.
+- HTML report: refined type, spacing and depth with unchanged colours. Status labels are no longer cut off and words in
+  narrow columns are no longer broken in the middle.
+
 ## 9.3.1
 
 ## 9.3.0

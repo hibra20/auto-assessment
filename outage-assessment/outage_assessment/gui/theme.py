@@ -24,6 +24,7 @@ class Theme:
     DANGER, DANGER_SOFT, DANGER_FIELD = '#B91C1C', '#FEE2E2', '#FFF5F5'
     NEUTRAL, NEUTRAL_SOFT = '#475569', '#F1F5F9'
     FIXED, OVERLAP, GAP = '#64748B', '#FEF0C3', '#EEF2F6'
+    VARIATION = '#7C3AED'
     # Tone -> (text, background) of a status pill.
     TONES = {'success': (SUCCESS, SUCCESS_SOFT), 'warning': (WARNING, WARNING_SOFT), 'danger': (DANGER, DANGER_SOFT),
              'neutral': (NEUTRAL, NEUTRAL_SOFT), 'primary': (PRIMARY, PRIMARY_SOFT)}

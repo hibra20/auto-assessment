@@ -5,7 +5,8 @@ from __future__ import annotations
 import math
 
 from ..values import _format_pf_time, finite_number
-from ..pf.objects import object_key, object_name, safe_attr
+from ..core.network_states import stage_label
+from ..pf.objects import class_name, object_key, object_name, safe_attr
 
 
 # ---------------------------------------------------------------------------
@@ -16,8 +17,40 @@ from ..pf.objects import object_key, object_name, safe_attr
 TOPOLOGY_ALL = 'All planned outages'
 
 
+def _folder_path(variation):
+    """The subfolders of the project's variation folder that hold `variation`, 'A/B'; '' when it lies directly in it."""
+    names = []
+    try:
+        parent = variation.GetParent()
+        while parent is not None and class_name(parent) == 'IntPrjfolder':
+            names.append(object_name(parent))
+            parent = parent.GetParent()
+    except Exception:
+        return ''
+    # The two outermost folders are the network model and its variation folder.
+    return '/'.join(reversed(names[:-2]))
+
+
+def read_variations(app):
+    """[{key, name, folder, active}] of the network variations of the project, sorted by folder and name; read only."""
+    try:
+        found = list(app.GetActiveProject().GetContents('*.IntScheme', 1) or [])
+        active = {object_key(item) for item in app.GetActiveNetworkVariations() or []}
+    except Exception:
+        return []
+    rows = [{'key': object_key(item), 'name': object_name(item), 'folder': _folder_path(item),
+             'active': object_key(item) in active} for item in found]
+    return sorted(rows, key=lambda row: (row['folder'].casefold(), row['name'].casefold()))
+
+
+def set_aside_stages(stages, ignored):
+    """The stages, those of an ignored variation counted as not active."""
+    ignored = set(ignored or ())
+    return [dict(stage, active=False) if stage.get('variation_key') in ignored else stage for stage in stages or ()]
+
+
 def read_topology_stages(app):
-    """[{name, variation, time, active}] of the expansion stages of the project; read only.
+    """[{name, variation, variation_key, time, active}] of the expansion stages of the project; read only.
 
     `active` says whether the variation of the stage is active in the study case; None when that is not readable.
     """
@@ -41,6 +74,7 @@ def read_topology_stages(app):
             variation = None
         stages.append({'name': object_name(stage), 'time': moment,
                        'variation': object_name(variation) if variation is not None else '',
+                       'variation_key': object_key(variation) if variation is not None else '',
                        'active': None if active is None or variation is None else object_key(variation) in active})
     return sorted(stages, key=lambda item: (item['time'], item['name']))
 
@@ -69,7 +103,7 @@ def topology_timeline(records, stages=()):
     letters, segments = {}, []
     for start, end in zip(cuts, cuts[1:]):
         outages = [record for low, high, record in windows if low <= start and high >= end]
-        in_force = [stage['name'] for stage in stages if stage['time'] <= start]
+        in_force = [stage_label(stage) for stage in stages if stage['time'] <= start]
         equipment = frozenset(part for record in outages for part in (record.get('component_keys') or [record['key']]))
         key = (equipment, tuple(in_force))
         if key not in letters:
@@ -95,7 +129,20 @@ def topology_segment_text(segments, index):
     if index:
         changes = ([' - out of service: ' + item for item in sorted(now - before)]
                    + [' - back in service: ' + item for item in sorted(before - now)]
-                   + [' - expansion stage now in force: ' + name for name in segment['stages']
+                   + [' - network variation: ' + name + ' now in force' for name in segment['stages']
                       if name not in segments[index - 1]['stages']])
         lines += ['', 'Change from the state before:'] + (changes or [' - none'])
     return '\n'.join(lines)
+
+
+def topology_changes(segments):
+    """(time, cause, what changes) per change of the planned state; cause 'Outage', 'Variation' or both."""
+    rows = []
+    for before, now in zip(segments, segments[1:]):
+        out, back = set(now['outages']) - set(before['outages']), set(before['outages']) - set(now['outages'])
+        stages = [name for name in now['stages'] if name not in before['stages']]
+        causes = (['Outage'] if out or back else []) + (['Variation'] if stages else [])
+        what = (['off: ' + item for item in sorted(out)] + ['back: ' + item for item in sorted(back)]
+                + ['variation: ' + name for name in stages])
+        rows.append((now['start'], ' + '.join(causes) or '-', '; '.join(what)))
+    return rows

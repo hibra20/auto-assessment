@@ -79,10 +79,13 @@ HELP_TEXTS = {
     'timeline': "Planning check only, no load flow and no dates: which outages of this case are active at the same "
                 "time and in which order. Blue: case outage, "
                 "grey: fixed background outage, shaded: several outages at the same time (normal, no problem), light band: a "
-                "long empty period drawn short.",
+                "long empty period drawn short, violet: a network variation that takes effect in the period.",
     'network_states': "When the planned topology changes, from outage windows and expansion stages, for all outages or "
                       "for the selected case. Equal states share a letter and a colour. Switching by characteristics, "
                       "scripts or events is not included.",
+    'variations': "Network variations that are active in the study case. A ticked variation is calculated. An unticked one "
+                  "is deactivated in PowerFactory for the run and activated again at the end. A folder ticks or unticks "
+                  "everything in it. Variations that are not active in the study case stay as they are.",
     'output': "The result tables are always published for the PowerFactory report. The PDF is created in PowerFactory as "
               "a separate step.",
     'study_name': "The name of this study, saved with the cases. With the date and time of the run it names the HTML report and "

@@ -23,12 +23,12 @@ from ..pf.objects import (
     _format_setting_value, _read_setting, _set_scalar_attribute, class_name, grid_scope_text, object_key, object_name, safe_attr)
 from ..pf.columns import COLUMN_BUFFER_NAME, close_column_buffer, open_column_buffer
 from ..pf.restore import (
-    RESTORE_OPTION, RESTORE_PERIOD, RESTORE_STUDY_TIME, RESTORE_VARIABLES, StateGuard, _capture_study_time,
+    RESTORE_OPTION, RESTORE_PERIOD, RESTORE_STUDY_TIME, RESTORE_VARIABLES, RESTORE_VARIATIONS, StateGuard, _capture_study_time,
     _format_study_time, _log_kept_results, _log_results_binding, restore_run)
 from ..pf.outages import classify_planned_outages
 from ..core.cases import apply_reference, n0_skipped_case
 from ..core.judgement import judge_cases
-from ..planning.topology import read_topology_stages
+from ..planning.topology import read_topology_stages, read_variations, set_aside_stages
 from ..planning.scope import contingency_scope_text, project_grids
 from ..planning.case_config import assessments_text
 from ..planning.requests import assign_definitions
@@ -49,6 +49,7 @@ from ..report.publish import publish_report, validate_payload
 from ..html_report.launch import start_html_report, target_folder, work_folder
 from ..core.profiles import report_profiles
 from ..core.study_times import report_study_times
+from ..core.network_states import report_stages
 from .request import _generated_by, read_once, saved_log_level
 from .log_results import _log_context, _log_findings, _log_plan, _log_results
 from .kept_runs import kept_runs
@@ -68,13 +69,31 @@ def write_html_report(payload, request, project, logger, results=()):
             path = start_html_report(payload, study or project, request["run_id"], request.get("html_open"), folder,
                                      {"study": study, "profiles": report_profiles(results),
                                       "study_times": report_study_times(results, request.get("background") or [],
-                                                                        request.get("network_stages") or ())})
+                                                                        request.get("network_stages") or ()),
+                                      "network_stages": report_stages(request.get("network_stages"))})
     except Exception as exc:
         logger.write("REPORT", "The HTML report could not be started ({}: {}). The calculation and the PowerFactory report "
                      "are not affected.".format(type(exc).__name__, exc), 7, "WARNING")
         return
     logger.write("REPORT", "A separate program is writing the interactive HTML report: {} (if it is missing after a minute, "
                  "the .log file in {} says why).".format(path, work_folder()), 7, verbosity=LOG_COMPACT)
+
+
+def _variation_label(row):
+    return '/'.join(filter(None, (row['folder'], row['name'])))
+
+
+def _set_aside(app, ignored, guard, logger):
+    """Deactivate the variations the case manager leaves out; `guard` activates them again at the end."""
+    wanted = {row['key']: _variation_label(row) for row in ignored}
+    active = {object_key(item): item for item in app.GetActiveNetworkVariations() or []}
+    for key, label in wanted.items():
+        if key in active and not guard.deactivate(active[key], "network variation '{}'".format(label)):
+            raise OutageAssessmentError(
+                "The network variation '{}' could not be deactivated, so no calculation was started.".format(label),
+                hint="Deactivate it by hand, or tick it again in the case manager.")
+        logger.write("CALCULATION", "Network variation '{}' is left out of this run: deactivated until the end of the "
+                     "run.".format(label), 4, verbosity=LOG_COMPACT)
 
 
 def execute_outage_assessment(app):
@@ -158,12 +177,17 @@ def execute_outage_assessment(app):
         elements = []
         kept = kept_studies(study_case)
         stages = read_topology_stages(app)
+        variations = read_variations(app)
     logger.write("CASES", "Read {} planned outage(s) in {:.1f}s and {} grid(s) in {:.1f}s.".format(
         len(records), outages_read - started, len(grids), time.monotonic() - outages_read), 3)
     # n-1 always defines its own contingencies from the n-1 filter (_n1_command); the preview shows those.
     contingencies = read_once(read_contingency_preview)
     request = app_request.obtain_case_request(app, records, candidates, period, logger, qds_time_info(qds, period), grids,
-                                  contingencies, kept, elements, stages)
+                                  contingencies, kept, elements, stages, variations)
+    ignored = [] if request.get("evaluate_stamp") else [
+        row for row in variations if row["active"] and row["key"] in set(request.get("ignored_variations") or ())]
+    request["set_aside_variations"] = [_variation_label(row) for row in ignored]
+    stages = set_aside_stages(stages, [row["key"] for row in ignored])
     request["network_stages"] = stages
     if request.get("evaluate_stamp") and not request.get("study_name"):
         request["study_name"] = kept.get(request["evaluate_stamp"], ('',))[0]
@@ -218,6 +242,11 @@ def execute_outage_assessment(app):
     request["run_id"] = evaluate_stamp or result_objects.stamp
     n1_grid = None if n0 else n1_only_grid(ready)
     try:
+        if ignored:
+            _set_aside(app, ignored, run_guard, logger)
+            if n1_wanted(request.get("assessments")):
+                request["contingency_scope"] = contingency_scope_text(
+                    defined_contingencies(app), current_setting("contingency_grids"), current_setting("monitoring_grids"))
         if evaluate_stamp:
             runs, n1_runs = kept_runs(study_case, evaluate_stamp, request, ready, logger,
                                       span_grid(qds, ready) if n0 else n1_grid, n0, kept.get(evaluate_stamp, ("", ""))[1])
@@ -292,7 +321,9 @@ def execute_outage_assessment(app):
         RUN_CONTEXT['failed_at'] = (RUN_CONTEXT.get('step'), RUN_CONTEXT.get('case'))
         raise
     finally:
-        said = [(RESTORE_STUDY_TIME, "Restored Study Case time to {}.".format(
+        said = [(RESTORE_VARIATIONS, "Activated the set-aside network variations again: {}.".format(
+                    ", ".join(request["set_aside_variations"])), LOG_STANDARD),
+                (RESTORE_STUDY_TIME, "Restored Study Case time to {}.".format(
                     _format_study_time(study_time_state["date"], study_time_state["time"])), LOG_STANDARD),
                 (RESTORE_VARIABLES, "Removed the default variables added to the QDS result object for this run.", LOG_DETAILED),
                 (RESTORE_OPTION, "Restored the 'Planned Outages' option [{}] to {}.".format(

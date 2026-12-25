@@ -24,9 +24,18 @@ def test_a_stage_changes_the_state_and_an_inactive_one_does_not():
     stage = {"name": "S", "variation": "V", "time": 3 * DAY, "active": True}
     with_stage = planning_topology.topology_timeline(records, [stage])
     assert [segment["state"] for segment in with_stage["segments"]] == ["A", "B", "A", "C", "D", "C"]
-    assert "expansion stage now in force: S" in planning_topology.topology_segment_text(with_stage["segments"], 3)
+    assert "network variation: V/S now in force" in planning_topology.topology_segment_text(with_stage["segments"], 3)
     assert planning_topology.topology_timeline(records, [dict(stage, active=False)])["changes"] == 4
 
 
 def test_without_a_window_there_is_nothing_to_show():
     assert planning_topology.topology_timeline([{"key": "o", "window": (None, None)}]) == {"segments": [], "changes": 0, "states": 0}
+
+
+def test_every_change_names_its_cause():
+    records = [outage("o1", 1, 4, "L1")]
+    stage = {"name": "S", "variation": "V", "time": 2 * DAY, "active": True}
+    found = planning_topology.topology_timeline(records, [stage])
+    changes = planning_topology.topology_changes(found["segments"])
+    assert [(moment, cause) for moment, cause, _ in changes] == [(DAY, "Outage"), (2 * DAY, "Variation"), (4 * DAY, "Outage")]
+    assert changes[1][2] == "variation: V/S"

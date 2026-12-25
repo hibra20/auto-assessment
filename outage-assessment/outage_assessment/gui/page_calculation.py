@@ -48,6 +48,8 @@ class CalculationPage:
         columns.addWidget(contingency, 3)
         columns.addWidget(results, 2)
         layout.addLayout(columns, 1)
+        if self.editor.variations:
+            layout.addWidget(self._build_variations())
         self.guide_parts.update(assessments=choices, contingency=contingency, results=results)
 
     def _build_contingency(self):
@@ -108,7 +110,79 @@ class CalculationPage:
         card.addStretch(1)
         return frame
 
+    def _build_variations(self):
+        """The network variations of the project as a tree of their folders, each with a tick box."""
+        widgets, qt = self.qt.QtWidgets, self.qt
+        frame, card = self.card()
+        self.variation_note = self.label('', 'muted')
+        self.card_title(card, 'Network variations', HELP_TEXTS['variations'], self.variation_note)
+        tree = widgets.QTreeWidget()
+        tree.setHeaderHidden(True)
+        tree.setMinimumHeight(150)
+        self.tip(tree, HELP_TEXTS['variations'])
+        checkable, enabled = qt.enum('ItemFlag.ItemIsUserCheckable'), qt.enum('ItemFlag.ItemIsEnabled')
+        auto = qt.enum('ItemFlag.ItemIsAutoTristate')
+        role = qt.enum('ItemDataRole.UserRole')
+        folders, ignored = {(): tree.invisibleRootItem()}, self.editor.ignored_variations()
+        for row in self.editor.variations:
+            path = ()
+            for name in filter(None, row['folder'].split('/')):
+                parent, path = folders[path], path + (name,)
+                if path not in folders:
+                    folder = widgets.QTreeWidgetItem(parent, [name])
+                    folder.setFlags(enabled | checkable | auto)
+                    folders[path] = folder
+            item = widgets.QTreeWidgetItem(folders[path],
+                                           [row['name'] if row['active'] else row['name'] + ' (not active in the study case)'])
+            if row['active']:
+                item.setFlags(enabled | checkable)
+                item.setData(0, role, row['key'])
+                item.setCheckState(0, qt.enum('CheckState.Unchecked' if row['key'] in ignored else 'CheckState.Checked'))
+            else:
+                item.setDisabled(True)
+        tree.expandAll()
+        self.variation_tree = tree
+        tree.itemChanged.connect(lambda *_args: self.safe(self.apply_variations)())
+        card.addWidget(tree)
+        self.variation_note.setText(self.editor.variation_summary())
+        return frame
+
+    def variation_items(self):
+        """(item, key) of every variation that can be ticked."""
+        role, found = self.qt.enum('ItemDataRole.UserRole'), []
+
+        def visit(parent):
+            for index in range(parent.childCount()):
+                child = parent.child(index)
+                if child.data(0, role):
+                    found.append((child, child.data(0, role)))
+                visit(child)
+        visit(self.variation_tree.invisibleRootItem())
+        return found
+
+    def apply_variations(self):
+        unchecked = self.qt.enum('CheckState.Unchecked')
+        items = self.variation_items()
+        for used in (True, False):
+            self.editor.set_variation_used([key for item, key in items if (item.checkState(0) != unchecked) == used], used)
+        self.variation_note.setText(self.editor.variation_summary())
+        self.timeline.set_items(*self.editor.timeline(self.selected))
+        self.refresh_overview()
+
+    def fill_variations(self):
+        """Show the ticks of the configuration, e.g. after the saved one was loaded."""
+        if not self.editor.variations:
+            return
+        ignored = self.editor.ignored_variations()
+        self.variation_tree.blockSignals(True)
+        for item, key in self.variation_items():
+            item.setCheckState(0, self.qt.enum('CheckState.Unchecked' if key in ignored else 'CheckState.Checked'))
+        self.variation_tree.blockSignals(False)
+        self.variation_note.setText(self.editor.variation_summary())
+
     def refresh_calculation(self):
+        if self.editor.variations:
+            self.variation_tree.setEnabled(not self.editor.evaluate_stamp)
         for check, frame in self.choice_frames:
             self.set_property(frame, 'on', check.isChecked())
         contingency = self.n1_check.isChecked() or self.n1_prime_check.isChecked()

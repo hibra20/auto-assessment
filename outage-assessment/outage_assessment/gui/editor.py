@@ -18,6 +18,8 @@ from ..planning.scope import contingency_scope_text
 from ..planning.case_config import (
     RULE_KINDS, _occurrence_window, assessments_text, upgrade_case_config, validate_case_config)
 from ..planning.requests import network_states
+from ..planning.topology import set_aside_stages
+from ..core.network_states import stage_label
 from ..qds.period import qds_period_text, qds_time_info
 from .texts import CONTINGENCIES_NOT_READ, MARK_FIXED, MARK_FREE, MARK_IN_CASE, OUTAGE_FILTERS, RULE_LABELS
 from .tables import _parse_time, outage_days
@@ -32,9 +34,10 @@ class CaseEditor:
     """
 
     def __init__(self, records, config, period, qds_text='', qds_info=None, grids=None, contingencies=CONTINGENCIES_NOT_READ,
-                 kept=(), elements=(), stages=()):
+                 kept=(), elements=(), stages=(), variations=()):
         self.records = list(records)
         self.stages = list(stages or ())
+        self.variations = list(variations or ())
         # Stamps of earlier runs whose result objects are kept in the study case (kept_stamps), newest first,
         # and the one chosen for a re-evaluation without calculation (None: calculate now).
         self.kept_stamps = list(kept or ())
@@ -234,6 +237,25 @@ class CaseEditor:
         return None
 
     # --- fixed background outages ------------------------------------------------
+    def ignored_variations(self):
+        return set(self.config.get('ignored_variations') or ())
+
+    def set_variation_used(self, keys, used):
+        """Count the variations `keys` in the run (`used`) or leave them out."""
+        ignored = self.ignored_variations()
+        ignored = ignored - set(keys) if used else ignored | set(keys)
+        self.config['ignored_variations'] = sorted(ignored)
+
+    def stages_used(self):
+        """The expansion stages, those of a left-out variation counted as not active."""
+        return set_aside_stages(self.stages, self.ignored_variations())
+
+    def variation_summary(self):
+        active = [row for row in self.variations if row['active']]
+        left = sum(1 for row in active if row['key'] in self.ignored_variations())
+        return '{} of {} active variations are calculated{}'.format(
+            len(active) - left, len(active), '; {} left out'.format(left) if left else '')
+
     def fixed(self):
         return [self.by_key[key] for key in self.config['background'] if key in self.by_key]
 
@@ -586,7 +608,10 @@ class CaseEditor:
         return rows
 
     def timeline(self, case_id):
-        """(name, start, end, kind) of the case's and the fixed outages with readable windows, and the overlaps."""
+        """(name, start, end, kind) of the case's and the fixed outages with readable windows, and the overlaps.
+
+        An expansion stage that takes effect between the first start and the last end follows as kind 'variation',
+        from its activation to the last end."""
         case = self.case(case_id)
         items = []
         for record in self.members(case_id):
@@ -599,6 +624,10 @@ class CaseEditor:
                 items.append((record['id'], start, end, 'fixed'))
         windows = {index: (start, end) for index, (_, start, end, _) in enumerate(items)}
         overlaps = [(start, end) for start, end, active in network_states(windows) if len(active) > 1]
+        if items:
+            first, last = min(item[1] for item in items), max(item[2] for item in items)
+            items += [(stage_label(stage), stage['time'], last, 'variation') for stage in self.stages_used()
+                      if stage.get('active') is not False and first < stage['time'] < last]
         return items, overlaps
 
     def _calculation_text(self, source=None):

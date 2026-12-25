@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 from ..config import MAX_CASES
-from ..planning.topology import TOPOLOGY_ALL, topology_segment_text, topology_timeline
+from ..values import _format_pf_time
+from ..planning.topology import TOPOLOGY_ALL, topology_changes, topology_segment_text, topology_timeline
 from .texts import (
     CASE_BUTTONS, COLUMN_HELP, HELP_TEXTS, MARK_FIXED, MARK_FREE, MARK_IN_CASE, OUTAGE_FILTERS, OUTAGE_FILTER_HELP)
 from .theme import STATUS_TONES, Theme, stylesheet
@@ -156,7 +157,8 @@ class CasesPage:
         legend = widgets.QHBoxLayout()
         legend.setSpacing(5)
         for color, text in ((Theme.PRIMARY, 'Case outage'), (Theme.FIXED, 'Fixed in every case'),
-                            (Theme.OVERLAP, 'Overlap'), (Theme.BORDER_STRONG, 'Shortened gap')):
+                            (Theme.OVERLAP, 'Overlap'), (Theme.BORDER_STRONG, 'Shortened gap'),
+                            (Theme.VARIATION, 'Network variation')):
             swatch = widgets.QFrame()
             swatch.setObjectName('legendSwatch')
             swatch.setFixedSize(10, 10)
@@ -179,8 +181,14 @@ class CasesPage:
         self.topology_strip = qt.TopologyStrip(self.safe_index(self.show_segment))
         self.topology_strip.setMaximumHeight(90)
         column.addWidget(self.topology_strip, 1)
-        column.addWidget(self.label('Click a block to see what is switched off then.', 'hint'))
-        column.addStretch(1)
+        column.addWidget(self.label('Click a block to see what is switched off then. A violet edge: a network variation '
+                                    'takes effect there.', 'hint', wrap=True))
+        self.change_list = widgets.QTreeWidget()
+        self.change_list.setHeaderLabels(['From', 'Cause', 'Change'])
+        self.change_list.setRootIsDecorated(False)
+        self.change_list.setMinimumHeight(90)
+        self.tip(self.change_list, HELP_TEXTS['network_states'])
+        column.addWidget(self.change_list, 2)
         self.timeline_stack.addWidget(case)
         self.timeline_stack.addWidget(states)
         card.addWidget(self.timeline_stack, 1)
@@ -253,10 +261,19 @@ class CasesPage:
             case = self.editor.case(self.selected)
             keys = set(case['outages']) if case else set()
             records = [record for record in records if record['key'] in keys]
-        self.topology = topology_timeline(records, self.editor.stages)
+        self.topology = topology_timeline(records, self.editor.stages_used())
         self.topology_strip.set_segments(self.topology['segments'])
         self.topology_count.setText('{} changes, {} different states'.format(self.topology['changes'],
                                                                             self.topology['states']))
+        self.change_list.clear()
+        for moment, cause, what in topology_changes(self.topology['segments']):
+            item = self.qt.QtWidgets.QTreeWidgetItem([_format_pf_time(moment), cause, what])
+            item.setToolTip(2, what.replace('; ', '\n'))
+            if 'Variation' in cause:
+                item.setForeground(1, self.qt.QtGui.QBrush(self.qt.QtGui.QColor(Theme.VARIATION)))
+            self.change_list.addTopLevelItem(item)
+        for column in (0, 1):
+            self.change_list.resizeColumnToContents(column)
 
     def show_segment(self, index):
         self.info('Planned topology', topology_segment_text(self.topology['segments'], index))

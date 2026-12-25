@@ -385,6 +385,7 @@ class CaseManagerDialog(DialogParts, SettingsForm, CasesPage, CalculationPage, R
             return
         self.editor.load(saved)
         self.fill_assessments()
+        self.fill_variations()
         self.fill_log_level()
         self.fill_html_report()
         self.fill_study_name()

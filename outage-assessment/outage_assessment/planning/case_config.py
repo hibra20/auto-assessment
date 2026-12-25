@@ -41,7 +41,7 @@ def empty_case_config(project_key=''):
     return {'schema': CASE_CONFIG_SCHEMA, 'schema_version': CASE_CONFIG_SCHEMA_VERSION, 'revision': 0,
             'project': project_key, 'saved_at': '', 'saved_by': '', 'assessments': ['n-0'], 'background': [],
             'cases': [], 'rules': [], 'settings': {}, 'log_level': normalized_log_level(script_config.LOG_LEVEL),
-            'study_name': '', 'html_report': False, 'html_open': False, 'html_folder': ''}
+            'study_name': '', 'html_report': False, 'html_open': False, 'html_folder': '', 'ignored_variations': []}
 
 
 def _occurrence_window(record, plan_case):
@@ -155,6 +155,8 @@ def validate_case_config(config, max_cases=MAX_CASES):
     if not _is_text_list(config.get('background', [])):
         problems.append('background must be a list of planned outage paths')
     problems += ['settings: ' + problem for _, problem in validate_settings(config.get('settings', {}))]
+    if not _is_text_list(config.get('ignored_variations', [])):
+        problems.append('ignored_variations must be a list of variation paths')
     if not isinstance(config.get('migration_note', ''), str):
         problems.append('migration_note must be text')
     if 'exclusive_groups' in config:

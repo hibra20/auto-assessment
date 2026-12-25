@@ -168,7 +168,7 @@ def test_the_run_starts_the_report_only_when_asked_and_survives_a_failure(monkey
     app_run.write_html_report({}, {"run_id": "1"}, "Grid", log)
     assert not calls and not log.lines
     app_run.write_html_report({}, {"run_id": "1", "html_report": True, "html_open": True}, "Grid", log)
-    assert calls == [({}, "Grid", "1", True, launch.desktop_folder(), {"study": "", "profiles": {}, "study_times": []})]
+    assert calls == [({}, "Grid", "1", True, launch.desktop_folder(), {"study": "", "profiles": {}, "study_times": [], "network_stages": []})]
     assert "report.html" in log.lines[-1][1]
 
     def fails(*_values):

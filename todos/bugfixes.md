@@ -14,6 +14,10 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 
 ## Offene Fehler
 
+- [ ] **B30** Filter für Network Variations, in PowerFactory ungeprüft: Deaktivieren und wieder Aktivieren
+      (`IntScheme.Deactivate`/`Activate`), auch bei Abbruch und mit Recording Stage. Offen: Eine Freischaltung auf ein
+      Betriebsmittel einer abgewählten Variation wird nicht vorab gemeldet. Testschritte:
+      [todos2.0](../todos2.0/powerfactory-python-tests.md). (25.12.)
 - [ ] **B28** PDF: ab der vierten Seite kann die Kopfzeile ohne Studien-, Netz- und Laufname erscheinen
       (`Study:   |  Model:   |  Run:`). Gesehen im Textausdruck der Stimulsoft-Engine, auch mit den Seiten aus dem
       letzten Commit. In PowerFactory prüfen. (25.12.)

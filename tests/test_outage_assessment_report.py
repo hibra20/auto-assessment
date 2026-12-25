@@ -634,8 +634,8 @@ def test_a_stop_after_any_write_leaves_the_project_as_it_was(monkeypatch):
 def test_production_script_has_no_obsolete_runtime_dependencies():
     text = package_source()
     forbidden = (
-        "outage_assessment_pf", "IntScenario", "IntScheme", "GetActiveScenario",
-        "SCAN_VARIATIONS", ".Activate(", ".Deactivate(", "import traceback", "print_exc",
+        "outage_assessment_pf", "IntScenario", "GetActiveScenario",
+        "SCAN_VARIATIONS", "import traceback", "print_exc",
     )
     assert not [value for value in forbidden if value in text]
 

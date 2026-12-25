@@ -14,5 +14,6 @@ Reihenfolge: zuerst [aktuell.md](aktuell.md). Die beiden anderen Listen beschrei
 
 Außerhalb dieses Ordners:
 
+- Python-Tests für PowerFactory: [todos2.0/powerfactory-python-tests.md](../todos2.0/powerfactory-python-tests.md).
 - Ungeklärtes Verhalten von PowerFactory: [docs/de/POWERFACTORY.md](../docs/de/POWERFACTORY.md), Abschnitte 4.4 und 9.
 - Das Repo `grid-analysis-dashboard` führt seine eigene Liste in `powerfactory/TODO.md`.

@@ -72,7 +72,7 @@ def log_saved_cases(logger, saved, path, records, period):
 def _as_saved(config):
     """What decides about the calculation, as the file holds it: a selection is a list there, a missing field its default."""
     found = {name: config.get(name) or empty for name, empty in (
-        ("cases", []), ("background", []), ("rules", []), ("settings", {}), ("assessments", ["n-0"]))}
+        ("cases", []), ("background", []), ("rules", []), ("settings", {}), ("assessments", ["n-0"]), ("ignored_variations", []))}
     found["assessments"] = sorted(found["assessments"])
     return json.loads(json.dumps(dict(found, log_level=normalized_log_level(config.get("log_level")),
                                       **{name: bool(config.get(name)) for name in ("html_report", "html_open")},
@@ -81,7 +81,7 @@ def _as_saved(config):
 
 @timed("prepare the request")
 def obtain_case_request(app, records, candidates, period, logger, qds_info=None, grids=None,
-                        contingencies=CONTINGENCIES_NOT_READ, kept=(), elements=(), stages=()):
+                        contingencies=CONTINGENCIES_NOT_READ, kept=(), elements=(), stages=(), variations=()):
     """The planning cases of this run: from the case manager, the saved configuration or one per outage."""
     try:
         project_key = object_key(app.GetActiveProject())
@@ -125,7 +125,7 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
             config = gui_window.run_case_manager(records, saved or empty_case_config(project_key), period, path, _generated_by(),
                                       qds_text=qds_period_text(period), qds_info=qds_info, grids=grids,
                                       contingencies=contingencies, kept=kept, elements=elements,
-                                      stages=stages, damage=str(damage or ""))
+                                      stages=stages, variations=variations, damage=str(damage or ""))
     except CaseManagerUnavailable as exc:
         if damage is not None:
             # Without the window nobody can decide; another set of cases must not be calculated instead.
