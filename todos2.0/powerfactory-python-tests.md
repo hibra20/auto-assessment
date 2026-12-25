@@ -6,21 +6,25 @@ Hat das Netz noch keine Freischaltungen, legt `powerfactory_tests/create_ieee39_
 
 ## 1. Zuerst: Network Variations
 
-- [ ] **`powerfactory_tests/probe_variation_filter.py`** (neu). Prüft, was der Filter der GUI braucht: Deaktivieren und
-      wieder Aktivieren per Skript. Erwartet: `Deactivate` und `Activate` liefern 0, ohne die Variation sinkt die Zahl
-      der Betriebsmittel, am Ende `RESULT: … the same as before`. Zweimal ausführen: einmal mit einer Variation, die die
-      Recording Stage enthält (`NAME` setzen), einmal mit einer anderen. (B30)
-- [ ] **`todos/probe_network_variations.py`**. Vorher eine Stufe mit neuer Leitung in den Berichtszeitraum datieren.
-      Erwartet: die neue Leitung erscheint unter `only after the stages`, der Studienzeitpunkt wird zurückgestellt. (B7)
-- [ ] **Startskript, Lauf mit Filter.** In Schritt 2 eine Variation abwählen und n-0 und n-1 rechnen. Erwartet: Log
-      „Network variation '…' is left out of this run“, keine Ergebnisse für ihre Betriebsmittel, am Ende „Activated the
-      set-aside network variations again“, die Variation ist wieder aktiv. Einmal mit Break abbrechen: Auch dann muss
-      sie wieder aktiv sein. Mit einer Freischaltung auf ein Betriebsmittel der abgewählten Variation: Was meldet der
-      Lauf? (B30)
+- [x] **`todos/probe_network_variations.py`** (25.12.): 75 Betriebsmittel vor, 94 nach den Stufen, Studienzeitpunkt
+      zurückgestellt. (B7)
+- [ ] **`powerfactory_tests/create_test_variations.py`**: legt drei zufällige Variationen mit Stufen in 2026 an
+      (Leitungen außer Betrieb oder gelöscht), ohne sie zu aktivieren. `PROJECT_NAME` eintragen, am besten in einer
+      Projektkopie. Erwartet: kein `FAILED`, „active variations: unchanged“. Danach selbst aktivieren, was getestet
+      werden soll, und am Ende wieder deaktivieren und löschen.
+- [ ] **Startskript, Lauf mit Variationen.** n-0 und n-1 mit Freischaltungen im Zeitraum der Stufen (am IEEE39
+      Januar/Februar 2026). Erwartet: violette Balken im Zeitstrahl, Log „Network variations: …“, keine Fehler für
+      Betriebsmittel, die es zu einem Zeitpunkt nicht gibt. (B7)
+
+- [ ] **Startskript, Lauf mit einer abgewählten Variation.** n-1 mit Flow estimate. Erwartet: Log „ignored in the
+      topology“, die Variation bleibt in PowerFactory aktiv. (B30)
+
+**Regel:** Skripte und Tool aktivieren oder deaktivieren nie eine Variation.
 
 ## 2. Screening und Laufzeit
 
-- [ ] **`powerfactory_tests/probe_screening_results.py`**: Was schreibt das DC screening? (B14)
+- [x] **`powerfactory_tests/probe_screening_results.py`** (25.12.): DC screening scheitert, solange der Grundfall die
+      Grenze erreicht; das Skript hebt sie dann selbst an. (B14)
 - [ ] **`powerfactory_tests/benchmark_n1_variants.py`**: Screening gegen Full AC, keine übersehenen Fälle. (B13, B14)
 - [ ] **`powerfactory_tests/probe_parallel_contingencies.py`**: nur wenn „Parallel computation“ genutzt wird. (B16)
 - [ ] **`powerfactory_tests/probe_convergence.py`**: Ausfälle, die nicht konvergieren. (B6)

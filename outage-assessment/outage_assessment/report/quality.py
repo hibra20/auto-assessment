@@ -162,10 +162,10 @@ def _model_quality(payload, results, request=None):
              else 'No converged reference case; violations cannot be split into new and pre-existing.')
     _quality(payload, 'qds_mode', 'Calculation period', 'INFO', qds_mode_text(request))
     _network_variation_quality(payload, results, request.get('network_stages'))
-    if request.get('set_aside_variations'):
-        _quality(payload, 'network_variations_set_aside', 'Network variations left out', 'INFO',
-                 'Deactivated for this run by the selection in the case manager: {}.'.format(
-                     clip_text(', '.join(request['set_aside_variations']), 600)))
+    if request.get('ignored_variation_names'):
+        _quality(payload, 'network_variations_ignored', 'Network variations ignored', 'INFO',
+                 'No network state of their own, as chosen in the case manager (PowerFactory still applies them): '
+                 '{}.'.format(clip_text(', '.join(request['ignored_variation_names']), 600)))
     n1_kinds = {result['n1'].get('kind') for result in results if result.get('n1', {}).get('status') == 'EVALUATED'}
     if n1_kinds:
         _quality(payload, 'security_scope', 'Assessment scope', 'WARNING',

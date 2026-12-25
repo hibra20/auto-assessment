@@ -181,8 +181,6 @@ class CalculationPage:
         self.variation_note.setText(self.editor.variation_summary())
 
     def refresh_calculation(self):
-        if self.editor.variations:
-            self.variation_tree.setEnabled(not self.editor.evaluate_stamp)
         for check, frame in self.choice_frames:
             self.set_property(frame, 'on', check.isChecked())
         contingency = self.n1_check.isChecked() or self.n1_prime_check.isChecked()

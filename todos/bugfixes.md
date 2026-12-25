@@ -14,10 +14,10 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 
 ## Offene Fehler
 
-- [ ] **B30** Filter für Network Variations, in PowerFactory ungeprüft: Deaktivieren und wieder Aktivieren
-      (`IntScheme.Deactivate`/`Activate`), auch bei Abbruch und mit Recording Stage. Offen: Eine Freischaltung auf ein
-      Betriebsmittel einer abgewählten Variation wird nicht vorab gemeldet. Testschritte:
-      [todos2.0](../todos2.0/powerfactory-python-tests.md). (25.12.)
+- [ ] **B30** Variationen ignorieren, in PowerFactory ungeprüft: Mit abgewählter Variation einen Lauf mit n-1 und Flow
+      estimate rechnen. Das Log nennt sie „ignored in the topology“, für ihr Datum wird kein Studienzeitpunkt
+      eingestellt, und die Variation bleibt aktiv. Liegt ein Betriebsmittel erst durch sie im Netz, hat es keinen
+      eigenen Ausfall. (25.12.)
 - [ ] **B28** PDF: ab der vierten Seite kann die Kopfzeile ohne Studien-, Netz- und Laufname erscheinen
       (`Study:   |  Model:   |  Run:`). Gesehen im Textausdruck der Stimulsoft-Engine, auch mit den Seiten aus dem
       letzten Commit. In PowerFactory prüfen. (25.12.)
@@ -56,7 +56,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 - [ ] **B13** Flow estimate wählt am IEEE39 alles aus (Lauf mit 8.11.2: C1 3450, C2 4200, C3 36000 Paare, jeweils
       100 %). Kosten: 25 s Vorauswahl, dazu werden die Sweeps in 24er-Stücke geteilt (104 Ausfallanalysen). Vorschlag:
       Wird alles ausgewählt, ohne Stückelung voll AC rechnen. Laufzeit 10:20 min. (24.12.)
-- [ ] **B14** 8.12.0, in PowerFactory ungeprüft: „DC screening“ ist jetzt das Screening von PowerFactory
+- [ ] **B14** (`probe_screening_results.py`, 25.12.: DC screening scheitert, solange der DC-Grundfall `maxLoadAbs`
+      erreicht, hier 101,9 %; mit 120 rechnet es 35 von 46 Ausfällen in AC, und in der ausgegebenen Stunde hat keiner
+      der 11 übrigen in Full AC 100 % oder mehr. Offen: ein Lauf über den ganzen Zeitraum.) 8.12.0, in PowerFactory ungeprüft: „DC screening“ ist jetzt das Screening von PowerFactory
       (`iopt_Linear = 3`). Prüfen am IEEE39: Warnungen im Log, `maxLoadAbs` wird auf 103 % angehoben, danach dieselben
       Zahlen NEW und WORSENED wie bei Full AC (eine Abweichung ist ein übersehener Fall), Laufzeit. Grenze: Eine
       Verletzung unter der angehobenen Grenze, die sich um weniger als `stepLoad` = 5 ändert, wird nicht gerechnet.
@@ -80,7 +82,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       Ausfallanalyse 1:22, Bericht übergeben 0:58, Beschreibungstext 0:57, Tabellen prüfen 0:39, n-1 zusammenfügen
       0:32, Nichtkonvergenz suchen 0:31, QDS 0:27, Tabellen aufbauen 0:14, n-1-Filter 0:11. 8.11.3 kürzt Screening,
       Beschreibungstext und Filter; Lauf in PowerFactory messen. (24.12.)
-- [ ] **B7** Netzvariationen: seit 9.3.0 werden Stufen im Berichtszeitraum berücksichtigt (Ausfallliste über alle
+- [ ] **B7** (am 25.12. bestätigt: die berechnungsrelevanten Betriebsmittel folgen dem Studienzeitpunkt, IEEE39 mit
+      datierten Stufen 75 vor und 94 nach allen Stufen, Studienzeitpunkt zurückgestellt; offen sind QDS und n-1 im
+      Lauf.) Netzvariationen: seit 9.3.0 werden Stufen im Berichtszeitraum berücksichtigt (Ausfallliste über alle
       Netzzustände, Flussschätzung je Zustand, Nennung im Bericht). **In PowerFactory ungeprüft.** IEEE39 hat alle Stufen
       auf 1970, dort ändert sich nichts. Prüfen: in einer Projektkopie eine Stufe mit neuer Leitung in den Zeitraum
       datieren, dann `probe_network_variations.py` und einen Lauf ausführen. Zu sehen sein muss: (1) Protokoll

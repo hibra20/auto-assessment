@@ -241,20 +241,20 @@ class CaseEditor:
         return set(self.config.get('ignored_variations') or ())
 
     def set_variation_used(self, keys, used):
-        """Count the variations `keys` in the run (`used`) or leave them out."""
+        """Count the variations `keys` in the topology (`used`) or ignore them."""
         ignored = self.ignored_variations()
         ignored = ignored - set(keys) if used else ignored | set(keys)
         self.config['ignored_variations'] = sorted(ignored)
 
     def stages_used(self):
-        """The expansion stages, those of a left-out variation counted as not active."""
+        """The expansion stages, those of an ignored variation counted as not active."""
         return set_aside_stages(self.stages, self.ignored_variations())
 
     def variation_summary(self):
         active = [row for row in self.variations if row['active']]
         left = sum(1 for row in active if row['key'] in self.ignored_variations())
-        return '{} of {} active variations are calculated{}'.format(
-            len(active) - left, len(active), '; {} left out'.format(left) if left else '')
+        return '{} of {} active variations count for the topology{}'.format(
+            len(active) - left, len(active), '; {} ignored'.format(left) if left else '')
 
     def fixed(self):
         return [self.by_key[key] for key in self.config['background'] if key in self.by_key]

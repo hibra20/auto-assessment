@@ -1,4 +1,4 @@
-"""Choosing the network variations of a run: reading them with their folders, leaving some out, putting them back.
+"""Choosing the network variations of a run: reading them with their folders, ignoring some in the topology.
 
 Synthetic data only; no PowerFactory.
 """
@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import pytest
 
+from outage_assessment.core import network_states
 from outage_assessment.gui.editor import CaseEditor
-from outage_assessment.pf import restore as pf_restore
 from outage_assessment.planning import case_config, topology as planning_topology
 
 HOUR = 3600.0
@@ -30,21 +30,11 @@ class Node:
 
 
 class Scheme(Node):
-    def __init__(self, name, parent, active=True, stuck=False):
+    """A variation; it has no method that would switch it."""
+
+    def __init__(self, name, parent, active=True):
         super().__init__(name, "IntScheme", parent)
-        self.active, self.stuck = active, stuck
-
-    def IsActive(self):
-        return int(self.active)
-
-    def Activate(self):
-        self.active = True
-        return 0
-
-    def Deactivate(self):
-        if not self.stuck:
-            self.active = False
-        return int(self.stuck)
+        self.active = active
 
 
 class App:
@@ -73,20 +63,6 @@ def test_variations_are_read_with_their_folder_below_the_variation_folder():
         ("", "Old", False), ("Extension/2027", "New line", True)]
 
 
-def test_a_deactivated_variation_is_active_again_at_the_end():
-    scheme = Scheme("V", folders()[0])
-    guard = pf_restore.StateGuard()
-    assert guard.deactivate(scheme, "network variation 'V'") and not scheme.active
-    assert guard.restore() == [] and scheme.active
-
-
-def test_a_variation_powerfactory_keeps_active_is_reported():
-    scheme = Scheme("V", folders()[0], stuck=True)
-    guard = pf_restore.StateGuard()
-    assert not guard.deactivate(scheme, "network variation 'V'")
-    assert guard.restore() == [] and scheme.active
-
-
 def editor(**config):
     stages = [{"name": "S", "variation": "V", "variation_key": "kv", "time": BEGIN + HOUR, "active": True}]
     record = {"key": "o1", "id": "o1", "name": "FS 1", "window": (BEGIN, BEGIN + 4 * HOUR), "component_keys": ["L1"],
@@ -103,11 +79,11 @@ def test_the_case_timeline_shows_a_variation_beside_the_outages():
     assert overlaps == []
 
 
-def test_a_left_out_variation_disappears_from_the_timeline_and_is_saved():
+def test_an_ignored_variation_disappears_from_the_timeline_and_is_saved():
     found = editor()
     found.set_variation_used(["kv"], False)
     assert found.config["ignored_variations"] == ["kv"] and len(found.timeline("C1")[0]) == 1
-    assert "1 left out" in found.variation_summary()
+    assert "1 ignored" in found.variation_summary()
     assert case_config.validate_case_config(found.config) == []
     found.set_variation_used(["kv"], True)
     assert found.config["ignored_variations"] == []
@@ -117,3 +93,10 @@ def test_a_left_out_variation_disappears_from_the_timeline_and_is_saved():
 def test_a_damaged_selection_is_refused(wrong):
     config = dict(case_config.empty_case_config("P"), ignored_variations=wrong)
     assert case_config.validate_case_config(config) == ["ignored_variations must be a list of variation paths"]
+
+
+def test_an_ignored_variation_needs_no_other_study_time():
+    stage = {"name": "S", "variation": "V", "variation_key": "kv", "time": BEGIN + HOUR, "active": True}
+    assert network_states.moments_to_read([stage], BEGIN, BEGIN, BEGIN + 4 * HOUR) == (BEGIN, BEGIN + HOUR)
+    ignored = planning_topology.set_aside_stages([stage], ["kv"])
+    assert network_states.moments_to_read(ignored, BEGIN, BEGIN, BEGIN + 4 * HOUR) == ()

@@ -635,7 +635,7 @@ def test_production_script_has_no_obsolete_runtime_dependencies():
     text = package_source()
     forbidden = (
         "outage_assessment_pf", "IntScenario", "GetActiveScenario",
-        "SCAN_VARIATIONS", "import traceback", "print_exc",
+        "SCAN_VARIATIONS", ".Activate(", ".Deactivate(", '"Activate"', '"Deactivate"', "import traceback", "print_exc",
     )
     assert not [value for value in forbidden if value in text]
 
