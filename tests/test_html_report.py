@@ -115,6 +115,16 @@ def test_inside_powerfactory_the_installed_python_is_started(home, monkeypatch):
     assert "powerfactory" not in started[0][0].lower() and "python" in started[0][0].lower()
 
 
+@pytest.mark.parametrize("value, is_number", [
+    ("12", True), ("-3.5", True), ("+.5", True), ("-1.5e-7", True),
+    ("+1+HYPERLINK(1)", False), ("-2+3+cmd|' /C calc'!A0", False), ("=1", False), ("@SUM(1)", False)])
+def test_the_csv_export_treats_only_a_whole_number_as_harmless(value, is_number):
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    formula, number = re.search(r"if \(/(\^\[=.*?)/\.test\(v\) && !/(.*?)/i\.test\(v\)", template).groups()
+    assert re.search(formula, value) or re.fullmatch(r"[\d.]+", value)
+    assert bool(re.search(number, value, re.IGNORECASE)) is is_number
+
+
 def test_the_report_uses_the_managed_environment_when_the_starter_has_set_it_up(home, monkeypatch):
     started = []
     program = make_report.environment_python(home / "runtime")

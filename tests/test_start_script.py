@@ -215,12 +215,13 @@ def test_a_pasted_script_without_a_folder_says_where_to_write_it(powerfactory):
 
 
 def write_test_wheel(folder, name, files):
-    metadata = name + "-1.0.dist-info/"
+    version = environment.VERSIONS[name]
+    metadata = "{}-{}.dist-info/".format(name, version)
     contents = dict(files)
     contents[metadata + "WHEEL"] = "Wheel-Version: 1.0\nRoot-Is-Purelib: true\nTag: py3-none-any\n"
-    contents[metadata + "METADATA"] = "Metadata-Version: 2.1\nName: {}\nVersion: 1.0\n".format(name)
+    contents[metadata + "METADATA"] = "Metadata-Version: 2.1\nName: {}\nVersion: {}\n".format(name, version)
     contents[metadata + "RECORD"] = "".join(path + ",,\n" for path in [*contents, metadata + "RECORD"])
-    with zipfile.ZipFile(folder / (name + "-1.0-py3-none-any.whl"), "w") as archive:
+    with zipfile.ZipFile(folder / "{}-{}-py3-none-any.whl".format(name, version), "w") as archive:
         for path, content in contents.items():
             archive.writestr(path, content)
 

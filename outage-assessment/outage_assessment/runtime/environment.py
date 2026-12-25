@@ -16,6 +16,8 @@ from pathlib import Path
 _ACTIVE = None
 NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 NUMERICAL_PACKAGES = ('numpy', 'scipy')
+# Fixed, so that every computer installs what was tried. All three have wheels for Python 3.11 to 3.14.
+VERSIONS = {'PyQt6': '6.12.1', 'numpy': '2.4.6', 'scipy': '1.17.1'}
 
 
 class RuntimeSetupError(RuntimeError):
@@ -71,7 +73,8 @@ def run_install_command(arguments, step, timeout=60):
 
 def install_packages(program, names, verification):
     run_install_command([str(program), '-I', '-m', 'pip', 'install', '--no-input', '--disable-pip-version-check',
-                         '--only-binary=:all:', '--force-reinstall', *names], 'Installing ' + ', '.join(names), 1200)
+                         '--only-binary=:all:', '--force-reinstall',
+                         *('{}=={}'.format(name, VERSIONS[name]) for name in names)], 'Installing ' + ', '.join(names), 1200)
     run_install_command([str(program), '-I', '-c', verification], 'Checking ' + ', '.join(names))
 
 

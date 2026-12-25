@@ -824,7 +824,8 @@
             onclick: () => {
               const cell = (v) => {
                 v = String(v ?? '');
-                if (/^[=+\-@]/.test(v) && !/^[+-]?[\d.]/.test(v) && v !== '-') v = "'" + v;
+                // Excel reads such a text as a formula; only a plain number and the dash stay as they are.
+                if (/^[=+\-@\t\r]/.test(v) && !/^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i.test(v) && v !== '-') v = "'" + v;
                 return '"' + v.replace(/"/g, '""') + '"';
               };
               const u = URL.createObjectURL(

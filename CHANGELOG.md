@@ -5,6 +5,11 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.1.7
+
+- CSV export of the HTML report: a name such as `+1+…` is no longer read by Excel as a formula.
+- The start script installs fixed versions of PyQt6, NumPy and SciPy.
+
 ## 9.1.6
 
 ## 9.1.5
