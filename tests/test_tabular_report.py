@@ -23,6 +23,7 @@ from outage_assessment.report import changes as report_changes
 from outage_assessment.report import overview as report_overview
 from outage_assessment.report import payload as report_payload
 from outage_assessment.report import publish as report_publish
+from outage_assessment.report import registers as report_registers
 from outage_assessment.report import summary as report_summary
 
 
@@ -521,3 +522,40 @@ def test_every_table_gives_a_case_its_place_in_the_list_of_cases():
                 assert row["case_order"] == place[name], (table, row)
                 seen.add(table)
     assert {"ScriptedChangeLine", "ScriptedCaseMetrics", "ScriptedCaseCounts", "ScriptedTimeShare", "ScriptedEpisodes"} <= seen
+
+
+# ---------------------------------------------------------------------------
+# Quality page and settings
+# ---------------------------------------------------------------------------
+def _outage_check(records, plans):
+    payload = {'ScriptedModelQuality': []}
+    report_payload._planned_outage_quality(payload, {'records': records, 'cases': plans})
+    row, = payload['ScriptedModelQuality']
+    return row['status'], row['message']
+
+
+def _checked_plan(status, *keys):
+    return {'status': status, 'members': [{'key': key} for key in keys]}
+
+
+def test_planned_outages_are_never_counted_below_zero():
+    """An outage of a case counts as found, also when the list of the project's outages lacks it."""
+    assert _outage_check([], [_checked_plan(oa_config.PLAN_READY, 'a', 'b', 'c')]) == (
+        'PASS', '3 found; 3 in a calculated planning case; 0 not calculated.')
+
+
+def test_an_outage_of_a_case_that_is_not_calculated_is_no_pass():
+    records = [{'key': key} for key in 'abcd']
+    plans = [_checked_plan(oa_config.PLAN_READY, 'a', 'b'), _checked_plan(oa_config.PLAN_NOT_EVALUATED, 'b', 'c')]
+    assert _outage_check(records, plans) == (
+        'WARNING', '4 found; 2 in a calculated planning case; 2 not calculated.')
+    assert _outage_check(records, [])[0] == 'WARNING'
+
+
+def test_the_post_fault_voltage_row_names_the_band_that_is_applied():
+    payload = {'ScriptedAssessmentSettings': []}
+    report_registers._assessment_settings(payload, {'assessments': ['n-0', 'n-1']})
+    row, = [row for row in payload['ScriptedAssessmentSettings'] if row['setting_key'] == 'post_fault_voltage']
+    lower, upper = settings.default_voltage_limits()
+    assert row['value_text'] == 'not read from PowerFactory'
+    assert row['status'] == "not applied: n-1/(n-1)' use the voltage band {:g} to {:g} p.u.".format(lower, upper)

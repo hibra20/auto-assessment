@@ -7,7 +7,7 @@ from ..contract import CASE_SLOTS, series_name_field, series_value_field
 from ..values import _result_name
 from ..settings import (
     CATEGORY_CALCULATION, NOT_VERIFIED, SETTINGS, SOURCE_POWERFACTORY, active_overrides, setting_text,
-    settings_snapshot)
+    default_voltage_limits, settings_snapshot, voltages_assessed)
 from ..pf.objects import object_key, object_name
 from ..core.cases import find_reference, outage_cases
 from ..core.judgement import critical_steps
@@ -129,6 +129,9 @@ def _assessment_settings(payload, request=None):
                 skipped = True
                 continue
             value, origin, status = NOT_VERIFIED, setting['source'], 'not applied (' + NOT_VERIFIED + ')'
+            if key == 'post_fault_voltage' and voltages_assessed():
+                value = 'not read from PowerFactory'
+                status = "not applied: n-1/(n-1)' use the voltage band {:g} to {:g} p.u.".format(*default_voltage_limits())
         else:
             value, origin = setting_text(key, snapshot['values'][key]), snapshot['sources'][key]
             if not n1 and 'n-0' not in setting['applies']:

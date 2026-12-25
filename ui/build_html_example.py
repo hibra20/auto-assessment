@@ -45,11 +45,13 @@ for grid in 'NCS':
 BRANCHES += [('110 N4-C1', 'N4', 'C1', 0.12), ('110 C4-S1', 'C4', 'S1', 0.12), ('110 N6-C6', 'N6', 'C6', 0.14)]
 NAMES = [branch[0] for branch in BRANCHES]
 
-CASES = (  # id, name, ((outage, equipment, first hour, last hour), ...)
-    ('C1', 'Line 380 N-C 1', (('FS 380 N-C 1', '380 N-C 1', 56, 104),)),
-    ('C2', 'Transformer Centre 1 and 110 C2-C5', (('FS T Centre 1', 'T Centre 1', 128, 176),
-                                                 ('FS 110 C2-C5', '110 C2-C5', 152, 188))),
-    ('C3', 'Both at once', (('FS 380 N-C 1', '380 N-C 1', 200, 248), ('FS T Centre 1', 'T Centre 1', 212, 260))))
+CASES = (  # id, name, ((outage, equipment, first hour, last hour), ...); a case is a package of several outages
+    ('C1', 'Maintenance North', (('FS 380 N-C 1', '380 N-C 1', 56, 104), ('FS 110 N2-N3', '110 N2-N3', 64, 92),
+                                 ('FS T North 1', 'T North 1', 80, 120))),
+    ('C2', 'Renewal Centre', (('FS T Centre 1', 'T Centre 1', 128, 176), ('FS 110 C2-C5', '110 C2-C5', 152, 188),
+                              ('FS 380 C-S', '380 C-S', 140, 164))),
+    ('C3', 'Combined works', (('FS 380 N-C 1', '380 N-C 1', 200, 248), ('FS T Centre 1', 'T Centre 1', 212, 260),
+                              ('FS 110 S3-S4', '110 S3-S4', 224, 272), ('FS 380 E-S', '380 E-S', 236, 250))))
 
 
 def inverse(off):
@@ -217,7 +219,7 @@ def example():
     core_compare.reference_episodes(reference)
     results, plans = [reference], []
     for case_id, name, outages in CASES:
-        records = [{'key': '\\Example\\' + outage, 'id': outage, 'name': outage, 'equipment': equipment,
+        records = [{'key': '\\Example\\' + outage, 'id': outage, 'name': outage, 'equipment_name': equipment,
                     'component_keys': ['\\Example\\' + equipment],
                     'window': ((START + first) * 3600.0, (START + last) * 3600.0)}
                    for outage, equipment, first, last in outages]
@@ -235,7 +237,7 @@ def example():
         reference, {key for case in results[1:] for key in case['profile']['courses']})
     core_cases.apply_reference(results)
     core_judgement.judge_cases(results)
-    request = {'run_id': 'EXAMPLE', 'assessments': ['n-0', 'n-1', N1_PRIME], 'records': [], 'cases': plans}
+    request = {'run_id': 'EXAMPLE', 'assessments': ['n-0', 'n-1', N1_PRIME], 'records': [record for plan in plans for record in plan['members']], 'cases': plans}
 
     class StudyCase:
         loc_name, desc = 'Example study case', ['']

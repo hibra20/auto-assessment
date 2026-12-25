@@ -5,6 +5,25 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.1.10
+
+- HTML report: the Overview starts with what was calculated (every case with all of its planned outages as timeline and
+  list, the limits applied) and one overall result per case from (n-0)′, n-1 and data quality. Tables come before charts, every table
+  can be filtered column by column, every section can be folded, and the charts start folded.
+  Explanations open in a window with a blurred background instead of standing on the page.
+- HTML report: 'not calculated', 'not evaluated' and 'nothing found' are separate messages; a loading above the warning
+  threshold is marked apart from a violation; contingencies and elements are ranked by their worst overload instead of
+  the number of findings. 'Episodes' are now called violation periods.
+- The quality check 'Planned outages' no longer reports a negative number of outages that were not calculated, and it is
+  no PASS when an outage belongs only to a case that was not calculated.
+- HTML report for large networks: per kind of element only the 200 most critical have their own values and course, long
+  lists carry their worst rows and say so; distributions and the overall result still cover everything. The PDF and the
+  result objects stay complete.
+- The settings table says that PowerFactory's post-fault voltage limits are not read and which band applies instead.
+- HTML report: charts are never drawn larger than they were laid out, so their text has the size of the page's text. The
+  page 'Planned outages' is gone; its timeline and list are on the Overview.
+- HTML report: elements that n-1 could not fully assess are named under the data quality of the case.
+
 ## 9.1.9
 
 - Step 3 shows 'Export to dashboard', still without a function and greyed out.

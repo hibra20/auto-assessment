@@ -111,3 +111,28 @@ def test_the_stretches_beyond_a_limit_are_taken_from_the_unrounded_values():
     for number, stretches in run["beyond"].items():
         hours = sum(sum(steps[first:first + rows]) for first, rows in zip(stretches[::2], stretches[1::2]))
         assert hours == run["elements"][number][3]
+
+
+def test_a_large_network_lists_its_most_critical_elements_and_still_counts_every_one(monkeypatch):
+    monkeypatch.setattr(profiles, "REPORT_ELEMENTS", 1)
+    calm = [("line", "L1", [50.0] * 4), ("line", "L2", [40.0] * 4), ("line", "L3", [30.0] * 4)]
+    ref, own = _runs(calm, [("line", "L1", [50.0] * 4), ("line", "L2", [40.0, 120.0, 40.0, 40.0]),
+                            ("line", "L3", [30.0, 30.0, 110.0, 30.0])])
+    found = _table(ref, own)
+    case = found["runs"][1]
+    names = [element["name"] for element in found["elements"]]
+    assert [names[number] for number in case["elements"]] == ["L2"], "the highest violating line has its own values"
+    assert sorted(names[number] for number in case["beyond"]) == ["L2", "L3"], "no violation is left out"
+    assert found["totals"] == {"line": 3} and found["listed"] == {"line": 1}
+    (first, *counts), (low_peak, *peaks) = next(iter(case["spread"]["line"].values()))["all"]["own"]
+    assert sum(counts) == 12 and sum(peaks) == 3 and (first, low_peak) == (30, 50)
+
+
+def test_a_long_run_keeps_only_as_many_courses_as_the_page_can_hold(monkeypatch):
+    monkeypatch.setattr(profiles, "COURSE_VALUES", 4)
+    monkeypatch.setattr(profiles, "MIN_COURSES", 1)
+    series = [("line", "L1", [85.0] * 4), ("line", "L2", [95.0] * 4)]
+    ref, own = _runs(series, series)
+    found = _table(ref, own)
+    names = [element["name"] for element in found["elements"]]
+    assert [names[number] for number in found["runs"][1]["courses"]] == ["L2"]

@@ -105,7 +105,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <body class="full">
 <header>
   <h1>Outage Assessment: von den Fällen bis zum Bericht</h1>
-  <p class="sub">Outage Assessment 9.1.9 · PowerFactory 2026 SP3 · Stand 25.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
+  <p class="sub">Outage Assessment 9.1.10 · PowerFactory 2026 SP3 · Stand 25.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
   <div class="bar" id="views"></div>
   <div class="bar">
     <button id="full" aria-pressed="true">Details auf den Karten</button><span class="sep"></span>
@@ -453,7 +453,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <tr><td><b>Time of the change</b></td><td>wann diese Änderung auftritt</td></tr>
 </tbody></table></div>
 <h3>Violation Episodes</h3>
-<p>Jede zusammenhängende Zeitspanne einer Verletzung (n-0).</p>
+<p>Eine Zeile je Episode, also je Verletzungszeitraum (n-0): aufeinanderfolgende Zeitschritte, in denen dasselbe Betriebsmittel dieselbe Grenze verletzt. Der HTML-Bericht nennt das <b>violation period</b>.</p>
 <div class="tbl"><table><thead><tr><th>Spalte</th><th>Bedeutung</th></tr></thead><tbody>
 <tr><td><b>Element</b></td><td>Betriebsmittel</td></tr>
 <tr><td><b>Location</b></td><td>Ort</td></tr>
@@ -578,15 +578,32 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <div class="n ok"><b>HTML-Datei fertig</b><small>im gewählten Ordner, sonst in <code>C:\LocalData\Outage-Assessments\Studie</code>: Studie_Lauf.html; erscheint erst, wenn sie vollständig ist, die gespeicherten Tabellen werden gelöscht</small></div>
 </div>
 <p>Scheitert etwas, bleiben die gespeicherten Tabellen in <code>OutageAssessment/reports</code> liegen und die <code>.log</code>-Datei daneben nennt den Grund. Rechnung und PDF sind nie betroffen. Es werden keine zusätzlichen Python-Pakete gebraucht und keine Daten ins Internet geschickt. Die Datei enthält alle Ergebnisse: beim Weitergeben wie das PDF behandeln.</p>
+<h3>Aufbau</h3>
+<p>Erklärungen stehen nicht auf der Seite: Der <b>i</b>-Knopf neben einem Titel und die Knöpfe unter <b>What was calculated</b> öffnen sie in einem Fenster. Jeder Abschnitt lässt sich zuklappen, oben rechts alle auf einmal; Diagramme sind anfangs zugeklappt. Jede Tabelle hat eine Suche und je Spalte einen Filter: eine Auswahl oder ein Textfeld, bei Zahlen auch <code>&gt; 100</code>, <code>&lt;= 80</code> oder <code>= 0</code>.</p>
+<div class="tbl"><table><thead><tr><th>Abschnitt der Übersicht</th><th>Inhalt</th></tr></thead><tbody>
+<tr><td><b>What was calculated</b></td><td>alle Fälle mit allen Freischaltungen als Zeitleiste und Liste, was gerechnet wurde und mit welchen Grenzwerten; sagt auch, dass PowerFactorys Post-Fault-Spannungsgrenzen nicht gelesen werden</td></tr>
+<tr><td><b>Overall result</b></td><td>je Fall ein Ergebnis aus (n-0)′, n-1 und Datenqualität</td></tr>
+</tbody></table></div>
+<div class="tbl"><table><thead><tr><th>Ergebnis</th><th>Bedeutung</th></tr></thead><tbody>
+<tr><td><b>NEW OR WORSE</b></td><td>der Fall verursacht oder vergrößert eine Verletzung</td></tr>
+<tr><td><b>LIMIT VIOLATED</b></td><td>Grenze verletzt, ohne Vergleich (z. B. Referenz)</td></tr>
+<tr><td><b>EXISTING VIOLATIONS</b></td><td>nur Verletzungen, die es ohne den Fall auch gibt</td></tr>
+<tr><td><b>INCOMPLETE</b></td><td>nichts gefunden, aber nicht alles bewertbar</td></tr>
+<tr><td><b>NO VIOLATION FOUND</b></td><td>alles bewertet, nichts verletzt; mit dem Zusatz <b>IN (N-0)′</b> oder <b>IN N-1</b>, wenn nur das eine gerechnet wurde</td></tr>
+<tr><td><b>NOT CALCULATED</b></td><td>für den Fall liegt kein Ergebnis vor</td></tr>
+</tbody></table></div>
+<p>Die Warnschwelle allein ist keine Verletzung. Befunde nach Ausfällen werden auf drei Ebenen gezählt: <b>Element</b> (je Fall, Betriebsmittel und Größe einmal, mit dem schlimmsten Ausfall und Zeitpunkt), <b>Violation period</b> (aufeinanderfolgende Zeitpunkte, gleicher Ausfall, gleiches Betriebsmittel) und <b>Single finding</b> (ein Betriebsmittel zu einem Zeitpunkt nach einem Ausfall).</p>
 <h3>Was der HTML-Bericht zusätzlich zum PDF zeigt</h3>
 <div class="tbl"><table><thead><tr><th>Seite</th><th>Auswertung</th><th>Frage</th></tr></thead><tbody>
-<tr><td>n-0/(n-0)'</td><td>höchste Auslastung, tiefste und höchste Spannung je Zeitschritt, Referenz gegen Fall, mit Freischaltfenstern; Ausschnitt durch Ziehen</td><td>Wann wird es eng, und an welchem Betriebsmittel?</td></tr>
+<tr><td>n-0/(n-0)'</td><td>zuerst Tabellen: verletzte Betriebsmittel mit Status und Dauer, höchste Auslastung jeder Leitung und jedes Trafos; danach höchste Auslastung, tiefste und höchste Spannung je Zeitschritt, Referenz gegen Fall, mit Freischaltfenstern; Ausschnitt durch Ziehen</td><td>Wann wird es eng, und an welchem Betriebsmittel?</td></tr>
 <tr><td>Time of day</td><td>Kennzahlen je Tagesabschnitt (Nacht 22–06, Vormittag 06–12, Nachmittag 12–18, Abend 18–22 Uhr), je Werktag/Samstag/Sonntag oder je Monat: Anteil der Zeit mit Verletzung, betroffene Betriebsmittel, höchster Wert; Verlauf über die 24 Stunden eines Tages; welches Betriebsmittel wann wie lange</td><td>Wie ist die Lage tagsüber, abends, nachts und am Wochenende?</td></tr>
 <tr><td>Distributions</td><td>Histogramme aller Werte und der Höchstwerte je Betriebsmittel, Referenz gegen Fall als Punktwolke, Dauerlinie; während der Freischaltungen oder im ganzen Zeitraum, je Netz</td><td>Verschiebt der Fall das ganze Netz oder nur einzelne Leitungen? Wie viele Stunden liegt etwas über 80 %?</td></tr>
 <tr><td>Equipment</td><td>jedes Betriebsmittel mit Höchstwert je Fall, größter Änderung und Zeit über der Grenze; Klick zeigt Kennwerte, Verlauf und seine n-1-Befunde</td><td>Was passiert mit genau dieser Leitung?</td></tr>
-<tr><td>n-1/(n-1)'</td><td>Rangfolge der Ausfälle und der betroffenen Betriebsmittel, Größe der Überlastungen</td><td>Welcher Ausfall ist der schlimmste, und wo?</td></tr>
+<tr><td>n-1/(n-1)'</td><td>Tabellen je Betriebsmittel, Ausfall, Zeitraum und Einzelbefund; Rangfolge nach der größten Überlastung, Größe der Überlastungen</td><td>Welcher Ausfall ist der schlimmste, und wo?</td></tr>
 </tbody></table></div>
-<p>Verteilungen, Verläufe und die Auswertung nach Tageszeit brauchen die QDS; ein Lauf nur mit n-1 zeigt sie nicht. Den vollständigen Verlauf enthält die Datei für jedes Betriebsmittel, solange ein Lauf höchstens eine Million Werte hat (rund 100 Betriebsmittel über ein Jahr in Stunden). Darüber für alle, die in der Referenz oder im Fall die Warnschwelle erreichen oder das Spannungsband verlassen; die Referenz zeigt sie dann auch für jedes Betriebsmittel, das ein Fall dorthin bringt. Verteilung und Kennwerte gibt es immer für alle.</p>
+<p>Verteilungen, Verläufe und die Auswertung nach Tageszeit brauchen die QDS; ein Lauf nur mit n-1 zeigt sie nicht.</p>
+<h3>Große Netze</h3>
+<p>Der HTML-Bericht ist eine Gesamtbewertung, keine Kopie aller Ergebnisse. Je Art (Leitungen, Trafos, Knoten) haben höchstens die 200 kritischsten Betriebsmittel eigene Werte: zuerst die mit Verletzung, dann die höchsten. Zeitverläufe gibt es, so weit etwa eine Million Werte je Lauf reichen. Verteilungen, Extremwert je Zeitschritt und Verletzungszeiträume in n-0 decken weiter das ganze Netz ab. Lange Listen tragen die schlimmsten Zeilen (in der Regel 2000 je Fall, Kontingenzregister 500 mit Befund, Leitungsdiagramm 30); die Seite nennt unter <b>Shortened lists</b>, was gekürzt ist. Das Gesamtergebnis zählt immer die vollständigen Tabellen; PDF und Ergebnisobjekte bleiben vollständig.</p>
 </details>
 <details class="sec" id="einstellungen"><summary>Einstellungen (Auswahl mit Vorgabe)</summary>
 <div class="tbl"><table>

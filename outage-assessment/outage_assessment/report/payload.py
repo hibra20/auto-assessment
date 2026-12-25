@@ -6,7 +6,7 @@ from datetime import datetime
 
 from ..config import (
     ASSESSMENT_NOT_EVALUATED, DATA_CONTRACT_VERSION, LEVEL_N0, N1_PRIME, N1_PRIME_ALONE, TEMPLATE_NAME,
-    TEMPLATE_VERSION)
+    PLAN_READY, TEMPLATE_VERSION)
 from ..contract import TABLES
 from ..values import format_time_step, period_text
 from ..settings import VOLTAGES_OFF_TEXT, voltage_limits_text, voltages_assessed
@@ -159,6 +159,18 @@ def _mark_voltages_off(payload):
     payload['ScriptedChangeVoltage'] = [empty]
 
 
+def _planned_outage_quality(payload, request):
+    """How many planned outages the run calculated. One that a case names counts as found, also when the list of the
+    project's outages lacks it."""
+    plans = request.get('cases') or ()
+    assigned = {record['key'] for plan in plans for record in plan['members']}
+    calculated = {record['key'] for plan in plans if plan['status'] == PLAN_READY for record in plan['members']}
+    found = assigned | {record['key'] for record in request.get('records') or ()}
+    _quality(payload, 'planned_outages', 'Planned outages', 'PASS' if calculated and calculated == assigned else 'WARNING',
+             '{} found; {} in a calculated planning case; {} not calculated.'.format(
+                 len(found), len(calculated), len(found) - len(calculated)))
+
+
 def build_cases_payload(study_case, results, project_name, result_name, request, generated_by, run_mode):
     payload = empty_payload()
     request = request or {}
@@ -202,10 +214,7 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
         'contingency_text': n1_meta_text(results)[1],
     })
     _case_rows(payload, results, request)
-    records = request.get('records') or []
-    used = {record['key'] for plan in request.get('cases') or () for record in plan['members']}
-    _quality(payload, 'planned_outages', 'Planned outages', 'PASS' if used else 'WARNING',
-             '{} found; {} assigned to a planning case; {} not calculated.'.format(len(records), len(used), len(records) - len(used)))
+    _planned_outage_quality(payload, request)
     _model_quality(payload, results, request)
     _case_metrics(payload, results)
     _pies(payload, results)

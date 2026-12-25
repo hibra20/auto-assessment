@@ -11,6 +11,7 @@ import time
 import pytest
 from _paths import PACKAGE
 
+from outage_assessment import config as oa_config
 from outage_assessment.app import run as app_run
 from outage_assessment.html_report import launch, make_report
 from outage_assessment.runtime import folders
@@ -209,3 +210,130 @@ def test_without_a_desktop_the_user_folder_takes_the_report(tmp_path, monkeypatc
     (tmp_path / "Desktop").mkdir()
     assert folders.desktop_folder() == str(tmp_path / "Desktop")
     assert folders.folder_problem("Desktop") and not folders.folder_problem(str(tmp_path))
+
+
+# ---------------------------------------------------------------------------
+# Overall result: (n-0)', n-1 and the data quality of every case together
+# ---------------------------------------------------------------------------
+def _case(name='C1', assessment=oa_config.ASSESSMENT_OK, lines='none', nminus_text='', **more):
+    return dict({'case_order': 1, 'case_name': name, 'assessment': assessment, 'assessment_reason': '',
+                 'lines_text': lines, 'transformers_text': 'none', 'nodes_text': 'none', 'coverage_text': '100 %',
+                 'max_loading_text': '92.2 %', 'max_loading_element': 'L1', 'violation_hours_text': '0.00 h',
+                 'nminus_text': nminus_text}, **more)
+
+
+def _n1(name='C1', basis='38 contingencies, 48 study time(s)', level="(n-1)' against n-1"):
+    return {'case_name': name, 'level_text': level, 'basis_text': basis}
+
+
+def _element(status, value, element='L2', contingency='L3', criterion='loading', name='C1'):
+    return {'case_name': name, 'status': status, 'criterion': criterion, 'case_text': value, 'reference_text': '-',
+            'element_name': element, 'contingency_name': contingency}
+
+
+def _overall(summary, **tables):
+    names = {'n1': 'ScriptedNminusSummary', 'elements': 'ScriptedNminusElement', 'coverage': 'ScriptedCoverage'}
+    found = make_report.assessment(dict({names[key]: rows for key, rows in tables.items()},
+                                        ScriptedCaseSummary=[summary]))
+    row, = found
+    return row
+
+
+def test_a_case_without_a_finding_and_without_a_gap_is_clear():
+    row = _overall(_case(), n1=[_n1()])
+    assert row['result'] == 'NO VIOLATION FOUND'
+    assert (row['n0'], row['n1'], row['quality']) == ('no violation', 'no violation', 'complete')
+
+
+def test_new_findings_after_a_contingency_outweigh_a_clean_n_0():
+    row = _overall(_case(), n1=[_n1()], elements=[
+        _element('NEW', '126.1 %'), _element('NEW', '105.0 %', 'L4'), _element('PRE-EXISTING', '110.0 %', 'L5')])
+    assert row['result'] == 'NEW OR WORSE'
+    assert row['n0'] == 'no violation'
+    assert row['n1'] == '2 new · 1 pre-existing'
+    assert row['n1_worst'] == '126.1 % · L2 after L3'
+
+
+def test_a_violation_that_was_there_before_is_not_called_new():
+    row = _overall(_case(assessment=oa_config.ASSESSMENT_PREEXISTING, lines='1 pre-existing'), n1=[_n1()])
+    assert row['result'] == 'EXISTING VIOLATIONS'
+
+
+def test_without_a_comparison_an_exceeded_limit_is_still_a_violation():
+    reference = _case('Reference', assessment='BASELINE', lines='2 exceeded')
+    assert _overall(reference)['result'] == 'LIMIT VIOLATED'
+
+
+def test_nothing_found_with_values_missing_is_not_called_clear():
+    gaps = {'case_name': 'C1', 'level': "(n-1)'", 'cells_required': 1000, 'failed_cells': 0,
+            'not_evaluated_cells': 38, 'not_comparable_cells': 0, 'times_requested': 48, 'times_calculated': 48}
+    row = _overall(_case(), n1=[_n1()], coverage=[gaps])
+    assert row['result'] == 'INCOMPLETE'
+    assert row['quality'] == "(n-1)': 3.8 % of the values not assessable"
+
+
+@pytest.mark.parametrize('basis,level', [('NOT EVALUATED: no result', '-'),
+                                         ('1 contingencies, 1 study time(s); INCOMPLETE: stopped', "(n-1)' against n-1")])
+def test_an_n_1_that_did_not_finish_is_not_called_clear(basis, level):
+    row = _overall(_case(), n1=[_n1(basis=basis, level=level)])
+    assert row['result'] == 'INCOMPLETE'
+
+
+def test_a_run_without_n_1_says_so_in_the_result():
+    row = _overall(_case(nminus_text='n-1: not assessed'))
+    assert row['result'] == "NO VIOLATION IN (N-0)'"
+    assert row['n1'] == 'not calculated'
+
+
+def test_a_case_that_was_not_calculated_has_no_verdict():
+    row = _overall(_case(assessment=oa_config.ASSESSMENT_NOT_EVALUATED, lines='', transformers_text='', nodes_text='',
+                         assessment_reason='a rule is broken'))
+    assert row['result'] == 'NOT CALCULATED'
+    assert 'a rule is broken' in row['quality']
+
+
+def test_the_page_carries_the_overall_result(tmp_path):
+    source, report = _tables(tmp_path), tmp_path / 'run.html'
+    make_report.write_report(source, report)
+    raw = re.search(r'id="data">(.*?)</script>', report.read_text(encoding='utf-8'), re.S).group(1)
+    assert [row['case_name'] for row in json.loads(raw)['assessment']] == [row['case_name'] for row in ROWS]
+
+
+# ---------------------------------------------------------------------------
+# A large network: the page assesses it, it does not carry every row
+# ---------------------------------------------------------------------------
+def test_the_page_keeps_the_worst_rows_of_a_long_list(monkeypatch):
+    monkeypatch.setitem(make_report.PAGE_ROWS, 'ScriptedContingencyEpisodes', 2)
+    episodes = [{'case_order': case, 'violation': colour, 'peak_text': peak} for case, colour, peak in
+                ((1, 2, '50.0 pp'), (1, 1, '5.0 pp'), (1, 1, '9.0 pp'), (2, 2, '1.0 pp'))]
+    shown, shortened = make_report.shorten({'ScriptedContingencyEpisodes': episodes})
+    assert shown['ScriptedContingencyEpisodes'] == episodes[1:], 'per case, what a case causes first, in their order'
+    assert shortened == {'ScriptedContingencyEpisodes': [3, 4]}
+
+
+def test_a_contingency_without_a_finding_or_a_gap_is_not_on_the_page():
+    register = [{'case_order': 1, 'contingency_name': name, 'violation_events': found, 'critical_times': 0,
+                 'failed_times': failed, 'missing_times': 0} for name, found, failed in
+                (('quiet', 0, 0), ('loud', 3, 0), ('broken', 0, 1))]
+    shown, shortened = make_report.shorten({'ScriptedContingencyRegister': register, 'ScriptedCaseSummary': ROWS})
+    assert [row['contingency_name'] for row in shown['ScriptedContingencyRegister']] == ['loud', 'broken']
+    assert shown['ScriptedCaseSummary'] == ROWS
+    assert shortened == {'ScriptedContingencyRegister': [2, 3]}
+
+
+def test_the_overall_result_counts_the_rows_the_page_leaves_out(tmp_path, monkeypatch):
+    monkeypatch.setitem(make_report.PAGE_ROWS, 'ScriptedNminusElement', 1)
+    source, report = tmp_path / 'run.json', tmp_path / 'run.html'
+    source.write_text(json.dumps({'tables': {
+        'ScriptedCaseSummary': [_case()], 'ScriptedNminusSummary': [_n1()],
+        'ScriptedNminusElement': [_element('NEW', '120.0 %'), _element('NEW', '110.0 %')]}}), encoding='utf-8')
+    make_report.write_report(source, report)
+    data = json.loads(re.search(r'id="data">(.*?)</script>', report.read_text(encoding='utf-8'), re.S).group(1))
+    assert data['assessment'][0]['n1'] == '2 new'
+    assert len(data['tables']['ScriptedNminusElement']['rows']) == 1
+    assert data['shortened'] == {'ScriptedNminusElement': [1, 2]}
+
+
+def test_elements_with_open_results_are_part_of_the_data_quality():
+    row = _overall(_case(), n1=[dict(_n1(), open_count='57')])
+    assert (row['result'], row['quality']) == ('INCOMPLETE', 'n-1: 57 element(s) not fully assessable')

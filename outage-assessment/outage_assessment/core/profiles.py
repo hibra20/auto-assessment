@@ -1,10 +1,9 @@
 """What only the HTML report shows of a quasi-dynamic simulation: distributions and time courses of the equipment.
 
-Built while the values of every time step are still in memory. Every element of the report has its distribution, over
-the whole period and over the planned outages of the case beside the reference at the same time steps, and one beyond
-its limit the time steps in which it is, for the evaluation by time of day, weekday and month. A run up to
-COURSE_VALUES keeps the complete course of every element, a larger one those of the elements that reach the warning
-threshold or leave the voltage band in the reference or in this run; the report names what it leaves out.
+Built while the values of every time step are still in memory. The report assesses the whole network, it does not
+carry a copy of it: per kind of element only the REPORT_ELEMENTS most critical ones are listed with their own values
+and, as far as COURSE_VALUES reaches, their course. The distributions, the extreme value of every time step and the
+stretches beyond a limit still cover every element.
 """
 
 from __future__ import annotations
@@ -24,6 +23,9 @@ CLASSES_PER_PU = 200
 # The courses are whole numbers: 0.1 % loading, 0.0001 p.u. voltage.
 # About 5 MB per run in the file; every element of 100 has its course over a year in steps of one hour.
 COURSE_VALUES = 1000000
+MIN_COURSES = 20
+# Listed elements per kind: lines, transformers, nodes.
+REPORT_ELEMENTS = 200
 COURSE_SCALE = {'line': 10, 'transformer': 10, 'voltage': 10000}
 
 
@@ -138,6 +140,7 @@ def run_profile(result, others=(), reference=None):
     rows = window_rows(result['hours'], windows) if windows and result.get('absolute') and (
         reference is None or reference['hours'] == result['hours']) else ()
     every = sum(len(item.get('values') or ()) for item in result['item_by_key'].values()) <= COURSE_VALUES
+    wanted = []  # (not asked for, -severity, key, item, scale) of the elements whose course is of interest
     for category, found in result['by_category'].items():
         found = [(item, stats) for item, stats in found if stats is not None and item.get('values')]
         scale = COURSE_SCALE.get(category)
@@ -150,8 +153,10 @@ def run_profile(result, others=(), reference=None):
                 'max': stats['max'], 'mean': stats['mean'], 'hours': stats.get('hours_over') or 0.0,
                 'time_min': stats['time_min'], 'time_max': stats['time_max'],
                 'outages': _during_outages(item, reference, rows, numpy)}
-            if every or key in others or notable(item, stats):
+            if every:
                 courses[key] = _scaled(item['values'], scale)
+            elif key in others or notable(item, stats):
+                wanted.append((key not in others, -_severity(elements[key]), key, item, scale))
             if is_critical(item, stats):
                 beyond[key] = _beyond(item)
         items = [item for item, _stats in found]
@@ -160,7 +165,69 @@ def run_profile(result, others=(), reference=None):
             values, places = _outermost(items, pick, missing)
             outer[category, side] = _scaled(values, scale), [
                 None if place is None else (category, items[place]['key']) for place in places]
+    if wanted:
+        # What another run asks for first, then the most critical ones, as many as the page can hold.
+        budget = max(MIN_COURSES, COURSE_VALUES // max(1, len(result['hours'])))
+        for _asked, _severity_, key, item, scale in sorted(wanted, key=lambda entry: entry[:3])[:budget]:
+            courses[key] = _scaled(item['values'], scale)
     return {'elements': elements, 'courses': courses, 'outer': outer, 'beyond': beyond}
+
+
+def _severity(element):
+    """The highest loading; for a node how far it leaves its band, negative inside."""
+    if element['meta']['category'] in LOADING_CATEGORIES:
+        return element['max']
+    lower, upper = element['meta']['limit']
+    return max(lower - element['min'], element['max'] - upper)
+
+
+def _listed(shown):
+    """The keys of the elements the report lists: per kind those with a violation first, then by severity."""
+    ranked = {}
+    for result in shown:
+        profile, after = result['profile'], ((result.get('n1') or {}).get('comparison') or {}).get('elements') or {}
+        found = {element for (element, _quantity), item in after.items() if 'finding' in item}
+        for key, element in profile['elements'].items():
+            rank = (0 if key in profile['beyond'] or key[1] in found else 1, -_severity(element))
+            ranked[key] = min(rank, ranked.get(key, rank))
+    listed, taken = set(), Counter()
+    for key in sorted(ranked, key=lambda key: (ranked[key], str(key))):
+        if taken[key[0]] < REPORT_ELEMENTS:
+            taken[key[0]] += 1
+            listed.add(key)
+    return listed, Counter(key[0] for key in ranked), taken
+
+
+def _spread(profile, reference, is_reference):
+    """{category: {grid: {'all'|'outages': {'own'|'ref': [classes of all time steps, classes of the extremes]}}}}
+    over every element; the extreme of a line is its highest, of a node its lowest value."""
+    sums = {}
+
+    def add(meta, span, name, side):
+        classes, lowest, highest = side
+        if not classes:
+            return
+        time, extreme = sums.setdefault(meta['category'], {}).setdefault(meta['grid'], {}).setdefault(
+            span, {}).setdefault(name, (Counter(), Counter()))
+        for offset, number in enumerate(classes[1:]):
+            time[classes[0] + offset] += number
+        extreme[int(highest) if meta['category'] in LOADING_CATEGORIES else int(lowest * CLASSES_PER_PU + 1e-6)] += 1
+    own = {} if is_reference else profile['elements']
+    other = (profile if is_reference else reference or {}).get('elements') or {}
+    for key in own.keys() | other.keys():
+        meta = (own.get(key) or other[key])['meta']
+        for name, element in (('own', own.get(key)), ('ref', other.get(key))):
+            if element:
+                add(meta, 'all', name, (element['classes'], element['min'], element['max']))
+        for name, side in zip(('own', 'ref'), (own.get(key) or {}).get('outages') or ()):
+            add(meta, 'outages', name, side)
+
+    def dense(counted):
+        first = min(counted)
+        return [first] + [counted.get(number, 0) for number in range(first, max(counted) + 1)]
+    return {category: {grid: {span: {name: [dense(time), dense(extreme)] for name, (time, extreme) in sides.items()}
+                              for span, sides in spans.items()} for grid, spans in grids.items()}
+            for category, grids in sums.items()}
 
 
 def _meta(item):
@@ -184,11 +251,17 @@ def report_profiles(results):
     def number_of(key):
         return None if key is None else numbers[key]
     shown = [result for result in results if result.get('profile') and result['status'] == CONVERGED]
+    listed, totals, taken = _listed(shown)
+    named = set(listed)
+    for result in shown:
+        named.update(result['profile']['beyond'])
+        named.update(key for _values, keys in result['profile']['outer'].values() for key in keys if key is not None)
     for result in shown:
         for key, element in result['profile']['elements'].items():
-            if key not in numbers:
+            if key in named and key not in numbers:
                 numbers[key] = len(elements)
                 elements.append(element['meta'])
+    reference = next((result['profile'] for result in shown if result['id'] == REFERENCE_ID), None)
     for result in shown:
         profile = result['profile']
         axis = {'labels': result['labels'], 'hours': [round(hour - result['hours'][0], 6) for hour in result['hours']],
@@ -203,10 +276,11 @@ def report_profiles(results):
             'windows': windows,
             'elements': {numbers[key]: [element[name] for name in (
                 'min', 'max', 'mean', 'hours', 'time_min', 'time_max', 'classes', 'outages')]
-                for key, element in profile['elements'].items()},
-            'courses': {numbers[key]: values for key, values in profile['courses'].items()},
+                for key, element in profile['elements'].items() if key in listed},
+            'courses': {numbers[key]: values for key, values in profile['courses'].items() if key in listed},
+            'spread': _spread(profile, reference, result['id'] == REFERENCE_ID),
             'beyond': {numbers[key]: stretches for key, stretches in profile['beyond'].items()},
             'outer': {'{} {}'.format(*side): [values, [number_of(key) for key in keys]]
                       for side, (values, keys) in profile['outer'].items()}})
     return {'runs': runs, 'elements': elements, 'axes': axes, 'classes_per_pu': CLASSES_PER_PU,
-            'scale': COURSE_SCALE} if runs else {}
+            'scale': COURSE_SCALE, 'totals': dict(totals), 'listed': dict(taken)} if runs else {}
