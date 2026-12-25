@@ -60,8 +60,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       100 %). Kosten: 25 s Vorauswahl, dazu werden die Sweeps in 24er-Stücke geteilt (104 Ausfallanalysen). Vorschlag:
       Wird alles ausgewählt, ohne Stückelung voll AC rechnen. Laufzeit 10:20 min. (24.12.)
 - [ ] **B14** (`benchmark_n1.py`, 26.12.: P-DC endete mit „Execute returned 1“, weil der Benchmark `maxLoadAbs`
-      anders als das Tool nicht angehoben hat. Behoben, in PowerFactory ungeprüft: Benchmark erneut ausführen,
-      erwartet wird „maxLoadAbs raised to 103 %“ und „P-DC calculated“.) (`probe_screening_results.py`, 25.12.: DC screening scheitert, solange der DC-Grundfall `maxLoadAbs`
+      anders als das Tool nicht angehoben hat. Behoben und am 26.12. am IEEE39 bestätigt:
+      auf 103 % angehoben, Woche alle 4872 Verletzungen gefunden, 6048 von 7896 Fällen in AC, aber 13,3 s statt
+      10,4 s voll AC. P-ACL ist wieder im Benchmark, noch nicht gemessen.) (`probe_screening_results.py`, 25.12.: DC screening scheitert, solange der DC-Grundfall `maxLoadAbs`
       erreicht, hier 101,9 %; mit 120 rechnet es 35 von 46 Ausfällen in AC, und in der ausgegebenen Stunde hat keiner
       der 11 übrigen in Full AC 100 % oder mehr. Offen: ein Lauf über den ganzen Zeitraum.) 8.12.0, in PowerFactory ungeprüft: „DC screening“ ist jetzt das Screening von PowerFactory
       (`iopt_Linear = 3`). Prüfen am IEEE39: Warnungen im Log, `maxLoadAbs` wird auf 103 % angehoben, danach dieselben

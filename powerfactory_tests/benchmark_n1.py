@@ -8,7 +8,7 @@ from the start time of the ComStatsim):
 
   REF    full AC load flow for every contingency and hour: the reference for what a screening may not miss.
   P-DC   PowerFactory: DC screening, AC load flow for critical cases.
-  P-ACL  PowerFactory: linearised AC screening. Not in VARIANTS: it calculated every case in AC.
+  P-ACL  PowerFactory: linearised AC screening, AC load flow for critical cases.
   E      own screening: one quasi-dynamic simulation gives the n-0 flows, LODF factors from a DC model of the network
          give the n-1 loadings of every hour, only the hours and contingencies above the screening threshold are
          recalculated in AC. Needs numpy and scipy.
@@ -24,8 +24,8 @@ restored and read back. Not covered: voltage, generator and load contingencies, 
 
 STAGES = (("1 day", 24), ("1 week", 168))
 RUN_YEAR = False          # adds one year (8760 h); takes about 15 minutes per variant on the small test network
-# (variant, screeningMeth of PowerFactory); None: the own screening. ("P-ACL", 1) screened nothing and is left out.
-VARIANTS = (("P-DC", 0), ("E", None))
+# (variant, screeningMeth of PowerFactory); None: the own screening.
+VARIANTS = (("P-DC", 0), ("P-ACL", 1), ("E", None))
 LIMIT = 100.0
 FALLBACK_LIMIT = 80.0
 MARGIN = 10.0             # own screening: recalculate from limit - MARGIN
