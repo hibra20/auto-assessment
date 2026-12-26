@@ -54,19 +54,31 @@ def test_the_reference_shows_its_violations_after_a_contingency():
 def test_new_findings_do_not_hide_that_the_assessment_is_incomplete():
     payload = _with_n1({}, {TIMES[0]: 110.0}, unreadable=TIMES[1:2])
     row = _row(payload, "ScriptedCaseOverview", case_name="Case C1", level="(n-1)'")
-    assert (row["absolute_text"], row["completeness_text"]) == ("LIMIT VIOLATED", "INCOMPLETE")
+    assert (row["absolute_text"], row["completeness_text"]) == ("LIMIT VIOLATED", "FULL AC \u2013 INCOMPLETE")
     assert row["impact_text"] == "1 new"
     assert (row["new_text"], row["worsened_text"]) == ("1", "0")
     assert row["summary_text"] == "NEW OR WORSENED FINDINGS \u2013 ASSESSMENT INCOMPLETE"
     assert row["violation"] == 1 and row["gap_text"]
 
 
-def test_a_screened_result_is_not_called_complete():
+def test_a_screened_result_is_complete_only_for_what_was_selected():
     payload = _with_n1(method=oa_config.N1_METHOD_E)
     row = _row(payload, "ScriptedCaseOverview", case_name="Case C1", level="(n-1)'")
-    assert (row["absolute_text"], row["completeness_text"]) == ("NO VIOLATION FOUND", "METHOD NOT VERIFIED")
-    assert row["summary_text"] == "NO VIOLATION FOUND \u2013 METHOD NOT VERIFIED"
+    assert (row["absolute_text"], row["completeness_text"]) == ("NO VIOLATION FOUND", "SCREENED \u2013 SELECTED AC COMPLETE")
+    assert row["summary_text"] == "NO VIOLATION FOUND \u2013 SCREENED"
     assert "screen" in row["limitation_text"].lower()
+
+
+def test_an_incomplete_screened_result_says_both():
+    payload = _with_n1({}, {TIMES[0]: 110.0}, unreadable=TIMES[1:2], method=oa_config.N1_METHOD_E)
+    row = _row(payload, "ScriptedCaseOverview", case_name="Case C1", level="(n-1)'")
+    assert row["completeness_text"] == "SCREENED \u2013 SELECTED AC INCOMPLETE"
+    assert row["summary_text"] == "NEW OR WORSENED FINDINGS \u2013 ASSESSMENT INCOMPLETE (SCREENED)"
+
+
+def test_a_full_calculation_says_full_ac():
+    row = _row(_with_n1(), "ScriptedCaseOverview", case_name="Case C1", level="(n-1)'")
+    assert (row["completeness_text"], row["summary_text"]) == ("FULL AC \u2013 COMPLETE", "NO VIOLATION FOUND")
 
 
 def test_without_n1_in_the_run_the_rows_say_not_calculated():
@@ -112,3 +124,13 @@ def test_with_voltages_off_the_model_quality_says_not_assessed_instead_of_warnin
     payload = _report(*_run(_line(50.0, 50.0), {}))
     row = _row(payload, "ScriptedModelQuality", check_id="series_voltage")
     assert (row["status"], row["message"]) == ("INFO", "Voltages not assessed ('Assess voltages' is off).")
+
+
+@pytest.mark.parametrize("violations, verdict", [({}, "NO LIMIT EXCEEDED IN SELECTED"),
+                                                 ({TIMES[0]: 110.0}, "NO ADDITIONAL VIOLATION IN SELECTED")])
+def test_a_screened_case_without_findings_is_not_called_within_its_limits(violations, verdict):
+    results, plans = _run(_line(50.0, 50.0, 50.0, 50.0), {"C1": (_line(50.0, 50.0, 50.0, 50.0), (0, 4))})
+    results[1]["n1"] = _n1_entry(plans[0], _n1_side(violations), _n1_side(violations))
+    results[1]["n1"]["statistics"]["coverage"]["balance"]["cells"]["screened_out"] = 3
+    row = _row(_report(results, plans, ("n-0", "n-1", "(n-1)'")), "ScriptedCaseStatistics", level="(n-1)'")
+    assert (row["assessment"], row["violation"]) == (verdict, 2)

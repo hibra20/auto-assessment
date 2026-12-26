@@ -10,7 +10,7 @@ from ..pf import outages as pf_outages
 from ..config import OUTAGE_END_ATTRIBUTES, OUTAGE_START_ATTRIBUTES, OWN_DATES_PREFIX, PLANNED_OUTAGE_OPTION
 from ..values import _format_pf_time, finite_number
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
-from ..runtime.logger import LOG_COMPACT
+from ..runtime.logger import LOG_DETAILED
 from ..pf.objects import (
     _as_objects, _format_setting_value, _read_setting, _set_scalar_attribute, delete_object, object_name,
     safe_attr)
@@ -117,7 +117,7 @@ def case_outages(plan, records, logger):
                                                 "calculated.".format(record['name']))
                 replaced[record['key']] = dict(record, _object=copy, window=(start, end),
                                                start_time=_format_pf_time(start), end_time=_format_pf_time(end))
-                logger.write("CALCULATION", "TEST outage dates: case {}: '{}' is planned {}; own dates from the GUI {} - "
+                logger.write("CALCULATION", "Outage dates: case {}: '{}' is planned {}; own dates from the GUI {} - "
                              "{}. Planned outage '{}' reads back {}, equipment {}; the original is set to "
                              "'Ignored'.".format(plan.get('id', '?'), record['name'],
                                                  _window_on(record['_object']), _format_pf_time(start),
@@ -125,7 +125,7 @@ def case_outages(plan, records, logger):
                                                  ', '.join(sorted(object_name(item) for item in
                                                                   pf_outages._outage_parts(copy)[1].values()
                                                                   if item is not None)) or 'none'), 4,
-                             verbosity=LOG_COMPACT)
+                             verbosity=LOG_DETAILED)
             writing.__exit__(None, None, None)
             writing = None
             yield [replaced.get(record['key'], record) for record in records]
@@ -134,11 +134,11 @@ def case_outages(plan, records, logger):
             writing.__exit__(None, None, None)
         for record in plan['overridden']:
             if record['key'] in replaced:
-                logger.write("RESTORE", "TEST outage dates: '{}' stays in the project ('Ignored'); the original "
+                logger.write("RESTORE", "Outage dates: '{}' stays in the project ('Ignored'); the original "
                              "'{}' reads {}, 'Ignored' = {}.".format(
                                  object_name(replaced[record['key']]['_object']), record['name'],
                                  _window_on(record['_object']), safe_attr(record['_object'], 'outserv', '?')), 4,
-                             verbosity=LOG_COMPACT)
+                             verbosity=LOG_DETAILED)
 
 
 def applied_text(command, records, option=PLANNED_OUTAGE_OPTION):

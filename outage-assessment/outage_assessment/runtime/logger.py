@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import textwrap
 from datetime import datetime
 
@@ -67,11 +68,10 @@ def log_failure(logger, exc):
 LOG_COMPACT, LOG_STANDARD, LOG_DETAILED, LOG_DIAGNOSTIC = LOG_LEVELS = ('compact', 'standard', 'detailed', 'diagnostic')
 LOG_LEVEL_LABELS = {LOG_COMPACT: 'Compact', LOG_STANDARD: 'Standard', LOG_DETAILED: 'Detailed', LOG_DIAGNOSTIC: 'Diagnostic'}
 LOG_LEVEL_HELP = {
-    LOG_COMPACT: 'step headings, warnings and errors, the case results and the completion line',
-    LOG_STANDARD: 'compact plus the settings, planning cases, QDS period, applied outages, outage checks, '
-                  'time-dependent operation, quality findings and the time measurement',
-    LOG_DETAILED: 'standard plus every planned outage with its window, switch states, recorded variables, grids '
-                  'and the publication of each table',
+    LOG_COMPACT: 'the four steps, the end of each calculation, errors, the result and what to check before using it',
+    LOG_STANDARD: 'compact plus project, assessments, cases and the start of each calculation',
+    LOG_DETAILED: 'standard plus the settings, QDS period, applied outages, outage checks, every warning where it '
+                  'happens, result series, the publication of each table and the time measurement',
     LOG_DIAGNOSTIC: 'detailed plus project paths, the complete data of every planned outage and the object interfaces',
 }
 
@@ -104,14 +104,13 @@ class RunLogger:
     """Structured progress output for the PowerFactory output window.
 
     Every line has a severity (INFO, WARNING, ERROR) and a verbosity (LOG_LEVELS):
-    a line shows when its verbosity is within the chosen level. Warnings, errors,
-    section and case headings are always shown.
+    a line shows when its verbosity is within the chosen level. Errors and section
+    headings are always shown. Below the detailed level a warning is not printed
+    where it happens: check_list() prints every one once, at the end of the run.
 
     The layout keeps a long run readable, with blocks apart and nothing lost in dense lines:
 
-        [OA 8.3.1] ==============================================  section: one step of the run
-        [OA 8.3.1]  STEP 4/7 · Calculation
-        [OA 8.3.1] ==============================================
+        [OA 8.3.1] == STEP 2/4 · Calculation ====================  section: one step of the run
         [OA 8.3.1] 17:05:51 +12.3s   message                        one action, wrapped under itself
         [OA 8.3.1]                   detail                         details aligned under the message
         [OA 8.3.1] 17:05:52 +13.0s   WARNING  message               warnings and errors marked, nothing else
@@ -166,6 +165,8 @@ class RunLogger:
         # `stage` and `step` are kept by the callers for the meaning of a line; the section heading shows the step.
         if level in ("WARNING", "ERROR") and stage != "FAILED":
             _remember_warning(message)
+        if self._held_back(level):
+            return
         # Clock time, and the run time without the time the case manager window stood open.
         clock = "{} {}".format(datetime.now().strftime("%H:%M:%S"), elapsed_text(run_state.RUN_STATS.run_time()))
         marker = stage if stage in self.MARKED_STAGES else level if level in ("WARNING", "ERROR") else ""
@@ -180,6 +181,31 @@ class RunLogger:
         lines = textwrap.wrap(text, width=self.TEXT_WIDTH, break_long_words=False, break_on_hyphens=False) or [""]
         self._emit("\n".join(["{} {}{}".format(self.PREFIX, head, lines[0]).rstrip()] + [indent + line for line in lines[1:]]))
 
+    def _held_back(self, level):
+        """A warning that waits for check_list()."""
+        return level == "WARNING" and not self.shows(LOG_DETAILED) and not RUN_CONTEXT.get('checks_listed')
+
+    def remember(self, message):
+        """`message` for check_list() only."""
+        _remember_warning(message)
+
+    def check_list(self):
+        """Every warning of the run once, with the cases it came from. Later warnings are printed where they happen."""
+        RUN_CONTEXT['checks_listed'] = True
+        found = {}
+        for case, message in RUN_CONTEXT.get('warning_pairs') or ():
+            cases = found.setdefault(message, [])
+            if case and case not in cases:
+                cases.append(case)
+        if not found:
+            return
+        self.blank()
+        self.detail("Check before using the result ({}):".format(len(found)), verbosity=LOG_COMPACT, wrap=False)
+        for message, cases in found.items():
+            # The case by its number; not repeated where the warning names it itself.
+            names = ", ".join(number for number in dict.fromkeys(map(_case_number, cases)) if number not in message)
+            self.detail("  - " + message + (" ({})".format(names) if names else ""), verbosity=LOG_COMPACT)
+
     def _plain(self, text, level="INFO"):
         self._emit("{} {}{}".format(self.PREFIX, "" if level == "INFO" else level + ": ", text).rstrip())
 
@@ -188,9 +214,8 @@ class RunLogger:
 
     def section(self, title):
         self._emit("")
-        self._plain("=" * self.WIDTH)
-        self._plain(" " + title)
-        self._plain("=" * self.WIDTH)
+        head = "== " + title + " "
+        self._plain(head + "=" * max(3, self.WIDTH - len(head)))
 
     def step(self, number, title):
         RUN_CONTEXT['step'] = "STEP {}/{} \u00b7 {}".format(number, TOTAL_STEPS, title)
@@ -198,8 +223,11 @@ class RunLogger:
         run_state.RUN_STATS.start_step(number, title)
         self.section(RUN_CONTEXT['step'])
 
-    def case(self, title):
+    def case(self, title, verbosity=LOG_STANDARD):
+        """The heading of one case; with `verbosity` detailed it only names the case for what follows."""
         RUN_CONTEXT['case'] = title
+        if verbosity == LOG_DETAILED and not self.shows(verbosity):
+            return
         head = "-- " + title + " "
         self._emit("")
         self._plain(head + "-" * max(3, self.WIDTH - len(head)))
@@ -209,6 +237,8 @@ class RunLogger:
             return
         if level == "WARNING":
             _remember_warning(message)
+        if self._held_back(level):
+            return
         text = message if level == "INFO" else level + ": " + message
         if not text.strip():
             self._emit("")
@@ -276,10 +306,26 @@ class WarningGroup:
         self.kinds = {}
 
 
+def _case_number(heading):
+    """'OUT01' of 'Case OUT01 \u00b7 NE_L1' and of 'Evaluation \u00b7 Case OUT01 \u00b7 NE_L1'."""
+    found = re.search(r"Case (\S+)|\bREF\b", heading)
+    return (found.group(1) or found.group(0)) if found else heading
+
+
 def _remember_warning(message):
     warnings = RUN_CONTEXT.setdefault('warnings', [])
-    if len(warnings) < 200:
-        warnings.append(((RUN_CONTEXT.get('case') or '') + ': ' if RUN_CONTEXT.get('case') else '') + message.strip())
+    if len(warnings) >= 200:
+        return
+    case, text = RUN_CONTEXT.get('case') or '', message.strip()
+    if text.startswith('WARNING: '):
+        text = text[len('WARNING: '):]
+    warnings.append((case + ': ' if case else '') + text)
+    pairs = RUN_CONTEXT.setdefault('warning_pairs', [])
+    # An indented line explains the warning before it (log_error_details).
+    if message.startswith('  ') and pairs:
+        pairs[-1] = (pairs[-1][0], pairs[-1][1] + ' ' + text)
+    else:
+        pairs.append((case, text))
 
 
 def log_run_summary(logger, stats=None):
@@ -292,7 +338,7 @@ def log_run_summary(logger, stats=None):
     longest = stats.longest_work()
     longest_text = "Most of the time went into: {}, {} ({} of the run time).".format(
         longest[0], duration_text(longest[1]), stats.share(longest[1])) if longest and longest[1] > 0 else ""
-    if not logger.shows(LOG_STANDARD):
+    if not logger.shows(LOG_DETAILED):
         logger.write("SUMMARY", "Run time {}{}. {}".format(
             duration_text(stats.run_time()), " ({})".format(waited) if waited else "", longest_text).strip(),
             verbosity=LOG_COMPACT)

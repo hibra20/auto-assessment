@@ -82,31 +82,25 @@ def _band_distance(item):
     return lambda value: max(lower - value, value - upper)
 
 
-def step_status(item, ref_value, case_value):
-    """Classify one time step; both values belong to the same element at the same instant."""
-    measure = excess_function(item)
-    in_ref = None if ref_value is None else measure(ref_value)
-    in_case = None if case_value is None else measure(case_value)
-    return _classify(in_ref, in_case, _tolerance(item), _changes_edge(item, in_ref, in_case, ref_value, case_value))
-
-
 def _changes_edge(item, in_ref, in_case, ref_value, case_value):
     """True when both values violate the voltage band, one below and the other above it."""
     return bool(in_ref and in_case) and item['category'] == 'voltage' and opposite_edges(
         ref_value, case_value, *voltage_limits(item))
 
 
-def _classify(in_ref, in_case, tolerance, changed_edge=False):
+def _classify(in_ref, in_case, tolerance, changed_edge, unreferenced):
     """Status of one time step from the two excesses; None stands for a missing value.
 
     `changed_edge`: an undervoltage in REF is an overvoltage in the case or the other way round; the case causes
     that violation, so it is NEW whatever the two excesses are.
+    `unreferenced`: the status of a violation where there is no value of REF. It is not comparable; only without any
+    reference to compare with is it EXCEEDED.
     """
     if in_case is None:
         # A value only in REF: the case cuts the element off (or switches it off, which compare_element marks).
         return STATUS_DEENERGIZED if in_ref is not None else None
     if in_ref is None:
-        return STATUS_EXCEEDED if in_case > 0 else STATUS_OK
+        return unreferenced if in_case > 0 else STATUS_OK
     if in_case > 0 and (in_ref == 0 or changed_edge):
         return STATUS_NEW
     if in_case > 0:
@@ -123,7 +117,8 @@ def _worst_status(statuses):
     return next((status for status in STATUS_PRECEDENCE if status in present), STATUS_OK)
 
 
-def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_service=False, gaps=()):
+def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_service=False, gaps=(),
+                    compared=True):
     """Time-aligned comparison of one element over `rows`.
 
     `case_values` or `ref_values` may be None when the element has no series
@@ -134,6 +129,7 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
     is_loading = item['category'] in LOADING_CATEGORIES
     measure = excess_function(item)
     tolerance = _tolerance(item)
+    unreferenced = STATUS_NOT_COMPARABLE if compared else STATUS_EXCEEDED
     statuses = []
     caused_rows = []
     violated_rows = []
@@ -156,7 +152,8 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
             ref_peak = size_of(ref_value), ref_value, labels[row], case_value
         in_case = None if case_value is None else measure(case_value)
         in_ref = None if ref_value is None else measure(ref_value)
-        status = _classify(in_ref, in_case, tolerance, _changes_edge(item, in_ref, in_case, ref_value, case_value))
+        status = _classify(in_ref, in_case, tolerance, _changes_edge(item, in_ref, in_case, ref_value, case_value),
+                           unreferenced)
         if status is None:
             continue
         statuses.append(status)
@@ -356,7 +353,7 @@ def compare_case(result, reference, windows, out_of_service_keys=()):
         ref_item = ref_items.get((category, key))
         comparison[category].append(compare_element(
             item, case_item['values'] if case_item else None, ref_item['values'] if ref_item else None,
-            rows, steps, labels, key in out_of_service_keys, gaps))
+            rows, steps, labels, key in out_of_service_keys, gaps, reference is not None))
     caused_rows = set()
     # {row: element keys} at each time step, for what is beyond a limit during an outage state
     beyond = {'violated': {}, 'new': {}, 'worsened': {}}

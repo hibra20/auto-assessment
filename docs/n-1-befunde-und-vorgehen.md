@@ -52,7 +52,7 @@ Klären, ob sich Screening gegenüber voller AC-Rechnung über ein Jahr lohnt, o
 |---|---|
 | REF | volle AC-Rechnung, jede Kontingenz, jede Stunde (Maßstab) |
 | P-DC | PowerFactory: DC-Screening, AC für kritische Fälle |
-| P-ACL | PowerFactory: linearisiertes AC-Screening (`screeningMeth = 1`, Wert noch nicht bestätigt) |
+| P-ACL | PowerFactory: linearisiertes AC-Screening (`screeningMeth = 1`) |
 | E | eigenes Screening: n-0 aus der QDS, LODF aus eigenem DC-Modell, AC nur für auffällige Stunden und Kontingenzen |
 
 ### Ablauf

@@ -911,7 +911,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
   <OaQuaCoverage_HeaderBand Ref="28" type="HeaderBand" isKey="true">
    <Brush>Transparent</Brush>
    <ClientRectangle>0,11.49,27,1</ClientRectangle>
-   <Components isList="true" count="13">
+   <Components isList="true" count="14">
     <OaHeadQuaCoverage1 Ref="29" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>[120:120:120]</Brush>
@@ -1110,11 +1110,29 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
     </OaHeadQuaCoverage11>
+    <OaHeadQuaCoverage14 Ref="58" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>[120:120:120]</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>20.7,0,1.6,1</ClientRectangle>
+     <Conditions isList="true" count="0" />
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5,Bold</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaHeadQuaCoverage14</Name>
+     <Page isRef="0" />
+     <Parent isRef="28" />
+     <Text>Screened out</Text>
+     <TextBrush>White</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaHeadQuaCoverage14>
     <OaHeadQuaCoverage12 Ref="40" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>[120:120:120]</Brush>
      <CanGrow>True</CanGrow>
-     <ClientRectangle>20.7,0,3,1</ClientRectangle>
+     <ClientRectangle>22.3,0,2.2,1</ClientRectangle>
      <Conditions isList="true" count="0" />
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,8.5,Bold</Font>
@@ -1132,7 +1150,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>[120:120:120]</Brush>
      <CanGrow>True</CanGrow>
-     <ClientRectangle>23.7,0,3,1</ClientRectangle>
+     <ClientRectangle>24.5,0,2.2,1</ClientRectangle>
      <Conditions isList="true" count="0" />
      <Expressions isList="true" count="0" />
      <Font>Segoe UI,8.5,Bold</Font>
@@ -1158,7 +1176,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
    <BusinessObjectGuid isNull="true" />
    <CanBreak>True</CanBreak>
    <ClientRectangle>0,13.29,27,0.55</ClientRectangle>
-   <Components isList="true" count="13">
+   <Components isList="true" count="14">
     <OaCellQuaCoverage1 Ref="43" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>Transparent</Brush>
@@ -1390,11 +1408,32 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>
     </OaCellQuaCoverage11>
+    <OaCellQuaCoverage14 Ref="59" type="Text" isKey="true">
+     <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+     <Brush>Transparent</Brush>
+     <CanGrow>True</CanGrow>
+     <ClientRectangle>20.7,0,1.6,0.55</ClientRectangle>
+     <Conditions isList="true" count="2">
+      <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+      <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+     </Conditions>
+     <Expressions isList="true" count="0" />
+     <Font>Segoe UI,8.5</Font>
+     <GrowToHeight>True</GrowToHeight>
+     <Margins>0.12,0.12,0,0</Margins>
+     <Name>OaCellQuaCoverage14</Name>
+     <Page isRef="0" />
+     <Parent isRef="42" />
+     <Text>{ScriptedCoverage.cells_required == 0 ? "-" : ScriptedCoverage.screened_out_cells.ToString()}</Text>
+     <TextBrush>[55:55:55]</TextBrush>
+     <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+     <VertAlignment>Center</VertAlignment>
+    </OaCellQuaCoverage14>
     <OaCellQuaCoverage12 Ref="54" type="Text" isKey="true">
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>Transparent</Brush>
      <CanGrow>True</CanGrow>
-     <ClientRectangle>20.7,0,3,0.55</ClientRectangle>
+     <ClientRectangle>22.3,0,2.2,0.55</ClientRectangle>
      <Conditions isList="true" count="2">
       <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
       <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
@@ -1415,7 +1454,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
      <Brush>Transparent</Brush>
      <CanGrow>True</CanGrow>
-     <ClientRectangle>23.7,0,3,0.55</ClientRectangle>
+     <ClientRectangle>24.5,0,2.2,0.55</ClientRectangle>
      <Conditions isList="true" count="2">
       <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
       <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
@@ -1461,7 +1500,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>OaTextQuaCoverageNote</Name>
      <Page isRef="0" />
      <Parent isRef="56" />
-     <Text>Applicable values are the required values without the ones that do not apply. A share says how much was evaluated; it is no probability of safety.</Text>
+     <Text>Applicable values are the required values without the ones that do not apply. Screened out values have no AC result, as the screening did not select the contingency. A share says how much was evaluated; it is no probability of safety.</Text>
      <TextBrush>[55:55:55]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>

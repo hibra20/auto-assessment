@@ -577,19 +577,19 @@ def test_n1_columns_keep_sparse_zeros_apart_from_measured_values(monkeypatch):
     monkeypatch.setattr(pf_columns, "COLUMN_BUFFER", Vector())
     oa_state.RUN_STATS = runtime_stats.RunStats()
     loading = BulkSub(START, [C1, C2], COLUMNS, {(0, 0): (0, 95.0), (1, 0): (3, 0.0)})
-    assert n1_results._n1_column(loading, 0, 2, "loading") == [95.0, None], "code 3 is not a measured 0 %"
+    assert n1_results._n1_column(loading, 0, 2) == [95.0, None], "code 3 is not a measured 0 %"
     assert oa_state.RUN_STATS.counts == {"columns_bulk": 1, "values_cellwise": 1}
 
     dense = BulkSub(START, [C1, C2], COLUMNS, {(0, 0): (0, 95.0), (1, 0): (0, 92.0)})
-    assert n1_results._n1_column(dense, 0, 2, "loading") == [95.0, 92.0]
+    assert n1_results._n1_column(dense, 0, 2) == [95.0, 92.0]
     assert oa_state.RUN_STATS.counts['columns_bulk'] == 2
 
     voltage = BulkSub(START, [C1, C2], COLUMNS, {(0, 2): (0, 0.99), (1, 2): (3, 0.0)})
-    assert n1_results._n1_column(voltage, 2, 2, "voltage") == [0.99, None], "code 3 is read cell by cell, never a 0 p.u. value"
+    assert n1_results._n1_column(voltage, 2, 2) == [0.99, None], "code 3 is read cell by cell, never a 0 p.u. value"
     assert oa_state.RUN_STATS.counts["values_cellwise"] == 2, "only the doubtful cells"
 
     unwritten = BulkSub(START, [C1, C2], COLUMNS, {(0, 0): (0, 95.0), (1, 0): (3, 1e35)})
-    assert n1_results._n1_column(unwritten, 0, 2, "loading") == [95.0, None], "1e35 marks a cell without a value"
+    assert n1_results._n1_column(unwritten, 0, 2) == [95.0, None], "1e35 marks a cell without a value"
     assert oa_state.RUN_STATS.counts["values_cellwise"] == 3
 
 
@@ -770,7 +770,7 @@ def test_block_tables_publish_every_row_in_every_block():
     payload = report_payload.empty_payload()
     columns = [("C{}".format(n), "Case {}".format(n)) for n in range(1, 5)]
     entries = [("E{}".format(n), "-", {}, 0) for n in range(1, 7000)]
-    report_elements._block_rows(payload, "ScriptedCriticalLines", columns, entries, 3, priority=list(range(len(entries))))
+    report_elements._block_rows(payload, "ScriptedCriticalLines", columns, entries, 3)
 
     rows = payload["ScriptedCriticalLines"]
     assert len(rows) == 2 * len(entries) and {row["block"] for row in rows} == {1, 2}
@@ -886,6 +886,13 @@ def test_a_contingency_that_did_not_converge_is_not_read_as_inside_the_limits():
 
 
 # --- screening methods P and E ----------------------------------------------------------------
+def _selected(keys):
+    """A flow estimate that selects every study time, with the contingencies `keys`."""
+    def screen(method, times, sides, plan):
+        return n1_screening.Selection({moment: set(keys) for moment in times}, [])
+    return screen
+
+
 def _screened_case(screen, method):
     analysis, records, plan, outages, _ = _scenario()
     settings.activate_settings({"n1_method": method})
@@ -902,7 +909,7 @@ def test_a_screened_contingency_has_no_result_and_is_not_a_failure():
         assert sides == [set(), {"fs"}]
         first = pf_objects.object_key(analysis_outages[0])
         selected.update({moment: {first} for moment in times})
-        return selected
+        return n1_screening.Selection(selected, [])
 
     analysis, records, plan, analysis_outages, _ = _scenario()
     settings.activate_settings({"n1_method": "E"})
@@ -914,7 +921,7 @@ def test_a_screened_contingency_has_no_result_and_is_not_a_failure():
     assert all(outage.outserv == 0 for outage in analysis_outages), "'Not analysed' is restored"
     assert "FAILED" not in result["comparison"]["counts"]
     assert "(Flow estimate, screened)" in result["summary"]
-    assert result["details"][0].startswith("Method Flow estimate: only contingencies the screening found")
+    assert result["details"][0].startswith("Method Flow estimate: per topology only the study time")
 
 
 def test_full_ac_does_not_screen():
@@ -946,9 +953,8 @@ def test_a_run_uses_the_chosen_method_and_calls_its_screening_with_fitting_argum
             inspect.signature(real).bind(*arguments)  # the run passes what the real screening takes
             called.append(key)
             times = arguments[4]
-            arguments[11].update({times[0]: 1})
-            arguments[12].append({"side": 0, "moments": list(times)})
-            return {moment: set() for moment in times}
+            return n1_screening.Selection({moment: set() for moment in times[:1]},
+                                          [{"side": 0, "moments": list(times), "ranking": times[:1], "chosen": times[:1]}])
         return screen
 
     monkeypatch.setattr(n1_screening, "screen_n1_e", fake("E", n1_screening.screen_n1_e))
@@ -963,7 +969,6 @@ def test_a_run_uses_the_chosen_method_and_calls_its_screening_with_fitting_argum
 
     assert called == (["E"] if method == "E" else []), "DC screening runs inside the contingency analysis itself"
     assert entries["C1"]["method"] == method
-    assert list((entries["C1"].get("estimated") or {}).values()) == ([1] if method == "E" else [])
     assert [item["level"] for item in entries["C1"].get("estimate_trace") or ()] == (["n-1"] if method == "E" else [])
 
 
@@ -1203,7 +1208,7 @@ def test_the_report_says_that_n1_covers_only_what_n1_prime_made_critical():
     results = [{"id": "REF", "name": "Reference", "status": core_cases.CONVERGED},
                {"id": "C1", "name": "Case 1", "status": core_cases.CONVERGED, "n1": result, "planning": True}]
     payload = report_payload.empty_payload()
-    report_summary._n1_tables(payload, results, {})
+    report_summary._n1_tables(payload, results)
     assert ONLY_NOTE in payload["ScriptedNminusSummary"][0]["basis_text"]
     assert ONLY_NOTE in report_payload.n1_meta_text(results)[1]
 
@@ -1270,7 +1275,7 @@ def test_the_n1_tables_of_n1_prime_without_n1_show_the_value_on_the_case_side():
     _analysis, _entry, result, _messages = _alone()
     results = [{"id": "C1", "name": "Case 1", "status": core_cases.CONVERGED, "n1": result, "planning": True}]
     payload = report_payload.empty_payload()
-    report_summary._n1_tables(payload, results, {})
+    report_summary._n1_tables(payload, results)
     summary, = payload["ScriptedNminusSummary"]
     assert summary["level_text"] == "(n-1)' without n-1" and summary["preexisting_count"] == "-"
     assert "element(s) exceeded" in summary["basis_text"]
@@ -1534,7 +1539,7 @@ def test_the_n1_tables_and_the_case_summary_hint_list_every_violation_and_name_w
     payload = report_payload.empty_payload()
     report_summary._n1_tables(payload, [{"id": "REF", "name": "Reference", "status": core_cases.CONVERGED},
                             {"id": "C1", "name": "Case 1", "status": core_cases.CONVERGED, "n1": entry},
-                            {"id": "C2", "name": "Case 2", "status": core_cases.CONVERGED, "n1": failed}], {})
+                            {"id": "C2", "name": "Case 2", "status": core_cases.CONVERGED, "n1": failed}])
 
     first, second = payload["ScriptedNminusSummary"]
     assert (first["new_count"], first["open_count"], first["violation"]) == ("2", "0", 1)
@@ -1715,7 +1720,7 @@ def test_a_screened_result_says_that_it_does_not_answer_for_a_lower_limit(run_st
     results = [{"id": "C1", "name": "Case 1", "status": "FAILED", "message": "no QDS", "n1": found, "planning": True}]
     payload = report_payload.empty_payload()
     report_quality.n1_quality(payload, results)
-    report_summary._n1_tables(payload, results, {})
+    report_summary._n1_tables(payload, results)
     report_statistics._case_statistics(payload, results, {"run_id": "r"})
     assert payload["ScriptedModelQuality"][0]["status"] == "WARNING"
     assert payload["ScriptedNminusSummary"][0]["violation"] == 2
@@ -1729,16 +1734,15 @@ def test_a_screened_result_says_that_it_does_not_answer_for_a_lower_limit(run_st
     assert older["status"] == "EVALUATED" and "earlier version does not say" in older["incomplete"]
 
 
-def test_a_flow_estimate_says_that_it_does_not_answer_for_a_lower_limit(run_state):
+def test_the_worst_study_time_holds_every_contingency_so_a_lower_limit_leaves_nothing_open(run_state):
     analysis, records, plan, *_ = _scenario()
     study = Keeping([analysis])
     request = {"background": [], "assessments": PRIME}
     settings.activate_settings({"n1_method": "E"})
     n1_calculate.calculate_n1_case(analysis, plan, request, records, GRID, [], True, {}, (study, "OA_261023-120000_C1", ""),
-                                   screen=lambda method, times, sides, plan: {moment: set() for moment in times})
-    assert "incomplete" not in _evaluated_again(study, [plan], request)["C1"]
+                                   screen=_selected(set()))
     found = _evaluated_again(study, [plan], request, {"n1_limit_mode": "global", "n1_limit_global": 90.0})["C1"]
-    assert "the limit is now 90 %" in found["incomplete"]
+    assert "incomplete" not in found and found["details"][0].startswith("Method Flow estimate: per topology only")
 
 
 @pytest.mark.parametrize("n0", [True, False])
@@ -1906,7 +1910,8 @@ def test_a_fixed_outage_lasting_only_part_of_the_time_gives_no_failed_contingenc
     coverage = entry["statistics"]["coverage"]
     assert {state for _level, _time, _count, state in entry["hours"]} == {"all"}
     assert coverage["pairs_failed"] == 0 and "FAILED" not in entry["comparison"]["counts"]
-    assert coverage["cells_required"] == coverage["cells_evaluated"] + coverage["cells_quality"]["NOT_APPLICABLE"]
+    # Everything that is not evaluated does not apply: the fixed outage is out on both sides while it lasts.
+    assert coverage["cells_required"] == coverage["cells_evaluated"] + coverage["balance"]["cells"]["not_applicable"]
 
 
 @pytest.mark.parametrize("assessments", [PRIME, ["(n-1)'"]])
@@ -1960,7 +1965,7 @@ def test_a_contingency_without_a_row_is_never_free_of_violations(run_state, miss
     results = [{"id": "C1", "name": "Case 1", "status": core_cases.CONVERGED, "n1": entry, "planning": True}]
     report_quality.n1_quality(payload, results)
     report_findings._quality_register(payload, results)
-    report_summary._n1_tables(payload, results, {})
+    report_summary._n1_tables(payload, results)
     assert payload["ScriptedModelQuality"][0]["status"] == "WARNING"
     assert payload["ScriptedNminusSummary"][0]["violation"] == 2
     assert [row["contingency_name"] for row in payload["ScriptedQualityRegister"] if row["status"] == "FAILED"] == ["C3"]
@@ -2078,69 +2083,65 @@ def test_a_refused_element_leaves_no_empty_contingency_and_is_named():
     assert any(level == "WARNING" and message.endswith("their outage: L3.") for level, message in logger.lines)
 
 
-def test_the_flow_estimate_tells_how_many_outages_it_found_critical_at_every_study_time(monkeypatch):
-    class Estimate:     # which contingencies push a branch beyond its limit; stands for the numpy matrix
-        def __init__(self, critical):
-            self.critical = critical
+class Rows(list):     # the estimate [outage, branch] of one study time; stands for the numpy matrix
+    def __sub__(self, thresholds):
+        return Rows([value - limit for value, limit in zip(row, thresholds)] for row in self)
 
-        def __ge__(self, _thresholds):
-            return self
+    def argmax(self, axis):
+        return [max(range(len(row)), key=row.__getitem__) for row in self]
 
-        def any(self, axis):
-            return self.critical
 
+def _estimated_screening(monkeypatch, loadings, always=(), unusable=()):
+    """screen_n1_e over two lines (their outages first) and generator outages `always`; `loadings` = per study time the
+    estimate [outage][branch] in %, `unusable` = positions of study times without a flow result."""
     lines = [Obj(name, "ElmLne") for name in ("L0", "L1")]
-    generator = Obj("G", "ElmSym")
-    outages = [(Obj("fail " + element.loc_name, "ComOutage"), [element]) for element in (*lines, generator)]
+    elements = lines + [Obj(name, "ElmSym") for name in always]
+    outages = [(Obj("fail " + element.loc_name, "ComOutage"), [element]) for element in elements]
+    times = [START + index * H for index in range(len(loadings))]
     monkeypatch.setattr(n1_screening, "contingency_equipment", lambda _command: outages)
     monkeypatch.setattr(n1_screening, "network_model", lambda *_a: (lines, None, None, None, None))
     monkeypatch.setattr(n1_screening, "lodf_matrix", lambda *_a: (None, set()))
-    flows = [[True, False], [False, False]]     # at the first study time the first line is critical
-    monkeypatch.setattr(n1_screening, "_n0_flows", lambda *_a: (START, flows, flows, flows, [False, False]))
-    monkeypatch.setattr(n1_screening, "lodf_estimate", lambda p, *_a: Estimate(p))
+    rows = list(range(len(loadings)))
+    broken = [row in unusable for row in rows]
+    flat = [[row, row] for row in rows]     # the n-0 loading of both lines
+    monkeypatch.setattr(n1_screening, "_n0_flows", lambda *_a: (START, rows, rows, flat, broken))
+    monkeypatch.setattr(n1_screening, "lodf_estimate", lambda row, *_a: Rows(loadings[row]))
     app = types.SimpleNamespace(GetCalcRelevantObjects=lambda kind: lines if kind == "*.ElmLne" else [])
-    estimated = {}
-
-    selection = n1_screening.screen_n1_e(app, None, object(), None, [START, START + H], H, [set()], [], {}, [], None,
-                                         estimated)
-
-    assert estimated == {START: 1, START + H: 0}
-    assert [len(selection[moment]) for moment in (START, START + H)] == [2, 1], "the generator is always calculated"
+    selection = n1_screening.screen_n1_e(app, None, object(), None, times, H, [set()], [], {}, [], None)
+    return selection, times, [pf_objects.object_key(outage) for outage, _elements in outages]
 
 
-def test_the_flow_estimate_keeps_which_outage_it_picked_when_and_because_of_which_branch(monkeypatch):
-    class Rows(list):     # the estimate [outage, branch] of one study time, without numpy
-        def __sub__(self, thresholds):
-            return Rows([value - limit for value, limit in zip(row, thresholds)] for row in self)
+def test_the_flow_estimate_selects_one_worst_study_time_with_every_contingency(monkeypatch):
+    loadings = [[[0.0, 97.0], [50.0, 0.0]], [[0.0, 130.0], [50.0, 0.0]], [[0.0, 120.0], [50.0, 0.0]]]
 
-        def __ge__(self, thresholds):
-            return Rows([value >= limit for value, limit in zip(row, thresholds)] for row in self)
+    selection, times, keys = _estimated_screening(monkeypatch, loadings, always=("G",))
 
-        def any(self, axis):
-            return [any(row) for row in self]
-
-        def argmax(self, axis):
-            return [max(range(len(row)), key=row.__getitem__) for row in self]
-
-    lines = [Obj(name, "ElmLne") for name in ("L0", "L1")]
-    generator = Obj("G", "ElmSym")
-    outages = [(Obj("fail " + element.loc_name, "ComOutage"), [element]) for element in (*lines, generator)]
-    keys = [pf_objects.object_key(outage) for outage, _elements in outages]
-    monkeypatch.setattr(n1_screening, "contingency_equipment", lambda _command: outages)
-    monkeypatch.setattr(n1_screening, "network_model", lambda *_a: (lines, None, None, None, None))
-    monkeypatch.setattr(n1_screening, "lodf_matrix", lambda *_a: (None, set()))
-    monkeypatch.setattr(n1_screening, "_n0_flows", lambda *_a: (START, [0, 1], [0, 1], [0, 1], [False, False]))
-    estimates = [Rows([[0.0, 97.0], [50.0, 0.0]]), Rows([[0.0, 40.0], [50.0, 0.0]])]
-    monkeypatch.setattr(n1_screening, "lodf_estimate", lambda p, *_a: estimates[p])
-    app = types.SimpleNamespace(GetCalcRelevantObjects=lambda kind: lines if kind == "*.ElmLne" else [])
-    trace = []
-
-    n1_screening.screen_n1_e(app, None, object(), None, [START, START + H], H, [set()], [], {}, [], None, None, trace)
-
-    [topology] = trace
-    assert (topology["side"], topology["moments"], topology["estimable"]) == (0, [START, START + H], 2)
+    assert dict(selection) == {times[1]: set(keys)}, "one study time, the generator outage with all others"
+    [topology] = selection.groups
+    assert (topology["side"], topology["moments"], topology["estimable"]) == (0, times, 2)
     assert topology["always"] == [keys[2]] and topology["unusable"] == []
-    assert topology["picked"] == {START: {keys[0]: (97.0, "L1")}, START + H: {}}
+    assert topology["ranking"] == [times[1], times[2], times[0]] and topology["chosen"] == [times[1]]
+    value, _excess, outage, element = topology["scores"][times[1]]
+    assert (value, outage, element) == (130.0, keys[0], "L1")
+
+
+def test_the_worst_study_time_is_chosen_even_far_below_the_limit(monkeypatch):
+    selection, times, keys = _estimated_screening(monkeypatch, [[[0.0, 20.0], [5.0, 0.0]], [[0.0, 30.0], [5.0, 0.0]]])
+    assert dict(selection) == {times[1]: set(keys)}
+
+
+def test_a_study_time_without_flows_is_never_the_worst_and_is_named(monkeypatch):
+    selection, times, keys = _estimated_screening(
+        monkeypatch, [[[0.0, 200.0], [5.0, 0.0]], [[0.0, 30.0], [5.0, 0.0]]], unusable=(0,))
+    assert dict(selection) == {times[1]: set(keys)}
+    assert selection.groups[0]["unusable"] == [times[0]]
+
+
+def test_without_any_flow_result_every_study_time_of_the_topology_is_calculated(monkeypatch):
+    selection, times, keys = _estimated_screening(
+        monkeypatch, [[[0.0, 20.0], [5.0, 0.0]], [[0.0, 30.0], [5.0, 0.0]]], unusable=(0, 1))
+    assert dict(selection) == {moment: set(keys) for moment in times}
+    assert selection.groups[0]["chosen"] == times
 
 
 def test_the_evaluation_passes_on_what_the_estimate_picked_and_the_names_of_the_outages():

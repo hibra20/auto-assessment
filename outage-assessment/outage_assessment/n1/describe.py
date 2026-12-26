@@ -76,6 +76,10 @@ def screening_limits_text(limits):
     return '; screening limit {:g}, absolute {:g}'.format(limits['limit'], limits['absolute'])
 
 
+# In the description of a result of the flow estimate that holds only the worst study times.
+N1_WORST_TIME_MARK = '; worst study time'
+
+
 def screening_limits_of(part):
     """{'limit', 'absolute'} in % the sweep `part` was screened with; None when it does not say.
 
@@ -172,10 +176,16 @@ N1_ONLY_DETAIL = (N1_ONLY_TEXT + ": n-1 was calculated for the contingencies and
                   'OK, RESOLVED and the figures of n-1 on its own cover only what was calculated.')
 
 
-def screening_text(method):
-    """What a screened result does not contain, for the log and the report; '' for full AC."""
+def screening_text(method, chosen_times=False):
+    """What a screened result does not contain, for the log and the report; '' for full AC. `chosen_times`: it holds
+    only the worst study time of every topology."""
     if method == N1_METHOD_FULL:
         return ''
+    if chosen_times:
+        return ('Method {}: per topology only the study time with the highest estimated loading was calculated in AC, '
+                'with every contingency; what did not converge there also at the next-highest one. The other study '
+                'times have no result: nothing is known about their voltages or about how long a violation '
+                'lasts.'.format(N1_METHOD_NAMES.get(method, method)))
     return ('Method {}: only contingencies the screening found near a loading limit were calculated in AC. The others '
             'have no result, their voltages are not assessed, and one that would not converge in AC is not '
             'seen.'.format(N1_METHOD_NAMES.get(method, method)))

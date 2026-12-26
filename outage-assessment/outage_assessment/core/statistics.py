@@ -13,7 +13,16 @@ from .criteria import (
     CRITERION_QUANTITY, CRITERION_UNIT, POST_FAULT_PHASE, QUALITY_STATUSES, QUANTITY_CRITERIA, REFERENCE_VIOLATED,
     REPORT_CATEGORY, STATE_NOT_RECORDED_CELL, STATUS_PRIORITY, STATUS_RANK, VIOLATION_STATUSES, _inside_recording,
     classify_criterion, criterion_violation, element_thresholds)
-from .comparison_n1 import CUT_OFF_REASON, NO_SCENARIO_VALUE, not_in_operation_at, unmatched_contingencies
+from .comparison_n1 import (
+    CUT_OFF_REASON, NO_SCENARIO_VALUE, SWITCHED_OFF, not_in_operation_at, unmatched_contingencies)
+
+
+# Where a (study time, contingency) pair or a value of it belongs. Every one is in exactly one of them; 'other' stays 0
+# unless a source holds no row for a reason none of the others names.
+BALANCE_CATEGORIES = ('evaluated', 'not_compared', 'failed', 'missing', 'screened_out', 'not_applicable', 'other')
+# The category a contingency without a row to compare falls into, by the status unmatched_contingencies() gives it.
+UNMATCHED_CATEGORY = {None: 'not_compared', 'FAILED': 'failed', 'NOT_APPLICABLE': 'not_applicable',
+                      'NOT_EVALUATED': 'missing'}
 
 
 class ScenarioAggregate:
@@ -51,14 +60,19 @@ class ScenarioAggregate:
         self.episodes, self._open = [], {}
         self._top, self.events_listed = [], 0
         self.screened = False
+        # The flow estimate calculated only the study times it selected; the others are left out, not missing.
+        self.chosen_times, self.times_left_out = False, []
         # {study time: contingencies} when n-1 was calculated only for these (n1_targets), else None.
         self.targets = None
         # {'reference' and 'scenario': {study time: contingencies not in operation then}}; None: see not_in_operation_at.
         self.gone = None
         self.examined_pairs = self.pairs_not_applicable = self.pairs_failed = self.pairs_missing_time = 0
         self.unreadable = 0
-        # Pairs with nothing to calculate on either side, and by (element, criterion) the cells classified outside a pair.
-        self.pairs_left_out, self.outside_pairs = 0, {}
+        # By (element, criterion) the cells classified outside a pair.
+        self.outside_pairs = {}
+        self.balance = {kind: dict.fromkeys(BALANCE_CATEGORIES, 0) for kind in ('pairs', 'cells')}
+        self.pairs_applicable = {'reference': 0, 'case': 0}
+        self.contingencies_in_case, self.contingencies_selected = set(), set()
         # Cells of elements not in operation at their time (no REF value): left out, only counted; by (element, criterion).
         self.not_in_operation, self.resting_cells = 0, {}
         self.times_calculated, self.contingencies_applicable = [], set()
@@ -102,6 +116,8 @@ class ScenarioAggregate:
         if entry is None:
             entry = self.register[contingency] = {'examined': 0, 'not_applicable': 0, 'failed': 0, 'missing': 0,
                                                   'critical_times': set(), 'elements': set(), 'worst': None,
+                                                  # {element: (last study time, study times)} without a usable value
+                                                  'unread': {},
                                                   'events': {status: 0 for status in VIOLATION_STATUSES}}
         return entry
 
@@ -109,24 +125,39 @@ class ScenarioAggregate:
     def add_time(self, index, moment, reference, scenario):
         """One study time; `reference`/`scenario` are (contingencies, values, unreadable) or None when not calculated."""
         cells = self._cells()
+        if reference is None and scenario is None and self.chosen_times:
+            self._leave_out(index, moment, cells)
+            return
         if reference is None or scenario is None:
             side = 'n-1 reference' if reference is None else "(n-1)' scenario"
-            self.pairs_missing_time += len(self.contingencies)
-            self.events['NOT_EVALUATED'] += len(self.contingencies) * cells
+            gone = self._gone_at(moment)
+            missing = [contingency for contingency in self.contingencies if contingency not in gone]
+            self.pairs_missing_time += len(missing)
+            self.events['NOT_EVALUATED'] += len(missing) * cells
             self._quality(moment, '*', 'NOT_EVALUATED', 'study time not calculated in the ' + side,
-                          len(self.contingencies) * cells)
+                          len(missing) * cells)
+            self.pairs_not_applicable += len(gone)
+            self.events['NOT_APPLICABLE'] += len(gone) * cells
+            for contingency in sorted(gone):
+                self._quality(moment, contingency, 'NOT_APPLICABLE', SWITCHED_OFF, cells)
             for contingency in sorted(self.contingencies):
-                self._register(contingency)['missing'] += 1
+                self._register(contingency)['not_applicable' if contingency in gone else 'missing'] += 1
+            self._balance_pairs('missing', missing, cells)
+            self._balance_pairs('not_applicable', gone, cells)
+            self._applicable(moment, self.contingencies)
             self._close_episodes(index)
             return
         self.times_calculated.append(moment)
+        events_before, resting_before = dict(self.events), self.not_in_operation
+        outside_before = sum(self.outside_pairs.values())
         ref_present, ref_values, ref_absent = reference
         scen_present, scen_values, scen_absent = scenario
         examined = ref_present & scen_present
         wanted = None if self.targets is None else self.targets.get(moment) or ()
+        gone_reference, gone_scenario = not_in_operation_at(
+            self.gone, moment, self.switched_off, self.contingency_elements)
         unmatched = unmatched_contingencies(
-            ref_present, scen_present, self.contingencies,
-            not_in_operation_at(self.gone, moment, self.switched_off, self.contingency_elements), wanted, self.screened)
+            ref_present, scen_present, self.contingencies, (gone_reference, gone_scenario), wanted, self.screened)
         not_needed = set()
         for contingency, (status, cause) in sorted(unmatched.items()):
             if status is None:
@@ -143,13 +174,11 @@ class ScenarioAggregate:
             else:       # critical in (n-1)', but its n-1 was not calculated
                 self.pairs_missing_time += 1
                 self._register(contingency)['missing'] += 1
-        if wanted is None and not self.screened:
-            self.pairs_left_out += len(set(self.contingencies) - examined - unmatched.keys())
         for contingency in sorted(examined):
             self._register(contingency)['examined'] += 1
-        self.contingencies_applicable |= examined
         self.examined_pairs += len(examined)
         time_elements, time_contingencies, time_caused, time_reference = set(), set(), set(), set()
+        self._extremes_now = {}
         explicit_groups = {}
         unreadable = (ref_absent | scen_absent)
         keys = set(ref_values) | set(scen_values) | unreadable
@@ -207,11 +236,68 @@ class ScenarioAggregate:
                 self.events['NOT_EVALUATED'] += implicit
                 self._quality(moment, '*', 'NOT_EVALUATED', 'values inside the recording limits do not prove the {} '
                               'limit'.format(criterion.replace('_', ' ')), implicit)
+        # The balance: what the statuses counted, then the pairs that hold no result at all.
+        counted = {status: self.events[status] - events_before[status] for status in self.events}
+        found = self.balance['cells']
+        found['evaluated'] += sum(counted[status] for status in VIOLATION_STATUSES + ('RESOLVED', 'OK'))
+        found['not_compared'] += counted['NOT_COMPARABLE']
+        found['failed'] += counted['FAILED']
+        found['missing'] += counted['NOT_EVALUATED']
+        found['not_applicable'] += counted['NOT_APPLICABLE'] + self.not_in_operation - resting_before
+        # n-1 not needed: (n-1)' was calculated, but for the cells a status above already counted.
+        found['not_compared'] += len(not_needed) * cells - (sum(self.outside_pairs.values()) - outside_before)
+        universe = set(self.contingencies) | examined | set(unmatched)
+        self._balance_pairs('evaluated', examined)
+        for contingency in universe - examined:
+            if contingency in unmatched:
+                self._balance_pairs(UNMATCHED_CATEGORY[unmatched[contingency][0]], (contingency,))
+            elif contingency in gone_reference or contingency in gone_scenario:
+                self._register(contingency)['not_applicable'] += 1
+                self._balance_pairs('not_applicable', (contingency,), cells)
+            else:
+                self._balance_pairs('screened_out' if self.screened else 'other', (contingency,), cells)
+        self.contingencies_selected |= examined | {key for key, (status, _cause) in unmatched.items()
+                                                   if status != 'NOT_APPLICABLE'}
+        self._applicable(moment, universe)
         self._close_episodes(index)
         self.time_rows.append({'time': moment, 'critical_elements': len(time_elements),
                                'critical_contingencies': len(time_contingencies), 'caused_elements': len(time_caused),
                                'reference_elements': len(time_reference), 'critical_set': time_elements,
-                               'caused_set': time_caused, 'reference_set': time_reference})
+                               'caused_set': time_caused, 'reference_set': time_reference,
+                               'extremes': self._extremes_now})
+
+    def _leave_out(self, index, moment, cells):
+        """A study time the flow estimate did not select: screened out, apart from what is not in operation then."""
+        self.times_left_out.append(moment)
+        gone = self._gone_at(moment)
+        for contingency in sorted(self.contingencies):
+            entry = self._register(contingency)
+            entry['not_applicable'] += contingency in gone
+        self._balance_pairs('not_applicable', gone, cells)
+        self._balance_pairs('screened_out', set(self.contingencies) - gone, cells)
+        self._applicable(moment, self.contingencies)
+        self._close_episodes(index)
+
+    def _gone_at(self, moment):
+        """The defined contingencies with nothing to compare at `moment`, whether or not anything was calculated then."""
+        gone_reference, gone_scenario = not_in_operation_at(
+            self.gone, moment, self.switched_off, self.contingency_elements)
+        return set(self.contingencies) & (set(gone_reference) | set(gone_scenario))
+
+    def _balance_pairs(self, category, contingencies, cells=None):
+        """Count the pairs of one study time in `category`; with `cells` also that many values for each of them."""
+        self.balance['pairs'][category] += len(contingencies)
+        if cells is not None:
+            self.balance['cells'][category] += len(contingencies) * cells
+
+    def _applicable(self, moment, contingencies):
+        """Which contingencies are an outage at all at `moment`, in the reference and in the planning case."""
+        gone_reference, gone_scenario = not_in_operation_at(
+            self.gone, moment, self.switched_off, self.contingency_elements)
+        in_case = set(contingencies) - set(gone_scenario)
+        self.contingencies_in_case |= in_case
+        self.pairs_applicable['case'] += len(in_case)
+        self.pairs_applicable['reference'] += len(set(contingencies) - set(gone_reference))
 
     def _record(self, index, moment, contingency, element, criterion, threshold, ref_value, scen_value, outcome,
                 time_elements, time_contingencies, time_caused, time_reference):
@@ -219,8 +305,19 @@ class ScenarioAggregate:
         if status in REFERENCE_VIOLATED:
             time_reference.add(element)
         self.events[status] += 1
+        if status == 'NOT_EVALUATED' or (status == 'NOT_COMPARABLE' and outcome['scenario_violation'] is not None):
+            unread = self._register(contingency)['unread']
+            last, count = unread.get(element, (None, 0))
+            if last != moment:      # a node has two criteria at one study time
+                unread[element] = moment, count + 1
         counts = self.element_status.setdefault(element, {})
         counts[(criterion, status)] = counts.get((criterion, status), 0) + 1
+        if scen_value is not None:     # the highest and lowest recorded value of this study time per kind of element
+            category = self.meta['categories'].get(element, 'line')
+            for sense in ('max',) if criterion == 'loading' else ('min', 'max'):
+                current = self._extremes_now.get((category, sense))
+                if current is None or (scen_value > current[0] if sense == 'max' else scen_value < current[0]):
+                    self._extremes_now[category, sense] = (scen_value, element)
         for side, value in (('reference', ref_value), ('scenario', scen_value)):
             if value is None:
                 continue
@@ -348,8 +445,6 @@ class ScenarioAggregate:
                 for criterion in self._thresholds(element))
             entry['incomplete'] += bool(self.pairs_failed or self.pairs_missing_time or unknown_implicit or
                                        any(status in QUALITY_STATUSES for _, status in explicit))
-        cells = self._cells()
-        required = (len(self.requested_times) * len(self.contingencies) - self.pairs_left_out) * cells
         return {
             'run_id': self.run_id, 'scenario_id': self.scenario_id, 'level': "(n-1)'", 'meta': self.meta,
             'switched_off_keys': sorted(self.switched_off), 'contingency_elements': self.contingency_elements,
@@ -362,15 +457,19 @@ class ScenarioAggregate:
             'coverage': {
                 'times_requested': len(self.requested_times),
                 'times_calculated': len(self.times_calculated),
-                'times_missing': sorted(set(self.requested_times) - set(self.times_calculated)),
+                'times_screened_out': len(self.times_left_out), 'times_left_out': list(self.times_left_out),
+                'times_missing': sorted(set(self.requested_times) - set(self.times_calculated) - set(self.times_left_out)),
                 'contingencies_defined': len(self.contingencies),
-                'contingencies_applicable': len(self.contingencies_applicable),
+                'contingencies_applicable': len(self.contingencies_in_case),
+                'contingencies_selected': len(self.contingencies_selected),
+                'pairs_applicable': dict(self.pairs_applicable),
+                'balance': {kind: dict(found) for kind, found in self.balance.items()},
                 'pairs_examined': self.examined_pairs,
                 'not_in_operation_cells': self.not_in_operation,
                 'pairs_not_applicable': self.pairs_not_applicable,
                 'pairs_failed': self.pairs_failed,
                 'pairs_missing_time': self.pairs_missing_time,
-                'cells_required': required,
+                'cells_required': sum(self.balance['cells'].values()),
                 'cells_evaluated': sum(self.events[s] for s in VIOLATION_STATUSES + ('RESOLVED', 'OK')),
                 'cells_quality': {status: self.events[status] for status in QUALITY_STATUSES},
             },
@@ -433,6 +532,7 @@ def compare_scenario(run_id, scenario_id, reference, scenario, requested_times, 
                                   parameters, event_limit)
     ref_times, scen_times = set(reference.times), set(scenario.times)
     aggregate.screened = getattr(scenario, 'screened', False)
+    aggregate.chosen_times = getattr(scenario, 'chosen_times', False)
     aggregate.targets = getattr(reference, 'targets', None)
     aggregate.gone = gone
     if isinstance(contingencies, dict):
@@ -447,6 +547,35 @@ def compare_scenario(run_id, scenario_id, reference, scenario, requested_times, 
     return aggregate.finish()
 
 
+def sweep_balance(data, requested, contingencies=None, gone=None, targets=None, screened=False, chosen_times=False):
+    """Where every (study time, contingency) pair of one sweep belongs, without looking at the other side.
+
+    `data` = the read sweep, `gone` = {study time: contingencies not in operation then on this side}, `targets` =
+    {study time: contingencies} when the sweep was calculated for these only. A pair with a row that did not converge
+    has failed; 'not_compared' stands for a pair that was not needed.
+    """
+    found = dict.fromkeys(BALANCE_CATEGORIES, 0)
+    defined = set(contingencies or data['contingencies'])
+    for moment in requested:
+        calculated = moment in data['times']
+        present = set((data.get('present') or {}).get(moment) or (key[0] for key in data['times'].get(moment, ())))
+        failed = set((data.get('nonconverged') or {}).get(moment) or ())
+        resting = (gone or {}).get(moment) or ()
+        for contingency in defined | present:
+            if contingency in present:
+                category = 'failed' if contingency in failed else 'evaluated'
+            elif contingency in resting:
+                category = 'not_applicable'
+            elif not calculated:
+                category = 'screened_out' if chosen_times else 'missing'
+            elif targets is not None and contingency not in (targets.get(moment) or ()):
+                category = 'not_compared'
+            else:
+                category = 'screened_out' if screened and not chosen_times else 'failed'
+            found[category] += 1
+    return found
+
+
 def level_statistics(run_id, level, reader, requested_times=None, parameters=None):
     """Absolute statistics of one sweep on its own (the n-1 reference): critical elements, contingencies and times.
 
@@ -459,6 +588,9 @@ def level_statistics(run_id, level, reader, requested_times=None, parameters=Non
     available = set(reader.times)
     critical, contingencies, critical_times, monitored = set(), set(), set(), set()
     maximum, events, calculated = {}, 0, 0
+    thresholds = {}    # {element: {criterion: threshold}}: the same at every study time
+    margins = {criterion: parameters[quantity]['limit'] + parameters['numeric']
+               for criterion, quantity in CRITERION_QUANTITY.items()}
     for moment in times:
         if moment not in available:
             continue
@@ -469,10 +601,12 @@ def level_statistics(run_id, level, reader, requested_times=None, parameters=Non
             if value is None:
                 continue
             for criterion in QUANTITY_CRITERIA[quantity]:
-                threshold = element_thresholds(reader.meta, element).get(criterion)
+                of_element = thresholds.get(element)
+                if of_element is None:
+                    of_element = thresholds[element] = element_thresholds(reader.meta, element)
+                threshold = of_element.get(criterion)
                 size = criterion_violation(criterion, value, threshold)
-                margin = parameters[CRITERION_QUANTITY[criterion]]['limit'] + parameters['numeric']
-                if size is None or size <= margin:
+                if size is None or size <= margins[criterion]:
                     continue
                 events += 1
                 critical.add(element)

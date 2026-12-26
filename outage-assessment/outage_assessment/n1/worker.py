@@ -13,7 +13,7 @@ from .. import settings
 from ..core import operation as core_operation
 from ..config import N1_PRIME_ALONE, N1_REFERENCE
 from ..core.comparison_n1 import compare_n1
-from ..core.statistics import compare_scenario, level_statistics
+from ..core.statistics import compare_scenario, level_statistics, sweep_balance
 from ..runtime.environment import worker_program
 from .results import LoadedSweep
 
@@ -54,7 +54,7 @@ def n1_calculations(job):
     contingencies, gone = job.get('contingencies'), job.get('gone')
     missing_rows = dict(defined=contingencies or (), gone=gone, screened=job['screened'])
     reference_source = LoadedSweep(reference)
-    reference_source.screened = job['screened']
+    reference_source.screened, reference_source.chosen_times = job['screened'], job.get('chosen_times', False)
     reference_source.targets = job['targets']
     found = {'reference_statistics': None if alone else timed(
         'n-1 statistics', level_statistics, run_id, N1_REFERENCE, reference_source, requested)}
@@ -69,9 +69,12 @@ def n1_calculations(job):
         found['comparison'] = timed("classify (n-1)' against n-1", compare_n1, reference, scenario, job['switched_off'],
                                     elements_of, targets=job['targets'], **missing_rows)
         scenario_source = LoadedSweep(scenario)
-        scenario_source.screened = job['screened']
+        scenario_source.screened, scenario_source.chosen_times = job['screened'], job.get('chosen_times', False)
         found['statistics'] = timed('n-1 statistics', compare_scenario, run_id, job['case_id'], reference_source,
                                     scenario_source, requested, job['switched_off'], elements_of, contingencies, gone=gone)
+        found['statistics']['coverage']['reference_balance'] = sweep_balance(
+            reference, requested, contingencies, (gone or {}).get('reference'), job['targets'], job['screened'],
+            job.get('chosen_times', False))
     return found, seconds
 
 

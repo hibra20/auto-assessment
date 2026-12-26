@@ -77,9 +77,12 @@ Kein Fall erbt von einem anderen. Für eine Variante den Fall kopieren und die K
   Verletzung gilt; Bemessungswerte und Netzmodell bleiben unverändert.
 - **Equipment in the report**: jedes Netz oder ausgewählte Netze. Ohne Wirkung auf die Rechnung.
 - **Output**: Die Ergebnistabellen werden immer für den PowerFactory-Bericht geschrieben; das PDF entsteht in PowerFactory
-  als eigener Schritt. *Interactive HTML report* schreibt zusätzlich eine HTML-Datei für den Browser. *Save in folder*
-  legt den Ordner fest; leer heißt Desktop. Ist der Ordner am Ende des Laufs nicht nutzbar, landet die Datei auf dem Desktop
-  und das Log warnt. *Open when finished* öffnet sie danach. Alles wird mit der Konfiguration gespeichert.
+  als eigener Schritt. *Interactive HTML report* ist standardmäßig aktiviert und schreibt eine HTML-Datei für den Browser.
+  Mit *Save in folder* lässt sich ein eigener Ordner wählen. Bei leerem Feld oder einem nicht nutzbaren Ordner gilt unter
+  Windows `C:\LocalData\Outage-Assessments\<Studienname>` und in der macOS-Vorschau `~/LocalData/Outage-Assessments/<Studienname>`.
+  Ohne Studiennamen wird der Projektname verwendet. Ist auch der Standardordner nicht nutzbar, landet der Bericht auf dem
+  Desktop und das Log warnt. *Open when finished* öffnet den fertigen Bericht.
+  Alles wird mit der Konfiguration gespeichert.
 
 ## Schritt 4: Check and start
 

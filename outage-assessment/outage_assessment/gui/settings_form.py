@@ -174,7 +174,8 @@ class SettingsForm:
                   'n1_step_hours': (n1 or prime) and not n0, 'qds_step_hours': n0,
                   'n1_limit_global': self.setting_value('n1_limit_mode') == 'global',
                   'voltage_min_pu': self.setting_value('assess_voltage'),
-                  'voltage_max_pu': self.setting_value('assess_voltage')}
+                  'voltage_max_pu': self.setting_value('assess_voltage'),
+                  'voltage_warning_margin': self.setting_value('assess_voltage')}
         for key, enabled in states.items():
             self.setting_inputs[key].setEnabled(bool(enabled))
             if not enabled and self.setting_messages[key].text():

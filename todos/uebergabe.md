@@ -17,7 +17,20 @@
 - Offen aus 8.15.0: Log des Jahreslaufs auswerten (Laufzeit, Speicher, ob der parallele Sweep dabei lohnt).
 1. 8.12.0 am IEEE39 ohne Spannungen mit „DC screening“ und einmal mit „Full AC“ laufen lassen. NEW und WORSENED
    müssen gleich sein. Beide Läufe in `docs/best-practices.html` eintragen (Liste `RUNS`). Siehe B14.
-2. Danach B13 (Flow estimate ohne Stückelung, wenn alles ausgewählt ist).
+2. Flow estimate rechnet seit 26.12. (noch ohne neue Versionsnummer) je Topologie nur die schlimmste Stunde: F1–F4 in
+   [bugfixes.md](bugfixes.md) in PowerFactory prüfen.
+- Seit 26.12. zeigt der HTML-Bericht zusätzlich Kennzahlen je Freischaltzustand, Zusammenfassung je Fall und
+  Bewertungsgrundlage (alles nur HTML, nicht im PDF). H1–H4 in [bugfixes.md](bugfixes.md) prüfen; ohne
+  Referenzwert heißt der Status seit 26.12. NOT COMPARABLE. Beispiel:
+  `ui/build_html_example.py` schreibt `output/html-bericht/beispiel.html`.
+- Seit 26.12. ist ein Ausfall mit einem unlesbaren Einzelwert „incomplete“ (Matrix „?“). In PowerFactory prüfen, wie
+  viele trennende Ausfälle das trifft (bugfixes.md).
+- Seit 26.12. hat der HTML-Bericht eine neue Reihenfolge mit den Reitern Assessment Overview bis Calculation Quality
+  ([html-bericht-aufbau.md](../docs/html-bericht-aufbau.md)). Noch mit keinem echten Lauf angesehen.
+- Seit 26.12. zählt die Abdeckung „nicht anwendbar“ unabhängig vom Screening, die n-1-Referenz hat eine eigene Bilanz und
+  die QDS kann PARTLY CONVERGED sein. Nur synthetisch geprüft (H5 in [bugfixes.md](bugfixes.md)).
+- Laufzeit der Auswertung ohne PowerFactory messen: `.venv/bin/python performance/report_benchmark.py --size medium
+  --repeat 3`, mit `--package` gegen einen exportierten alten Stand.
 3. Größter verbleibender Posten: n-1-Ergebnisse lesen (3:31). Offen: Werte innerhalb der Aufzeichnungsgrenzen
    schneller lesen, Zähler beim Zusammenfügen, Fortschrittsmeldungen (B10).
 4. Möglich: `loadmax = 0`, damit ganze Spalten am Stück gelesen werden. Vorher messen.

@@ -48,6 +48,7 @@ from outage_assessment.report import cases as report_cases
 from outage_assessment.report import payload as report_payload
 from outage_assessment.report import publish as report_publish
 from outage_assessment.runtime import errors as runtime_errors
+from outage_assessment.runtime import folders as runtime_folders
 from outage_assessment.runtime import logger as runtime_logger
 from outage_assessment.runtime import stats as runtime_stats
 
@@ -60,6 +61,7 @@ def _assess_every_element(monkeypatch, tmp_path):
     oa_state.reset_run_context()
     monkeypatch.setattr(oa_config, "CASE_SOURCE", "per_outage")
     monkeypatch.setattr(oa_config, "CASE_CONFIG_DIR", str(tmp_path / "cases"))
+    monkeypatch.setattr(app_run, "start_html_report", lambda *args: "report.html")
     # The IntVec a run creates for column reads; direct calls of collect_series use it too.
     buffer = PFObject("OutageAssessment_column_buffer", "IntVec")
     monkeypatch.setattr(pf_columns, "COLUMN_BUFFER", buffer)
@@ -407,7 +409,7 @@ def test_reference_runs_without_and_every_outage_runs_as_its_own_case(monkeypatc
     values = app.report.tables["ReportMeta"]["values"]
     assert values[0, "generated_by"] == "operator"
     assert values[0, "run_mode"] == "REFERENCE + PLANNING CASES"
-    assert any("PowerFactory is calculating REF (quasi-dynamic simulation); this can take a while." in line
+    assert any("REF · Reference: calculating (quasi-dynamic simulation)" in line
                for line in app.messages)
     # The ComStatsim settings as one block of names and values.
     found = [re.match(r"^\[OA [^\]]+\]\s+(.+?) \.{3,} (.*)$", line) for line in app.messages]
@@ -425,24 +427,28 @@ def test_reference_runs_without_and_every_outage_runs_as_its_own_case(monkeypatc
     assert cases[3, "assessment"] == oa_config.ASSESSMENT_SKIPPED
 
 
-def test_the_html_report_shows_the_tables_of_a_complete_run(monkeypatch, tmp_path):
-    """From the calculation to the finished file; the PowerFactory report stays the same."""
+def test_the_html_report_of_a_complete_run_is_written_to_the_default_folder(monkeypatch, tmp_path):
+    """From the calculation to the finished file in the study's default folder."""
     app = App((PlannedOutage("Outage A"),))
     monkeypatch.setattr(oa_config, "RUN_REFERENCE_CASE", True)
-    monkeypatch.setattr(html_launch, "work_folder", lambda: str(tmp_path))
+    reports = tmp_path / "LocalData" / "Outage-Assessments"
+    target = reports / "Winter_2027"
+    work = tmp_path / "report-work"
+    monkeypatch.setattr(runtime_folders, "REPORTS_FOLDER", str(reports))
+    monkeypatch.setattr(app_run, "start_html_report", html_launch.start_html_report)
+    monkeypatch.setattr(html_launch, "work_folder", lambda: str(work))
     monkeypatch.setattr(html_launch, "ENVIRONMENT", str(tmp_path / "report_env"))
     ask = app_request.obtain_case_request
-    monkeypatch.setattr(app_request, "obtain_case_request", lambda *values: dict(
-        ask(*values), html_report=True, html_folder=str(tmp_path), study_name="Winter 2027"))
+    monkeypatch.setattr(app_request, "obtain_case_request", lambda *values: dict(ask(*values), study_name="Winter 2027"))
 
     counts = app_run.execute_outage_assessment(app)
 
     assert counts["ScriptedCases"] == 2 and app.report.reset_calls == 1
     deadline = time.monotonic() + 60
     # The program removes the saved tables last.
-    while time.monotonic() < deadline and not (list(tmp_path.glob("*.html")) and not list(tmp_path.glob("*.json"))):
+    while time.monotonic() < deadline and not (list(target.glob("*.html")) and not list(work.glob("*.json"))):
         time.sleep(0.05)
-    report, = tmp_path.glob("*.html")
+    report, = target.glob("*.html")
     assert any(report.name in line for line in app.messages)
     data = re.search(r'id="data">(.*?)</script>', report.read_text(encoding="utf-8"), re.S).group(1)
     data = json.loads(data)
@@ -1156,7 +1162,8 @@ def test_overload_inside_the_window_is_reported_with_its_element():
     assert judged['max_loading_element'] == 'Line A'
     assert judged['reference_max_loading'] == 96.1
     detail = report_cases.assessment_detail(judged)
-    assert detail.startswith("Loading max 112.4 % on Line A at 2014-01-01 08:00 (REF 96.1 %)")
+    assert detail.startswith("Loading max 112.4 % on Line A at 2014-01-01 08:00 (REF at the same time 96.1 %; "
+                             "highest REF value of the element 96.1 % at 2014-01-01 08:00)")
     assert "largest coincident increase +16.3 pp" in detail
     assert "1 overload: 1 new" in detail
 
@@ -1726,13 +1733,10 @@ def test_run_output_is_structured_in_steps_cases_and_tables(monkeypatch):
     app_run.execute_outage_assessment(app)
 
     text = "\n".join(app.messages)
-    for step in ("STEP 1/7 \u00b7 Startup and context", "STEP 2/7 \u00b7 ComStatsim settings",
-                 "STEP 3/7 \u00b7 Planned outages and planning cases", "STEP 4/7 \u00b7 Calculation (phase 1)",
-                 "STEP 5/7 \u00b7 Restore and clean-up", "STEP 6/7 \u00b7 Evaluation (phase 2)",
-                 "STEP 7/7 \u00b7 Results and report publication"):
+    for step in ("STEP 1/4 \u00b7 Setup", "STEP 2/4 \u00b7 Calculation", "STEP 3/4 \u00b7 Evaluation", "STEP 4/4 \u00b7 Result"):
         assert step in text
-    assert (text.index("STEP 3/7") < text.index("STEP 4/7") < text.index("STEP 5/7") < text.index("STEP 6/7")
-            < text.index("STEP 7/7")), "every calculation comes before every evaluation"
+    assert (text.index("STEP 1/4") < text.index("STEP 2/4") < text.index("STEP 3/4")
+            < text.index("STEP 4/4")), "every calculation comes before every evaluation"
     assert "-- Case REF \u00b7 Reference" in text
     assert "-- Case OUT01 \u00b7 Outage A" in text
     assert "Outages: Outage A (" in text
@@ -1920,7 +1924,8 @@ def test_a_branch_without_value_only_in_the_case_is_de_energised_and_never_impro
     assert only_missing["status"] == core_compare.STATUS_DEENERGIZED, "cut off by the case, not RESOLVED"
     new = core_compare.compare_element(item, core_series.value_array([None, 130.0, None]), core_series.value_array([None, None, None]),
                              [0, 1, 2], [1.0] * 3, ["a", "b", "c"])
-    assert new["status"] == core_compare.STATUS_EXCEEDED, "an overloaded element without REF value is never overlooked"
+    assert new["status"] == core_compare.STATUS_NOT_COMPARABLE and new["violation_hours"] == 1.0, (
+        "an overloaded element without REF value is neither new nor overlooked")
 
 
 def test_outage_checks_never_read_a_missing_value_as_no_load():
@@ -2003,7 +2008,7 @@ def test_a_run_without_publication_says_that_the_report_cannot_be_generated(monk
                     "Result objects kept in the study case:", "What to do:"):
         assert heading in report, heading
     assert "RecordingError: REF was calculated" in report
-    assert "STEP 4/7" in report and "case: Case REF" in report
+    assert "STEP 2/4" in report and "case: Case REF" in report
     assert "restored and verified" in report
     assert "OA_" in report.split("Result objects kept in the study case:")[1]
     assert "qds.recording: check_recording() line" in report
@@ -3130,3 +3135,13 @@ def test_with_voltages_off_the_nodes_do_not_count_for_the_size_of_the_run(voltag
     app.relevant = {"ElmLne": [PFObject("L", "ElmLne")], "ElmTerm": [PFObject("B", "ElmTerm", systype=0, iUsage=0)]}
 
     assert qds_run_size.assessed_element_counts(app) == {"ElmLne": 1}
+
+
+def test_the_reference_beside_the_case_maximum_is_the_one_of_the_same_time():
+    # REF is highest at the first step, the case at the second one, where REF is low.
+    judged = _judge([("line", "Line A", [24.4, 14.5])], [("line", "Line A", [20.0, 126.4])])
+
+    assert (judged['reference_coincident_loading'], judged['reference_max_loading']) == (14.5, 24.4)
+    detail = report_cases.assessment_detail(judged)
+    assert detail.startswith("Loading max 126.4 % on Line A at 2014-01-01 08:00 (REF at the same time 14.5 %; "
+                             "highest REF value of the element 24.4 % at 2014-01-01 07:00)")

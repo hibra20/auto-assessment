@@ -9,13 +9,13 @@ from ..state import timed
 from ..runtime.errors import OutageAssessmentError
 from ..settings import setting_value
 from ..runtime.logger import LOG_COMPACT
-from ..pf.objects import _contents, object_key, object_name
+from ..pf.objects import _contents, object_description, object_key, object_name
 from ..core.operation import outage_windows
 from ..qds.store import result_fingerprint, run_prefix
 from ..qds.run import _case_info, reference_fingerprint
 from ..n1.results import N1_COMMAND_CLASS
 from ..n1.contingencies import contingency_equipment, excluded_contingencies
-from ..n1.describe import n1_filter_of, n1_study_times, recording_limits_of
+from ..n1.describe import N1_WORST_TIME_MARK, n1_filter_of, n1_study_times, recording_limits_of
 from ..n1.sweep import N1_ADDED_SUFFIX, N1_RETRY_SUFFIX
 
 
@@ -27,6 +27,8 @@ def _kept_sweep(objects, name, window_times):
     parts = [{'kept': obj, 'recording_limits': recording_limits_of(obj)} for obj in found]
     sweep = dict(parts[0], window_times=window_times) if len(parts) == 1 else {
         'parts': parts, 'window_times': window_times}
+    if N1_WORST_TIME_MARK in object_description(objects[name]):
+        sweep['chosen_times'] = True
     if name + N1_RETRY_SUFFIX in objects:
         # The repetition calculated only some of the study times, so its own are not checked against the windows.
         sweep['retry'] = _kept_sweep(objects, name + N1_RETRY_SUFFIX, None)

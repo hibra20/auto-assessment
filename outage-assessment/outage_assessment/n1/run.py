@@ -8,13 +8,13 @@ from datetime import datetime
 from .. import state as run_state
 from . import screening as n1_screening
 from ..config import (
-    DEFINED_CONTINGENCIES, N1_METHOD_E, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, SNAPSHOT_PREFIX,
+    DEFINED_CONTINGENCIES, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, SNAPSHOT_PREFIX,
     n1_prime_alone)
 from ..values import clip_text, times_text
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
 from ..settings import current_setting
-from ..runtime.logger import LOG_DETAILED, log_error_details
+from ..runtime.logger import LOG_DETAILED, LOG_STANDARD, log_error_details
 from ..pf.objects import _contents, class_name, object_key, object_name, safe_attr
 from ..pf.restore import StateRestoreError, _restore_study_time_after_run, study_moment
 from ..core.operation import analysed_contingencies
@@ -56,7 +56,7 @@ def _n1_command(app, study_case, grid, logger, stages=()):
             logger.write("CALCULATION", "Network variations: the contingencies cover the equipment of {} network "
                          "state(s) of the period{}.".format(len(moments), ': ' + clip_text(', '.join(
                              '{} from {}'.format(stage_label(stage), times_text([stage['time']])) for stage in within),
-                             600) if within else ''), 4)
+                             600) if within else ''), 4, verbosity=LOG_DETAILED)
     except OutageAssessmentError as exc:
         return None, str(exc)
     wanted = {object_key(element) for element in elements}
@@ -65,7 +65,7 @@ def _n1_command(app, study_case, grid, logger, stages=()):
         if defined_elements(command) == wanted:
             logger.write("CALCULATION", "Using the contingency analysis '{}' of an earlier run again: it holds exactly the "
                          "{} contingencies of the n-1/(n-1)' filter ({} in {}).".format(
-                             object_name(command), len(wanted), DEFINED_CONTINGENCIES, scope), 4)
+                             object_name(command), len(wanted), DEFINED_CONTINGENCIES, scope), 4, verbosity=LOG_DETAILED)
             return command, None
     others = [object_name(item) for item in _contents(study_case, '*.' + N1_COMMAND_CLASS)
               if class_name(item) == N1_COMMAND_CLASS and not object_name(item).startswith(SNAPSHOT_PREFIX)]
@@ -81,7 +81,7 @@ def _n1_command(app, study_case, grid, logger, stages=()):
                      name, made, DEFINED_CONTINGENCIES, scope,
                      '; {} element(s) refused'.format(len(refused)) if refused else '',
                      " The contingency analysis {} of the study case is not used; its contingencies are left as they "
-                     "are.".format(', '.join("'{}'".format(item) for item in others)) if others else ''), 4)
+                     "are.".format(', '.join("'{}'".format(item) for item in others)) if others else ''), 4, verbosity=LOG_DETAILED)
     if refused:
         logger.write("CALCULATION", "PowerFactory accepted no contingency for {} element(s); n-1/(n-1)' says nothing about "
                      "their outage: {}.".format(len(refused), clip_text(', '.join(sorted(
@@ -119,42 +119,35 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
                                          len(equipment), len(excluded), n1_filter_text()), 4)
     if current_setting('n1_parallel_sweep'):
         logger.write("CALCULATION", "Parallel computation of the time sweep [{}] is on for the n-1/(n-1)' runs, as "
-                     "chosen; put back after each run.".format(N1_PARALLEL_SWEEP_OPTION), 4)
+                     "chosen; put back after each run.".format(N1_PARALLEL_SWEEP_OPTION), 4, verbosity=LOG_DETAILED)
     if excluded:
         logger.detail("Not analysed for the run: {}.".format(clip_text(", ".join(
             "{} ({})".format(object_name(outage), filtered[object_key(outage)]) for outage in excluded), 600)), verbosity=LOG_DETAILED)
     entries, references, done = {}, {}, {}
-    for plan in ready:
+    for number, plan in enumerate(ready, 1):
         if plan['fingerprint'] in done:
             entries[plan['id']] = done[plan['fingerprint']]
             continue
-        logger.case("n-1/(n-1)' · Case {} · {}".format(plan['id'], plan['name']))
+        logger.case("n-1/(n-1)' · Case {} · {} ({} of {})".format(plan['id'], plan['name'], number, len(ready)))
         started = time.monotonic()
-
-        estimated = {}      # {study time: contingencies the flow estimate found critical}
-        trace = []          # per side and topology what it picked, see screen_n1_e
 
         def screen(method, times, sides, plan):
             began = time.monotonic()
             with run_state.RUN_STATS.measure("n-1: screening"):
                 found = n1_screening.screen_n1_e(app, study_case, qds, command, times, grid[2], sides, own_records,
-                                    plan['windows'], excluded, say, estimated, trace,
-                                    request.get('network_stages') or ())
-            say('{} took {:.1f}s: {} contingency x time pairs to calculate in AC.'.format(
-                N1_METHOD_NAMES[method], time.monotonic() - began, sum(len(keys) for keys in found.values())))
+                                    plan['windows'], excluded, say, request.get('network_stages') or ())
+            say('{} took {:.1f}s: {} of {} study time(s) are calculated in AC, with every contingency.'.format(
+                N1_METHOD_NAMES[method], time.monotonic() - began, len(found), len(times)))
             return found
 
         def say(message):
-            logger.write("CALCULATION", message, 4, "WARNING" if message.startswith('WARNING') else "INFO")
+            logger.write("CALCULATION", message, 4, "WARNING" if message.startswith('WARNING') else "INFO",
+                         verbosity=n1_message_level(message))
         try:
             with case_outages(plan, records, logger) as own:
                 own_records = own
                 entry = calculate_n1_case(command, plan, request, own, grid, excluded, prime, references,
                                           (study_case, result_objects.name_for(plan['id']), result_objects.study_mark()), notify=say, screen=screen)
-            if entry.get('method') == N1_METHOD_E:
-                entry['estimated'] = estimated
-                levels = ([] if alone else [N1_REFERENCE]) + ([N1_PRIME] if prime else [])  # the order of the sides
-                entry['estimate_trace'] = [dict(item, level=levels[item['side']]) for item in trace]
         except StateRestoreError:
             raise
         except OutageAssessmentError as exc:
@@ -188,6 +181,11 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
     return entries
 
 
+def n1_message_level(message):
+    """What a long n-1 run shows at the standard level: each calculation as it starts and ends; the rest is detail."""
+    return LOG_STANDARD if message.startswith(('Calculating ', 'Finished ', 'WARNING')) else LOG_DETAILED
+
+
 def _attempt(entry, work):
     """What `work` returns; a failure becomes the entry of this case, the others are not affected."""
     try:
@@ -218,7 +216,8 @@ def evaluate_n1(entries, request, ready, results, logger):
     done, waiting = {}, None
 
     def notify(message):
-        logger.write("EXTRACTION", message, 6, "WARNING" if message.startswith('WARNING') else "INFO")
+        logger.write("EXTRACTION", message, 6, "WARNING" if message.startswith('WARNING') else "INFO",
+                     verbosity=n1_message_level(message))
 
     def finish(heading=False):
         """Complete the case whose comparison still runs."""

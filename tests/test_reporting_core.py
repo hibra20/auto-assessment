@@ -143,15 +143,15 @@ def test_switched_off_missing_and_not_applicable_cells_are_never_ok():
     cells = 3  # L2 loading + N1 below and above the band; L1 is switched off and not monitored
     assert statistics["monitored"] == {"line": 1, "transformer": 0, "node": 1} and statistics["switched_off"] == 1
     events = statistics["events"]
-    assert events["NOT_APPLICABLE"] == 2 * cells and events["FAILED"] == 1 * cells
-    assert events["NOT_EVALUATED"] == 2 * cells, "missing study time: both contingencies"
+    assert events["NOT_APPLICABLE"] == 3 * cells and events["FAILED"] == 1 * cells
+    assert events["NOT_EVALUATED"] == 1 * cells, "missing study time: C2 only, C1 does not apply then either"
     assert events["OK"] == 1 * cells, "only C2 at t0 was examined"
     assert total(statistics) == statistics["coverage"]["cells_required"] == 3 * 2 * cells
     assert statistics["coverage"]["times_missing"] == [T0 + 2 * H]
-    assert statistics["coverage"]["cells_quality"]["NOT_APPLICABLE"] == 2 * cells
+    assert statistics["coverage"]["cells_quality"]["NOT_APPLICABLE"] == 3 * cells
     counters = core_statistics.element_counters(statistics, OTHER, "loading")
-    assert counters["OK"] == 1 and counters["NOT_APPLICABLE"] == 2 and counters["FAILED"] == 1
-    assert counters["NOT_EVALUATED"] == 2
+    assert counters["OK"] == 1 and counters["NOT_APPLICABLE"] == 3 and counters["FAILED"] == 1
+    assert counters["NOT_EVALUATED"] == 1
     causes = {row["cause"] for row in statistics["quality"]}
     assert "study time not calculated in the (n-1)' scenario" in causes
 

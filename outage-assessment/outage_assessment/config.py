@@ -15,6 +15,7 @@ VOLTAGE_DELTA_TOLERANCE = 0.001
 # Permitted voltage band in p.u. of the nominal voltage, the same for every voltage level.
 VOLTAGE_MIN = 0.9
 VOLTAGE_MAX = 1.1
+VOLTAGE_WARNING_MARGIN = 0.01  # p.u. from a band edge: a small reserve, no violation
 # Below this a node counts as de-energised at that time step, not as a value.
 ENERGIZED_MIN_PU = 0.1
 # Time step of the n-1 study times when no quasi-dynamic simulation runs (n-1 only): the windows of the planned
@@ -119,7 +120,7 @@ COVERAGE_COMPLETE = 0.999
 
 LEVEL_N0 = 'n-0'
 
-TOTAL_STEPS = 7
+TOTAL_STEPS = 4
 # Only planned outages are read. IntOutage is PowerFactory's obsolete outage
 # class, which also holds demand transfers (load moved between loads); those
 # switch no equipment out of service and are no outage case.
@@ -140,9 +141,12 @@ ASSESSMENT_DEENERGIZED = "DE-ENERGISED NODES"
 # Only lines or transformers lose their connection, no assessed node its voltage.
 ASSESSMENT_CUT_OFF = "DE-ENERGISED"
 ASSESSMENT_INCOMPLETE = "INCOMPLETE COVERAGE"
+# Appended to a verdict without findings when the screening left contingencies out: they are not proven within limits.
+VERDICT_IN_SELECTED = " IN SELECTED"
 ASSESSMENT_CAUSED = (ASSESSMENT_LOADING, ASSESSMENT_VOLTAGE, ASSESSMENT_BOTH)
 ASSESSMENT_ATTENTION = (ASSESSMENT_PREEXISTING, ASSESSMENT_DEENERGIZED, ASSESSMENT_CUT_OFF, ASSESSMENT_INCOMPLETE,
-                        ASSESSMENT_NOT_EVALUATED, ASSESSMENT_NO_DATA)
+                        ASSESSMENT_NOT_EVALUATED, ASSESSMENT_NO_DATA, ASSESSMENT_OK + VERDICT_IN_SELECTED,
+                        ASSESSMENT_PREEXISTING + VERDICT_IN_SELECTED)
 PLAN_READY = "READY"
 PLAN_NOT_EVALUATED = "NOT EVALUATED"
 LOADING_CATEGORIES = ("line", "transformer")

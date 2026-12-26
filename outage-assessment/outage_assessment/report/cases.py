@@ -13,7 +13,13 @@ from ..core.compare import (
     CAUSED_STATUSES, EXCEEDED_STATUSES, STATUS_DEENERGIZED, STATUS_IMPROVED, STATUS_NEW, STATUS_PREEXISTING,
     STATUS_WORSENED)
 from ..core.judgement import judged, verdict_violation
+from ..core.series import convergence_status
 from .overview import _matrix_tables
+
+
+def _status_of(result):
+    """The status of a run; one that finished says how many of its time steps converged."""
+    return convergence_status(result) if result['status'] == CONVERGED else result['status']
 
 
 def _status_breakdown(statuses, both_cases):
@@ -29,11 +35,12 @@ def _status_breakdown(statuses, both_cases):
     return ': ' + ', '.join(parts) if parts else ''
 
 
-def _violation_text(statuses, singular, plural, both):
+def _violation_text(statuses, singular, plural, both, not_comparable=0):
     exceeded = [status for status in statuses if status in EXCEEDED_STATUSES]
-    if not exceeded:
-        return 'no {}'.format(singular)
-    return _counted(len(exceeded), singular, plural) + _status_breakdown(statuses, both)
+    parts = [_counted(len(exceeded), singular, plural) + _status_breakdown(statuses, both)] if exceeded else []
+    if not_comparable:
+        parts.append('{} not comparable with REF'.format(_counted(not_comparable, singular, plural)))
+    return ', '.join(parts) or 'no {}'.format(singular)
 
 
 def assessment_detail(values):
@@ -45,19 +52,24 @@ def assessment_detail(values):
             values['max_loading'], values['max_loading_element'],
             values['max_loading_time'])
         if values.get('reference_max_loading') is not None:
-            text += " (REF {:.1f} %)".format(values['reference_max_loading'])
+            coincident = values.get('reference_coincident_loading')
+            text += " (REF at the same time {}; highest REF value of the element {:.1f} % at {})".format(
+                'no value' if coincident is None else '{:.1f} %'.format(coincident), values['reference_max_loading'],
+                values['reference_max_time'])
         if values.get('delta') is not None and values['delta'] > change_tolerance('line'):
             text += ", largest coincident increase {:+.1f} pp on {}".format(values['delta'], values['delta_element'])
             if values.get('delta_time'):
                 text += " at {}".format(values['delta_time'])
             if values.get('maxima_difference') is not None:
                 text += " (difference of maxima {:+.1f} pp)".format(values['maxima_difference'])
-        text += "; " + _violation_text(values.get('loading_statuses', []), 'overload', 'overloads', both)
+        text += "; " + _violation_text(values.get('loading_statuses', []), 'overload', 'overloads', both,
+                                                values.get('loading_not_comparable', 0))
         parts.append(text)
     if values.get('min_voltage') is not None and values.get('max_voltage') is not None:
         parts.append("Voltage {:.3f} to {:.3f} p.u.; {}".format(
             values['min_voltage'], values['max_voltage'],
-            _violation_text(values.get('voltage_statuses', []), 'node outside the band', 'nodes outside the band', both)))
+            _violation_text(values.get('voltage_statuses', []), 'node outside the band', 'nodes outside the band', both,
+                            values.get('voltage_not_comparable', 0))))
     if values.get('deenergized'):
         parts.append("{} de-energised by the case".format(_counted(values['deenergized'], 'node', 'nodes')))
     if values.get('cut_off'):
@@ -100,10 +112,6 @@ def _plan_equipment(plan):
     return '; '.join(record.get('equipment_name') or '-' for record in plan['members']) or '-'
 
 
-def _windows_text(plan, request):
-    return 'QDS: complete ComStatsim period'
-
-
 def _reference_text(request):
     background = (request or {}).get('background') or []
     if not background:
@@ -123,7 +131,7 @@ def _case_rows(payload, results, request):
             'case_id': REFERENCE_ID,
             'case_name': REFERENCE_NAME,
             'is_reference': 1,
-            'simulation_status': reference_result['status'],
+            'simulation_status': _status_of(reference_result),
             'period_text': period_text(labels[0], labels[-1]) if labels else '',
             'priority': 0,
             'equipment_name': 'No planned outage' if not background else 'Fixed outages: ' + ', '.join(record['name'] for record in background),
@@ -149,7 +157,7 @@ def _case_rows(payload, results, request):
         coverage = '-'
         provenance = 'NOT CALCULATED'
         if plan['status'] == PLAN_READY and result is not None:
-            status = result['status']
+            status = _status_of(result)
             provenance = result.get('provenance', 'CALCULATED')
             if result['status'] == CASE_N0_SKIPPED:
                 values = {'assessment': ASSESSMENT_SKIPPED}
@@ -183,7 +191,7 @@ def _case_rows(payload, results, request):
             'outage_names': ', '.join(record['name'] for record in plan['members']) or '-',
             'reference_text': ref_text,
             'states_text': states_text(plan) or '-',
-            'windows_text': _windows_text(plan, request),
+            'windows_text': 'QDS: complete ComStatsim period',
             'coverage_text': coverage,
             'provenance_text': provenance,
         })

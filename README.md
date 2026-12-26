@@ -59,8 +59,9 @@ passende `python.exe` am Standardpfad nicht findet, lässt sich der Pfad unter `
 bereitgestellte Codekopie kann neben dem Starter liegen oder über `PACKAGE_FOLDER` gewählt werden.
 
 Das Protokoll steht im Ausgabefenster von PowerFactory. Fallkonfigurationen liegen unter `~/OutageAssessment/cases`.
-Der HTML-Bericht (im Fallmanager in Schritt 3 einschaltbar) liegt im dort gewählten Ordner, ohne Angabe unter
-`C:\LocalData\Outage-Assessments\<Studienname>`.
+Der HTML-Bericht ist standardmäßig aktiviert und lässt sich im Fallmanager in Schritt 3 abschalten. Er liegt im dort
+gewählten Ordner. Bei leerem Feld liegt er unter Windows in `C:\LocalData\Outage-Assessments\<Studienname>` und in der
+macOS-Vorschau unter `~/LocalData/Outage-Assessments/<Studienname>`. Ohne Studiennamen wird der Projektname verwendet.
 Der HTML-Bericht und der n-1-Hilfsprozess verwenden die venv aus Schritt 2, sobald sie vollständig eingerichtet ist.
 Der HTML-Bericht verwendet für die Zwischenzeit das Basis-Python. Die n-1-Methode *Flow estimate* wartet nach der
 Fallauswahl bei Bedarf auf NumPy und SciPy. Das Setup-Protokoll liegt unter `C:\LocalData\OutageAssessment\runtime`, das

@@ -78,7 +78,9 @@ TABLES = (
         ("assessment_scope", "string"), ("assessment_status", "string"), ("voltage_limits", "string"),
         ("has_cases", "string"), ("case_source_text", "string"), ("reference_text", "string"), ("qds_mode_text", "string"),
         ("coverage_statement", "string"), ("has_contingency", "string"), ("contingency_text", "string"),
-        ("overall_text", "string"), ("critical_note", "string"), ("events_note", "string"), ("empty_tables", "string"))),
+        ("overall_text", "string"), ("critical_note", "string"), ("events_note", "string"), ("empty_tables", "string"),
+        # for the HTML report only: the basis of the assessment
+        ("powerfactory_version", "string"), ("tool_version", "string"), ("screening_basis_text", "string"))),
     ("ScriptedModelQuality", (
         ("check_id", "string"), ("check_name", "string"), ("status", "string"), ("message", "string"),
         ("affected_element", "string"))),
@@ -135,7 +137,16 @@ TABLES = (
         ("failed_cells", "integer"), ("not_evaluated_cells", "integer"), ("not_applicable_cells", "integer"),
         ("not_comparable_cells", "integer"), ("coverage_text", "string"), ("violation", "integer"),
         # Contract 7.6: evaluated of the applicable values (expected without the not applicable ones).
-        ("applicable_cells", "integer"), ("evaluated_share_text", "string"), ("open_share_text", "string"))),
+        ("applicable_cells", "integer"), ("evaluated_share_text", "string"), ("open_share_text", "string"),
+        ("screened_out_cells", "integer"), ("contingencies_selected", "integer"), ("pairs_theoretical", "integer"),
+        ("pairs_applicable_case", "integer"), ("pairs_applicable_reference", "integer"),
+        ("pairs_screened_out", "integer"), ("pairs_not_compared", "integer"), ("times_present", "integer"),
+        ("times_converged", "integer"), ("times_comparable", "integer"), ("times_in_window", "integer"),
+        ("times_usable_in_window", "integer"),
+        # for the HTML report only: the pairs of the n-1 reference on its own
+        ("reference_pairs_calculated", "integer"), ("reference_pairs_not_applicable", "integer"),
+        ("reference_pairs_screened_out", "integer"), ("reference_pairs_not_needed", "integer"),
+        ("reference_pairs_failed", "integer"), ("reference_pairs_missing", "integer"))),
     ("ScriptedScope", (
         ("case_order", "integer"), ("case_name", "string"), ("level", "string"), ("grid_name", "string"),
         ("voltage_level", "string"), ("element_class", "string"), ("monitored", "integer"), ("critical", "integer"),
@@ -166,7 +177,9 @@ TABLES = (
         ("worsened_events", "integer"), ("violation_events", "integer"), ("worst_text", "string"), ("violation", "integer"),
         # Contract 7.6: every defined contingency, with what is known about it.
         ("status_text", "string"), ("study_times", "integer"), ("applicable_times", "integer"),
-        ("worst_new_text", "string"), ("worst_worsened_text", "string"))),
+        ("worst_new_text", "string"), ("worst_worsened_text", "string"),
+        # for the HTML report only: on which side the DC screening calculated it
+        ("selection_text", "string"))),
     ("ScriptedContingencyRanking", (("rank", "integer"), ("contingency_name", "string"), ("finding_count", "integer"))),
     ("ScriptedContingencyEvents", (
         ("case_order", "integer"), ("case_name", "string"), ("row_order", "integer"), ("level", "string"),
@@ -175,12 +188,14 @@ TABLES = (
         ("reference_text", "string"), ("scenario_text", "string"), ("limit_text", "string"), ("violation_text", "string"),
         ("change_text", "string"), ("status", "string"), ("source_text", "string"),
         ("violation", "integer"),
-        ("element_path", "string"))),
+        ("element_path", "string"), ("excess", "number"), ("scenario_value", "number"), ("reference_value", "number"),
+        ("limit_value", "number"), ("change_value", "number"))),
     ("ScriptedContingencyEpisodes", (
         ("case_order", "integer"), ("case_name", "string"), ("row_order", "integer"), ("level", "string"),
         ("contingency_name", "string"), ("element_name", "string"), ("element_type", "string"), ("criterion", "string"),
         ("phase", "string"), ("status", "string"), ("first_text", "string"), ("last_text", "string"), ("points", "integer"),
-        ("peak_text", "string"), ("peak_time", "string"), ("source_text", "string"), ("violation", "integer"))),
+        ("peak_text", "string"), ("peak_time", "string"), ("source_text", "string"), ("violation", "integer"),
+        ("peak", "number"))),
     ("ScriptedQualityRegister", (
         ("row_order", "integer"), ("case_order", "integer"), ("case_name", "string"), ("level", "string"),
         ("status", "string"), ("cause", "string"), ("contingency_name", "string"), ("time_text", "string"),
@@ -232,7 +247,13 @@ TABLES = (
         # Contract 7.6: what else was observed at the element, so that its first status hides nothing.
         ("observed_text", "string"), ("worst_text", "string"), ("worst_new_text", "string"),
         ("worst_worsened_text", "string"), ("increase_text", "string"),
-        ("element_path", "string"))),
+        ("element_path", "string"), ("excess", "number"),
+        # how often the element is critical: for the HTML report only
+        ("critical_contingencies", "integer"), ("critical_times", "integer"),
+        # the finding with the largest deterioration against n-1 at one study time
+        ("increase", "number"), ("increase_time", "string"), ("increase_contingency", "string"),
+        ("increase_case_text", "string"), ("increase_reference_text", "string"),
+        ("increase_change_text", "string"))),
     # Contract 7.6: how far the elements that matter stay from their limit; rank 1 is the smallest reserve of a type.
     ("ScriptedReserves", (
         ("case_order", "integer"), ("row_order", "integer"), ("rank_in_group", "integer"), ("case_name", "string"),
@@ -247,14 +268,25 @@ TABLES = (
         ("outage_count_text", "string"), ("outage_text", "string"), ("equipment_text", "string"),
         ("step_count_text", "string"), ("violation_text", "string"), ("caused_text", "string"),
         ("nminus_time_count_text", "string"), ("nminus_violation_text", "string"), ("nminus_caused_text", "string"),
-        ("contingency_name", "string"), ("quality_text", "string"), ("violation", "integer"))),
+        ("contingency_name", "string"), ("quality_text", "string"), ("violation", "integer"),
+        # For the HTML report: the extremes of the state before and after a contingency, and apart from each other what
+        # was calculated, compared and screened.
+        ("max_line_text", "string"), ("max_transformer_text", "string"), ("min_voltage_text", "string"),
+        ("max_voltage_text", "string"), ("nminus_max_line_text", "string"), ("nminus_max_transformer_text", "string"),
+        ("nminus_min_voltage_text", "string"), ("nminus_max_voltage_text", "string"), ("valid_steps_text", "string"),
+        ("n0_quality_text", "string"), ("nminus_quality_text", "string"), ("comparability_text", "string"),
+        ("screening_text", "string"), ("elements_text", "string"), ("nminus_elements_text", "string"),
+        ("element_keys", "string"))),
     ("ScriptedDurations", (
         ("case_order", "integer"), ("case_name", "string"), ("period_text", "string"),
         ("outage_window_text", "string"), ("violation_hours_text", "string"),
         ("window_violation_hours_text", "string"), ("new_hours_text", "string"), ("worsened_hours_text", "string"),
         ("element_hours_text", "string"), ("period_share_text", "string"), ("window_share_text", "string"),
         ("nminus_time_count_text", "string"), ("nminus_critical_count_text", "string"),
-        ("nminus_new_count_text", "string"), ("violation", "integer"))),
+        ("nminus_new_count_text", "string"), ("violation", "integer"),
+        # for the HTML report only: what is counted apart from the hours
+        ("affected_elements_text", "string"), ("events_text", "string"), ("episodes_text", "string"),
+        ("critical_steps_text", "string"), ("nminus_contingency_count_text", "string"))),
     # Contract 7.6: per case and level the absolute state, the effect of the planned outages and the completeness.
     ("ScriptedCaseOverview", (
         ("case_order", "integer"), ("row_order", "integer"), ("case_name", "string"), ("level", "string"),
@@ -340,7 +372,8 @@ REQUIRED_FIELDS = {
 DETAIL_MATRICES = ("ScriptedDetailLines", "ScriptedDetailTransformers", "ScriptedDetailVoltageLow", "ScriptedDetailVoltageHigh",
                    "ScriptedClassificationMatrix")
 UNPUBLISHED_FIELDS = {
-    "ScriptedReportMeta": ("study_description", "voltage_limits", "has_cases", "has_contingency"),
+    "ScriptedReportMeta": ("study_description", "voltage_limits", "has_cases", "has_contingency",
+                           "powerfactory_version", "tool_version", "screening_basis_text"),
     "ScriptedModelQuality": ("check_id",),
     "ScriptedCases": ("case_id", "is_reference", "simulation_status", "case_description", "windows_text"),
     "ScriptedCaseMetrics": ("coverage_text",),
@@ -351,18 +384,34 @@ UNPUBLISHED_FIELDS = {
     "ScriptedTopLinesByCase": ("violation",),
     "ScriptedCaseStatistics": ("new_events", "worsened_events", "preexisting_events", "improved_events", "resolved_events",
                                "quality_events", "critical_contingencies", "critical_times", "episodes"),
-    "ScriptedCoverage": ("pairs_examined", "pairs_not_applicable", "pairs_failed", "pairs_missing"),
+    "ScriptedCoverage": ("pairs_examined", "pairs_not_applicable", "pairs_failed", "pairs_missing",
+                         "contingencies_selected", "pairs_theoretical", "pairs_applicable_case",
+                         "pairs_applicable_reference", "pairs_screened_out", "pairs_not_compared", "times_present",
+                         "times_converged", "times_comparable", "times_in_window", "times_usable_in_window",
+                         "reference_pairs_calculated", "reference_pairs_not_applicable", "reference_pairs_screened_out",
+                         "reference_pairs_not_needed", "reference_pairs_failed", "reference_pairs_missing"),
     "ScriptedReferenceFindings": ("status", "source_text"),
-    "ScriptedContingencyRegister": ("violation_events",),
-    "ScriptedContingencyEvents": ("phase", "unit", "source_text", "element_type", "element_path"),
+    "ScriptedContingencyRegister": ("violation_events", "selection_text", "unread_element_keys", "unread_times",
+                                    "equipment_keys"),
+    "ScriptedContingencyEvents": ("phase", "unit", "source_text", "element_type", "element_path", "excess",
+                                  "scenario_value", "reference_value", "limit_value", "change_value"),
     "ScriptedEpisodes": ("element_path",),
-    "ScriptedNminusElement": ("element_path",),
+    "ScriptedNminusElement": ("element_path", "excess", "critical_contingencies", "critical_times", "increase",
+                              "increase_time", "increase_contingency", "increase_case_text", "increase_reference_text",
+                              "increase_change_text"),
     "ScriptedChangeLine": ("element_path",),
     "ScriptedChangeTransformer": ("element_path",),
     "ScriptedChangeVoltage": ("element_path",),
-    "ScriptedContingencyEpisodes": ("phase", "source_text", "element_type"),
+    "ScriptedContingencyEpisodes": ("phase", "source_text", "element_type", "peak"),
     "ScriptedTimeCriticality": ("chart_title", "unit"),
+    "ScriptedOutageStates": (
+        "max_line_text", "max_transformer_text", "min_voltage_text", "max_voltage_text", "nminus_max_line_text",
+        "nminus_max_transformer_text", "nminus_min_voltage_text", "nminus_max_voltage_text", "valid_steps_text",
+        "n0_quality_text", "nminus_quality_text", "comparability_text", "screening_text", "elements_text",
+        "nminus_elements_text", "element_keys"),
     "ScriptedAssessmentSettings": ("setting_key",),
+    "ScriptedDurations": ("affected_elements_text", "events_text", "episodes_text", "critical_steps_text",
+                          "nminus_contingency_count_text"),
 }
 UNPUBLISHED_FIELDS.update({name: tuple(field(slot) for slot in range(DETAIL_SLOTS + 1, CASE_SLOTS + 1)
                                        for field in (case_text_field, case_name_field)) for name in DETAIL_MATRICES})

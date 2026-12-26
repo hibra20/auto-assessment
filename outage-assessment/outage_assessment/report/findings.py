@@ -118,8 +118,9 @@ REGISTER_STATES = ('critical, incomplete', 'critical', 'incomplete', 'not select
 
 
 def _register_state(register, events, study_times, screened, only_critical):
-    """One of REGISTER_STATES. Never 'not critical' for a contingency with a study time that failed or is missing."""
-    if register['failed'] or register['missing']:
+    """One of REGISTER_STATES. Never 'not critical' for a contingency with a study time that failed or is missing,
+    or with an element that has no usable value after it."""
+    if register['failed'] or register['missing'] or register.get('unread'):
         return 'critical, incomplete' if events else 'incomplete'
     if events:
         return 'critical'
@@ -140,6 +141,16 @@ def _worst_finding(found, meta):
     return '{} {} {} at {}'.format(
         meta['elements'].get(event['element'], event['element']), CRITERION_LABELS[event['criterion']].lower(),
         violation_amount_text(event['criterion'], event.get('violation')), _time_text(event['time']))
+
+
+def _selection_text(origin, contingency, applicable):
+    """On which side the DC screening calculated a contingency, in study times; '-' without such a screening."""
+    if origin is None:
+        return '-'
+    reference, case, both = origin.get(contingency, (0, 0, 0))
+    found = [('both', both), ('case only', case), ('reference only', reference),
+             ('neither', max(0, applicable - both - case - reference))]
+    return ', '.join('{} {}'.format(name, count) for name, count in found if count) + ' study times'
 
 
 def _contingency_register(payload, results):
@@ -168,6 +179,8 @@ def _contingency_register(payload, results):
                 'case_name': case['name'],
                 'level': stats['level'],
                 'contingency_name': name,
+                'selection_text': _selection_text(entry.get('selection_origin'), contingency,
+                                                  study_times - register['not_applicable']),
                 'equipment_name': ', '.join(sorted(meta['elements'].get(key, element_label(key)) for key in outaged.get(contingency, ()))) or '-',
                 'status_text': state,
                 'study_times': study_times,
@@ -180,12 +193,16 @@ def _contingency_register(payload, results):
                 'critical_times': len(register['critical_times']),
                 'new_events': register['events']['NEW'],
                 'worsened_events': register['events']['WORSENED'],
+                'equipment_keys': '\n'.join(sorted(outaged.get(contingency, ()))),
+                'unread_element_keys': '\n'.join(sorted(register.get('unread', ()))),
+                'unread_times': '\n'.join(str(count) for _element, (_last, count) in sorted(
+                    register.get('unread', {}).items())),
                 'violation_events': events,
                 'worst_text': _worst_finding(found, meta),
                 'worst_new_text': _worst_finding([item for item in found if item['status'] == 'NEW'], meta),
                 'worst_worsened_text': _worst_finding([item for item in found if item['status'] == 'WORSENED'], meta),
                 'violation': (1 if register['events']['NEW'] + register['events']['WORSENED'] else
-                              2 if events or register['failed'] or register['missing'] else 0),
+                              2 if events or register['failed'] or register['missing'] or register.get('unread') else 0),
             }))
             if events and (stats['level'] != N1_REFERENCE or not _prime_columns(results)):
                 totals[name] = totals.get(name, 0) + events
@@ -233,23 +250,22 @@ def _contingency_events(payload, results, notes):
                 'source_text': source,
                 'main_rank': 0,
                 'violation': status_violation(event['status']),
+                # unrounded, for every count and ranking
+                'excess': event['violation'],
+                'scenario_value': event['scenario_value'],
+                'reference_value': None if stats['level'] == N1_PRIME_ALONE else event['reference_value'],
+                'limit_value': event['threshold'],
+                'change_value': event['change'],
             }
             payload['ScriptedContingencyEvents'].append(row)
             main.append(row)
     ranks = {}
     for row in sorted(main, key=lambda row: (row['criterion_order'], STATUS_RANK.get(row['status'].replace('-', '_'), STATUS_RANK['PRE_EXISTING']),
-                                             -(_amount(row['violation_text'])), row['case_order'], row['row_order'])):
+                                             -(row['excess'] or 0.0), row['case_order'], row['row_order'])):
         ranks[row['criterion_order']] = ranks.get(row['criterion_order'], 0) + 1
         if ranks[row['criterion_order']] <= MAIN_EVENTS_PER_CRITERION:
             row['main_rank'] = ranks[row['criterion_order']]
     notes['events'] = (listed, total)
-
-
-def _amount(text):
-    try:
-        return float(text.split()[0])
-    except (ValueError, IndexError):
-        return 0.0
 
 
 def _episodes(payload, results):
@@ -275,6 +291,7 @@ def _episodes(payload, results):
                 'last_text': _time_text(episode['last']),
                 'points': episode['points'],
                 'peak_text': violation_amount_text(criterion, episode['peak']),
+                'peak': episode['peak'],
                 'peak_time': _time_text(episode['peak_time']),
                 'source_text': source,
                 'violation': status_violation(episode['status']),

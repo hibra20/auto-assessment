@@ -54,9 +54,12 @@ def _emit_all(level):
     ("detailed", ["standard line", "detailed line", "A  B"], ["diagnostic line"]),
     ("diagnostic", ["compact line", "standard line", "detailed line", "diagnostic line", "A  B"], []),
 ])
-def test_each_level_shows_its_lines_and_never_hides_warnings_or_errors(level, shown, hidden):
+def test_each_level_shows_its_lines_and_never_hides_errors(level, shown, hidden):
     text = _emit_all(level)
-    for line in shown + ["a warning", "an error"]:
+    # Below the detailed level a warning waits for the list at the end of the run.
+    listed = level in ("detailed", "diagnostic")
+    assert ("a warning" in text) is listed, level
+    for line in shown + ["an error"]:
         assert line in text, (level, line)
     for line in hidden:
         assert line not in text, (level, line)
@@ -78,7 +81,7 @@ def test_sections_and_case_heads_are_always_shown():
     logger.step(4, "Calculation")
     logger.case("Case C1 · A")
     text = "\n".join(app.lines)
-    assert "STEP 4/7 · Calculation" in text and "Case C1 · A" in text
+    assert "STEP 4/4 · Calculation" in text and "Case C1 · A" in text
 
 
 def test_the_case_manager_window_is_no_run_time():
@@ -106,7 +109,7 @@ def test_long_messages_wrap_under_themselves_and_warnings_are_marked():
     class Window:
         def PrintPlain(self, text):
             printed.append(text)
-    logger = runtime_logger.RunLogger(Window(), "standard")
+    logger = runtime_logger.RunLogger(Window(), "detailed")
     logger.write("X", "word " * 60, 2, "WARNING")
     lines = printed[-1].split("\n")
     assert len(lines) > 1 and "WARNING  word" in lines[0], "one call, several lines"
@@ -129,9 +132,9 @@ def test_the_summary_shows_steps_cases_and_the_window_apart():
         stats._wait_started -= 50.0
     stats.finish_step()
     app = App()
-    runtime_logger.log_run_summary(runtime_logger.RunLogger(app, "standard"), stats)
+    runtime_logger.log_run_summary(runtime_logger.RunLogger(app, "detailed"), stats)
     text = "\n".join(app.lines)
-    assert "STEP 1/7" in text and "STEP 4/7" in text, "time per step"
+    assert "STEP 1/4" in text and "STEP 4/4" in text, "time per step"
     assert "C1" in text and "20 s" in text, "time per case and phase"
     assert "case manager window stood open for 50 s" in text and "not counted" in text
 
@@ -160,7 +163,8 @@ def test_warnings_of_the_same_kind_are_grouped_below_detailed():
     for name in ("A", "B", "C"):
         group.add("could not be compared with the simulated period", "Outage '{}': not comparable".format(name), name)
     group.flush()
-    warnings = [line for line in app.lines if "WARNING" in line]
+    logger.check_list()
+    warnings = [line for line in app.lines if "planned outage(s)" in line]
     assert len(warnings) == 1 and "3 planned outage(s)" in warnings[0] and "A, B, C" in warnings[0]
 
     app = App()
@@ -174,7 +178,7 @@ def test_warnings_of_the_same_kind_are_grouped_below_detailed():
 
 def test_a_warning_is_marked_only_once():
     app = App()
-    runtime_logger.RunLogger(app, "standard").write("CALCULATION", "WARNING: the screening failed", 4, "WARNING")
+    runtime_logger.RunLogger(app, "detailed").write("CALCULATION", "WARNING: the screening failed", 4, "WARNING")
     assert "".join(app.lines).count("WARNING") == 1
 
 
@@ -226,7 +230,7 @@ def test_nested_work_counts_once_and_every_step_shows_its_rest(monkeypatch):
     assert stats.services["n-1: other work of the calculation"] == [1, 3.0]
     shown = {row[0].strip(): row[2] for row in stats.rows()}
     assert shown["Screen the n-1/(n-1)' contingencies (DC screening or Flow estimate)"] == "5.0 s"
-    assert shown["Rest of STEP 4/7 \u00b7 Calculation"] == "4.0 s"
+    assert shown["Rest of STEP 4/4 \u00b7 Calculation"] == "4.0 s"
     assert shown["Not measured at all (outside the steps)"] == "0.0 s"
     assert {group for group, _label in runtime_stats.RunStats.WORK_LABELS.values()} <= set(runtime_stats.RunStats.WORK_GROUPS)
 

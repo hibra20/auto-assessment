@@ -26,7 +26,8 @@ RESTORE_LEFT = "Put back what a calculation left changed"
 def _log_kept_results(results_store, logger):
     """The result objects stay in PowerFactory; name each one."""
     for obj in results_store:
-        logger.write("RESULTS", "Kept result object '{}' in the study case.".format(object_name(obj)), 5)
+        logger.write("RESULTS", "Kept result object '{}' in the study case.".format(object_name(obj)), 5,
+                     verbosity=LOG_DETAILED)
         RUN_CONTEXT.setdefault('kept', []).append(object_name(obj))
 
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 from ..runtime.folders import desktop_folder
 from .texts import HELP_TEXTS, SETTING_HELP, setting_help
@@ -13,7 +14,7 @@ class ReportPage:
 
     LIMIT_ROWS = (('Loading', ('line_limit', 'transformer_limit', 'line_warning', 'transformer_warning')),
                   ("Loading after a contingency", ('n1_limit_mode', 'n1_limit_global')),
-                  ('Voltage', ('assess_voltage', 'voltage_min_pu', 'voltage_max_pu')))
+                  ('Voltage', ('assess_voltage', 'voltage_min_pu', 'voltage_max_pu', 'voltage_warning_margin')))
 
     def _build_report_page(self, page):
         widgets = self.qt.QtWidgets
@@ -105,8 +106,11 @@ class ReportPage:
             self.refresh_overview()
 
     def browse_html_folder(self):
+        requested = self.editor.html_folder()
+        target = Path(requested if os.path.isabs(requested) else self.editor.default_html_folder())
+        start = next((str(folder) for folder in (target, *target.parents) if folder.is_absolute() and os.path.isdir(folder)), None)
         chosen = self.qt.QtWidgets.QFileDialog.getExistingDirectory(
-            self.window, 'Folder of the HTML report', self.editor.html_folder() or desktop_folder())
+            self.window, 'Folder of the HTML report', start or desktop_folder())
         if chosen:
             self.html_folder_input.setText(os.path.normpath(chosen))
             self.apply_html_folder()

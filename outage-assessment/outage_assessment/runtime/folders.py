@@ -7,7 +7,7 @@ import re
 
 CSIDL_DESKTOPDIRECTORY = 0x10
 # The HTML reports, one folder per study.
-REPORTS_FOLDER = r'C:\LocalData\Outage-Assessments'
+REPORTS_FOLDER = r'C:\LocalData\Outage-Assessments' if os.name == 'nt' else '~/LocalData/Outage-Assessments'
 
 
 def file_part(name):
@@ -16,10 +16,11 @@ def file_part(name):
 
 
 def study_report_folder(study):
-    """The folder of a study's reports, '' where this computer has no such path. Nothing is created."""
-    if not os.path.isabs(REPORTS_FOLDER):
+    """Return the study's report folder without creating it."""
+    root = os.path.expanduser(REPORTS_FOLDER)
+    if not os.path.isabs(root):
         return ''
-    return os.path.join(REPORTS_FOLDER, file_part(study) if study else '<project>')
+    return os.path.join(root, file_part(study) if study else '<project>')
 
 
 def _windows_desktop():

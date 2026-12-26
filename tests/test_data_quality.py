@@ -159,3 +159,14 @@ def test_the_coverage_table_counts_missing_reference_time_steps():
 # ---------------------------------------------------------------------------
 # Intensities and margins against an unknown reference
 # ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("hours, counters, status", [
+    ([0.0, 1.0, 2.0], {}, "CONVERGED"),
+    ([0.0, 1.0, 2.0], {"nonconverged_rows": [1]}, "PARTLY CONVERGED"),
+    ([0.0, 1.0], {"nonconverged_rows": [0, 1]}, "NOT CONVERGED"),
+    ([0.0, 1.0, 2.0], {"convergence_unknown_rows": [2]}, "CONVERGENCE PARTLY NOT RECORDED"),
+    ([0.0, 1.0, 2.0], {"unvalued_rows": [2]}, "CONVERGED, RESULTS INCOMPLETE"),
+    ([0.0, 1.0, 2.0, 5.0], {}, "CONVERGED, RESULTS INCOMPLETE")])
+def test_a_run_says_how_far_it_converged(hours, counters, status):
+    assert core_series.convergence_status({"hours": hours, "counters": counters}) == status

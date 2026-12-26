@@ -47,12 +47,16 @@ def _read_kept_n1(found):
 
 
 def _joined_n1(parts):
-    """The data of several sweeps as one; every study time lies in one part only."""
+    """The data of several sweeps as one; a study time can lie in two parts, each with other contingencies."""
     joined = {name: {} for name in ('times', 'elements', 'contingencies', 'categories', 'nominal_kv', 'grids',
                                     'present', 'absent', 'nonconverged')}
     for part in parts:
         for name, values in joined.items():
-            values.update(part.get(name) or {})
+            for key, found in (part.get(name) or {}).items():
+                if key in values and name in ('times', 'present', 'absent', 'nonconverged'):
+                    # One study time in two parts: each holds other contingencies.
+                    found = {**values[key], **found} if name == 'times' else set(values[key]) | set(found)
+                values[key] = found
     joined['outside_scope'] = any(part.get('outside_scope') for part in parts)
     joined['recording_limits'] = parts[0].get('recording_limits') or {}
     return joined
@@ -77,7 +81,10 @@ def load_n1(found):
             data = read_n1_results(found['kept'], recording_limits=found.get('recording_limits'))
     data = dict(data, calculated_count=len(data['times']))
     wanted = found.get('window_times')
-    if wanted is not None:
+    if wanted is not None and found.get('chosen_times'):
+        # The flow estimate selected the study times; what was calculated was checked after its run.
+        data = _at_study_times(data, wanted)
+    elif wanted is not None:
         missing = _missing_times(wanted, list(data['times']))
         if missing:
             raise OutageAssessmentError("the n-1 result lacks {} of the {} study times inside the outage windows".format(

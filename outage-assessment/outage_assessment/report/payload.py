@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import sys
 from datetime import datetime
 
 from ..config import (
-    ASSESSMENT_NOT_EVALUATED, DATA_CONTRACT_VERSION, LEVEL_N0, N1_PRIME, N1_PRIME_ALONE, TEMPLATE_NAME,
-    PLAN_READY, TEMPLATE_VERSION)
+    ASSESSMENT_NOT_EVALUATED, DATA_CONTRACT_VERSION, LEVEL_N0, N1_METHOD_E, N1_METHOD_FULL, N1_METHOD_P, N1_PRIME,
+    N1_PRIME_ALONE, TEMPLATE_NAME, PLAN_READY, TEMPLATE_VERSION)
 from ..contract import TABLES
 from ..values import format_time_step, period_text
 from ..settings import VOLTAGES_OFF_TEXT, voltage_limits_text, voltages_assessed
@@ -15,7 +16,9 @@ from ..core.cases import (
     converged, enforce_common_time_axis, find_reference, outage_cases, voltages_not_recorded)
 from ..n1.contingencies import n1_filter_text
 from ..n1.describe import N1_ONLY_DETAIL, n1_steps_label
-from .texts import number_cases, planning_results
+from ..n1.sweep import N1_SCREEN_SHARE_P, N1_SCREEN_STEP
+from ..version import PUBLISHER_VERSION
+from .texts import _n1_cases, number_cases, planning_results
 from .overview import (
     _case_counts, _case_metrics, _line_bars, _loading_appendix, _pies, _time_share, _top_lines_by_case,
     _voltage_appendix)
@@ -32,6 +35,26 @@ from .summary import _case_summary, _n1_tables
 from .case_overview import _case_overview
 from .states import _outage_tables
 from .reserves import _reserves
+
+
+def _powerfactory_version():
+    """The version the PowerFactory Python module states; nothing is assumed when it states none."""
+    return str(getattr(sys.modules.get('powerfactory'), '__version__', None) or 'not determined')
+
+
+def _screening_basis(results):
+    """What decided which contingencies and study times were calculated in AC, with the thresholds used."""
+    found = [entry for _order, _case, entry in _n1_cases(results)]
+    if not found:
+        return 'not used: n-1 not calculated'
+    methods = {entry.get('method') or N1_METHOD_FULL for entry in found}
+    texts = {
+        N1_METHOD_FULL: 'Full AC, no threshold: every contingency of every study time',
+        N1_METHOD_P: ('DC screening: calculated in AC from {:g} % of the loading limit and a change of at least {:g} '
+                      '%-points against the base case').format(100 * N1_SCREEN_SHARE_P, N1_SCREEN_STEP),
+        N1_METHOD_E: 'Flow estimate, no threshold: per topology the study time with the highest estimated loading',
+    }
+    return '; '.join(texts[method] for method in sorted(methods))
 
 
 def empty_payload():
@@ -84,7 +107,11 @@ def overall_text(payload):
               if row['assessment'] == ASSESSMENT_NOT_EVALUATED and row['level'] != LEVEL_N0]
     failed_n0 = [row['case_name'] for row in payload['ScriptedCaseStatistics']
                  if row['assessment'] == ASSESSMENT_NOT_EVALUATED and row['level'] == LEVEL_N0]
+    screened = [row['case_name'] for row in payload['ScriptedCoverage'] if row.get('screened_out_cells')]
     missing = ''
+    if screened:
+        missing += ('Only what the screening selected (contingencies or study times) was calculated in AC in: {}; what '
+                    'it left out is not proven within limits. '.format(', '.join(dict.fromkeys(screened))))
     if failed_n0:
         missing += 'The QDS of {} case(s) could not be evaluated: {}. '.format(len(failed_n0), ', '.join(failed_n0))
     if failed:
@@ -227,6 +254,9 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
         'coverage_statement': coverage_statement(results, request),
         'has_contingency': n1_meta_text(results)[0],
         'contingency_text': n1_meta_text(results)[1],
+        'powerfactory_version': _powerfactory_version(),
+        'tool_version': PUBLISHER_VERSION,
+        'screening_basis_text': _screening_basis(results),
     })
     _case_rows(payload, results, request)
     _planned_outage_quality(payload, request)
@@ -246,7 +276,7 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
     notes = _reporting_tables(payload, results, request)
     _case_summary(payload, results, request)
     _n0_episodes(payload, results)
-    _n1_tables(payload, results, request)
+    _n1_tables(payload, results)
     _case_overview(payload, results, request)
     _outage_tables(payload, results, request)
     _reserves(payload, results)

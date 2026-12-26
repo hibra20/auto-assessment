@@ -130,13 +130,15 @@ def _element_findings(statistics):
     def record(element, criterion):
         quantity = 'loading' if criterion == 'loading' else 'voltage'
         return found.setdefault((element, quantity), {'counts': {}, 'worst': None, 'new': None, 'worsened': None,
-                                                      'increase': None})
+                                                      'increase': None, 'contingencies': set(), 'times': set()})
     for element, counts in statistics.get('element_status', {}).items():
         for (criterion, status), count in counts.items():
             totals = record(element, criterion)['counts']
             totals[status] = totals.get(status, 0) + count
     for event in statistics.get('events_top', ()):
         entry = record(event['element'], event['criterion'])
+        entry['contingencies'].add(event['contingency'])
+        entry['times'].add(event['time'])
         size = event['violation'] if event['violation'] is not None else float('-inf')
         for name in ('worst',) + (('new',) if event['status'] == 'NEW' else
                                   ('worsened',) if event['status'] == 'WORSENED' else ()):
@@ -158,6 +160,23 @@ def _finding_text(entry, name, meta, amount=None):
     return ' \u00b7 '.join((value, _time_text(event['time']), str(contingency)))
 
 
+def _increase_fields(entry, meta, prime):
+    """The finding with the largest deterioration at one study time, for sorting and showing it with its own values."""
+    names = ('increase_time', 'increase_contingency', 'increase_case_text', 'increase_reference_text',
+             'increase_change_text')
+    if not prime or entry is None or entry['increase'] is None:
+        return dict(dict.fromkeys(names, '-'), increase=None)
+    size, event = entry['increase']
+    criterion, values = event['criterion'], (event['reference_value'], event['scenario_value'])
+    change = '-' if None in values else ('{:+.1f} pp' if criterion == 'loading' else '{:+.3f} p.u.').format(
+        values[1] - values[0])
+    return dict(zip(names, (_time_text(event['time']),
+                            str(meta['contingencies'].get(event['contingency'], event['contingency'])),
+                            criterion_value_text(criterion, values[1]),
+                            '-' if values[0] is None else criterion_value_text(criterion, values[0]), change)),
+                increase=size)
+
+
 def _observed(entry, meta, prime):
     """The five cells of an element row that say what else was observed; without (n-1)' against n-1 only what exceeds."""
     counts = entry['counts'] if entry else {}
@@ -177,7 +196,7 @@ def _observed(entry, meta, prime):
     }
 
 
-def _n1_tables(payload, results, request):
+def _n1_tables(payload, results):
     """ScriptedNminusSummary (per case with n-1), ScriptedNminusElement (every violating element) and ScriptedNminusHours."""
     for order, case in planning_results(results):
         entry = case.get('n1')
@@ -225,7 +244,10 @@ def _n1_tables(payload, results, request):
             if prime and finding.get('delta') is not None and None not in values:
                 difference = values[1] - values[0]
                 change = ('{:+.1f} pp' if item['quantity'] == 'loading' else '{:+.3f} p.u.').format(difference)
+            occurred = observed.get((item.get('element'), item['quantity']))
             payload['ScriptedNminusElement'].append({
+                'critical_contingencies': len(occurred['contingencies']) if occurred else 0,
+                'critical_times': len(occurred['times']) if occurred else 0,
                 'case_order': order, 'row_order': row_order, 'case_name': case['name'], 'element_name': item['name'],
                 'element_path': finding['identity']['element'],
                 'element_type': CATEGORY_TYPES.get(item.get('category'), 'Element'), 'criterion': criterion,
@@ -235,7 +257,9 @@ def _n1_tables(payload, results, request):
                 'reference_text': '-' if alone else texts[0], 'case_text': texts[1] if prime or alone else '-',
                 'limit_text': limit_text, 'change_text': change,
                 'violation': status_violation(finding['status']),
-                **_observed(observed.get((item.get('element'), item['quantity'])), meta, prime)})
+                # unrounded: how far the value shown in the row lies beyond its limit
+                'excess': finding.get('scenario_violation' if prime or alone else 'reference_violation') or 0.0,
+                **_increase_fields(occurred, meta, prime), **_observed(occurred, meta, prime)})
 
 
 def _summary_row(case_order, case_id, case_name, assessment, reason=''):

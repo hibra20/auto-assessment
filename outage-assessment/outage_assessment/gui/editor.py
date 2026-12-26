@@ -6,7 +6,7 @@ import json
 
 from ..planning import requests as planning_requests
 from ..config import MAX_CASES, N1_METHOD_CHOICES, N1_METHOD_P, N1_PRIME, N1_REFERENCE, PLAN_READY, RESULTS_CALCULATE
-from ..values import _counted, _format_pf_time, clip_text, stamp_text
+from ..values import _format_pf_time, clip_text, stamp_text
 from ..runtime.folders import desktop_folder, folder_problem, study_report_folder
 from ..qds.store import study_part
 from ..runtime.errors import OutageAssessmentError
@@ -16,7 +16,7 @@ from ..settings import (
 from ..runtime.logger import LOG_LEVELS, LOG_LEVEL_LABELS, normalized_log_level
 from ..planning.scope import contingency_scope_text
 from ..planning.case_config import (
-    RULE_KINDS, _occurrence_window, assessments_text, upgrade_case_config, validate_case_config)
+    DEFAULT_HTML_REPORT, RULE_KINDS, _occurrence_window, assessments_text, upgrade_case_config, validate_case_config)
 from ..planning.requests import network_states
 from ..planning.topology import set_aside_stages
 from ..core.network_states import stage_label
@@ -485,7 +485,7 @@ class CaseEditor:
 
     def html_report(self):
         """(write it, open it when it is finished)"""
-        return bool(self.config.get('html_report')), bool(self.config.get('html_open'))
+        return bool(self.config.get('html_report', DEFAULT_HTML_REPORT)), bool(self.config.get('html_open'))
 
     def set_html_folder(self, folder):
         self.config['html_folder'] = str(folder or '').strip()

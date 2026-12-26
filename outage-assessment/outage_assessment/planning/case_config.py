@@ -35,13 +35,14 @@ from ..runtime.logger import LOG_LEVELS, LOG_STANDARD, normalized_log_level
 # would read as the class separator of a PowerFactory name.
 CASE_ID_PATTERN = re.compile(r'^[A-Za-z0-9_-]{1,16}$')
 RULE_KINDS = ('not_overlap', 'order', 'together')
+DEFAULT_HTML_REPORT = True
 
 
 def empty_case_config(project_key=''):
     return {'schema': CASE_CONFIG_SCHEMA, 'schema_version': CASE_CONFIG_SCHEMA_VERSION, 'revision': 0,
             'project': project_key, 'saved_at': '', 'saved_by': '', 'assessments': ['n-0'], 'background': [],
             'cases': [], 'rules': [], 'settings': {}, 'log_level': normalized_log_level(script_config.LOG_LEVEL),
-            'study_name': '', 'html_report': False, 'html_open': False, 'html_folder': '', 'ignored_variations': []}
+            'study_name': '', 'html_report': DEFAULT_HTML_REPORT, 'html_open': False, 'html_folder': '', 'ignored_variations': []}
 
 
 def _occurrence_window(record, plan_case):

@@ -14,6 +14,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 
 ## Offene Fehler
 
+- [ ] **H5** Abdeckung, in PowerFactory ungeprüft: Einen Fall mit DC screening und einen mit Flow estimate rechnen.
+      „Not applicable“ muss der Summe der Freischaltstunden je Betriebsmittel entsprechen (plus abgetrennte), im
+      Register und in „Coverage“ gleich. „Balance of the n-1 reference“ muss je Zeile aufgehen. (26.12.)
 - [ ] **B30** Variationen ignorieren, in PowerFactory ungeprüft: Mit abgewählter Variation einen Lauf mit n-1 und Flow
       estimate rechnen. Das Log nennt sie „ignored in the topology“, für ihr Datum wird kein Studienzeitpunkt
       eingestellt, und die Variation bleibt aktiv. Liegt ein Betriebsmittel erst durch sie im Netz, hat es keinen
@@ -53,7 +56,7 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       Verletzung hat. Im Package behoben, das Archiv bleibt so. Das PDF druckt die Nummer nicht. (25.12.)
 - [ ] **B8** REF bricht in `qds.Execute()` ab („method call failed“, 8.8.1); Warnung davor: `ComStatsim.results` war
       leer. Am IEEE39 mit 8.10.2 nicht aufgetreten. Wo er auftrat: `probe_qds_execute.py` ausführen. (24.12.)
-- [ ] **B13** (`benchmark_n1_variants.py`, 25.12.: Ursache ist, dass in jeder Stunde schon in n-0 ein Betriebsmittel
+- [x] **B13** (26.12. überholt: Flow estimate rechnet je Topologie nur die schlimmste Stunde mit allen Ausfällen, siehe F1–F4. `benchmark_n1_variants.py`, 25.12.: Ursache ist, dass in jeder Stunde schon in n-0 ein Betriebsmittel
       ab 90 % belastet ist; dann ist jeder Ausfall ausgewählt. Variante F (nur bei Anstieg) rechnet 61 % und übersieht
       einen Fall (100,6 %). Variante C (je Ausfall die schlimmsten Stunden) rechnet 1 % in AC, übersieht keinen, 2,6 s
       statt 10 s je Woche, liefert aber nur die Höchstwerte und nicht alle Stunden. Zu entscheiden.) Flow estimate wählt am IEEE39 alles aus (Lauf mit 8.11.2: C1 3450, C2 4200, C3 36000 Paare, jeweils
@@ -62,7 +65,8 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 - [ ] **B14** (`benchmark_n1.py`, 26.12.: P-DC endete mit „Execute returned 1“, weil der Benchmark `maxLoadAbs`
       anders als das Tool nicht angehoben hat. Behoben und am 26.12. am IEEE39 bestätigt:
       auf 103 % angehoben, Woche alle 4872 Verletzungen gefunden, 6048 von 7896 Fällen in AC, aber 13,3 s statt
-      10,4 s voll AC. P-ACL ist wieder im Benchmark, noch nicht gemessen.) (`probe_screening_results.py`, 25.12.: DC screening scheitert, solange der DC-Grundfall `maxLoadAbs`
+      10,4 s voll AC. P-ACL (`screeningMeth = 1`) wählt alle 7896 Fälle
+      und braucht 9,8 s statt 9,9 s voll AC: kein Gewinn, keine Verletzung übersehen.) (`probe_screening_results.py`, 25.12.: DC screening scheitert, solange der DC-Grundfall `maxLoadAbs`
       erreicht, hier 101,9 %; mit 120 rechnet es 35 von 46 Ausfällen in AC, und in der ausgegebenen Stunde hat keiner
       der 11 übrigen in Full AC 100 % oder mehr. Offen: ein Lauf über den ganzen Zeitraum.) 8.12.0, in PowerFactory ungeprüft: „DC screening“ ist jetzt das Screening von PowerFactory
       (`iopt_Linear = 3`). Prüfen am IEEE39: Warnungen im Log, `maxLoadAbs` wird auf 103 % angehoben, danach dieselben
@@ -160,7 +164,42 @@ P1 braucht für den Teil `ElmLneComp` ein Netz mit solchen Leitungen, P9 den Stu
       griff die Wiederholung aus P8 und las 138 von 138 Spalten). Neu dazu Variante F. Geändert: n-0-Aufzeichnung wie P8,
       Werte aus nicht konvergierten Lastflüssen zählen nicht mehr, neue Variante D mit Zeitmessung.
 
+## Flow estimate mit schlimmster Stunde je Topologie (26.12.), in PowerFactory ungeprüft
+
+- [ ] **F1** Lauf mit Flow estimate: je Topologie ein kurzer Ausfalllauf über genau eine Stunde (`calcPeriod 4`, Ende =
+      Beginn + Schritt). Nimmt PowerFactory das an, und stehen alle Ausfälle im Ergebnis?
+- [ ] **F2** Ein Ausfall, der in der gewählten Stunde nicht konvergiert: Wird er an der nächstschlimmeren gerechnet, und
+      liegen die Ergebnisse als `OA_…_N1_2`, `…_N1P_2` (Wiederholung `…R`) im Studienfall?
+- [ ] **F3** „Re-evaluate“ eines solchen Laufs: gleiche Abdeckung wie beim Rechnen, keine Meldung über fehlende
+      Zeitpunkte.
+- [ ] **F4** Laufzeit gegen Full AC messen. Die Zahlen unter „Bekannte Grenzen“ gelten für die frühere Auswahl
+      (Ausfälle nahe der Grenze je 24 Zeitschritte) und nicht für diese.
+
+## Angaben im HTML-Bericht (26.12.), in PowerFactory ungeprüft
+
+- [ ] **H1** „Assessment basis“: Steht bei „PowerFactory version“ eine Version? Gelesen wird `powerfactory.__version__`;
+      liefert das Modul keine, steht dort „not determined“.
+- [ ] **H2** Ebenda: Netzinseln, nicht versorgte Last, Regelungen und Lastabwurf stehen auf „not determined“, weil das
+      Skript die Einstellungen der Ausfallanalyse nicht liest. Ebenso die Art des Ratings.
+- [ ] **H3** DC screening: Spalte „Selected by the DC screening“ im Ausfallregister gegen das Ausgabefenster prüfen
+      (Anzahl gerechneter Ausfälle je Seite).
+- [ ] **H4** Freischaltzustände eines echten Laufs: höchste Auslastungen, Spannungen und Betriebsmittel je Zustand
+      stichprobenweise gegen die Ergebnisobjekte prüfen.
+
+## Unlesbarer Einzelwert je Ausfall (26.12.), in PowerFactory ungeprüft
+
+- [ ] Ausfälle, die Netzteile trennen: Wie viele stehen jetzt als „incomplete“ im Contingency register, und sind die
+  „?“-Zellen der Matrix wirklich Betriebsmittel ohne Wert? Vorher galten sie als geprüft. Sind es fast alle
+  trennenden Ausfälle, braucht „abgeschaltet durch den Ausfall selbst“ eine eigene Kennzeichnung.
+
 ## Bekannte Grenzen (kein Fehler, aber im Blick behalten)
+
+- Die neuen Angaben (Freischaltzustände, Zähler je Dauer, Bewertungsgrundlage, Zusammenfassung) stehen nur im
+  HTML-Bericht; das PDF bleibt unverändert, bis die Pages sie bekommen. (26.12.)
+- Ein Betriebsmittel ohne Referenzwert heißt NOT COMPARABLE (entschieden am 26.12.). Es zählt nicht als neu und nicht
+  in die Stunden mit verursachten Verletzungen, auch wenn erst die Freischaltung es einschaltet; der Fall steht dann
+  auf INCOMPLETE COVERAGE und „LIMIT VIOLATED“, nicht auf OVERLOAD.
+- DC screening wählt PowerFactory je Seite getrennt aus; eine gemeinsame Auswahl gibt es nicht. (26.12.)
 
 - Abdeckung der Freischaltzeit unter 100 %, wenn ein Fenster zwischen zwei Zeitschritten beginnt: Der Schritt davor
   liegt noch ohne Freischaltung, die Zeit bis zum nächsten Schritt ist also wirklich nicht gerechnet. Kleinerer

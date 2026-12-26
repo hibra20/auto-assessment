@@ -34,15 +34,16 @@ def _calculate_qds(app, study_case, qds, case_id, name, run_guard, logger, resul
     Nothing is read here. `run_guard` puts back at the end of the run what stays changed until then.
     """
     if announce:
-        logger.case("Case {} \u00b7 {}".format(case_id, name))
+        logger.case("Case {} \u00b7 {}".format(case_id, name), verbosity=LOG_DETAILED)
     logger.write(
         "CALCULATION",
         "Starting {} with the active ComStatsim settings; only the "
         "'Planned Outages' option and the outages' 'Ignored' flags "
         "differ between the cases.".format(case_id), 4, verbosity=LOG_DETAILED)
-    logger.write(
-        "CALCULATION",
-        "PowerFactory is calculating {} (quasi-dynamic simulation); this can take a while.".format(case_id), 4)
+    progress = RUN_CONTEXT.setdefault('progress', [0, 0])
+    progress[0] += 1
+    counter = "[{}/{}]".format(progress[0], max(progress))
+    logger.write("CALCULATION", "{} {} \u00b7 {}: calculating (quasi-dynamic simulation) ...".format(counter, case_id, name), 4)
     with run_state.RUN_STATS.measure("read switch states"):
         switches_before = switch_states(app)
     started = time.monotonic()
@@ -77,8 +78,7 @@ def _calculate_qds(app, study_case, qds, case_id, name, run_guard, logger, resul
             details=["ComStatsim.results after the run: {}".format(
                 "none" if produced is None else "{} ({})".format(object_name(produced), class_name(produced)))])
     logger.write(
-        "CALCULATION", "{} completed successfully in {:.1f}s.".format(
-            case_id, elapsed), 4, verbosity=LOG_COMPACT)
+        "CALCULATION", "{} {} done in {:.1f} s.".format(counter, case_id, elapsed), 4, verbosity=LOG_COMPACT)
     with run_state.RUN_STATS.measure("read switch states"):
         changed = switch_changes_text(switches_before, switch_states(app))
     if changed:
@@ -142,7 +142,7 @@ def _bind_empty_result(study_case, qds, case_id, run_guard, logger):
 
 
 @timed("describe the run")
-def _log_qds_settings(qds, result, study_time_state, logger):
+def _log_qds_settings(qds, study_time_state, logger):
     """Step 2: the settings of the quasi-dynamic simulation as one block; what Outage Assessment changes is said."""
     found, kind = _read_setting(qds, "calcPeriod")
     step = qds_step(qds)
@@ -158,10 +158,10 @@ def _log_qds_settings(qds, result, study_time_state, logger):
             fields.append(("{} [{}]".format(attribute_label(qds, attribute) or "Planned outages", attribute),
                            _format_setting_value(value)))
     fields.append(("Initial study time", _format_study_time(study_time_state["date"], study_time_state["time"])))
-    logger.fields("Quasi-dynamic simulation (ComStatsim)", fields)
+    logger.fields("Quasi-dynamic simulation (ComStatsim)", fields, verbosity=LOG_DETAILED)
     logger.detail("These are the values stored in ComStatsim. For the run Outage Assessment sets 'Planned Outages' and, "
                   "from the outages of the cases, the period, and, if set in Settings, the time step; "
-                  "everything is restored afterwards.")
+                  "everything is restored afterwards.", verbosity=LOG_DETAILED)
     option_names = set(QDS_OPTION_ATTRIBUTES)
     try:
         option_names.update(
@@ -204,12 +204,12 @@ def _calculate_reference(app, study_case, qds, request, records, run_guard, logg
         if not _set_scalar_attribute(qds, PLANNED_OUTAGE_OPTION, 1):
             raise OutageAssessmentError("The 'Planned Outages' option [{}] could not be switched on for the reference with "
                                 "fixed outages. No calculation was started.".format(PLANNED_OUTAGE_OPTION))
-        logger.case("Case {} · {}".format(REFERENCE_CASE_ID, name))
+        logger.case("Case {} · {}".format(REFERENCE_CASE_ID, name), verbosity=LOG_DETAILED)
         logger.detail("Fixed outages active in the reference and in every case: {}".format(
-            ", ".join(record["name"] for record in background)))
+            ", ".join(record["name"] for record in background)), verbosity=LOG_DETAILED)
         with StateGuard() as guard:
             _isolate_outages(guard, {record["key"] for record in background}, records, "the reference")
-            logger.detail(applied_text(qds, records))
+            logger.detail(applied_text(qds, records), verbosity=LOG_DETAILED)
             result = _calculate_qds(app, study_case, qds, REFERENCE_CASE_ID, name, run_guard, logger,
                                     result_objects, reference_fingerprint(request), announce=False)
         result.update(description="Network state with the fixed planned outages.",
@@ -245,18 +245,18 @@ def _calculate_case(app, study_case, qds, plan, request, records, run_guard, log
     """
     background = request["background"]
     info = _case_info(plan)
-    logger.case("Case {} · {}".format(plan["id"], plan["name"]))
-    logger.detail("Outages: {}".format("; ".join("{} ({})".format(
+    logger.case("Case {} · {}".format(plan["id"], plan["name"]), verbosity=LOG_DETAILED)
+    logger.detail(verbosity=LOG_DETAILED, message="Outages: {}".format("; ".join("{} ({})".format(
         record["name"], period_text(*(_format_pf_time(value) for value in plan["windows"][record["key"]])) or "unknown window")
         for record in plan["members"])))
     if plan.get("states"):
-        logger.detail("Network states: {}".format(clip_text(states_text(plan), 300)))
+        logger.detail("Network states: {}".format(clip_text(states_text(plan), 300)), verbosity=LOG_DETAILED)
     active = {record["key"] for record in plan["members"]} | {record["key"] for record in background}
     note = "iopt_maint=1; " + _active_text(plan, background)
     try:
         with case_outages(plan, records, logger) as own, StateGuard() as guard:
             _isolate_outages(guard, active, own, "case " + plan["id"])
-            logger.detail(applied_text(qds, own))
+            logger.detail(applied_text(qds, own), verbosity=LOG_DETAILED)
             run = _calculate_qds(app, study_case, qds, plan["id"], plan["name"], run_guard, logger,
                                  result_objects, plan["fingerprint"], announce=False)
         run.update(info, run_note=note)

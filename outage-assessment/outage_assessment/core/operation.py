@@ -78,8 +78,8 @@ def analysed_contingencies(equipment, filtered):
 def outage_windows(records, keys, windows):
     """[(component keys, (begin, end))] of the planned outages `keys`; `windows` are the dates of the case."""
     return [(set(record.get('component_keys') or ()),
-             windows.get(record['key']) or record.get('window') or (None, None))
-            for record in records if record['key'] in keys]
+             windows.get(record.get('key')) or record.get('window') or (None, None))
+            for record in records if record.get('key') in keys]
 
 
 def switched_off_at(off, moment):

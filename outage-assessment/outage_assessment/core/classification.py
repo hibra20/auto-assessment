@@ -14,7 +14,7 @@ from ..settings import N1_LIMITS_GLOBAL, current_setting, voltage_band
 # One pure function for every scenario. It compares the n-1 reference with
 # the planned-outage scenario (n-1)' for the same time step, contingency,
 # monitored element, quantity, post-fault phase and limit definition. The
-# n-0 QDS keeps its own statuses (step_status: PRE-EXISTING, DE-ENERGISED);
+# n-0 QDS keeps its own statuses (PRE-EXISTING, DE-ENERGISED);
 # nothing here changes them. Codes are Outage Assessment codes, not PowerFactory values.
 # ---------------------------------------------------------------------------
 
@@ -65,6 +65,8 @@ def comparison_limit(quantity, category='line', minimum=None, maximum=None, valu
 
 def _measured(value):
     """A finite number, or None: NaN, infinity, None, booleans and texts are no measured value."""
+    if type(value) is float:    # nearly every call, several times per n-1 value
+        return value if math.isfinite(value) else None
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     return float(value) if math.isfinite(value) else None

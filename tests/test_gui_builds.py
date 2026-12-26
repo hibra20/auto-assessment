@@ -238,33 +238,45 @@ def test_saving_and_loading_bring_every_step_back(window):
     assert window.saved_label.text() == "Saved configuration, revision 1"
 
 
-def test_the_html_report_is_off_until_ticked_and_comes_back_with_the_configuration(window):
-    assert not window.html_check.isChecked() and not window.html_open_check.isEnabled()
+def test_the_html_report_is_on_by_default_and_a_saved_opt_out_is_respected(window):
+    assert window.html_check.isChecked() and window.html_open_check.isEnabled()
+    assert not window.html_open_check.isChecked()
     assert not window.dashboard_button.isEnabled(), "the export to the dashboard is only announced"
-    assert window.editor.request()["html_report"] is False
-    window.html_check.setChecked(True)
+    assert window.editor.request()["html_report"] is True
+    window.editor.config.pop("html_report")  # Old configurations may have no preference.
+    window.fill_html_report()
+    assert window.html_check.isChecked() and window.editor.request()["html_report"] is True
     window.html_open_check.setChecked(True)
     request = window.editor.request()
     assert (request["html_report"], request["html_open"]) == (True, True)
     shown = {row[0].text(): row[1].text() for row in window.summary_rows if not row[0].isHidden()}
     assert shown["Report"] == "PowerFactory report (PDF) and interactive HTML report in {}, opened when finished".format(
         folders.desktop_folder())
-    window.save()
     window.html_check.setChecked(False)
-    assert not window.html_open_check.isEnabled() and window.saved_label.text().endswith("unsaved changes")
-    window.load_saved()
-    assert window.html_check.isChecked() and window.html_open_check.isChecked() and window.html_open_check.isEnabled()
-
-
-def test_the_study_name_and_the_folder_of_the_html_report_come_back_with_the_configuration(window, tmp_path):
-    assert not window.html_folder_input.isEnabled() and not window.html_folder_button.isEnabled()
+    assert not window.html_open_check.isEnabled() and window.editor.request()["html_report"] is False
+    window.save()
     window.html_check.setChecked(True)
+    assert window.saved_label.text().endswith("unsaved changes")
+    window.load_saved()
+    assert not window.html_check.isChecked() and not window.html_open_check.isEnabled()
+
+
+def test_the_study_name_and_the_folder_of_the_html_report_come_back_with_the_configuration(window, tmp_path, monkeypatch):
+    root = tmp_path / "Outage-Assessments"
+    root.mkdir()
+    monkeypatch.setattr(folders, "REPORTS_FOLDER", str(root))
     assert window.html_folder_input.isEnabled() and window.html_folder_button.isEnabled()
     window.study_input.setText("  Winter   2027 ")
     window.study_input.editingFinished.emit()
+    default_folder = str(root / "Winter_2027")
+    assert window.html_folder_input.placeholderText() == default_folder
+    browsed = []
+    monkeypatch.setattr(window.qt.QtWidgets.QFileDialog, "getExistingDirectory", lambda _parent, _title, path: browsed.append(path) or "")
+    window.browse_html_folder()
+    assert browsed == [str(root)], "the default study folder is created on the first write"
     window.html_folder_input.setText(str(tmp_path / "missing"))
     window.html_folder_input.editingFinished.emit()
-    assert window.html_folder_input.property("invalid") and "desktop" in window.html_folder_note.text()
+    assert window.html_folder_input.property("invalid") and default_folder in window.html_folder_note.text()
     window.html_folder_input.setText(str(tmp_path))
     window.html_folder_input.editingFinished.emit()
     assert not window.html_folder_input.property("invalid")

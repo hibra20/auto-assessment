@@ -8,7 +8,8 @@ import re
 from . import config as script_config
 from .config import (
     CLASSIFICATION_VERSION, ENERGIZED_MIN_PU, LOADING_DELTA_TOLERANCE, LOADING_MAX, LOADING_WARNING,
-    N1_METHOD_CHOICES, N1_METHOD_P, N1_STEP_HOURS, VOLTAGE_DELTA_TOLERANCE, VOLTAGE_MAX, VOLTAGE_MIN)
+    N1_METHOD_CHOICES, N1_METHOD_P, N1_STEP_HOURS, VOLTAGE_DELTA_TOLERANCE, VOLTAGE_MAX, VOLTAGE_MIN,
+    VOLTAGE_WARNING_MARGIN)
 from .values import element_label, format_limit
 from .state import timed
 from .runtime.errors import OutageAssessmentError
@@ -85,6 +86,8 @@ SETTINGS = (
              note='Outage Assessment proposal, to be confirmed by the engineer'),
     _setting('voltage_max_pu', 'Voltage limits', 'Maximum voltage, every voltage level', 'p.u.', VOLTAGE_MAX, 'pu',
              note='Outage Assessment proposal, to be confirmed by the engineer'),
+    _setting('voltage_warning_margin', 'Voltage limits', 'Warning reserve, voltage', 'p.u.', VOLTAGE_WARNING_MARGIN,
+             'tolerance', note='a node this close to a voltage limit is marked in the reserves; no violation'),
     _setting('energized_min_pu', 'Voltage limits', 'De-energised below', 'p.u.', ENERGIZED_MIN_PU, 'pu',
              note='a node below this voltage counts as de-energised at that time step, not as a value'),
     _setting('post_fault_voltage', 'Voltage limits', 'Post-fault voltage limits', '', None, 'text', editable=False,
@@ -116,8 +119,8 @@ SETTINGS = (
              note='whole hours, 0 = as set in ComStatsim; written to ComStatsim for the run and restored'),
     _setting('n1_method', 'Run', 'n-1/(n-1)\' method', '', N1_METHOD_P, 'choice', CATEGORY_CALCULATION,
              applies="n-1, (n-1)'", choices=N1_METHOD_CHOICES,
-             note='DC screening and Flow estimate calculate in AC only the contingencies found critical for a loading; the '
-                  'others have no result, and voltages of those are not assessed'),
+             note='DC screening calculates in AC only the contingencies found critical for a loading, Flow estimate only the '
+                  'worst study time of every topology with all contingencies; the rest has no result, also no voltages'),
     _setting('n1_only_critical', 'Run', "n-1 only where (n-1)' is critical", '', False, 'choice', CATEGORY_CALCULATION,
              applies="(n-1)'", choices=ON_OFF_CHOICES,
              note="on: (n-1)' is calculated first and n-1 only for the contingencies and study times at which it shows a "
@@ -375,6 +378,10 @@ def loading_limit(category):
 
 def loading_warning(category):
     return current_setting('transformer_warning' if category == 'transformer' else 'line_warning')
+
+
+def voltage_warning_margin():
+    return current_setting('voltage_warning_margin')
 
 
 def default_voltage_limits():

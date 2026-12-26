@@ -12,12 +12,13 @@ from ..pf.restore import StateRestoreError
 from ..core.operation import outage_windows
 from .contingencies import contingency_equipment, cut_off_by_state, n1_filter_text
 from .describe import (
-    N1_ONLY_MARK, N1_ONLY_TEXT, n1_steps_label, n1_study_times, screening_limits_text, sweep_parts)
+    N1_ONLY_MARK, N1_ONLY_TEXT, N1_WORST_TIME_MARK, n1_steps_label, n1_study_times, sweep_parts)
 from .sweep import (
-    N1_ADDED_SUFFIX, N1_RETRY_SUFFIX, N1_SCREEN_SHARE_P, N1_SCREEN_STEP, _limits_text, _screening_limit, keep_copy,
-    retry_nonconverged, run_n1_blocks, screening_start)
+    N1_ADDED_SUFFIX, N1_RETRY_SUFFIX, N1_SCREEN_SHARE_P, N1_SCREEN_STEP, _limits_text, joined_sweeps, keep_copy,
+    retry_nonconverged, run_n1_blocks, screening_start, still_failed)
 from .load import _rows_of, load_n1
 from .screening import _case_targets, calculate_screened_out
+from .worst_time import calculate_further
 
 
 def calculate_n1_case(command, plan, request, records, grid, excluded, prime, references, keep=None, label=None,
@@ -56,9 +57,8 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
         method = N1_METHOD_FULL
     if method != N1_METHOD_FULL:
         mark += '; method ' + method
-    if selection is not None:
-        limit = _screening_limit()
-        mark += screening_limits_text({'limit': limit, 'absolute': limit})
+    if selection is not None:       # the flow estimate: only the study times it selected are calculated
+        mark += N1_WORST_TIME_MARK
     if method == N1_METHOD_P and notify:
         notify('DC screening by PowerFactory: a contingency is calculated in AC when a loading reaches the absolute '
                'limit, or {:g} % of the limit and changes by {:g} against the base case.'.format(
@@ -71,32 +71,71 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
     equipment = contingency_equipment(command)
     cut_off = cut_off_by_state(equipment, off.values(), times)
 
+    def chosen_only(found):
+        """A sweep of the selected study times still stands for every study time of the windows."""
+        return dict(found, window_times=list(times), chosen_times=True) if selection is not None else found
+
     def reference_sweep(chosen, chosen_by, mark_of_it):
         key = (tuple(times), method, None if chosen is None else tuple(
             (moment, tuple(sorted(chosen.get(moment) or ()))) for moment in times))
         found = references.get(key)
         if found is None:
             named = (keep[0], keep[1] + '_N1', mark_of_it.format('n-1')) if keep else None
-            first = run_n1_blocks(command, times, grid[2], background, records, excluded,
-                                  'the n-1 reference of ' + label, named, notify, method, chosen, chosen_by)
-            found = references[key] = retry_nonconverged(
+            first = run_n1_blocks(command, times if selection is None else sorted(chosen), grid[2], background, records,
+                                  excluded, 'the n-1 reference of ' + label, named, notify, method, chosen, chosen_by,
+                                  single=selection is not None)
+            found = references[key] = chosen_only(retry_nonconverged(
                 command, first, grid[2], background, records, excluded, 'the n-1 reference of ' + label, named,
-                notify, method)
+                notify, method))
         elif keep:
             found = _copy_reference(found, keep[0], keep[1] + '_N1', mark_of_it.format('n-1'))
         return found
 
     def scenario_sweep(absolute=None):
         named = (keep[0], keep[1] + '_N1P', mark.format("(n-1)'")) if keep else None
-        first = run_n1_blocks(command, times, grid[2], active, records, excluded, "the (n-1)' scenario of " + label,
-                              named, notify, method, selection, absolute=absolute)
-        return retry_nonconverged(command, first, grid[2], active, records, excluded,
-                                  "the (n-1)' scenario of " + label, named, notify, method)
+        first = run_n1_blocks(command, times if selection is None else sorted(selection), grid[2], active, records,
+                              excluded, "the (n-1)' scenario of " + label, named, notify, method, selection,
+                              absolute=absolute, single=selection is not None)
+        return chosen_only(retry_nonconverged(command, first, grid[2], active, records, excluded,
+                                              "the (n-1)' scenario of " + label, named, notify, method))
 
+    def further_times(entry):
+        """What did not converge at the worst study time of its topology is calculated at the next-worst one."""
+        sides = [(name, keys, suffix, kind, what) for name, keys, suffix, kind, what in (
+            ('reference', background, '_N1', 'n-1', 'the n-1 reference of '),
+            ('scenario', active, '_N1P', "(n-1)'", "the (n-1)' scenario of ")) if entry[name] is not None]
+
+        def run(wanted):
+            failed = {}
+            for name, keys, suffix, kind, what in sides:
+                found = entry[name]
+                named = (keep[0], keep[1] + suffix, mark.format(kind)) if keep else None
+                first = run_n1_blocks(command, sorted(wanted), grid[2], keys, records, excluded, what + label, named,
+                                      notify, method, wanted, 'not converged so far, calculating', single=True,
+                                      first=len(sweep_parts(found)) + 1)
+                more = retry_nonconverged(command, first, grid[2], keys, records, excluded, what + label, named, notify,
+                                          method, len(sweep_parts(found['retry'])) + 1 if found.get('retry') else 1)
+                entry[name] = joined_sweeps(found, more)
+                for moment, names in still_failed(more).items():
+                    failed.setdefault(moment, set()).update(names)
+            return failed
+
+        failed = {}
+        for name, *_ in sides:
+            for moment, names in still_failed(entry[name]).items():
+                failed.setdefault(moment, set()).update(names)
+        calculate_further(selection, failed, run)
+        levels = ([] if alone else [N1_REFERENCE]) + ([N1_PRIME] if prime else [])     # the order of the sides
+        entry['estimate_trace'] = [dict(group, level=levels[group['side']]) for group in selection.groups]
+
+    qds_steps = int(round((grid[1] - grid[0]) / grid[2])) if grid[1] is not None else None
     if alone:
-        return {'status': 'CALCULATED', 'times': len(times), 'reference': None, 'scenario': scenario_sweep(),
-                'kind': N1_PRIME_ALONE, 'only_critical': False, 'method': method, 'off': off, 'cut_off': cut_off,
-                'qds_steps': int(round((grid[1] - grid[0]) / grid[2])) if grid[1] is not None else None}
+        entry = {'status': 'CALCULATED', 'times': len(times), 'reference': None, 'scenario': scenario_sweep(),
+                 'kind': N1_PRIME_ALONE, 'only_critical': False, 'method': method, 'off': off, 'cut_off': cut_off,
+                 'qds_steps': qds_steps}
+        if selection is not None:
+            further_times(entry)
+        return entry
 
     scenario, targets = None, None
     if only:
@@ -114,11 +153,12 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
     if targets is None:
         reference = reference_sweep(selection, 'the screening selected', mark)
     else:
-        reference = reference_sweep(targets, "(n-1)' is critical for", mark + N1_ONLY_MARK)
+        # With the flow estimate, at its study times only: (n-1)' has no result at the others.
+        wanted = targets if selection is None else {moment: targets.get(moment, set()) for moment in data['times']}
+        reference = reference_sweep(wanted, "(n-1)' is critical for", mark + N1_ONLY_MARK)
     entry = {'status': 'CALCULATED', 'times': len(times), 'reference': reference, 'scenario': None,
              'kind': N1_PRIME if prime else N1_REFERENCE, 'only_critical': targets is not None,
-             'method': method, 'off': off, 'cut_off': cut_off,
-             'qds_steps': int(round((grid[1] - grid[0]) / grid[2])) if grid[1] is not None else None}
+             'method': method, 'off': off, 'cut_off': cut_off, 'qds_steps': qds_steps}
     if prime:
         entry['scenario'] = scenario if only else scenario_sweep(screening_start(reference))
         if method == N1_METHOD_P and targets is None:
@@ -127,6 +167,8 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
             entry['reference'], entry['scenario'] = calculate_screened_out(
                 command, equipment, (entry['reference'], entry['scenario']), grid[2], (background, active), records, windows,
                 excluded, ('the n-1 reference of ' + label, "the (n-1)' scenario of " + label), keeps, notify)
+    if selection is not None:
+        further_times(entry)
     return entry
 
 

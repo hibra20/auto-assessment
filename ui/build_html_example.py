@@ -204,35 +204,41 @@ def sweep(network, outages, hours):
     return found
 
 
-def screen(sides):
-    """Keep what an estimate would pick: the contingencies near a loading limit on either side.
-
-    ({study time: number}, the trace of the estimate per side).
-    """
-    estimated = {}
-    trace = [{'level': level, 'moments': list(side['times']), 'estimable': len(NAMES), 'always': [], 'unusable': [],
-              'picked': {}} for level, side in zip((N1_REFERENCE, N1_PRIME), sides)]
-    for moment in sides[0]['times']:
-        for item, side in zip(trace, sides):
-            found = item['picked'][moment] = {}
-            for (contingency, element, quantity), value in side['times'][moment].items():
-                if quantity == 'loading' and value >= 98 and value > found.get(contingency, (0, ''))[0]:
-                    found[contingency] = (value, element.rsplit('\\', 1)[1])
-        picked = set().union(*(item['picked'][moment] for item in trace))
-        for side in sides:
-            side['times'][moment] = {key: value for key, value in side['times'][moment].items() if key[0] in picked}
-            side['present'][moment] &= picked
-        estimated[moment] = len(picked)
-    return estimated, trace
+def screen(sides, outages):
+    """Stands for the flow estimate: per topology the study time with the highest loading after any outage, calculated
+    on both sides with every contingency; the other study times lose their results. The groups of the estimate."""
+    groups = []
+    for number, (level, side, fixed) in enumerate(zip((N1_REFERENCE, N1_PRIME), sides, ((), outages))):
+        topologies = {}
+        for moment in side['times']:
+            topologies.setdefault(frozenset(off_at(fixed, int(moment / 3600.0 - START))), []).append(moment)
+        for moments in topologies.values():
+            scores = {}
+            for moment in moments:
+                key, value = max((item for item in side['times'][moment].items() if item[0][2] == 'loading'),
+                                 key=lambda item: item[1])
+                scores[moment] = (value, value - 100.0, key[0], key[1].rsplit('\\', 1)[1])
+            ranking = sorted(scores, key=lambda moment: (-scores[moment][1], moment))
+            groups.append({'side': number, 'level': level, 'moments': moments, 'estimable': len(NAMES), 'always': [],
+                           'unusable': [], 'scores': scores, 'ranking': ranking, 'chosen': ranking[:1],
+                           'fallback': {}})
+    selected = {moment for group in groups for moment in group['chosen']}
+    for side in sides:
+        for name in ('times', 'present', 'absent'):
+            side[name] = {moment: found for moment, found in side[name].items() if moment in selected}
+    return groups
 
 
 def n1_result(network, plan, outages, screened=False):
     hours = [hour for hour in range(HOURS) if off_at(outages, hour)]
     sides = sweep(network, (), hours), sweep(network, outages, hours)
-    entry = {'status': 'CALCULATED', 'kind': N1_PRIME, 'reference': {}, 'scenario': {}, 'times': len(hours)}
+    # the planned outages of each side with their windows, as the calculation hands them over
+    windows = [(set(record['component_keys']), record['window']) for record in plan['members']]
+    entry = {'status': 'CALCULATED', 'kind': N1_PRIME, 'reference': {}, 'scenario': {}, 'times': len(hours),
+             'off': {N1_REFERENCE: [], N1_PRIME: windows}}
     if screened:
-        estimated, trace = screen(sides)
-        entry.update(method='E', estimated=estimated, estimate_trace=trace,
+        sweeps = {'chosen_times': True, 'window_times': sorted(sides[0]['times'])}
+        entry.update(method='E', reference=dict(sweeps), scenario=dict(sweeps), estimate_trace=screen(sides, outages),
                      names={'\\Example\\Fail ' + name: name for name in NAMES})
     kept, n1_evaluate.load_sides = n1_evaluate.load_sides, lambda *_sweeps: sides
     try:

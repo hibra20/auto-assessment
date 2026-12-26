@@ -69,24 +69,28 @@ def sweep_blocks(times, step):
 
 @timed("n-1: plan the runs")
 def run_n1_blocks(command, times, step, active_keys, records, excluded, label, keep=None, notify=None,
-                  method=N1_METHOD_FULL, selection=None, chosen_by='the screening selected', retry=False, absolute=None):
+                  method=N1_METHOD_FULL, selection=None, chosen_by='the screening selected', retry=False, absolute=None,
+                  single=False, first=1):
     """run_n1_sweep for every block of `times`, so that nothing is calculated between windows far apart.
 
     One block gives the result of its sweep. Several give {'parts': [...]}, kept
     as <name>, <name>_2, <name>_3, ... `notify` is told before and after every
     run, because PowerFactory reports nothing while a sweep is calculating. `absolute` is the raised absolute limit
     PowerFactory's screening starts with (screening_start); a block starts with the one the block before needed.
+    With `single` every study time is a block of its own. `first` is the number of the first block in the kept names,
+    for blocks added to a result that has some already.
     """
-    blocks = sweep_blocks(times, step)
+    blocks = [[moment] for moment in sorted(times)] if single else sweep_blocks(times, step)
     if selection is not None:
-        blocks = [block[first:first + N1_SCREEN_CHUNK] for block in blocks
-                  for first in range(0, len(block), N1_SCREEN_CHUNK)]
+        blocks = [block[start:start + N1_SCREEN_CHUNK] for block in blocks
+                  for start in range(0, len(block), N1_SCREEN_CHUNK)]
     contingencies = sum(1 for outage in _contents(command, '*.ComOutage') if safe_attr(outage, 'outserv', 0) in (0, False)
                         and outage not in excluded)
     parts = []
     for number, block in enumerate(blocks, 1):
         name = label if len(blocks) == 1 else '{} (block {} of {})'.format(label, number, len(blocks))
-        named = keep if number == 1 else keep and (keep[0], '{}_{}'.format(keep[1], number), keep[2])
+        held = first + number - 1
+        named = keep if held == 1 else keep and (keep[0], '{}_{}'.format(keep[1], held), keep[2])
         steps = len(sweep_period(block, step))
         total = contingencies
         if selection is not None:
@@ -140,10 +144,14 @@ def screening_start(found):
 def _sweep_rows(found):
     """({study time: contingencies with a row}, {study time: not converged ones}) of a sweep; rows and flags only."""
     present, failed = {}, {}
+
+    def add(target, more):
+        for moment, keys in more.items():   # a study time can lie in two parts, each with other contingencies
+            target[moment] = set(target[moment]) | set(keys) if moment in target else keys
     for part in sweep_parts(found):
         if 'times' in part:
-            present.update(part.get('present') or {})
-            failed.update(part.get('nonconverged') or {})
+            add(present, part.get('present') or {})
+            add(failed, part.get('nonconverged') or {})
             continue
         if 'rows' not in part:
             meta = {name: {} for name in ('elements', 'contingencies', 'categories', 'nominal_kv', 'grids')}
@@ -152,9 +160,10 @@ def _sweep_rows(found):
                 if class_name(sub) == 'ElmRes':
                     rows[finite_number(safe_attr(sub, 'cnttime'))] = _read_n1_sub(sub, {}, element_in_scope, meta)[0]
             part['rows'] = rows, meta.get('nonconverged') or {}
-        present.update(part['rows'][0])
-        failed.update(part['rows'][1])
+        add(present, part['rows'][0])
+        add(failed, part['rows'][1])
     return present, failed
+
 
 
 def _at_time(by_time, moment):
@@ -175,8 +184,34 @@ def nonconverged_cases(found):
     return wanted
 
 
+def still_failed(found):
+    """nonconverged_cases() without the contingencies the repetition solved."""
+    failed = nonconverged_cases(found)
+    if found.get('retry'):
+        present, again = _sweep_rows(found['retry'])
+        failed = {moment: keys - (_at_time(present, moment) - _at_time(again, moment))
+                  for moment, keys in failed.items()}
+    return {moment: keys for moment, keys in failed.items() if keys}
+
+
+def joined_sweeps(found, more):
+    """`found` with the further study times or contingencies of `more`; study times of its window stay the same."""
+    joined = {name: found[name] for name in ('window_times', 'applied', 'settings') if name in found}
+    joined['parts'] = sweep_parts(found) + sweep_parts(more)
+    joined['calculated_times'] = sorted(set(found.get('calculated_times') or ()) | set(more.get('calculated_times') or ()))
+    retries = [item['retry'] for item in (found, more) if item.get('retry')]
+    if retries:
+        joined['retry'] = retries[0] if len(retries) == 1 else joined_sweeps(*retries)
+        if len(retries) == 2:       # the repetition is checked against the study times of both
+            joined['retry']['window_times'] = sorted(set(retries[0]['window_times']) | set(retries[1]['window_times']))
+    for name in ('chosen_times',):
+        if name in found:
+            joined[name] = found[name]
+    return joined
+
+
 def retry_nonconverged(command, found, step, active_keys, records, excluded, label, keep=None, notify=None,
-                       method=N1_METHOD_FULL):
+                       method=N1_METHOD_FULL, first=1):
     """`found` with 'retry': its contingencies without convergence calculated once more with N1_RETRY_SETTINGS.
 
     A repetition that cannot be calculated is reported and leaves `found` as it is; the contingencies then stay
@@ -191,7 +226,7 @@ def retry_nonconverged(command, found, step, active_keys, records, excluded, lab
             notify('{}: {} load flow(s) did not converge; they are repeated with other start values.'.format(
                 label, sum(len(keys) for keys in failed.values())))
         again = run_n1_blocks(command, sorted(failed), step, active_keys, records, excluded, 'the repetition of ' + label,
-                              named, notify, method, failed, 'repeating', True)
+                              named, notify, method, failed, 'repeating', True, first=first)
     except StateRestoreError:
         raise
     except OutageAssessmentError as exc:
@@ -428,7 +463,6 @@ N1_SCREEN_SHARE_P = 0.8      # P: maxLoad as a share of the loading limit
 N1_SCREEN_STEP = 5.0         # P: stepLoad, the change against the base case
 N1_SCREEN_ABSOLUTE = 'maxLoadAbs'
 N1_ADDED_SUFFIX = 'A'        # kept runs of what only the other side picked: <name>A, <name>A_2, ...
-N1_SCREEN_MARGIN_E = 10.0    # E: an estimated loading from limit minus this many %-points on is calculated in AC
 # A sweep calculates the union of its hours, so long windows are cut into pieces of this many study times.
 N1_SCREEN_CHUNK = 24
 

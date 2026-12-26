@@ -91,7 +91,7 @@ def execute_outage_assessment(app):
     reset_run_context()
     set_log_level(saved_log_level(app))
     logger = RunLogger(app)
-    logger.step(1, "Startup and context")
+    logger.step(1, "Setup")
     logger.write(
         "STARTUP", "Outage Assessment publisher {} started.".format(VERSION_TEXT), 1, verbosity=LOG_COMPACT)
     script = app.GetCurrentScript()
@@ -139,12 +139,10 @@ def execute_outage_assessment(app):
                 PLANNED_OUTAGE_OPTION))
     study_time_state = _capture_study_time(app)
     _log_context(app, study_case, qds, original_result, logger)
-    logger.step(2, "ComStatsim settings")
     if qds is not None:
-        _log_qds_settings(qds, original_result, study_time_state, logger)
+        _log_qds_settings(qds, study_time_state, logger)
     period = qds_period(qds) if qds is not None else (None, None)
     results = []
-    logger.step(3, "Planned outages and planning cases")
     started = time.monotonic()
     with run_state.RUN_STATS.measure("read planned outages"):
         records, candidates = classify_planned_outages(app, logger, period)
@@ -162,7 +160,7 @@ def execute_outage_assessment(app):
         stages = read_topology_stages(app)
         variations = read_variations(app)
     logger.write("CASES", "Read {} planned outage(s) in {:.1f}s and {} grid(s) in {:.1f}s.".format(
-        len(records), outages_read - started, len(grids), time.monotonic() - outages_read), 3)
+        len(records), outages_read - started, len(grids), time.monotonic() - outages_read), 3, verbosity=LOG_DETAILED)
     # n-1 always defines its own contingencies from the n-1 filter (_n1_command); the preview shows those.
     contingencies = read_once(read_contingency_preview)
     request = app_request.obtain_case_request(app, records, candidates, period, logger, qds_time_info(qds, period), grids,
@@ -207,11 +205,15 @@ def execute_outage_assessment(app):
         ("Assessed equipment", grid_scope_text()),
         ("Contingencies (n-1)", "{} {}".format(request["contingency_scope"], n1_filter_text())
          if n1_wanted(request.get("assessments")) else "not calculated"),
-        ("Log", request.get("log_level") or script_config.LOG_LEVEL)])
+        ("Log", request.get("log_level") or script_config.LOG_LEVEL)], verbosity=LOG_DETAILED)
+    if not logger.shows(LOG_DETAILED):
+        logger.detail("Assessments: {}.".format(assessments_text(request.get("assessments"))))
     follow_outage_statuses(records)
     _log_plan(logger, request)
     ready = [plan for plan in request["cases"] if plan["status"] == PLAN_READY]
-    logger.step(4, "Calculation (phase 1): every run into its kept result object")
+    logger.step(2, "Calculation")
+    # One quasi-dynamic simulation per different case and one for the reference, counted in their progress lines.
+    RUN_CONTEXT['progress'] = [0, len({plan["fingerprint"] for plan in ready}) + bool(setting_value('run_reference'))]
     # Everything the run changes and puts back only at its end; what a single calculation changes has its own guard.
     run_guard = StateGuard(RESTORE_PERIOD)
     if qds is not None:
@@ -276,8 +278,9 @@ def execute_outage_assessment(app):
                 for plan in ready:
                     source = calculated.get(plan["fingerprint"])
                     if source is not None and not source.get("failed"):
-                        logger.case("Case {} · {}".format(plan["id"], plan["name"]))
-                        logger.detail("Same outages and windows as {}; its result is reused, no QDS run.".format(source["id"]))
+                        logger.case("Case {} · {}".format(plan["id"], plan["name"]), verbosity=LOG_DETAILED)
+                        logger.detail("{} · {}: same outages and windows as {}; its result is reused, no QDS run.".format(
+                            plan["id"], plan["name"], source["id"]))
                         runs.append({"id": plan["id"], "plan": plan, "reuse_of": source["id"]})
                         run_state.RUN_STATS.count("reused_cases")
                         continue
@@ -303,7 +306,7 @@ def execute_outage_assessment(app):
         raise
     finally:
         said = [(RESTORE_STUDY_TIME, "Restored Study Case time to {}.".format(
-                    _format_study_time(study_time_state["date"], study_time_state["time"])), LOG_STANDARD),
+                    _format_study_time(study_time_state["date"], study_time_state["time"])), LOG_DETAILED),
                 (RESTORE_VARIABLES, "Removed the default variables added to the QDS result object for this run.", LOG_DETAILED),
                 (RESTORE_OPTION, "Restored the 'Planned Outages' option [{}] to {}.".format(
                     PLANNED_OUTAGE_OPTION, _format_setting_value(original_option)), LOG_DETAILED)]
@@ -311,7 +314,6 @@ def execute_outage_assessment(app):
             said.append((RESTORE_PERIOD, "Restored the QDS period [calcPeriod, startTime, endTime] to {}.".format(
                 span["before"]), LOG_DETAILED))
         try:
-            logger.step(5, "Restore and clean-up")
             logger.write("RESTORE", "Restoring the original PowerFactory state.", 5)
         finally:
             state_errors = restore_run(run_guard, said, logger)
@@ -326,7 +328,7 @@ def execute_outage_assessment(app):
             "verify the study case manually before continuing.".format(
                 "; ".join(state_errors)))
     logger.write("RESTORE", "Original PowerFactory state restored and verified.", 5, verbosity=LOG_COMPACT)
-    logger.step(6, "Evaluation (phase 2): reading and comparing the kept result objects")
+    logger.step(3, "Evaluation")
     if open_column_buffer(app) is None:
         logger.write("EXTRACTION", "No IntVec could be created in the study case or in this ComPython, so results are "
                      "read value by value (slow). The run summary counts these reads.", 6, "WARNING")
@@ -348,9 +350,6 @@ def execute_outage_assessment(app):
     with run_state.RUN_STATS.measure("judge the cases"):
         apply_reference(results)
         judge_cases(results)
-    logger.step(7, "Results and report publication")
-    with run_state.RUN_STATS.measure("log the results"):
-        _log_results(logger, results, request)
     try:
         project = app.GetActiveProject()
     except Exception:
@@ -379,9 +378,17 @@ def execute_outage_assessment(app):
         if report is None:
             validate_payload(payload)
     run_state.RUN_STATS.count("report_rows", sum(len(payload.get(name) or []) for name, _ in TABLES))
-    _log_findings(logger, payload)
+
+    def show_result():
+        """The last step: the result, then everything to check."""
+        logger.step(4, "Result")
+        with run_state.RUN_STATS.measure("log the results"):
+            _log_results(logger, results, request)
+        _log_findings(logger, payload)
+        logger.check_list()
     if report is None:
         counts = {name: len(payload.get(name) or []) for name, _ in TABLES}
+        show_result()
         logger.write(
             "COMPLETE",
             "Standalone run finished: {} report table(s) built, none published; {} planning case(s), {} calculated "
@@ -392,9 +399,14 @@ def execute_outage_assessment(app):
         return counts
     logger.write(
         "REPORT", "Preparing publication of {} report tables.".format(len(TABLES)), 7, verbosity=LOG_DETAILED)
-    with run_state.RUN_STATS.measure("publish report tables"):
-        counts = publish_report(report, payload, log=lambda message: logger.write(
-            "REPORT", message, 7, verbosity=LOG_STANDARD if message.startswith('Publication finished') else LOG_DETAILED))
+    try:
+        with run_state.RUN_STATS.measure("publish report tables"):
+            counts = publish_report(report, payload, log=lambda message: logger.write(
+                "REPORT", message, 7, verbosity=LOG_STANDARD if message.startswith('Publication finished') else LOG_DETAILED))
+    except BaseException:
+        show_result()       # the results exist, also when the report cannot take them
+        raise
+    show_result()
     logger.write(
         "COMPLETE",
         "Report published successfully: {} table(s), {} planning case(s), "

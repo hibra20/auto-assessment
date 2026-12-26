@@ -131,6 +131,11 @@ def assess_case(results, case):
         return None
     loading_statuses = [limit_status(record) for record in loading]
     voltage_statuses = [limit_status(record) for record in voltage]
+    # beyond a limit, and nothing says whether the outages did that
+    open_loading, open_voltage = (
+        sum(1 for record, status in zip(records, statuses)
+            if status == STATUS_NOT_COMPARABLE and is_critical(record['item'], record['outage']))
+        for records, statuses in ((loading, loading_statuses), (voltage, voltage_statuses)))
     over = any(status in CAUSED_STATUSES for status in loading_statuses)
     band = any(status in CAUSED_STATUSES for status in voltage_statuses)
     dark, cut_off = voltage_statuses.count(STATUS_DEENERGIZED), loading_statuses.count(STATUS_DEENERGIZED)
@@ -145,9 +150,9 @@ def assess_case(results, case):
         verdict = ASSESSMENT_DEENERGIZED
     elif cut_off:
         verdict = ASSESSMENT_CUT_OFF
-    elif (coverage is not None and coverage < COVERAGE_COMPLETE) or unusable_text(assessment):
+    elif (coverage is not None and coverage < COVERAGE_COMPLETE) or unusable_text(assessment) or open_loading or open_voltage:
         # Nothing found, but part of the outage time has no result rows or no usable
-        # load flow: that is no evidence of a secure state.
+        # load flow, or a violation cannot be compared: that is no evidence of a secure state.
         verdict = ASSESSMENT_INCOMPLETE
     elif STATUS_PREEXISTING in loading_statuses + voltage_statuses or STATUS_IMPROVED in loading_statuses + voltage_statuses:
         verdict = ASSESSMENT_PREEXISTING
@@ -168,7 +173,10 @@ def assess_case(results, case):
         'max_loading_element': worst['item']['element_name'] if worst else '',
         'max_loading_location': worst['item'].get('location') or '-' if worst else '',
         'max_loading_time': worst['outage']['time_max'] if worst else '',
+        # The reference at the time of the case maximum, and its own maximum, which may lie at another time.
+        'reference_coincident_loading': worst['case_peak'][2] if worst and worst.get('case_peak') else None,
         'reference_max_loading': worst['ref']['max'] if worst and worst['ref'] else None,
+        'reference_max_time': worst['ref']['time_max'] if worst and worst['ref'] else '',
         'delta': _loading_delta(rising) if rising else None,
         'delta_time': rising.get('coincident_time', '') if rising else '',
         'maxima_difference': _maxima_difference(rising) if rising else None,
@@ -177,6 +185,8 @@ def assess_case(results, case):
         'max_voltage': high['outage']['max'] if high else None,
         'loading_statuses': loading_statuses,
         'voltage_statuses': voltage_statuses,
+        'loading_not_comparable': open_loading,
+        'voltage_not_comparable': open_voltage,
         'deenergized': dark,
         'cut_off': cut_off,
         'caused_hours': assessment.get('caused_hours'),

@@ -5,6 +5,8 @@ Synthetic data only; no PowerFactory.
 
 from __future__ import annotations
 
+import sys
+import types
 
 import pytest
 
@@ -12,6 +14,7 @@ from outage_assessment import config as oa_config
 from outage_assessment import contract
 from outage_assessment import settings
 from outage_assessment import values as oa_values
+from outage_assessment.version import PUBLISHER_VERSION
 from outage_assessment.core import cases as core_cases
 from outage_assessment.core import compare as core_compare
 from outage_assessment.core import judgement as core_judgement
@@ -153,14 +156,14 @@ def test_voltage_low_and_high_are_separate_episodes_with_their_own_peak():
     assert {row["element_type"] for row in episodes} == {"Node"}
 
 
-def test_an_element_only_in_the_case_is_exceeded_without_a_reference_value():
+def test_an_element_only_in_the_case_is_not_comparable_without_a_reference_value():
     reference = _result("REF", [("line", "L1", [50.0, 50.0])])
     case = _result("C1", [("line", "L1", [50.0, 50.0]), ("line", "L9", [101.0, 50.0])])
     core_compare.reference_episodes(reference)
     core_compare.compare_case(case, reference, [(reference["hours"][0] * 3600.0, (reference["hours"][-1] + 1) * 3600.0)])
     episode = _rows([reference, case])[1]
     assert (episode["element_name"], episode["status"], episode["reference_text"], episode["delta_text"]) == (
-        "L9", "EXCEEDED", "", "")
+        "L9", "NOT COMPARABLE", "", "")
 
 
 def test_a_relative_time_axis_uses_clock_labels():
@@ -382,7 +385,8 @@ def test_small_differences_of_an_element_reference_violates_too_stay_unassessed_
 def test_an_element_only_the_case_has_is_assessed_where_it_violates_outside_the_window():
     payload = _report(*_run([("line", "L2", [50.0] * 5)],
                             {"C1": ([("line", "L2", [50.0] * 5), ("line", "L1", [50.0, 50.0, 50.0, 50.0, 120.0])], (0, 2))}))
-    assert _row(payload, "ScriptedChangeLine", element_name="L1")["status"] == "exceeded"
+    assert _row(payload, "ScriptedChangeLine", element_name="L1")["status"] == "not comparable"
+    assert _row(payload, "ScriptedCaseSummary", case_id="C1")["assessment"] == oa_config.ASSESSMENT_INCOMPLETE
 
 
 def test_a_line_the_case_cuts_off_is_not_reported_as_no_limit_exceeded():
@@ -559,3 +563,50 @@ def test_the_post_fault_voltage_row_names_the_band_that_is_applied():
     lower, upper = settings.default_voltage_limits()
     assert row['value_text'] == 'not read from PowerFactory'
     assert row['status'] == "not applied: n-1/(n-1)' use the voltage band {:g} to {:g} p.u.".format(lower, upper)
+
+
+def test_the_time_steps_of_a_case_are_counted_apart_from_their_quality():
+    # Six steps, the outage covers the second to the fourth; one step inside and one outside did not converge.
+    calm = [("line", "L1", [50.0] * 6)]
+    payload = _report(*_run(calm, {"C1": (calm, (1, 4))}, {"C1": {"nonconverged_rows": [2, 5]}}))
+    row = _row(payload, "ScriptedCoverage", case_name="Case C1", level=oa_config.LEVEL_N0)
+    assert (row["times_requested"], row["times_present"], row["times_converged"], row["times_calculated"],
+            row["times_comparable"]) == (6, 6, 4, 4, 4)
+    assert (row["times_in_window"], row["times_usable_in_window"]) == (3, 2)
+    assert ("6 of 6 time steps present (100 %), 4 usable (66.7 %); in the outage period 2 of 3 usable (66.7 %)"
+            in row["coverage_text"])
+    assert "2 not converged" in row["coverage_text"]
+    reference = _row(payload, "ScriptedCoverage", case_order=0, level=oa_config.LEVEL_N0)
+    assert (reference["times_present"], reference["times_converged"]) == (6, 6)
+    assert reference["times_in_window"] is None and "outage period" not in reference["coverage_text"]
+
+
+def test_the_versions_of_the_run_are_stated_or_said_to_be_unknown(monkeypatch):
+    calm = [("line", "L1", [50.0] * 4)]
+    monkeypatch.delitem(sys.modules, "powerfactory", raising=False)
+    [meta] = _report(*_run(calm, {"C1": (calm, (0, 4))}))["ScriptedReportMeta"]
+    assert meta["powerfactory_version"] == "not determined"
+    assert meta["tool_version"] == PUBLISHER_VERSION
+    assert meta["screening_basis_text"] == "not used: n-1 not calculated"
+    monkeypatch.setitem(sys.modules, "powerfactory", types.SimpleNamespace(__version__="26.0.1"))
+    [meta] = _report(*_run(calm, {"C1": (calm, (0, 4))}))["ScriptedReportMeta"]
+    assert meta["powerfactory_version"] == "26.0.1"
+
+
+def test_a_dc_screened_contingency_says_on_which_side_it_was_calculated():
+    calm = [("line", "L1", [50.0] * 4)]
+    results, plans = _run(calm, {"C1": (calm, (0, 4))})
+    reference, scenario = _n1_side(), _n1_side()
+    for side, selected in ((reference, TIMES[:2]), (scenario, TIMES[1:4])):
+        for moment in TIMES:
+            if moment not in selected:
+                side["times"][moment], side["present"][moment] = {}, set()
+    raw = {"status": "CALCULATED", "kind": oa_config.N1_PRIME, "reference": reference, "scenario": scenario,
+           "times": len(TIMES), "method": oa_config.N1_METHOD_P, "defined": {"K1"},
+           "off": {oa_config.N1_REFERENCE: [], oa_config.N1_PRIME: []}}
+    results[1]["n1"] = n1_evaluate.evaluate_n1_case(raw, plans[0], {}, "T")
+    payload = _report(results, plans, ("n-0", "n-1", "(n-1)'"))
+    row = _row(payload, "ScriptedContingencyRegister", contingency_name="K1", level="(n-1)'")
+    never = len(TIMES) - 4
+    assert row["selection_text"] == "both 1, case only 2, reference only 1" + (
+        ", neither {}".format(never) if never else "") + " study times"

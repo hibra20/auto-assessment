@@ -156,6 +156,7 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
     # Most cells lie inside the recording limits on both sides. Their outcome depends only on quantity and limit,
     # so it is classified once and reused.
     unrecorded = {}
+    limits = {}    # one definition per kind (quantity, category, voltage level); it is only read
     names = dict(scenario.get('elements') or {}, **reference['elements'])
     contingency_names = dict(scenario.get('contingencies') or {}, **reference['contingencies'])
     categories = dict(scenario.get('categories') or {}, **reference['categories'])
@@ -198,9 +199,11 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
                 not_in_operation += 1
                 continue
             category = categories.get(element, 'line')
-            limit = n1_limit(quantity, category, nominal_kv.get(element))
             key = (contingency, element, quantity)
             alike = (quantity, category, nominal_kv.get(element))  # these fix the limit
+            limit = limits.get(alike)
+            if limit is None:
+                limit = limits[alike] = n1_limit(quantity, category, nominal_kv.get(element))
             empty = (case_values is not None and key in ref_values and ref_values[key] is None
                      and key in case_values and case_values[key] is None and contingency in present
                      and key not in ref_absent and key not in case_absent)

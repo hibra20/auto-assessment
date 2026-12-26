@@ -63,3 +63,13 @@ def test_after_a_contingency_the_reserve_comes_from_the_highest_value_and_names_
     assert (prime["thermal_reserve_text"], prime["contingency_name"]) == ("30.0 pp", "K1")
     [reference] = _rows(payload, case_name="Reference", level="n-1")
     assert reference["thermal_reserve_text"] == "40.0 pp"
+
+
+def test_the_voltage_warning_margin_is_a_setting_and_is_no_violation():
+    payload = _report(*_run(_series(False), {"C1": (_series(True), (0, 2))}))
+    [row] = _rows(payload, case_name="Case C1", element_name="Bus", level="n-0")
+    assert row["warning_text"] == "0.01 p.u. from the band" and row["violation"] == 2
+    settings.activate_settings({"voltage_warning_margin": 0.001})
+    payload = _report(*_run(_series(False), {"C1": (_series(True), (0, 2))}))
+    [row] = _rows(payload, case_name="Case C1", element_name="Bus", level="n-0")
+    assert row["warning_text"] == "0.001 p.u. from the band" and row["violation"] == 0

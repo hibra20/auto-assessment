@@ -16,7 +16,7 @@ from ..state import timed
 from ..runtime.errors import OutageAssessmentCancelled, OutageAssessmentError
 from ..runtime.logger import normalized_log_level
 from ..pf.objects import object_key
-from ..planning.case_config import case_config_path, empty_case_config, load_case_config
+from ..planning.case_config import DEFAULT_HTML_REPORT, case_config_path, empty_case_config, load_case_config
 from ..planning.requests import per_outage_request
 from ..qds.period import qds_period_text
 from ..gui.texts import CONTINGENCIES_NOT_READ
@@ -75,7 +75,8 @@ def _as_saved(config):
         ("cases", []), ("background", []), ("rules", []), ("settings", {}), ("assessments", ["n-0"]), ("ignored_variations", []))}
     found["assessments"] = sorted(found["assessments"])
     return json.loads(json.dumps(dict(found, log_level=normalized_log_level(config.get("log_level")),
-                                      **{name: bool(config.get(name)) for name in ("html_report", "html_open")},
+                                      html_report=bool(config.get("html_report", DEFAULT_HTML_REPORT)),
+                                      html_open=bool(config.get("html_open")),
                                       **{name: str(config.get(name) or "") for name in ("study_name", "html_folder")})))
 
 

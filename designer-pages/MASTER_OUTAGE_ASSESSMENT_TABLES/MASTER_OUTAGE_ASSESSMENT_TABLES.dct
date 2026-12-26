@@ -412,7 +412,7 @@
   </ScriptedCaseStatusCounts>
   <ScriptedCoverage Ref="19" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedCoverage</Alias>
-   <Columns isList="true" count="18">
+   <Columns isList="true" count="19">
     <value>case_order,System.Int32</value>
     <value>case_name,System.String</value>
     <value>level,System.String</value>
@@ -431,6 +431,7 @@
     <value>applicable_cells,System.Int32</value>
     <value>evaluated_share_text,System.String</value>
     <value>open_share_text,System.String</value>
+    <value>screened_out_cells,System.Int32</value>
    </Columns>
    <CommandTimeout>30</CommandTimeout>
    <Dictionary isRef="0" />

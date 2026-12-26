@@ -8,7 +8,7 @@ from ..config import MAX_CASES, OUTAGE_CASE_PREFIX, PLAN_NOT_EVALUATED, PLAN_REA
 from ..runtime.errors import OutageAssessmentError
 from ..settings import current_overrides
 from ..runtime.logger import normalized_log_level
-from .case_config import _occurrence_window, empty_case_config, plan_fingerprint, validate_case_config
+from .case_config import DEFAULT_HTML_REPORT, _occurrence_window, empty_case_config, plan_fingerprint, validate_case_config
 
 # Allen interval relations between two half-open outage windows [start, end).
 INTERVAL_RELATIONS = {
@@ -200,7 +200,7 @@ def resolve_request(config, records, period=(None, None), source='gui', source_t
         'assessments': list(config.get('assessments') or ['n-0']),
         'settings': current_overrides(config.get('settings')),
         'log_level': normalized_log_level(config.get('log_level')),
-        'html_report': config.get('html_report', False),
+        'html_report': config.get('html_report', DEFAULT_HTML_REPORT),
         'html_open': config.get('html_open', False),
         'html_folder': config.get('html_folder', '').strip(),
         'study_name': config.get('study_name', '').strip(),

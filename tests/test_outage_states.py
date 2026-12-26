@@ -93,3 +93,13 @@ def test_outage_bounds_between_two_time_steps_are_shown_as_they_are_and_a_state_
         ("A", hours_text(1.75)), ("B", hours_text(0.5))]
     assert rows[1]["step_count_text"] == "0, shorter than a time step"
     assert rows[1]["violation_text"] == "none"
+
+
+def test_elements_events_episodes_steps_and_contingencies_are_counted_apart():
+    [row] = _two_outages([50.0, 50.0, 110.0, 120.0, 50.0, 110.0],
+                         scenario={TIMES[1]: 110.0, TIMES[2]: 110.0})["ScriptedDurations"]
+    assert row["affected_elements_text"] == "1"
+    assert row["events_text"] == "3", "one element at three time steps"
+    assert row["episodes_text"] == "2", "two stretches without a step in between"
+    assert row["critical_steps_text"] == "3"
+    assert row["nminus_contingency_count_text"] == "1"

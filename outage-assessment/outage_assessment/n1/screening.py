@@ -6,7 +6,7 @@ import math
 
 from ..config import N1_METHOD_P, PLANNED_OUTAGE_OPTION, SNAPSHOT_PREFIX
 from ..runtime import environment
-from ..values import finite_number
+from ..values import finite_number, times_text
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError
 from ..pf.objects import class_name, object_key, object_name, safe_attr
@@ -19,18 +19,20 @@ from ..core.criteria import CRITERIA, CRITERION_QUANTITY, _inside_recording, cri
 from ..qds.period import _write_qds_period, step_setting
 from ..qds.outages import _isolate_outages
 from .contingencies import _connection_terminals, contingency_equipment
-from .sweep import (
-    N1_SCREEN_MARGIN_E, _at_time, _loading_limit_of, _sweep_rows, retry_nonconverged, run_n1_blocks, sweep_period)
+from .sweep import _at_time, _loading_limit_of, _sweep_rows, retry_nonconverged, run_n1_blocks, sweep_period
+from .worst_time import Selection
 
 
 # ---------------------------------------------------------------------------
 # n-1 screening: which load flows have to be calculated in AC
 #
 # DC screening is PowerFactory's own (iopt_Linear 3): a DC load flow per contingency, AC for a loading of at least
-# maxLoadAbs, or of at least maxLoad that also changed by stepLoad against the base case. The Flow estimate gives
-# {study time: contingency keys} to calculate in AC. Either way n-1 and (n-1)' are compared with the same
-# contingencies: what only one side picked is calculated on the other too. A contingency picked on neither side has
-# no result: the screening estimated it below the limits. Voltages are not screened.
+# maxLoadAbs, or of at least maxLoad that also changed by stepLoad against the base case. With it n-1 and (n-1)' are
+# compared with the same contingencies: what only one side picked is calculated on the other too. A contingency picked
+# on neither side has no result: the screening estimated it below the limits. Voltages are not screened.
+#
+# The Flow estimate selects study times instead: per topology the one with the highest estimated loading relative to
+# its limit, calculated with every contingency (worst_time). The other study times have no result.
 # ---------------------------------------------------------------------------
 
 
@@ -264,29 +266,29 @@ def _active_at(records, active_keys, windows, moment):
     return frozenset(off)
 
 
-def screen_n1_e(app, study_case, qds, command, times, step, sides, records, windows, excluded, notify=None,
-                estimated=None, trace=None, stages=()):
-    """E: LODF estimates from the n-0 flows; {study time: keys to calculate in AC}.
+def screen_n1_e(app, study_case, qds, command, times, step, sides, records, windows, excluded, notify=None, stages=()):
+    """E: LODF estimates from the n-0 flows; a Selection of the worst study time of every topology, with every
+    contingency.
 
-    Contingencies the DC model cannot estimate (generators, loads, three-winding transformers and others, and every
-    outage that splits the network) are selected at every study time. A dict `estimated` is filled with {study time:
-    number of contingencies the estimate found critical there}, on either side.
+    A topology is the equipment one side switches off at its study times together with the `stages` of the project
+    then in force. Its worst study time has the highest estimated loading, relative to the limit of the element,
+    after any outage the DC model can estimate (generators, loads, three-winding transformers and others, and outages
+    that split the network, have no estimate; without any estimable outage the n-0 loading ranks). A study time
+    without a flow result is not ranked; a topology without any is calculated at all its study times.
 
-    A list `trace` gets one dict per side and topology: 'side' (position in `sides`), its 'moments', the number
-    'estimable' of contingencies the estimate covers, the keys it calculates 'always', the 'unusable' moments without
-    a flow result, and 'picked' = {moment: {contingency key: (estimated loading in %, name of the branch that lies
-    furthest above its threshold)}}.
+    A group of the result also holds 'estimable' (the outages with an estimate), 'always' (those without), 'unusable'
+    (study times without a flow result) and 'scores' = {study time: (estimated loading in %, the same relative to
+    the limit, outage key or None, name of that branch)}.
 
-    `stages` are the expansion stages of the project: study times before and after one that takes effect are
-    estimated apart, each with the network read at its own study time.
+    The network is read at its own study time where a stage takes effect within the period.
     """
     if qds is None:
         raise OutageAssessmentError('the flow estimate needs the quasi-dynamic simulation (ComStatsim) for the n-0/(n-0)\' flows')
     skipped = {object_key(outage) for outage in excluded}
     defined = [(outage, elements) for outage, elements in contingency_equipment(command)
                if object_key(outage) not in skipped and elements and safe_attr(outage, 'outserv', 0) in (0, False)]
-    selection = {moment: set() for moment in times}
-    picked = {moment: set() for moment in times}
+    every = {object_key(outage) for outage, _elements in defined}
+    chosen, topologies = set(), []
     # A simulation leaves the study time on its last step, so with a stage in the period every group sets its own.
     changing = bool(stages and times and moments_to_read(stages, study_moment(app), min(times), max(times)))
     for side, active_keys in enumerate(sides):
@@ -312,35 +314,45 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                     else:
                         modelled_outages[object_key(outage)] = number
                 if notify:
-                    notify("Flow estimate: n-0/(n-0)' simulation for {} study time(s); {} contingencies estimated, {} always "
-                           "calculated (no estimate).".format(len(moments), len(modelled_outages), len(always)))
-                topology = {'side': side, 'moments': list(moments), 'estimable': len(modelled_outages),
-                            'always': sorted(always), 'unusable': [], 'picked': {}}
-                if trace is not None:
-                    trace.append(topology)
+                    notify("Flow estimate: n-0/(n-0)' simulation for {} study time(s) of one topology; the loading after "
+                           "{} contingencies is estimated, {} have no estimate.".format(
+                               len(moments), len(modelled_outages), len(always)))
                 first, p, q, loading, unusable = _n0_flows(study_case, qds, modelled, moments, step, active_keys, records)
-                thresholds = [_loading_limit_of('line' if class_name(branch) == 'ElmLne' else 'transformer')
-                              - N1_SCREEN_MARGIN_E for branch in modelled]
+                limits = [_loading_limit_of('line' if class_name(branch) == 'ElmLne' else 'transformer')
+                          for branch in modelled]
+                topology = {'side': side, 'moments': list(moments), 'estimable': len(modelled_outages),
+                            'always': sorted(always), 'unusable': [], 'scores': {}}
                 for moment in moments:
                     row = int(round((moment - first) / step))
-                    selection[moment] |= always
                     if unusable[row]:
                         topology['unusable'].append(moment)
-                        selection[moment] |= set(modelled_outages)
                         continue
-                    estimate = lodf_estimate(p[row], q[row], loading[row], lodf, rating)
-                    critical = (estimate >= thresholds).any(axis=1)
-                    found = [key for key, number in modelled_outages.items() if critical[number]]
-                    picked[moment].update(found)
-                    selection[moment].update(found)
-                    if trace is not None:
-                        worst = (estimate - thresholds).argmax(axis=1)
-                        topology['picked'][moment] = {key: (
-                            float(estimate[modelled_outages[key]][worst[modelled_outages[key]]]),
-                            object_name(modelled[worst[modelled_outages[key]]])) for key in found}
-    if estimated is not None:
-        estimated.update({moment: len(keys) for moment, keys in picked.items()})
-    return selection
+                    if modelled_outages:
+                        estimate = lodf_estimate(p[row], q[row], loading[row], lodf, rating)
+                        excess = estimate - limits
+                        worst = excess.argmax(axis=1)
+                        key, number = max(modelled_outages.items(), key=lambda item: excess[item[1]][worst[item[1]]])
+                        branch = worst[number]
+                        value, above = estimate[number][branch], excess[number][branch]
+                    else:
+                        key = None
+                        branch = max(range(len(modelled)), key=lambda number: loading[row][number] - limits[number])
+                        value, above = loading[row][branch], loading[row][branch] - limits[branch]
+                    topology['scores'][moment] = (float(value), float(above), key, object_name(modelled[branch]))
+                topology['ranking'] = sorted(topology['scores'],
+                                             key=lambda moment: (-topology['scores'][moment][1], moment))
+                topology['chosen'] = topology['ranking'][:1] or list(moments)
+                chosen.update(topology['chosen'])
+                topologies.append(topology)
+                if notify:
+                    if topology['ranking']:
+                        value, _above, key, element = topology['scores'][topology['ranking'][0]]
+                        notify('Flow estimate: the worst of these study times is {} with an estimated {:.1f} % on {}.'.format(
+                            times_text(topology['ranking'][:1]), value, element))
+                    else:
+                        notify('WARNING: the flow estimate has no n-0 result for this topology; all its study times are '
+                               'calculated.')
+    return Selection({moment: set(every) for moment in sorted(chosen)}, topologies)
 
 
 @timed("n-1: find what (n-1)' makes critical")

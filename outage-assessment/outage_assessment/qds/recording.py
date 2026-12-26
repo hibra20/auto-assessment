@@ -67,7 +67,7 @@ def enable_parallel_computation(guard, qds, logger):
                      "it.".format(PARALLEL_OPTION), 4, "WARNING")
         return False
     logger.write("CALCULATION", "Switched parallel computation [{}] on for this run (it was {}); put back "
-                 "afterwards.".format(PARALLEL_OPTION, _format_setting_value(value)), 4)
+                 "afterwards.".format(PARALLEL_OPTION, _format_setting_value(value)), 4, verbosity=LOG_DETAILED)
     return True
 
 
@@ -165,7 +165,7 @@ def ensure_default_variables(guard, result, logger):
                      "run: {}{}. They are removed again afterwards.".format(
                          object_name(result), _pairs_text(missing),
                          "" if len(missing) == len(wanted) else "; already selected: " + _pairs_text(
-                             [pair for pair in wanted if pair not in missing])), 4)
+                             [pair for pair in wanted if pair not in missing])), 4, verbosity=LOG_DETAILED)
         return added
     if (selected_variables(result) or set()) & ASSESSED_VARIABLES:
         logger.write("CALCULATION", "Not every default variable could be added to the result object '{}' ({} missing: "

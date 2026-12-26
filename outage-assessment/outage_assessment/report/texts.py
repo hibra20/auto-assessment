@@ -45,10 +45,14 @@ def criterion_limit_text(criterion, threshold):
 
 
 def violation_amount_text(criterion, size):
-    """How far a value lies beyond its limit (pp for loading, p.u. for voltage); '-' within the limit."""
+    """How far a value lies beyond its limit (pp for loading, p.u. for voltage); '-' within the limit. A violation
+    that rounds to zero is shown as smaller than the last digit, never as zero."""
     if size is None or size <= 0:
         return '-'
-    return '{:.1f} pp'.format(size) if criterion == 'loading' else '{:.3f} p.u.'.format(size)
+    digits, unit = (1, 'pp') if criterion == 'loading' else (3, 'p.u.')
+    if not round(size, digits):
+        return '< {:.{}f} {}'.format(10.0 ** -digits, digits, unit)
+    return '{:.{}f} {}'.format(size, digits, unit)
 
 
 def change_amount_text(criterion, change):

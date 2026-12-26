@@ -40,9 +40,11 @@ def main():
         app_run.execute_outage_assessment(app)
         return True
     except OutageAssessmentCancelled as exc:
+        logger.check_list()
         logger.write("CANCELLED", "{} Report generation cancelled.".format(exc), level="INFO", verbosity=LOG_COMPACT)
         return False
     except KeyboardInterrupt:
+        logger.check_list()
         logger.write(
             "ABORTED",
             "The run was cancelled. Outage Assessment attempted to restore all state; "
@@ -55,6 +57,7 @@ def main():
             "active study case, and run Outage Assessment again. {}".format(
                 _friendly_exception(exc), NO_REPORT_DATA.format(NO_REPORT_EXIT_CODE)), level="ERROR")
         log_failure(logger, exc)
+        logger.check_list()
         log_run_summary(logger)
     finally:
         # The interpreter can outlive the run; the next run starts from the defaults.

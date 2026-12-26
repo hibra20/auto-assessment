@@ -252,7 +252,7 @@ class CaseManagerDialog(DialogParts, SettingsForm, CasesPage, CalculationPage, R
         self.show_page(self.guide_return)
 
     def _bind_window_keys(self):
-        """Window shortcuts; Qt maps Ctrl to Command on macOS. See KEYBOARD_SHORTCUTS."""
+        """Bind window shortcuts. Qt maps Ctrl to Command on macOS."""
         qt = self.qt
         sequence = qt.QtGui.QKeySequence
         for keys, command in ((('Ctrl+N',), self.new_case), (('Ctrl+S',), self.save), (('Ctrl+O',), self.load_saved),

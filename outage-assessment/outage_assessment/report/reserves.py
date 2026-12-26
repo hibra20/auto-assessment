@@ -2,7 +2,7 @@
 
 Thermal reserve = permitted loading minus loading; lower reserve = U minus Umin; upper reserve = Umax minus U. A
 negative reserve lies beyond the limit. Listed per case and type: every element at or above its warning threshold (a
-node within NEAR_BAND of its band), the LISTED smallest reserves and the LISTED largest increases against the
+node within the voltage warning reserve of its band), the LISTED smallest reserves and the LISTED largest increases against the
 reference at the same time step.
 """
 
@@ -12,14 +12,13 @@ from ..config import (
     LEVEL_N0, LOADING_CATEGORIES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, REFERENCE_NAME)
 from ..values import format_limit
 from ..settings import (
-    NUMERIC_TOLERANCE, loading_limit, loading_warning, voltage_limits, voltages_assessed)
+    NUMERIC_TOLERANCE, loading_limit, loading_warning, voltage_limits, voltage_warning_margin, voltages_assessed)
 from ..core.cases import CONVERGED, find_reference
 from ..core.compare import STATUS_OUT_OF_SERVICE
 from ..core.criteria import element_thresholds
 from .texts import CATEGORY_TYPES, _n1_cases, _names, _time_text, planning_results
 
 LISTED = 10
-NEAR_BAND = 0.01  # p.u.
 
 
 def _loading_entry(name, category, value, time, limit, change=None, contingency='-'):
@@ -40,15 +39,17 @@ def _voltage_entry(name, low, high, low_time, high_time, band, change=None, cont
     above = None if high is None else upper - high
     reserve = min(found for found in (below, above) if found is not None)
     values = ['{:.3f}'.format(found) for found in (low, high) if found is not None]
+    margin = voltage_warning_margin()
     return {'element_name': name, 'element_type': CATEGORY_TYPES['voltage'], 'reserve': reserve, 'change': change,
             'thermal_reserve_text': '-',
             'lower_reserve_text': '-' if below is None else '{:.3f} p.u.'.format(below),
             'upper_reserve_text': '-' if above is None else '{:.3f} p.u.'.format(above),
             'value_text': ' to '.join(dict.fromkeys(values)) + ' p.u.',
-            'limit_text': '{} to {} p.u.'.format(format_limit(lower), format_limit(upper)), 'warning_text': '-',
+            'limit_text': '{} to {} p.u.'.format(format_limit(lower), format_limit(upper)),
+            'warning_text': '{} p.u. from the band'.format(format_limit(margin)),
             'time_text': low_time if above is None or (below is not None and below <= above) else high_time,
             'change_text': '-' if change is None else '{:+.3f} p.u.'.format(change), 'contingency_name': contingency,
-            'violation': 1 if reserve < -NUMERIC_TOLERANCE else 2 if reserve <= NEAR_BAND else 0}
+            'violation': 1 if reserve < -NUMERIC_TOLERANCE else 2 if reserve <= margin + NUMERIC_TOLERANCE else 0}
 
 
 def _n0_entries(result, reference):

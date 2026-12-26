@@ -228,9 +228,8 @@ def _prime_columns(results):
             if entry['statistics']['level'] != N1_REFERENCE]
 
 
-def _block_rows(payload, table, columns, entries, slots, priority=None):
-    """entries (name, ref text, {column id: text}, violation) as blocks of `slots` scenario columns; any number of
-    blocks, every entry in every block (nothing is cut). `priority` is accepted for the callers' ranking only."""
+def _block_rows(payload, table, columns, entries, slots):
+    """Write every (name, ref text, {column id: text}, violation) entry in each block of `slots` scenario columns."""
     blocks = [columns[start:start + slots] for start in range(0, len(columns), slots)] or [[]]
     for number, block in enumerate(blocks, 1):
         for order, (name, ref_text, texts, violation) in enumerate(entries, 1):
@@ -329,7 +328,7 @@ def _detail_matrices(payload, results, view):
             texts = {case_id: _case_cell(record, case_id, with_key=True, counters=False) for case_id, _ in columns}
             entries.append((name, _reference_extreme_text(criterion, record, with_key=True), texts,
                             _record_violation(record)))
-        _block_rows(payload, table, columns, entries, DETAIL_SLOTS, [_rank(record) for record in records])
+        _block_rows(payload, table, columns, entries, DETAIL_SLOTS)
 
 
 def _classification(payload, results, view):
@@ -361,4 +360,4 @@ def _classification(payload, results, view):
             texts[case_id] = _counter_text(counters) or 'OK only'
         entries.append((record['name'], '{} ({})'.format(CRITERION_LABELS[record['criterion']], CRITERION_UNIT[record['criterion']]),
                         texts, _record_violation(record)))
-    _block_rows(payload, 'ScriptedClassificationMatrix', columns, entries, DETAIL_SLOTS, [_rank(record) for record in records])
+    _block_rows(payload, 'ScriptedClassificationMatrix', columns, entries, DETAIL_SLOTS)

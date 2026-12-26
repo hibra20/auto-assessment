@@ -5,10 +5,10 @@ from __future__ import annotations
 import time
 
 from .. import state as run_state
-from ..config import N1_METHOD_FULL, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE
+from ..config import N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE
 from ..values import clip_text
 from ..pf.objects import grid_scope_text, object_description, object_key, object_name
-from ..core.operation import analysed_contingencies, n1_hour_states, n1_not_in_operation
+from ..core.operation import analysed_contingencies, n1_hour_states, n1_not_in_operation, outage_windows
 from ..core.comparison_n1 import n1_summary
 from .contingencies import cut_off_by_state, drop_contingencies, n1_filter_text
 from .describe import (
@@ -129,10 +129,11 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
     if retry_text(side, reference):
         result['details'].append(retry_text(side, reference))
     method = _method(entry, sweep)
+    chosen_times = bool(sweep.get('chosen_times'))
     if method != N1_METHOD_FULL:
-        result['details'].insert(0, screening_text(method))
+        result['details'].insert(0, screening_text(method, chosen_times))
     result['method'] = method
-    for name in ('estimated', 'estimate_trace', 'names'):  # for the study times of the HTML report
+    for name in ('estimate_trace', 'names'):  # for the study times of the HTML report
         if entry.get(name) is not None:
             result[name] = entry[name]
     screened = method != N1_METHOD_FULL
@@ -142,7 +143,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
     result['only_critical'] = bool(partial)
     if partial:
         result['details'].insert(0, N1_ONLY_DETAIL)
-    if screened:
+    if screened and not chosen_times:     # calculated study times hold every contingency: no limit to answer for
         _screening_notes(result, entry, [] if partial else [(side, sweep)], [(N1_PRIME, entry['scenario'])] if compared else [])
     if entry.get('analyses'):
         entry = dict(entry, **_kept_definition(entry, set(reference['contingencies']) | set(
@@ -155,11 +156,22 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
     if defined is not None:
         defined = set(defined) - set(entry.get('filtered_out') or ())
     result['defined_count'] = None if defined is None else len(defined)
-    # Without a list of the outages of each side the case's own ones count in (n-1)'.
+    # Without a list of the outages of each side the case's own ones count in (n-1)', each inside its own window.
     members = {component for record in plan['members'] for component in record.get('component_keys') or ()}
-    off = entry.get('off') or {N1_REFERENCE: [], N1_PRIME: [(members, (None, None))]}
-    gone = {level: n1_not_in_operation(elements_of, off[level], data['times'], entry.get('cut_off'))
+    off = entry.get('off') or {N1_REFERENCE: [], N1_PRIME: outage_windows(
+        plan['members'], {record.get('key') for record in plan['members']}, plan.get('windows') or {})}
+    requested = sorted(sweep.get('window_times') or reference['times'])
+    # Also at the study times the flow estimate left out: what is not in operation there was not screened out.
+    gone = {level: n1_not_in_operation(elements_of, off[level],
+                                       sorted(set(data['times']) | set(requested if chosen_times else ())),
+                                       entry.get('cut_off'))
             for level, data in ((side, reference), (N1_PRIME, scenario)) if data is not None}
+
+    def hours_of(level, data, screened_side):
+        found = n1_hour_states(level, data, defined, screened_side, gone[level])
+        if chosen_times:
+            found += [(level, moment, 0, 'part') for moment in requested if moment not in data['times']]
+        return sorted(found, key=lambda row: row[1])
 
     targets = None
     if partial and scenario is not None:
@@ -175,11 +187,23 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
             result['details'].append("{} critical (n-1)' case(s) have no n-1 result (other limits than at the "
                                      'calculation, or n-1 gave none): they are not compared. Calculate '
                                      'again.'.format(missing))
-    result['hours'] = n1_hour_states(side, reference, defined, screened or partial, gone[side])
+    result['hours'] = hours_of(side, reference, screened or partial)
+    if chosen_times:    # for the study times of the HTML report: which outages were calculated at each one
+        result['calculated'] = {
+            level: {moment: (sorted(_rows_of(data, moment)), sorted((data.get('nonconverged') or {}).get(moment) or ()))
+                    for moment in data['times']}
+            for level, data in ((side, reference), (N1_PRIME, scenario)) if data is not None}
+    if method == N1_METHOD_P and scenario is not None:
+        # PowerFactory's screening selects on each side for itself: per contingency the study times calculated on
+        # the reference only, in the case only and on both sides.
+        origin = result['selection_origin'] = {}
+        for moment in scenario['times']:
+            before, after = _rows_of(reference, moment), _rows_of(scenario, moment)
+            for key in before | after:
+                origin.setdefault(key, [0, 0, 0])[2 if key in before and key in after else 1 if key in after else 0] += 1
     if partial and screened and scenario is not None:
         # The screening of (n-1)' left these out; a pair on one side only says nothing.
         reference = _matched_rows(reference, scenario)
-    requested = sorted(sweep.get('window_times') or reference['times'])
     result['requested_times'] = requested
     result['result_objects'] = [(side, part.get('kept')) for part in _all_parts(sweep)]
     if scenario is not None:
@@ -188,7 +212,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
         result['details'].append(n1_data_text(N1_PRIME, entry['scenario'], scenario, entry.get('qds_steps'), reference))
         if retry_text(N1_PRIME, scenario):
             result['details'].append(retry_text(N1_PRIME, scenario))
-        result['hours'] += n1_hour_states(N1_PRIME, scenario, defined, screened, gone[N1_PRIME])
+        result['hours'] += hours_of(N1_PRIME, scenario, screened)
         result['result_objects'] += [(N1_PRIME, part.get('kept')) for part in _all_parts(entry['scenario'])]
     elif not alone:
         result['kind'] = N1_REFERENCE
@@ -202,6 +226,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
     calculation = N1Calculation({'reference': reference, 'scenario': scenario, 'run_id': run_id,
                                           'case_id': plan['id'], 'requested': requested,
                                           'screened': screened or bool(partial and scenario is None),
+                                          'chosen_times': chosen_times,
                                           'targets': targets, 'level': result['kind'],
                                           'switched_off': members if alone or scenario is not None else set(),
                                           'elements_of': elements_of,

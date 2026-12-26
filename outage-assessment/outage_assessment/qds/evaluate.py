@@ -11,7 +11,7 @@ from ..config import CATEGORY_LABELS, NONCONVERGED_VARIABLE, REFERENCE_CASE_ID, 
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
 from ..settings import current_setting
-from ..runtime.logger import LOG_DETAILED
+from ..runtime.logger import LOG_DETAILED, LOG_STANDARD
 from ..pf.objects import grid_scope_text, object_name
 from ..pf.columns import READ_SERVICE
 from ..core.operation import operation_change_rows, set_offline
@@ -30,7 +30,7 @@ from .effects import (
 def evaluate_qds(run, description, plan, logger):
     """Phase 2 for one run: read and validate its kept ElmRes into a case result."""
     case_id, name, snapshot, elapsed = run["id"], run["name"], run["snapshot"], run.get("elapsed", 0.0)
-    logger.write("EXTRACTION", "Reading and validating {} results from '{}'.".format(case_id, object_name(snapshot)), 6)
+    logger.write("EXTRACTION", "Reading and validating {} results from '{}'.".format(case_id, object_name(snapshot)), 6, verbosity=LOG_DETAILED)
     try:
         reading = time.monotonic()
         snapshot.Load()
@@ -57,7 +57,7 @@ def evaluate_qds(run, description, plan, logger):
             "Time axis: {} scale, unit '{}'; first {}; last {}; span {}."
             .format("absolute" if absolute else "relative",
                     unit, labels[0], labels[-1],
-                    '{:g} h'.format(plot_times[-1] - plot_times[0])), 6)
+                    '{:g} h'.format(plot_times[-1] - plot_times[0])), 6, verbosity=LOG_DETAILED)
         logger.detail(result_object_text(snapshot, counters, labels, plot_times), verbosity=LOG_DETAILED)
         excluded = counters.get('nonconverged_rows') or ()
         if excluded:
@@ -122,7 +122,7 @@ def evaluate_case(run, reference, logger, profiled=False):
     """Phase 2 for one planning case: read its kept ElmRes and compare it with REF; a failure becomes a failed case."""
     plan = run["plan"]
     info = _case_info(plan)
-    logger.case("Evaluation · Case {} · {}".format(plan["id"], plan["name"]))
+    logger.case("Evaluation · Case {} · {}".format(plan["id"], plan["name"]), verbosity=LOG_DETAILED)
     if run.get("failed"):
         result = failed_case(info, run["failed"])
         result.update(result_object=run.get("result_object", ""), run_note=run.get("run_note", ""))
@@ -138,7 +138,8 @@ def evaluate_case(run, reference, logger, profiled=False):
                                        for record in plan["members"]]
         for name, status, reason in result["outage_checks"]:
             logger.detail("Outage '{}': {} - {}.".format(name, status, reason),
-                          "WARNING" if status == OUTAGE_NO_EFFECT else "INFO")
+                          "WARNING" if status == OUTAGE_NO_EFFECT else "INFO",
+                          verbosity=LOG_STANDARD if status == OUTAGE_NO_EFFECT else LOG_DETAILED)
         try:
             for line in outage_component_lines(result, reference, plan):
                 logger.detail(line, verbosity=LOG_DETAILED)
@@ -184,7 +185,7 @@ def evaluate_case(run, reference, logger, profiled=False):
         logger.detail("Compared with {} at {} time step(s) ({} inside the outage windows, {} outside where the case "
                       "differs) in {:.1f}s.".format(REFERENCE_ID if reference else "no reference", assessment.get("rows", 0),
                                                     assessment.get("window_rows", 0), assessment.get("spill_rows", 0),
-                                                    time.monotonic() - started))
+                                                    time.monotonic() - started), verbosity=LOG_DETAILED)
         return result
     except OutageAssessmentError as exc:
         logger.write("EXTRACTION", "{} could not be evaluated: {}".format(plan["id"], exc), 6, "ERROR")
@@ -231,7 +232,7 @@ def _series_overview(series):
 
 def _log_extraction_detail(logger, series, counters):
     logger.table(("Result series", "Count", "Extreme", "Element", "Violating"),
-                 _series_overview(series))
+                 _series_overview(series), verbosity=LOG_DETAILED)
     grids = counters.get("grids") or {}
     if grids and not getattr(logger, "grids_shown", False):
         logger.grids_shown = True
@@ -280,7 +281,7 @@ def evaluate_runs(runs, request, logger):
     profiled = bool(request.get("html_report"))
     for run in runs:
         if run['id'] == REFERENCE_CASE_ID:
-            logger.case("Evaluation · {} · {}".format(REFERENCE_CASE_ID, run.get('name', REFERENCE_NAME)))
+            logger.case("Evaluation · {} · {}".format(REFERENCE_CASE_ID, run.get('name', REFERENCE_NAME)), verbosity=LOG_DETAILED)
             if run.get('failed'):
                 raise OutageAssessmentError(run['failed'])
             reference = evaluate_qds(run, run.get('description', ''), None, logger)
@@ -293,8 +294,8 @@ def evaluate_runs(runs, request, logger):
         if run.get('reuse_of'):
             source = by_id.get(run['reuse_of'])
             if source is not None and source['status'] == CONVERGED:
-                logger.case("Evaluation · Case {} · {}".format(run['id'], run['plan']['name']))
-                logger.detail("Same outages and windows as {}; its result is reused.".format(source['id']))
+                logger.case("Evaluation · Case {} · {}".format(run['id'], run['plan']['name']), verbosity=LOG_DETAILED)
+                logger.detail("Same outages and windows as {}; its result is reused.".format(source['id']), verbosity=LOG_DETAILED)
                 results.append(_reused_result(source, run['plan'], request))
                 continue
             run = dict(run, failed='the case it shares its result with ({}) could not be evaluated'.format(run['reuse_of']))

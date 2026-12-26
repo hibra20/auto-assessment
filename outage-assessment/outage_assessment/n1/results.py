@@ -175,7 +175,7 @@ def _read_n1_sub(sub, wanted, in_scope, meta, keep_unrecorded=False):
         if failed:
             meta.setdefault('nonconverged', {})[finite_number(safe_attr(sub, 'cnttime'))] = failed
         for column, key, quantity in columns:
-            for row, value in enumerate(_n1_column(sub, column, rows, quantity)):
+            for row, value in enumerate(_n1_column(sub, column, rows)):
                 contingency = contingencies[row]
                 if contingency is None:
                     continue
@@ -213,7 +213,7 @@ class LoadedSweep:
         return set(present), {key: value for key, value in values.items() if value is not None}, absent
 
 
-def _n1_column(sub, column, rows, quantity='loading'):
+def _n1_column(sub, column, rows):
     """One column of an n-1 sub-result: a value, None for code 3 (inside the recording limits) or _ABSENT.
 
     The whole column comes in one GetColumnValues call. A positive entry below

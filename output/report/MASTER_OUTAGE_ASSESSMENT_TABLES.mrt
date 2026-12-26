@@ -414,7 +414,7 @@
       </ScriptedCaseStatusCounts>
       <ScriptedCoverage Ref="20" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
         <Alias>ScriptedCoverage</Alias>
-        <Columns isList="true" count="18">
+        <Columns isList="true" count="19">
           <value>case_order,System.Int32</value>
           <value>case_name,System.String</value>
           <value>level,System.String</value>
@@ -433,6 +433,7 @@
           <value>applicable_cells,System.Int32</value>
           <value>evaluated_share_text,System.String</value>
           <value>open_share_text,System.String</value>
+          <value>screened_out_cells,System.Int32</value>
         </Columns>
         <CommandTimeout>30</CommandTimeout>
         <Dictionary isRef="1" />
@@ -1371,7 +1372,7 @@
   </Dictionary>
   <EngineVersion>EngineV2</EngineVersion>
   <GlobalizationStrings isList="true" count="0" />
-  <Key>e58b82b583944456b89661aff48752a0</Key>
+  <Key>28fb2e2abc714dbda286e94d484e7926</Key>
   <MetaTags isList="true" count="0" />
   <Pages isList="true" count="13">
     <PageCover Ref="54" type="Page" isKey="true">
@@ -21012,7 +21013,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
         <OaQuaCoverage_HeaderBand Ref="844" type="HeaderBand" isKey="true">
           <Brush>Transparent</Brush>
           <ClientRectangle>0,11.49,27,1</ClientRectangle>
-          <Components isList="true" count="13">
+          <Components isList="true" count="14">
             <OaHeadQuaCoverage1 Ref="845" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
@@ -21211,11 +21212,29 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaHeadQuaCoverage11>
-            <OaHeadQuaCoverage12 Ref="856" type="Text" isKey="true">
+            <OaHeadQuaCoverage14 Ref="856" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
-              <ClientRectangle>20.7,0,3,1</ClientRectangle>
+              <ClientRectangle>20.7,0,1.6,1</ClientRectangle>
+              <Conditions isList="true" count="0" />
+              <Expressions isList="true" count="0" />
+              <Font>Segoe UI,8.5,Bold</Font>
+              <GrowToHeight>True</GrowToHeight>
+              <Margins>0.12,0.12,0,0</Margins>
+              <Name>OaHeadQuaCoverage14</Name>
+              <Page isRef="817" />
+              <Parent isRef="844" />
+              <Text>Screened out</Text>
+              <TextBrush>White</TextBrush>
+              <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+              <VertAlignment>Center</VertAlignment>
+            </OaHeadQuaCoverage14>
+            <OaHeadQuaCoverage12 Ref="857" type="Text" isKey="true">
+              <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+              <Brush>[120:120:120]</Brush>
+              <CanGrow>True</CanGrow>
+              <ClientRectangle>22.3,0,2.2,1</ClientRectangle>
               <Conditions isList="true" count="0" />
               <Expressions isList="true" count="0" />
               <Font>Segoe UI,8.5,Bold</Font>
@@ -21229,11 +21248,11 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaHeadQuaCoverage12>
-            <OaHeadQuaCoverage13 Ref="857" type="Text" isKey="true">
+            <OaHeadQuaCoverage13 Ref="858" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
-              <ClientRectangle>23.7,0,3,1</ClientRectangle>
+              <ClientRectangle>24.5,0,2.2,1</ClientRectangle>
               <Conditions isList="true" count="0" />
               <Expressions isList="true" count="0" />
               <Font>Segoe UI,8.5,Bold</Font>
@@ -21254,13 +21273,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Page isRef="817" />
           <Parent isRef="817" />
         </OaQuaCoverage_HeaderBand>
-        <OaQuaCoverage_DataBand Ref="858" type="DataBand" isKey="true">
+        <OaQuaCoverage_DataBand Ref="859" type="DataBand" isKey="true">
           <Brush>Transparent</Brush>
           <BusinessObjectGuid isNull="true" />
           <CanBreak>True</CanBreak>
           <ClientRectangle>0,13.29,27,0.55</ClientRectangle>
-          <Components isList="true" count="13">
-            <OaCellQuaCoverage1 Ref="859" type="Text" isKey="true">
+          <Components isList="true" count="14">
+            <OaCellQuaCoverage1 Ref="860" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21275,13 +21294,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage1</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.case_name}: {ScriptedCoverage.coverage_text}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage1>
-            <OaCellQuaCoverage2 Ref="860" type="Text" isKey="true">
+            <OaCellQuaCoverage2 Ref="861" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21296,13 +21315,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage2</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.level}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage2>
-            <OaCellQuaCoverage3 Ref="861" type="Text" isKey="true">
+            <OaCellQuaCoverage3 Ref="862" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21317,13 +21336,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage3</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.times_calculated} / {ScriptedCoverage.times_requested}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage3>
-            <OaCellQuaCoverage4 Ref="862" type="Text" isKey="true">
+            <OaCellQuaCoverage4 Ref="863" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21338,13 +21357,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage4</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.cells_required == 0 ? "-" : ScriptedCoverage.contingencies_defined.ToString()}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage4>
-            <OaCellQuaCoverage5 Ref="863" type="Text" isKey="true">
+            <OaCellQuaCoverage5 Ref="864" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21359,13 +21378,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage5</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.cells_required == 0 ? "-" : ScriptedCoverage.cells_required.ToString()}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage5>
-            <OaCellQuaCoverage6 Ref="864" type="Text" isKey="true">
+            <OaCellQuaCoverage6 Ref="865" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21380,13 +21399,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage6</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.cells_required == 0 ? "-" : ScriptedCoverage.applicable_cells.ToString()}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage6>
-            <OaCellQuaCoverage7 Ref="865" type="Text" isKey="true">
+            <OaCellQuaCoverage7 Ref="866" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21401,13 +21420,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage7</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.cells_required == 0 ? "-" : ScriptedCoverage.cells_evaluated.ToString()}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage7>
-            <OaCellQuaCoverage8 Ref="866" type="Text" isKey="true">
+            <OaCellQuaCoverage8 Ref="867" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21422,13 +21441,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage8</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.cells_required == 0 ? "-" : ScriptedCoverage.failed_cells.ToString()}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage8>
-            <OaCellQuaCoverage9 Ref="867" type="Text" isKey="true">
+            <OaCellQuaCoverage9 Ref="868" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21443,13 +21462,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage9</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.cells_required == 0 ? "-" : ScriptedCoverage.not_evaluated_cells.ToString()}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage9>
-            <OaCellQuaCoverage10 Ref="868" type="Text" isKey="true">
+            <OaCellQuaCoverage10 Ref="869" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21464,13 +21483,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage10</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.cells_required == 0 ? "-" : ScriptedCoverage.not_applicable_cells.ToString()}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage10>
-            <OaCellQuaCoverage11 Ref="869" type="Text" isKey="true">
+            <OaCellQuaCoverage11 Ref="870" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -21485,17 +21504,38 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage11</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.cells_required == 0 ? "-" : ScriptedCoverage.not_comparable_cells.ToString()}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage11>
-            <OaCellQuaCoverage12 Ref="870" type="Text" isKey="true">
+            <OaCellQuaCoverage14 Ref="871" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
-              <ClientRectangle>20.7,0,3,0.55</ClientRectangle>
+              <ClientRectangle>20.7,0,1.6,0.55</ClientRectangle>
+              <Conditions isList="true" count="2">
+                <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
+                <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
+              </Conditions>
+              <Expressions isList="true" count="0" />
+              <Font>Segoe UI,8.5</Font>
+              <GrowToHeight>True</GrowToHeight>
+              <Margins>0.12,0.12,0,0</Margins>
+              <Name>OaCellQuaCoverage14</Name>
+              <Page isRef="817" />
+              <Parent isRef="859" />
+              <Text>{ScriptedCoverage.cells_required == 0 ? "-" : ScriptedCoverage.screened_out_cells.ToString()}</Text>
+              <TextBrush>[55:55:55]</TextBrush>
+              <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
+              <VertAlignment>Center</VertAlignment>
+            </OaCellQuaCoverage14>
+            <OaCellQuaCoverage12 Ref="872" type="Text" isKey="true">
+              <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
+              <Brush>Transparent</Brush>
+              <CanGrow>True</CanGrow>
+              <ClientRectangle>22.3,0,2.2,0.55</ClientRectangle>
               <Conditions isList="true" count="2">
                 <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
                 <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
@@ -21506,17 +21546,17 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage12</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.evaluated_share_text}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </OaCellQuaCoverage12>
-            <OaCellQuaCoverage13 Ref="871" type="Text" isKey="true">
+            <OaCellQuaCoverage13 Ref="873" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
-              <ClientRectangle>23.7,0,3,0.55</ClientRectangle>
+              <ClientRectangle>24.5,0,2.2,0.55</ClientRectangle>
               <Conditions isList="true" count="2">
                 <value>ScriptedCoverage.violation,EqualTo,_x0031_,,Numeric,[145:13:48],[255:232:237],Segoe_x0020_UI_x002C_8_x002C_Bold,True,False,</value>
                 <value>ScriptedCoverage.violation,EqualTo,_x0032_,,Numeric,[122:86:0],[255:243:205],Segoe_x0020_UI_x002C_8,True,False,</value>
@@ -21527,7 +21567,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaCellQuaCoverage13</Name>
               <Page isRef="817" />
-              <Parent isRef="858" />
+              <Parent isRef="859" />
               <Text>{ScriptedCoverage.open_share_text}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -21543,13 +21583,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Parent isRef="817" />
           <Sort isList="true" count="0" />
         </OaQuaCoverage_DataBand>
-        <OaQuaCoverageNote_Band Ref="872" type="DataBand" isKey="true">
+        <OaQuaCoverageNote_Band Ref="874" type="DataBand" isKey="true">
           <Brush>Transparent</Brush>
           <BusinessObjectGuid isNull="true" />
           <CanBreak>True</CanBreak>
           <ClientRectangle>0,14.64,27,1</ClientRectangle>
           <Components isList="true" count="1">
-            <OaTextQuaCoverageNote Ref="873" type="Text" isKey="true">
+            <OaTextQuaCoverageNote Ref="875" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>[247:248:250]</Brush>
               <CanGrow>True</CanGrow>
@@ -21561,8 +21601,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>OaTextQuaCoverageNote</Name>
               <Page isRef="817" />
-              <Parent isRef="872" />
-              <Text>Applicable values are the required values without the ones that do not apply. A share says how much was evaluated; it is no probability of safety.</Text>
+              <Parent isRef="874" />
+              <Text>Applicable values are the required values without the ones that do not apply. Screened out values have no AC result, as the screening did not select the contingency. A share says how much was evaluated; it is no probability of safety.</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
@@ -21588,15 +21628,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <PageWidth>29.7</PageWidth>
       <Report isRef="0" />
     </PageQuality>
-    <PageEvidence Ref="874" type="Page" isKey="true">
+    <PageEvidence Ref="876" type="Page" isKey="true">
       <Border>None;Black;2;Solid;False;4;Black</Border>
       <Brush>Transparent</Brush>
       <Components isList="true" count="6">
-        <BandPageHeader_Evidence Ref="875" type="PageHeaderBand" isKey="true">
+        <BandPageHeader_Evidence Ref="877" type="PageHeaderBand" isKey="true">
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.4,27,1</ClientRectangle>
           <Components isList="true" count="4">
-            <Image11 Ref="876" type="Image" isKey="true">
+            <Image11 Ref="878" type="Image" isKey="true">
               <AspectRatio>True</AspectRatio>
               <Brush>Transparent</Brush>
               <ClientRectangle>0,0.05,0.68,0.68</ClientRectangle>
@@ -22097,11 +22137,11 @@ ECBAgEBBAgJWQfDKEiBAgAABAukKCFjpzlZnBAgQIECAQEECAlZB8MoSIECAAAEC6QoIWOnOVmcE
 CBAgQIBAQQICVkHwyhIgQIAAAQLpCghY6c5WZwQIECBAgEBBAgJWQfDKEiBAgAABAukKCFjpzlZn
 BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Name>Image11</Name>
-              <Page isRef="874" />
-              <Parent isRef="875" />
+              <Page isRef="876" />
+              <Parent isRef="877" />
               <Stretch>True</Stretch>
             </Image11>
-            <Text687 Ref="877" type="Text" isKey="true">
+            <Text687 Ref="879" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>0.82,0,14,0.85</ClientRectangle>
@@ -22110,14 +22150,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,8.5,Bold</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text687</Name>
-              <Page isRef="874" />
-              <Parent isRef="875" />
+              <Page isRef="876" />
+              <Parent isRef="877" />
               <Text>NETWORK STATE AND PLANNED OUTAGE ANALYSIS</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text687>
-            <Text688 Ref="878" type="Text" isKey="true">
+            <Text688 Ref="880" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>14.7,0,12,0.85</ClientRectangle>
@@ -22127,14 +22167,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Right</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text688</Name>
-              <Page isRef="874" />
-              <Parent isRef="875" />
+              <Page isRef="876" />
+              <Parent isRef="877" />
               <Text>Study: {ScriptedReportMeta.study_name}  |  Model: {ScriptedReportMeta.model_name}  |  Run: {ScriptedReportMeta.run_id}</Text>
               <TextBrush>[90:90:90]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text688>
-            <Text689 Ref="879" type="Text" isKey="true">
+            <Text689 Ref="881" type="Text" isKey="true">
               <Border>Bottom;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>0,0.85,26.7,0.15</ClientRectangle>
@@ -22143,8 +22183,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,9</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text689</Name>
-              <Page isRef="874" />
-              <Parent isRef="875" />
+              <Page isRef="876" />
+              <Parent isRef="877" />
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
@@ -22153,14 +22193,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Name>BandPageHeader_Evidence</Name>
-          <Page isRef="874" />
-          <Parent isRef="874" />
+          <Page isRef="876" />
+          <Parent isRef="876" />
         </BandPageHeader_Evidence>
-        <BandPageFooter_Evidence Ref="880" type="PageFooterBand" isKey="true">
+        <BandPageFooter_Evidence Ref="882" type="PageFooterBand" isKey="true">
           <Brush>Transparent</Brush>
           <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
           <Components isList="true" count="3">
-            <Text690 Ref="881" type="Text" isKey="true">
+            <Text690 Ref="883" type="Text" isKey="true">
               <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>0,0,26.7,0.15</ClientRectangle>
@@ -22169,13 +22209,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,9</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text690</Name>
-              <Page isRef="874" />
-              <Parent isRef="880" />
+              <Page isRef="876" />
+              <Parent isRef="882" />
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text690>
-            <Text691 Ref="882" type="Text" isKey="true">
+            <Text691 Ref="884" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>0,0.15,16,0.75</ClientRectangle>
@@ -22184,14 +22224,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,7.5</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text691</Name>
-              <Page isRef="874" />
-              <Parent isRef="880" />
+              <Page isRef="876" />
+              <Parent isRef="882" />
               <Text>PRE-ASSESSMENT | NOT FOR OPERATIONAL USE</Text>
               <TextBrush>[90:90:90]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text691>
-            <Text692 Ref="883" type="Text" isKey="true">
+            <Text692 Ref="885" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>20.7,0.15,6,0.75</ClientRectangle>
@@ -22201,8 +22241,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Right</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text692</Name>
-              <Page isRef="874" />
-              <Parent isRef="880" />
+              <Page isRef="876" />
+              <Parent isRef="882" />
               <Text>Page {PageNumber}</Text>
               <TextBrush>[90:90:90]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -22212,15 +22252,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Name>BandPageFooter_Evidence</Name>
-          <Page isRef="874" />
-          <Parent isRef="874" />
+          <Page isRef="876" />
+          <Parent isRef="876" />
         </BandPageFooter_Evidence>
-        <evidence_TitleBand Ref="884" type="DataBand" isKey="true">
+        <evidence_TitleBand Ref="886" type="DataBand" isKey="true">
           <Brush>Transparent</Brush>
           <BusinessObjectGuid isNull="true" />
           <ClientRectangle>0,2.2,27,1.65</ClientRectangle>
           <Components isList="true" count="2">
-            <Text693 Ref="885" type="Text" isKey="true">
+            <Text693 Ref="887" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>[181:18:62]</Brush>
               <ClientRectangle>0,0.35,0.28,1.05</ClientRectangle>
@@ -22229,13 +22269,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,9</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text693</Name>
-              <Page isRef="874" />
-              <Parent isRef="884" />
+              <Page isRef="876" />
+              <Parent isRef="886" />
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text693>
-            <Text694 Ref="886" type="Text" isKey="true">
+            <Text694 Ref="888" type="Text" isKey="true">
               <Bookmark>section-evidence</Bookmark>
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>Transparent</Brush>
@@ -22245,8 +22285,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,20,Bold</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text694</Name>
-              <Page isRef="874" />
-              <Parent isRef="884" />
+              <Page isRef="876" />
+              <Parent isRef="886" />
               <Pointer>section-evidence</Pointer>
               <Text>Calculation Evidence</Text>
               <TextBrush>[55:55:55]</TextBrush>
@@ -22259,15 +22299,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Filters isList="true" count="0" />
           <Name>evidence_TitleBand</Name>
-          <Page isRef="874" />
-          <Parent isRef="874" />
+          <Page isRef="876" />
+          <Parent isRef="876" />
           <Sort isList="true" count="0" />
         </evidence_TitleBand>
-        <Evidence_HeaderBand Ref="887" type="HeaderBand" isKey="true">
+        <Evidence_HeaderBand Ref="889" type="HeaderBand" isKey="true">
           <Brush>Transparent</Brush>
           <ClientRectangle>0,5.25,27,0.62</ClientRectangle>
           <Components isList="true" count="9">
-            <Text696 Ref="888" type="Text" isKey="true">
+            <Text696 Ref="890" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -22279,14 +22319,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text696</Name>
-              <Page isRef="874" />
-              <Parent isRef="887" />
+              <Page isRef="876" />
+              <Parent isRef="889" />
               <Text>Run</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text696>
-            <Text697 Ref="889" type="Text" isKey="true">
+            <Text697 Ref="891" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -22297,14 +22337,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text697</Name>
-              <Page isRef="874" />
-              <Parent isRef="887" />
+              <Page isRef="876" />
+              <Parent isRef="889" />
               <Text>Kind</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text697>
-            <Text698 Ref="890" type="Text" isKey="true">
+            <Text698 Ref="892" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -22315,14 +22355,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text698</Name>
-              <Page isRef="874" />
-              <Parent isRef="887" />
+              <Page isRef="876" />
+              <Parent isRef="889" />
               <Text>Case</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text698>
-            <Text699 Ref="891" type="Text" isKey="true">
+            <Text699 Ref="893" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -22334,14 +22374,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text699</Name>
-              <Page isRef="874" />
-              <Parent isRef="887" />
+              <Page isRef="876" />
+              <Parent isRef="889" />
               <Text>Time steps</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text699>
-            <Text700 Ref="892" type="Text" isKey="true">
+            <Text700 Ref="894" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -22353,14 +22393,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text700</Name>
-              <Page isRef="874" />
-              <Parent isRef="887" />
+              <Page isRef="876" />
+              <Parent isRef="889" />
               <Text>Duration</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text700>
-            <Text701 Ref="893" type="Text" isKey="true">
+            <Text701 Ref="895" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -22372,14 +22412,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text701</Name>
-              <Page isRef="874" />
-              <Parent isRef="887" />
+              <Page isRef="876" />
+              <Parent isRef="889" />
               <Text>Status</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text701>
-            <Text702 Ref="894" type="Text" isKey="true">
+            <Text702 Ref="896" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -22390,14 +22430,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text702</Name>
-              <Page isRef="874" />
-              <Parent isRef="887" />
+              <Page isRef="876" />
+              <Parent isRef="889" />
               <Text>Result object in PowerFactory</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text702>
-            <Text703 Ref="895" type="Text" isKey="true">
+            <Text703 Ref="897" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -22408,14 +22448,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text703</Name>
-              <Page isRef="874" />
-              <Parent isRef="887" />
+              <Page isRef="876" />
+              <Parent isRef="889" />
               <Text>PowerFactory path</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text703>
-            <Text704 Ref="896" type="Text" isKey="true">
+            <Text704 Ref="898" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -22426,8 +22466,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text704</Name>
-              <Page isRef="874" />
-              <Parent isRef="887" />
+              <Page isRef="876" />
+              <Parent isRef="889" />
               <Text>Note</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -22437,16 +22477,16 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Name>Evidence_HeaderBand</Name>
-          <Page isRef="874" />
-          <Parent isRef="874" />
+          <Page isRef="876" />
+          <Parent isRef="876" />
         </Evidence_HeaderBand>
-        <Evidence_DataBand Ref="897" type="DataBand" isKey="true">
+        <Evidence_DataBand Ref="899" type="DataBand" isKey="true">
           <Brush>Transparent</Brush>
           <BusinessObjectGuid isNull="true" />
           <CanBreak>True</CanBreak>
           <ClientRectangle>0,6.67,27,0.55</ClientRectangle>
           <Components isList="true" count="9">
-            <Text705 Ref="898" type="Text" isKey="true">
+            <Text705 Ref="900" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -22458,14 +22498,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text705</Name>
-              <Page isRef="874" />
-              <Parent isRef="897" />
+              <Page isRef="876" />
+              <Parent isRef="899" />
               <Text>{ScriptedCalculationRuns.run_id}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text705>
-            <Text706 Ref="899" type="Text" isKey="true">
+            <Text706 Ref="901" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -22476,14 +22516,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text706</Name>
-              <Page isRef="874" />
-              <Parent isRef="897" />
+              <Page isRef="876" />
+              <Parent isRef="899" />
               <Text>{ScriptedCalculationRuns.run_kind}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text706>
-            <Text707 Ref="900" type="Text" isKey="true">
+            <Text707 Ref="902" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -22494,14 +22534,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text707</Name>
-              <Page isRef="874" />
-              <Parent isRef="897" />
+              <Page isRef="876" />
+              <Parent isRef="899" />
               <Text>{ScriptedCalculationRuns.case_name}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text707>
-            <Text708 Ref="901" type="Text" isKey="true">
+            <Text708 Ref="903" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -22513,14 +22553,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text708</Name>
-              <Page isRef="874" />
-              <Parent isRef="897" />
+              <Page isRef="876" />
+              <Parent isRef="899" />
               <Text>{ScriptedCalculationRuns.time_steps}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text708>
-            <Text709 Ref="902" type="Text" isKey="true">
+            <Text709 Ref="904" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -22532,14 +22572,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text709</Name>
-              <Page isRef="874" />
-              <Parent isRef="897" />
+              <Page isRef="876" />
+              <Parent isRef="899" />
               <Text>{ScriptedCalculationRuns.elapsed_text}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text709>
-            <Text710 Ref="903" type="Text" isKey="true">
+            <Text710 Ref="905" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -22551,14 +22591,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text710</Name>
-              <Page isRef="874" />
-              <Parent isRef="897" />
+              <Page isRef="876" />
+              <Parent isRef="899" />
               <Text>{ScriptedCalculationRuns.status}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text710>
-            <Text711 Ref="904" type="Text" isKey="true">
+            <Text711 Ref="906" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -22569,14 +22609,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text711</Name>
-              <Page isRef="874" />
-              <Parent isRef="897" />
+              <Page isRef="876" />
+              <Parent isRef="899" />
               <Text>{ScriptedCalculationRuns.result_object}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text711>
-            <Text712 Ref="905" type="Text" isKey="true">
+            <Text712 Ref="907" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -22587,14 +22627,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text712</Name>
-              <Page isRef="874" />
-              <Parent isRef="897" />
+              <Page isRef="876" />
+              <Parent isRef="899" />
               <Text>{ScriptedCalculationRuns.result_path}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text712>
-            <Text713 Ref="906" type="Text" isKey="true">
+            <Text713 Ref="908" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -22605,8 +22645,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text713</Name>
-              <Page isRef="874" />
-              <Parent isRef="897" />
+              <Page isRef="876" />
+              <Parent isRef="899" />
               <Text>{ScriptedCalculationRuns.note}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -22618,16 +22658,16 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Filters isList="true" count="0" />
           <Name>Evidence_DataBand</Name>
-          <Page isRef="874" />
-          <Parent isRef="874" />
+          <Page isRef="876" />
+          <Parent isRef="876" />
           <Sort isList="true" count="0" />
         </Evidence_DataBand>
-        <EvidenceNone_Band Ref="907" type="DataBand" isKey="true">
+        <EvidenceNone_Band Ref="909" type="DataBand" isKey="true">
           <Brush>Transparent</Brush>
           <BusinessObjectGuid isNull="true" />
           <ClientRectangle>0,8.02,27,1</ClientRectangle>
           <Components isList="true" count="1">
-            <Text714 Ref="908" type="Text" isKey="true">
+            <Text714 Ref="910" type="Text" isKey="true">
               <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
               <Brush>[247:248:250]</Brush>
               <CanGrow>True</CanGrow>
@@ -22637,8 +22677,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,8.5</Font>
               <Margins>0.3,0.3,0.1,0.1</Margins>
               <Name>Text714</Name>
-              <Page isRef="874" />
-              <Parent isRef="907" />
+              <Page isRef="876" />
+              <Parent isRef="909" />
               <Text>No calculation was executed.</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -22652,8 +22692,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
             <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedCalculationRuns_x002C__x0022__x0029_</value>
           </Filters>
           <Name>EvidenceNone_Band</Name>
-          <Page isRef="874" />
-          <Parent isRef="874" />
+          <Page isRef="876" />
+          <Parent isRef="876" />
           <Sort isList="true" count="0" />
         </EvidenceNone_Band>
       </Components>
@@ -22667,15 +22707,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
       <PageWidth>29.7</PageWidth>
       <Report isRef="0" />
     </PageEvidence>
-    <PageSettings Ref="909" type="Page" isKey="true">
+    <PageSettings Ref="911" type="Page" isKey="true">
       <Border>None;Black;2;Solid;False;4;Black</Border>
       <Brush>Transparent</Brush>
       <Components isList="true" count="6">
-        <BandPageHeader_Settings Ref="910" type="PageHeaderBand" isKey="true">
+        <BandPageHeader_Settings Ref="912" type="PageHeaderBand" isKey="true">
           <Brush>Transparent</Brush>
           <ClientRectangle>0,0.4,27,1</ClientRectangle>
           <Components isList="true" count="4">
-            <Image12 Ref="911" type="Image" isKey="true">
+            <Image12 Ref="913" type="Image" isKey="true">
               <AspectRatio>True</AspectRatio>
               <Brush>Transparent</Brush>
               <ClientRectangle>0,0.05,0.68,0.68</ClientRectangle>
@@ -23176,11 +23216,11 @@ ECBAgEBBAgJWQfDKEiBAgAABAukKCFjpzlZnBAgQIECAQEECAlZB8MoSIECAAAEC6QoIWOnOVmcE
 CBAgQIBAQQICVkHwyhIgQIAAAQLpCghY6c5WZwQIECBAgEBBAgJWQfDKEiBAgAABAukKCFjpzlZn
 BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Name>Image12</Name>
-              <Page isRef="909" />
-              <Parent isRef="910" />
+              <Page isRef="911" />
+              <Parent isRef="912" />
               <Stretch>True</Stretch>
             </Image12>
-            <Text715 Ref="912" type="Text" isKey="true">
+            <Text715 Ref="914" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>0.82,0,14,0.85</ClientRectangle>
@@ -23189,14 +23229,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,8.5,Bold</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text715</Name>
-              <Page isRef="909" />
-              <Parent isRef="910" />
+              <Page isRef="911" />
+              <Parent isRef="912" />
               <Text>NETWORK STATE AND PLANNED OUTAGE ANALYSIS</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text715>
-            <Text716 Ref="913" type="Text" isKey="true">
+            <Text716 Ref="915" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>14.7,0,12,0.85</ClientRectangle>
@@ -23206,14 +23246,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Right</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text716</Name>
-              <Page isRef="909" />
-              <Parent isRef="910" />
+              <Page isRef="911" />
+              <Parent isRef="912" />
               <Text>Study: {ScriptedReportMeta.study_name}  |  Model: {ScriptedReportMeta.model_name}  |  Run: {ScriptedReportMeta.run_id}</Text>
               <TextBrush>[90:90:90]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text716>
-            <Text717 Ref="914" type="Text" isKey="true">
+            <Text717 Ref="916" type="Text" isKey="true">
               <Border>Bottom;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>0,0.85,26.7,0.15</ClientRectangle>
@@ -23222,8 +23262,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,9</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text717</Name>
-              <Page isRef="909" />
-              <Parent isRef="910" />
+              <Page isRef="911" />
+              <Parent isRef="912" />
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
@@ -23232,14 +23272,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Name>BandPageHeader_Settings</Name>
-          <Page isRef="909" />
-          <Parent isRef="909" />
+          <Page isRef="911" />
+          <Parent isRef="911" />
         </BandPageHeader_Settings>
-        <BandPageFooter_Settings Ref="915" type="PageFooterBand" isKey="true">
+        <BandPageFooter_Settings Ref="917" type="PageFooterBand" isKey="true">
           <Brush>Transparent</Brush>
           <ClientRectangle>0,17.4,27,0.9</ClientRectangle>
           <Components isList="true" count="3">
-            <Text718 Ref="916" type="Text" isKey="true">
+            <Text718 Ref="918" type="Text" isKey="true">
               <Border>Top;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>0,0,26.7,0.15</ClientRectangle>
@@ -23248,13 +23288,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,9</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text718</Name>
-              <Page isRef="909" />
-              <Parent isRef="915" />
+              <Page isRef="911" />
+              <Parent isRef="917" />
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text718>
-            <Text719 Ref="917" type="Text" isKey="true">
+            <Text719 Ref="919" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>0,0.15,16,0.75</ClientRectangle>
@@ -23263,14 +23303,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,7.5</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text719</Name>
-              <Page isRef="909" />
-              <Parent isRef="915" />
+              <Page isRef="911" />
+              <Parent isRef="917" />
               <Text>PRE-ASSESSMENT | NOT FOR OPERATIONAL USE</Text>
               <TextBrush>[90:90:90]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text719>
-            <Text720 Ref="918" type="Text" isKey="true">
+            <Text720 Ref="920" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <ClientRectangle>20.7,0.15,6,0.75</ClientRectangle>
@@ -23280,8 +23320,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Right</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text720</Name>
-              <Page isRef="909" />
-              <Parent isRef="915" />
+              <Page isRef="911" />
+              <Parent isRef="917" />
               <Text>Page {PageNumber}</Text>
               <TextBrush>[90:90:90]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -23291,15 +23331,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Name>BandPageFooter_Settings</Name>
-          <Page isRef="909" />
-          <Parent isRef="909" />
+          <Page isRef="911" />
+          <Parent isRef="911" />
         </BandPageFooter_Settings>
-        <settings_TitleBand Ref="919" type="DataBand" isKey="true">
+        <settings_TitleBand Ref="921" type="DataBand" isKey="true">
           <Brush>Transparent</Brush>
           <BusinessObjectGuid isNull="true" />
           <ClientRectangle>0,2.2,27,1.65</ClientRectangle>
           <Components isList="true" count="2">
-            <Text721 Ref="920" type="Text" isKey="true">
+            <Text721 Ref="922" type="Text" isKey="true">
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>[181:18:62]</Brush>
               <ClientRectangle>0,0.35,0.28,1.05</ClientRectangle>
@@ -23308,13 +23348,13 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,9</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text721</Name>
-              <Page isRef="909" />
-              <Parent isRef="919" />
+              <Page isRef="911" />
+              <Parent isRef="921" />
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text721>
-            <Text722 Ref="921" type="Text" isKey="true">
+            <Text722 Ref="923" type="Text" isKey="true">
               <Bookmark>section-settings</Bookmark>
               <Border>None;Transparent;0;None;False;4;Black</Border>
               <Brush>Transparent</Brush>
@@ -23324,8 +23364,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,20,Bold</Font>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text722</Name>
-              <Page isRef="909" />
-              <Parent isRef="919" />
+              <Page isRef="911" />
+              <Parent isRef="921" />
               <Pointer>section-settings</Pointer>
               <Text>Settings and Limits</Text>
               <TextBrush>[55:55:55]</TextBrush>
@@ -23338,15 +23378,15 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Filters isList="true" count="0" />
           <Name>settings_TitleBand</Name>
-          <Page isRef="909" />
-          <Parent isRef="909" />
+          <Page isRef="911" />
+          <Parent isRef="911" />
           <Sort isList="true" count="0" />
         </settings_TitleBand>
-        <Settings_HeaderBand Ref="922" type="HeaderBand" isKey="true">
+        <Settings_HeaderBand Ref="924" type="HeaderBand" isKey="true">
           <Brush>Transparent</Brush>
           <ClientRectangle>0,5.25,27,0.62</ClientRectangle>
           <Components isList="true" count="6">
-            <Text724 Ref="923" type="Text" isKey="true">
+            <Text724 Ref="925" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -23357,14 +23397,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text724</Name>
-              <Page isRef="909" />
-              <Parent isRef="922" />
+              <Page isRef="911" />
+              <Parent isRef="924" />
               <Text>Section</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text724>
-            <Text725 Ref="924" type="Text" isKey="true">
+            <Text725 Ref="926" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -23375,14 +23415,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text725</Name>
-              <Page isRef="909" />
-              <Parent isRef="922" />
+              <Page isRef="911" />
+              <Parent isRef="924" />
               <Text>Setting</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text725>
-            <Text726 Ref="925" type="Text" isKey="true">
+            <Text726 Ref="927" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -23394,14 +23434,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text726</Name>
-              <Page isRef="909" />
-              <Parent isRef="922" />
+              <Page isRef="911" />
+              <Parent isRef="924" />
               <Text>Value</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text726>
-            <Text727 Ref="926" type="Text" isKey="true">
+            <Text727 Ref="928" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -23413,14 +23453,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text727</Name>
-              <Page isRef="909" />
-              <Parent isRef="922" />
+              <Page isRef="911" />
+              <Parent isRef="924" />
               <Text>Unit</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text727>
-            <Text728 Ref="927" type="Text" isKey="true">
+            <Text728 Ref="929" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -23431,14 +23471,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text728</Name>
-              <Page isRef="909" />
-              <Parent isRef="922" />
+              <Page isRef="911" />
+              <Parent isRef="924" />
               <Text>Origin</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text728>
-            <Text729 Ref="928" type="Text" isKey="true">
+            <Text729 Ref="930" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>[120:120:120]</Brush>
               <CanGrow>True</CanGrow>
@@ -23449,8 +23489,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text729</Name>
-              <Page isRef="909" />
-              <Parent isRef="922" />
+              <Page isRef="911" />
+              <Parent isRef="924" />
               <Text>Status</Text>
               <TextBrush>White</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -23460,16 +23500,16 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Conditions isList="true" count="0" />
           <Expressions isList="true" count="0" />
           <Name>Settings_HeaderBand</Name>
-          <Page isRef="909" />
-          <Parent isRef="909" />
+          <Page isRef="911" />
+          <Parent isRef="911" />
         </Settings_HeaderBand>
-        <Settings_DataBand Ref="929" type="DataBand" isKey="true">
+        <Settings_DataBand Ref="931" type="DataBand" isKey="true">
           <Brush>Transparent</Brush>
           <BusinessObjectGuid isNull="true" />
           <CanBreak>True</CanBreak>
           <ClientRectangle>0,6.67,27,0.55</ClientRectangle>
           <Components isList="true" count="6">
-            <Text730 Ref="930" type="Text" isKey="true">
+            <Text730 Ref="932" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -23480,14 +23520,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text730</Name>
-              <Page isRef="909" />
-              <Parent isRef="929" />
+              <Page isRef="911" />
+              <Parent isRef="931" />
               <Text>{ScriptedAssessmentSettings.section}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text730>
-            <Text731 Ref="931" type="Text" isKey="true">
+            <Text731 Ref="933" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -23498,14 +23538,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text731</Name>
-              <Page isRef="909" />
-              <Parent isRef="929" />
+              <Page isRef="911" />
+              <Parent isRef="931" />
               <Text>{ScriptedAssessmentSettings.label}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text731>
-            <Text732 Ref="932" type="Text" isKey="true">
+            <Text732 Ref="934" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -23517,14 +23557,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text732</Name>
-              <Page isRef="909" />
-              <Parent isRef="929" />
+              <Page isRef="911" />
+              <Parent isRef="931" />
               <Text>{ScriptedAssessmentSettings.value_text}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text732>
-            <Text733 Ref="933" type="Text" isKey="true">
+            <Text733 Ref="935" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -23536,14 +23576,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <HorAlignment>Center</HorAlignment>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text733</Name>
-              <Page isRef="909" />
-              <Parent isRef="929" />
+              <Page isRef="911" />
+              <Parent isRef="931" />
               <Text>{ScriptedAssessmentSettings.unit}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text733>
-            <Text734 Ref="934" type="Text" isKey="true">
+            <Text734 Ref="936" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -23554,14 +23594,14 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text734</Name>
-              <Page isRef="909" />
-              <Parent isRef="929" />
+              <Page isRef="911" />
+              <Parent isRef="931" />
               <Text>{ScriptedAssessmentSettings.origin}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
               <VertAlignment>Center</VertAlignment>
             </Text734>
-            <Text735 Ref="935" type="Text" isKey="true">
+            <Text735 Ref="937" type="Text" isKey="true">
               <Border>All;[155:155:155];0.5;Solid;False;4;Black</Border>
               <Brush>Transparent</Brush>
               <CanGrow>True</CanGrow>
@@ -23572,8 +23612,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <GrowToHeight>True</GrowToHeight>
               <Margins>0.12,0.12,0,0</Margins>
               <Name>Text735</Name>
-              <Page isRef="909" />
-              <Parent isRef="929" />
+              <Page isRef="911" />
+              <Parent isRef="931" />
               <Text>{ScriptedAssessmentSettings.status}</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -23585,16 +23625,16 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
           <Expressions isList="true" count="0" />
           <Filters isList="true" count="0" />
           <Name>Settings_DataBand</Name>
-          <Page isRef="909" />
-          <Parent isRef="909" />
+          <Page isRef="911" />
+          <Parent isRef="911" />
           <Sort isList="true" count="0" />
         </Settings_DataBand>
-        <SettingsNone_Band Ref="936" type="DataBand" isKey="true">
+        <SettingsNone_Band Ref="938" type="DataBand" isKey="true">
           <Brush>Transparent</Brush>
           <BusinessObjectGuid isNull="true" />
           <ClientRectangle>0,8.02,27,1</ClientRectangle>
           <Components isList="true" count="1">
-            <Text736 Ref="937" type="Text" isKey="true">
+            <Text736 Ref="939" type="Text" isKey="true">
               <Border>All;[190:195:205];0.5;Solid;False;4;Black</Border>
               <Brush>[247:248:250]</Brush>
               <CanGrow>True</CanGrow>
@@ -23604,8 +23644,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
               <Font>Segoe UI,8.5</Font>
               <Margins>0.3,0.3,0.1,0.1</Margins>
               <Name>Text736</Name>
-              <Page isRef="909" />
-              <Parent isRef="936" />
+              <Page isRef="911" />
+              <Parent isRef="938" />
               <Text>No setting was recorded.</Text>
               <TextBrush>[55:55:55]</TextBrush>
               <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
@@ -23619,8 +23659,8 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
             <value>ScriptedReportMeta.empty_tables.Contains_x0028__x0022__x002C_ScriptedAssessmentSettings_x002C__x0022__x0029_</value>
           </Filters>
           <Name>SettingsNone_Band</Name>
-          <Page isRef="909" />
-          <Parent isRef="909" />
+          <Page isRef="911" />
+          <Parent isRef="911" />
           <Sort isList="true" count="0" />
         </SettingsNone_Band>
       </Components>
@@ -23646,9 +23686,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
     <value>Stimulsoft.Report.Dll</value>
   </ReferencedAssemblies>
   <ReportAlias>MASTER_OUTAGE_ASSESSMENT_TABLES</ReportAlias>
-  <ReportChanged>12/25/2026 11:39:20 PM</ReportChanged>
-  <ReportCreated>12/25/2026 11:39:20 PM</ReportCreated>
-  <ReportGuid>c3c7bc04239f419492d42c8174a9ef84</ReportGuid>
+  <ReportChanged>12/26/2026 5:41:21 PM</ReportChanged>
+  <ReportCreated>12/26/2026 5:41:21 PM</ReportCreated>
+  <ReportGuid>5a9a9fa0bd5d4d2292dbd4663ed56315</ReportGuid>
   <ReportName>MASTER_OUTAGE_ASSESSMENT_TABLES</ReportName>
   <ReportUnit>Centimeters</ReportUnit>
   <ReportVersion>2025.3.5.0</ReportVersion>

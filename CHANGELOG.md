@@ -5,6 +5,70 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.4
+
+- Coverage: equipment that is not in operation counts as not applicable at every study time, whether it was calculated,
+  left out by a screening or lost. With the DC screening the register left those study times out of 'not applicable',
+  and at a study time without a result they counted as missing. Planned outages handed over without the outages of each
+  side count inside their own windows only.
+- The n-1 reference has a balance of its own (HTML report, Calculation Quality and Reference Network).
+- A simulation with single time steps that did not converge is 'PARTLY CONVERGED', no longer 'CONVERGED'.
+- HTML report, contingency matrix: the study times stand right above the matrix and a click on a topology restricts it;
+  the screening follows below. Gaps are counted per contingency and element, also beside a finding ('?'); an element is
+  not judged after its own outage.
+- HTML report: the bar with the selection tells filters from the way the reader came and names an outage state as the
+  report does, not by its internal number. Sections not restricted to the chosen state say so. Violation periods and
+  single findings are filtered by exactly the chosen contingency.
+- HTML report: an element opened from a finding marks its time and says whether the curve is n-0 or n-1.
+- HTML report: 'Largest change by the outages' sorts by the largest deterioration at one time and shows that time;
+  thermal and voltage reserves are two lists.
+- HTML report: findings of an outage state are no longer stored twice; the page says how many contingencies and findings
+  of the state, or of the chosen contingency, it shows.
+- HTML report, new order: Assessment Overview, Planning Cases, Reference Network, n-0 Analysis, n-1 Analysis,
+  Distributions, Time of day, Detailed Analysis, Calculation Quality. A planning case is read in one place; the selection stays across the tabs. The
+  screening now follows the n-1 results. What moved where: [docs/html-bericht-aufbau.md](docs/html-bericht-aufbau.md).
+  No calculation changed.
+- HTML report: on every tab the charts come first and are open; "Distributions" and "Time of day" are tabs again.
+- HTML report: table columns no longer cut short names, limits and time stamps.
+- A contingency with an element that has no usable value at a study time (unreadable cell, cut off, or beyond the limit
+  without a reference) is "incomplete" in the register and shows "?" for that element in the matrix. Before, it counted
+  as examined and the cell read as OK.
+- Faster evaluation of n-1 results and a faster HTML report (long tables are built when opened, the time axis is
+  drawn once); results unchanged by this. Measured on synthetic data with `performance/report_benchmark.py`, not in
+  PowerFactory.
+- HTML report: the screening opens the n-1/(n-1)' page. It explains the method of the case in steps and draws study times
+  against contingencies, with the topologies above and the selected study times marked.
+- An element without a value in the reference is NOT COMPARABLE (before: EXCEEDED). It no longer counts as new or as
+  a caused violation; beyond its limit it makes the case INCOMPLETE, never "NO LIMIT EXCEEDED".
+- Output window at the level 'standard': four steps (Setup, Calculation, Evaluation, Result), a counted start and end
+  line per simulation, the result at the end and every warning once below it. Settings, internal names and the time
+  tables show from 'detailed' on. Errors and the failure report are unchanged.
+- n-1/(n-1)', method 'Flow estimate': per topology only the study time with the highest estimated loading is calculated
+  in AC, with every contingency (before: every study time with the contingencies near a limit). A contingency that does
+  not converge there is calculated at the next-highest study time, at most three. The other study times are shown as
+  screened out, not as missing and not as free of violations; violation durations and their voltages are unknown. Not
+  verified in PowerFactory.
+- HTML report, flow estimate: per topology every study time with its rank, which ones were selected and why, and the
+  outages calculated there.
+- Coverage is counted as one balance: every contingency and study time is evaluated, not compared, failed, missing,
+  screened out or not applicable. The new column 'Screened out' needs the pages or the `.mrt` imported again.
+- A case whose n-1 was only partly calculated says 'SCREENED – SELECTED AC', a verdict without findings 'IN SELECTED'.
+- Violations smaller than the shown precision read '< 0.1 pp' instead of '0.0 pp'; time steps, contingencies and values
+  are counted apart; the reference value at the same time step stands beside the highest reference value.
+- A violation beyond a limit where the reference has no value is listed as before and now makes the case overview
+  'INCOMPLETE' with the reason 'not comparable'.
+- HTML report, outage states: highest and lowest values of (n-0)' and (n-1)', completeness of time series and
+  contingencies apart, comparability, screening, and in the window of a row the affected elements with a link to each.
+- HTML report: an improved violation is shown as 'IMPROVED, STILL EXCEEDED' and never green; an engineering summary per
+  case that prepares a decision and gives no release; 'Assessment basis' with versions, limits, tolerances, screening
+  thresholds and what was not determined.
+- HTML report: elements after a contingency with the number of critical contingencies and study times and the worst
+  findings as columns to sort by; affected elements, events, episodes and critical time steps beside the durations;
+  whether a reserve only warns or violates; on which side the DC screening calculated a contingency and which side
+  selected a study time of the flow estimate.
+- New setting 'Warning reserve, voltage' (0.01 p.u., before fixed): a node this close to its band is a warning in the
+  reserves, no violation.
+
 ## 9.3.3
 
 - Network variations: the tool no longer activates or deactivates them (9.3.2 did for an unticked one). Unticking now

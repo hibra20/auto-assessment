@@ -268,8 +268,8 @@ def classify_planned_outages(app, logger, period=(None, None)):
         prefix = "Outage {}/{} '{}': ".format(index, len(records), record["name"])
         if finite_number(safe_attr(outage, "outserv", 0)) == 1.0:
             record["status"] = OUTAGE_SKIPPED
-            record["skip_reason"] = "Outage object is disabled (outserv=1)."
-            grouped.add("disabled in PowerFactory (outserv=1)", prefix + record["skip_reason"], record["name"])
+            record["skip_reason"] = "The planned outage is disabled in PowerFactory."
+            grouped.add("disabled in PowerFactory", prefix + record["skip_reason"], record["name"])
             continue
         window = outage_window(outage)
         overlap = window_overlaps_period(window, period)

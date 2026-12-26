@@ -7,7 +7,7 @@ from ..config import ASSESSMENT_NO_DATA, PLAN_READY, REFERENCE_ID
 from ..values import clip_text
 from ..state import timed
 from ..settings import setting_value
-from ..runtime.logger import LOG_COMPACT, LOG_DETAILED
+from ..runtime.logger import LOG_COMPACT, LOG_DETAILED, LOG_STANDARD
 from ..pf.objects import class_name, object_name
 from ..core.cases import CONVERGED
 from ..core.judgement import judged
@@ -25,7 +25,13 @@ def _log_plan(logger, request):
     logger.table(("Case", "Name", "Outages", "States", "Status", "Note"), [
         (plan["id"], plan["name"], len(plan["members"]), len(plan["states"]), plan["status"],
          clip_text(plan["reason"] or "; ".join(plan["warnings"]) or "-", 90))
-        for plan in request["cases"]], verbosity=LOG_COMPACT)
+        for plan in request["cases"]], verbosity=LOG_DETAILED)
+    if not logger.shows(LOG_DETAILED):
+        ready = [plan for plan in request["cases"] if plan["status"] == PLAN_READY]
+        left = ["{} ({})".format(plan["name"], plan["reason"].rstrip(".")) for plan in request["cases"] if plan["status"] != PLAN_READY]
+        left += ["{} ({})".format(record["name"], record.get("skip_reason", "").rstrip(".")) for record in request.get("skipped") or ()]
+        logger.detail("Cases: {} ready{}.".format(
+            len(ready), "; not calculated: " + clip_text(", ".join(left), 300) if left else ""), verbosity=LOG_COMPACT)
     for plan in request["cases"]:
         for left, right, code in plan["relations"]:
             logger.detail("{}: {} / {} -> {} ({})".format(plan["id"], left, right, code, INTERVAL_RELATIONS[code]), verbosity=LOG_DETAILED)
@@ -45,7 +51,10 @@ def _log_context(app, study_case, qds, original_result, logger):
          if original_result is not None else "none bound yet"),
         ("Reference case (REF)", "calculated" if setting_value('run_reference') else "not calculated"),
         ("Planning cases from", {"gui": "case manager", "saved": "saved configuration",
-                                 "per_outage": "one case per planned outage"}.get(script_config.CASE_SOURCE, script_config.CASE_SOURCE))])
+                                 "per_outage": "one case per planned outage"}.get(script_config.CASE_SOURCE, script_config.CASE_SOURCE))],
+        verbosity=LOG_DETAILED)
+    if not logger.shows(LOG_DETAILED):
+        logger.detail("Project {} · Study case {}".format(project, object_name(study_case)), verbosity=LOG_STANDARD)
 
 
 def _log_results(logger, results, request):
@@ -71,20 +80,21 @@ def _log_results(logger, results, request):
         if plan["status"] != PLAN_READY:
             logger.detail("Not calculated '{}': {}".format(plan["name"], plan["reason"]), "WARNING")
     for record in request.get("skipped") or ():
-        logger.detail("Skipped '{}': {}".format(record["name"], record.get("skip_reason", "")), "WARNING")
+        logger.detail("Skipped '{}': {}".format(record["name"], record.get("skip_reason", "")), verbosity=LOG_DETAILED)
 
 
 @timed("log the findings")
 def _log_findings(logger, payload):
     metrics = [row for row in payload["ScriptedCaseMetrics"] if row["case_order"]]
     if metrics:
-        logger.detail("Largest coincident loading increase per case (same time step as Reference):")
+        logger.detail("Largest coincident loading increase per case (same time step as Reference):", verbosity=LOG_DETAILED)
         logger.table(("Case", "Max line", "Coincident delta", "Difference of maxima", "Caused", "Coverage"),
                      [(row["case_name"], row["max_line_text"], row["coincident_delta_text"], row["maxima_difference_text"],
-                       row["violation_hours_text"], row["coverage_text"]) for row in metrics])
+                       row["violation_hours_text"], row["coverage_text"]) for row in metrics], verbosity=LOG_DETAILED)
     checks = [row for row in payload["ScriptedModelQuality"] if row["status"] in ("FAIL", "WARNING")]
-    if checks:
+    if checks and logger.shows(LOG_DETAILED):
         logger.detail("Model quality findings:")
         logger.table(("Status", "Check", "Details"),
-                     [(row["status"], row["check_name"], clip_text(row["message"], 90)) for row in checks],
-                     "WARNING" if any(row["status"] == "FAIL" for row in checks) else "INFO")
+                     [(row["status"], row["check_name"], clip_text(row["message"], 90)) for row in checks])
+    for row in checks:
+        logger.remember("{}: {}".format(row["check_name"], clip_text(row["message"], 200)))

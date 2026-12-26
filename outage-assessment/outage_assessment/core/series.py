@@ -153,10 +153,41 @@ def time_step_counts(result):
             len(convergence_unknown_rows(result) & rows), len(unvalued_rows(result) & rows))
 
 
+def convergence_status(result):
+    """How far a QDS result converged, in one word: a run that finished may still hold time steps without a result."""
+    expected, present, flagged, unknown, unvalued = time_step_counts(result)
+    if flagged:
+        return 'NOT CONVERGED' if flagged == present else 'PARTLY CONVERGED'
+    if unknown:
+        return 'CONVERGENCE NOT RECORDED' if unknown == present else 'CONVERGENCE PARTLY NOT RECORDED'
+    return 'CONVERGED, RESULTS INCOMPLETE' if unvalued or present < expected else 'CONVERGED'
+
+
 def usable_steps(counts):
     """Time steps with a converged result and values: present minus flagged, unknown and unvalued."""
     _expected, present, flagged, unknown, unvalued = counts
     return present - flagged - unknown - unvalued
+
+
+def time_step_quality(result, reference=None, windows=()):
+    """The time steps of a QDS result, temporal coverage and quality apart: rows 'present' on the grid, 'converged' by
+    the flag, 'usable' (converged, with values), 'comparable' (usable here and in `reference`); and of the steps inside
+    `windows` (epoch seconds) 'in_window' and 'usable_in_window', None without a window."""
+    counts = time_step_counts(result)
+    _expected, present, flagged, unknown, _unvalued = counts
+    hours = list(result.get('hours') or ())
+    unusable = unusable_rows(result) | unvalued_rows(result)
+    found = {'present': present, 'converged': present - flagged - unknown, 'usable': usable_steps(counts),
+             'comparable': None, 'in_window': None, 'usable_in_window': None}
+    if reference is not None:
+        found['comparable'] = len(set(range(present)) - unusable - unusable_rows(reference) - unvalued_rows(reference))
+    if windows and hours:
+        step = nominal_step(hours)
+        # The steps of the grid, so that one missing from the results still counts as a step of the outage period.
+        grid = [hours[0] + number * step for number in range(counts[0])] if step else hours
+        found['in_window'] = len(window_rows(grid, windows))
+        found['usable_in_window'] = len(set(window_rows(hours, windows)) - unusable)
+    return found
 
 
 def time_steps_gap_text(counts):

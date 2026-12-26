@@ -19,25 +19,6 @@ ASSESSMENT_CHOICES = (
     ('n-1', 'Contingencies without the planned outages of the case', 'n1'),
     ("(n-1)'", 'Contingencies with the planned outages of the case', 'n1_prime'))
 
-# Keys of the case manager: (key sequence, where, what). Delete and BackSpace
-# both work, so the key labelled "delete" on any keyboard does it.
-KEYBOARD_SHORTCUTS = (
-    ('Delete / BackSpace', 'case list', 'delete the selected case (asks first)'),
-    ('Delete / BackSpace', 'planned outages', 'remove the selected outages from the case'),
-    ('Delete / BackSpace', 'rules', 'remove the selected rules'),
-    ('Space', 'case list', 'switch the Run flag of the focused case'),
-    ('Space', 'planned outages', 'tick or untick the focused outage'),
-    ('Enter', 'planned outages', 'add all selected outages to the case'),
-    ('F2 / Enter', 'case list', 'rename the case in place'),
-    ('Ctrl+A', 'any table', 'select every shown row'),
-    ('Ctrl+N', 'window', 'new case'),
-    ('Ctrl+F', 'window', 'search the planned outages'),
-    ('Ctrl+S', 'window', 'save configuration'),
-    ('Ctrl+O', 'window', 'load saved configuration'),
-    ('Ctrl+Enter', 'window', 'start calculation'),
-    ('Escape', 'window', 'end an in-place edit, otherwise cancel'),
-)
-
 ADVANCED_INTRO = ('Rarely needed. Changed values are marked and listed under "Check and start". Settings are saved in the '
                   'case configuration file of this project, not inside the PowerFactory project.')
 CONTINGENCIES_NOT_READ = 'not read'
@@ -95,8 +76,8 @@ HELP_TEXTS = {
                   "Empty: the HTML report is named after the project.",
     'dashboard': "Planned: after the calculation the results are exported to a database and evaluated in the Grid Analysis "
                  "dashboard. Not available yet.",
-    'html_folder': "Where the HTML report is saved. Empty: C:\\LocalData\\Outage-Assessments, in a folder named after the "
-                   "study. If the chosen folder cannot be used when the run ends, the report goes there and the log says so.",
+    'html_folder': "Leave blank to save the HTML report in the default folder shown here. The folder is named after the "
+                   "study or project. If the chosen folder is unavailable, the report uses the default and logs a warning.",
     'html_report': "One HTML file for the browser: overview, distributions, courses over time, violations, n-1 results, every "
                    "table with search and filter. It needs no internet and can be passed on.\n"
                    "A separate Python process writes it after the run. In PowerFactory it uses the Outage Assessment "
@@ -120,8 +101,8 @@ HELP_TEXTS = {
     'qds': "The time step is taken from PowerFactory. With a QDS time step of two hours, n-1 and (n-1)' are assessed "
            "at the same points in time. The simulated period is set from the first to the last planned outage of the "
            "calculated cases for the run and put back afterwards; the time step is not changed.",
-    'log': "How much the output window shows during the run; saved with the cases of this project. Warnings and "
-           "errors always show.\n" + "\n".join('{}: {}.'.format(LOG_LEVEL_LABELS[level], LOG_LEVEL_HELP[level])
+    'log': "How much the output window shows during the run; saved with the cases of this project. Errors always "
+           "show; warnings are listed once at the end, from Detailed on also where they happen.\n" + "\n".join('{}: {}.'.format(LOG_LEVEL_LABELS[level], LOG_LEVEL_HELP[level])
                                                 for level in LOG_LEVELS),
     'results': "Calculate now: every case is calculated into a new kept result object OA_<date-time>_<study>_<case>, then "
                "evaluated.\nRe-evaluate a kept run: nothing is calculated and PowerFactory is not changed; the result "
@@ -163,6 +144,8 @@ SETTING_HELP = {
                       "Voltages below it are assessed as a limit violation. Outage Assessment proposal, to be confirmed.",
     'voltage_max_pu': "Upper permitted voltage in p.u. of the nominal voltage, the same for every voltage level. "
                       "Voltages above it are assessed as a limit violation. Outage Assessment proposal, to be confirmed.",
+    'voltage_warning_margin': "A node whose voltage lies this close to a limit of the band, or closer, is marked in the reserves "
+                              "as a warning. It is no violation and changes no status.",
     'energized_min_pu': "Below this voltage a node counts as de-energised at that time step: it is no measured value "
                         "and the node is reported as DE-ENERGISED, not as a voltage violation.",
     'n1_only_critical': "Off (default): n-1 is calculated for every contingency at every study time. On: (n-1)' is "
@@ -299,24 +282,26 @@ N1_METHODS = (
       ('data', 'Group time steps by topology', ('equipment switched off by the outages',), None),
       ('matrix', 'DC model of the network', ('B = Aᵀ · diag(1/x) · A', 'PTDF = diag(1/x) · A · B⁻¹ · Aᵀ'), None),
       ('matrix', 'Outage distribution factors', ('LODF_k,j = PTDF_k,j / (1 − PTDF_j,j)',), None),
-      ('decision', 'No estimate for outage j?', ('splits the network, or is no line or two-winding transformer',), ('yes', 'AC at every time step')),
+      ('decision', 'No estimate for outage j?', ('splits the network, or is no line or two-winding transformer',), ('yes', 'not ranked by it')),
       ('screen', 'Flow after the outage', ('P_k⁽ʲ⁾(t) = P_k(t) + LODF_k,j · P_j(t)',), None),
       ('screen', 'Loading after the outage', ('ρ = 100 % · √(P_k⁽ʲ⁾² + Q_k²) / S_max,k', "corrected with the n-0/(n-0)' loading"),
        None),
-      ('decision', 'Candidate?', ('ρ_k⁽ʲ⁾(t) ≥ limit − 10 points',), ('no', 'discarded')),
-      ('ac', 'AC load flow', ('only candidate time steps and outages',), None),
+      ('screen', 'Worst time step of the topology', ('t* = argmax over t, j, k of ρ_k⁽ʲ⁾(t) − limit_k',),
+       None),
+      ('ac', 'AC load flow', ('every outage at t*, on n-1 and on (n-1)\'',), None),
+      ('decision', 'Converged?', ('each outage at t*',), ('no', 'next-worst time step, at most three')),
       ('data', 'Results', ('compare the loadings with the limit',), None)),
      (2, 7, 'for every topology'),
-     ('Outage Assessment would screen itself and ask PowerFactory only for the critical cases.',
+     ('Per topology exactly one time step is calculated in AC, with every outage: the one the estimate ranks worst.',
       'x: series reactance per unit of a line or transformer from its type. A: incidence matrix (branches x nodes). '
-      'S_max: rated apparent power. The screening is one matrix operation per topology, no load flow.',
-      'The estimate contains no voltages, no reactive redistribution and no controller reactions; the margin of 10 '
-      'points and the AC recalculation cover for that. Tap changers and three-winding transformers are not modelled.',
+      'S_max: rated apparent power. The estimate is one matrix operation per topology, no load flow.',
+      'The estimate contains no voltages, no reactive redistribution and no controller reactions. The other time steps '
+      'have no n-1 result: nothing is known about their violations, voltages or durations.',
       'Not measured in PowerFactory yet.')),
 )
 N1_METHODS_NOTE = ('The method is chosen in step 2, Calculation: DC screening (default), Flow estimate or '
-                   'Full AC. The first two calculate in AC only what they select; if the pre-selection fails, Full AC is '
-                   'calculated and the log says so. A contingency that does not converge in AC is calculated once more '
+                   'Full AC. DC screening calculates in AC only the outages it selects, the flow estimate only the worst time '
+                   'step of every topology; if the pre-selection fails, Full AC is calculated and the log says so. A contingency that does not converge in AC is calculated once more '
                    'with other start values; if it still does not, it is reported as not evaluated.')
 
 
@@ -357,11 +342,11 @@ GUIDE_STEPS = (
      'that load an element over its limit, or highly and noticeably more than without the failure, are then calculated '
      'exactly.\n\n'
      "Flow estimate: the tool estimates from its own n-0/(n-0)' simulation where the power goes when an element fails, and "
-     'has only the critical ones calculated exactly. What it cannot estimate (for example generators and loads) is always '
-     'calculated.\n\n'
+     'looks for the worst time step of every grid state (topology). Only that time step is calculated exactly, with every '
+     'failure.\n\n'
      'Full AC: every failure exactly. Nothing is left out, but it takes by far the longest.\n\n'
-     'With the first two a failure that was not picked has no result, also no voltages. "How the methods work" shows the '
-     'details.'),
+     'With DC screening a failure that was not picked has no result, with the flow estimate a time step that was not '
+     'picked: also no voltages there. "How the methods work" shows the details.'),
     ('results', 1, 'Time and results',
      'The simulated period follows the planned outages; you do not have to set it in PowerFactory.\n\n'
      'The results of a run are kept in the study case. Next time you can choose "Re-evaluate the kept run" here to assess '

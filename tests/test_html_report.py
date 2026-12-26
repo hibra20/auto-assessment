@@ -18,6 +18,7 @@ from outage_assessment.html_report import launch, make_report
 from outage_assessment.runtime import folders
 
 PROGRAM = PACKAGE / "html_report" / "make_report.py"
+DEFAULT_REPORTS_FOLDER = folders.REPORTS_FOLDER
 ROWS = [{"case_order": 1, "case_name": "</script><b>Söder & Co", "max": 101.5},
         {"case_order": 2, "case_name": "C2", "max": None, "note": "line one\u2028two"}]
 
@@ -197,6 +198,18 @@ def test_the_report_goes_to_the_chosen_folder_and_carries_the_study_name(home, m
     assert any(level == "WARNING" and "does not exist" in text for level, text in log.lines)
 
 
+def test_the_default_report_folder_is_under_local_data(tmp_path, monkeypatch):
+    monkeypatch.setattr(folders, "REPORTS_FOLDER", DEFAULT_REPORTS_FOLDER)
+    if sys.platform == "win32":
+        assert folders.study_report_folder("Winter 2027") == r"C:\LocalData\Outage-Assessments\Winter_2027"
+    else:
+        monkeypatch.setenv("HOME", str(tmp_path))
+        expected = tmp_path / "LocalData" / "Outage-Assessments" / "Winter_2027"
+        assert folders.study_report_folder("Winter 2027") == str(expected)
+        assert launch.target_folder("", "Winter 2027") == (str(expected), "")
+        assert expected.is_dir()
+
+
 def test_without_a_chosen_folder_the_report_goes_into_the_folder_of_the_study(tmp_path, monkeypatch):
     monkeypatch.setattr(folders, "REPORTS_FOLDER", str(tmp_path / "Outage-Assessments"))
     expected = tmp_path / "Outage-Assessments" / "Winter_2027_North"
@@ -248,6 +261,8 @@ def test_every_contingency_of_the_register_is_on_the_page():
 def _event(contingency, excess, element='L1', status='NEW', case='C1', level="(n-1)'"):
     return {'case_order': 1, 'case_name': case, 'level': level, 'contingency_name': contingency, 'element_name': element,
             'status': status, 'violation_text': '{} pp'.format(excess), 'scenario_text': '{} %'.format(100 + excess),
+            'excess': excess, 'criterion': 'Loading', 'limit_value': 100.0, 'scenario_value': 100 + excess,
+            'reference_value': None, 'change_value': None,
             'time_label': '2027-02-01 10:00', 'violation': 1}
 
 
@@ -283,37 +298,21 @@ def _element_row(name):
     return {'case_name': 'C1', 'element_name': name, 'contingency_name': 'K1', 'status': 'NEW', 'violation': 1}
 
 
-def test_a_long_list_of_picked_outages_is_cut_on_the_page_and_says_how_many_there_were(tmp_path, monkeypatch):
-    monkeypatch.setattr(make_report, "PICKED_ROWS", 2)
-    rows = [{"outage": "O{}".format(number), "element": "L1", "value": 100.0 - number, "worst": 0, "at": [0]}
-            for number in range(5)]
-    saved = {"tables": {}, "study_times": [{"topology": "A", "estimate": {"rows": rows}},
-                                           {"topology": "B", "estimate": None}]}
-    source, report = tmp_path / "tables.json", tmp_path / "report.html"
-    source.write_text(json.dumps(saved), encoding="utf-8")
-
-    make_report.write_report(source, report)
-
-    page = re.search(r'id="data">(.*?)</script>', report.read_text(encoding="utf-8"), re.S).group(1)
-    first, second = json.loads(page)["study_times"]
-    assert [row["outage"] for row in first["estimate"]["rows"]] == ["O0", "O1"]
-    assert first["estimate"]["total"] == 5 and second["estimate"] is None
-
-
-def test_the_page_shows_which_outages_the_estimate_picked_and_when():
+def test_the_page_shows_per_topology_which_study_times_were_selected_why_and_their_outages():
     template = make_report.TEMPLATE.read_text(encoding="utf-8")
-    for text in ("Outages the estimate picked", "Picked outages by study time", "estimateFlow(", "name: 'picked'"):
+    for text in ("Selected study times", "function hourChoice(", "name: 'hours'", "highest estimated loading of this topology",
+                 "did not converge at a study time ranked above", "Outages calculated"):
         assert text in template, text
 
 
 def test_the_contingency_matrix_is_built_from_every_finding_and_keeps_unknown_apart(tmp_path, monkeypatch):
     monkeypatch.setitem(make_report.PAGE_ROWS, "ScriptedContingencyEvents", 1)
-    events = [dict(_event("K1", 5.0, "L1", "WORSENED"), criterion="Loading", change_text="+2.0 pp"),
-              dict(_event("K1", 12.0, "L1", "NEW"), criterion="Loading", change_text="+1.0 pp",
+    events = [dict(_event("K1", 5.0, "L1", "WORSENED"), criterion="Loading", change_text="+2.0 pp", change_value=2.0),
+              dict(_event("K1", 12.0, "L1", "NEW"), criterion="Loading", change_text="+1.0 pp", change_value=1.0,
                    time_label="2027-02-01 11:00"),
               dict(_event("K2", 3.0, "L2"), criterion="Loading", change_text="-"),
               dict(_event("K2", 0.08, "N1"), criterion="Voltage low", violation_text="0.080 p.u.",
-                   scenario_text="0.820 p.u.", change_text="-0.050 p.u.")]
+                   scenario_text="0.820 p.u.", change_text="-0.050 p.u.", change_value=-0.05)]
     register = [{"case_order": 1, "case_name": "C1", "level": "(n-1)'", "contingency_name": name, "status_text": state}
                 for name, state in (("K1", "critical"), ("K2", "critical, incomplete"), ("K3", "incomplete"),
                                     ("K4", "not applicable"), ("K5", "examined, not critical"))]
@@ -339,15 +338,16 @@ def test_the_study_times_name_the_expansion_stages_in_force():
 
 def _found(contingency, element, excess, time, status, **more):
     """A finding of (n-1)' as ScriptedContingencyEvents has it; the limit is 100 %."""
+    before = more.pop("before", "inside recording limits")
     return dict(_event(contingency, excess, element, status), criterion="Loading", time_label=time,
-                reference_text=more.pop("before", "inside recording limits"), limit_text="max 100 %",
+                reference_text=before, reference_value=float(before.split()[0]) if before[0].isdigit() else None,
+                limit_text="max 100 %",
                 change_text="-", level="(n-1)'", **more)
 
 
 def _block(level, topology, stamps, counts, estimate=None):
     return {"case": "C1", "level": level, "topology": topology, "stamps": stamps, "times": stamps, "counts": counts,
-            "states": ["all"] * len(stamps), "estimate": estimate, "off": [], "stages": [], "method": "Flow estimate",
-            "found": None}
+            "states": ["all"] * len(stamps), "estimate": estimate, "off": [], "stages": [], "method": "Flow estimate"}
 
 
 T1, T2, T3 = "2027-02-01 10:00", "2027-02-01 11:00", "2027-02-01 12:00"
@@ -386,20 +386,164 @@ def test_the_n1_side_of_a_compared_case_has_its_findings_from_the_values_before_
     assert [group["level"] for group in data["aggregates"]["matrix"]] == ["(n-1)'", "n-1"]
 
 
-def test_the_estimate_is_checked_against_what_the_ac_calculation_found(tmp_path):
-    estimate = {"estimable": 3, "always": ["G1"], "unusable": 1, "unusable_at": [2], "pairs": 6, "picked_pairs": 3,
-                "rows": [{"outage": "K1", "element": "L9", "value": 99.0, "worst": 0, "at": [0, 1]},
-                         {"outage": "K2", "element": "L9", "value": 95.0, "worst": 0, "at": [0]}]}
-    events = [_found("K1", "L1", 5.0, T1, "NEW"), _found("K1", "L2", 6.0, T1, "NEW"),   # picked, one pair
-              _found("K3", "L1", 2.0, T2, "NEW"),                                       # not picked
-              _found("G1", "L1", 2.0, T1, "NEW"),                                       # always calculated
-              _found("K4", "L1", 2.0, T3, "NEW")]                                       # no flow result then
-    data = _summaries(tmp_path, events, [_block("(n-1)'", "B", [T1, T2, T3], [3, 3, 4], estimate)])
-    [block] = data["aggregates"]["topologies"]
-    assert (block["picked"], block["hit"], block["missed"]) == (3, 1, 1)
-
-
 def test_the_page_has_the_screening_diagram_and_columns_that_can_be_dragged():
     template = make_report.TEMPLATE.read_text(encoding="utf-8")
-    assert "'Screening by topology'" in template and "col-resize" in template
+    assert "'Screening: which study times were calculated'" in template and "col-resize" in template
     assert template.count("resizable(") >= 3, "the definition, the matrix and the summary tables"
+
+
+def test_the_screening_explains_the_method_with_a_picture_and_is_reached_from_the_head_of_the_n1_page():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    assert "reveal('screening')" in template and "screened.id = 'screening'" in template, "results first, one click to the method"
+    assert "function studyPicture(" in template and "class: 'howto'" in template
+    for step in ("Group the study times", "Estimate every cell", "Pick one per topology", "Calculate it exactly",
+                 "Calculate everything", "DC screening of every cell"):
+        assert "'" + step + "'" in template, step
+
+
+def test_an_empty_matrix_cell_can_tell_why_it_is_empty(tmp_path):
+    events = [dict(_event("K1", 5.0, "L1", "NEW"), criterion="Loading", change_text="-")]
+    register = [dict({"case_order": 1, "case_name": "C1", "level": "(n-1)'", "study_times": 4}, contingency_name=name,
+                     status_text=state, examined_times=examined, not_applicable_times=gone, failed_times=failed,
+                     missing_times=0)
+                for name, state, examined, gone, failed in (("K1", "critical", 1, 0, 0), ("K2", "incomplete", 0, 0, 4),
+                                                            ("K3", "not selected by screening", 0, 0, 0))]
+    coverage = [{"case_order": 1, "case_name": "C1", "level": "(n-1)'", "screened_out_cells": 9}]
+    data = _page_data(tmp_path, {"ScriptedContingencyEvents": events, "ScriptedContingencyRegister": register,
+                                 "ScriptedCoverage": coverage})
+
+    [matrix] = data["aggregates"]["matrix"]
+
+    assert matrix["screened"] and matrix["screened_only"] == 1, "K3 is counted, not shown as clear"
+    assert [(row["name"], row["times"]) for row in matrix["rows"]] == [
+        ("K1", {"study": 4, "examined": 1, "not_applicable": 0, "failed": 0, "missing": 0, "open": 3}),
+        ("K2", {"study": 4, "examined": 0, "not_applicable": 0, "failed": 4, "missing": 0, "open": 0})]
+
+
+def test_the_outage_states_show_their_extremes_and_what_was_calculated_compared_and_screened_apart():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    for field in ("max_line_text", "max_transformer_text", "min_voltage_text", "max_voltage_text",
+                  "nminus_max_line_text", "nminus_max_transformer_text", "nminus_min_voltage_text",
+                  "nminus_max_voltage_text", "n0_quality_text", "nminus_quality_text", "comparability_text",
+                  "screening_text", "valid_steps_text"):
+        assert "r." + field in template, field
+
+
+def test_an_improved_violation_is_still_exceeded_and_never_shown_as_good():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    good = template.split("? 'good'")[0].rsplit(": /^(", 1)[1]
+    assert "IMPROVED" not in good and "RESOLVED" in good
+    assert "'IMPROVED, STILL EXCEEDED'" in template
+    assert "|SCREENED|NOT_COMPARABLE|" in template, "what could not be compared is never shown as neutral or good"
+    assert "'improved, still exceeded'" in template
+    greens = re.findall(r"--(?:good|better): #([0-9a-f]{6});", template)
+    better = [greens[i] for i in (1, 3)]  # light and dark theme
+    for value in better:
+        red, green = int(value[0:2], 16), int(value[2:4], 16)
+        assert red >= green * 0.8, f"#{value} reads as green"
+
+
+def test_a_reserve_says_whether_it_only_warns_or_violates_and_in_which_outage_state():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    reserves = template.split("function reserves(after, keep = mine, heading)")[1].split("const PEAKS")[0]
+    for text in ("'Against limit'", "'LIMIT VIOLATED'", "'WARNING, NOT VIOLATED'", "'NO VIOLATION'",
+                 "'Outage state at that time'"):
+        assert text in reserves, text
+    assert "within 0.01 p.u." not in template
+
+
+def test_the_assessment_basis_is_one_overview_and_says_what_was_not_determined():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    basis = template.split("function assessmentBasis()")[1].split("\n      function ")[0]
+    for text in ("PowerFactory version", "Outage Assessment version", "Data contract", "Study period", "Time step",
+                 "Reference", "Scope", "Screening thresholds", "Rating basis", "Network islands", "Unsupplied load",
+                 "Controls and remedial actions", "Non-converged", "not determined", "Comparison tolerances",
+                 "Warning thresholds"):
+        assert text in basis, text
+    assert "['Model version'" not in template
+    assert "assessmentBasis()," in template
+
+
+def test_a_selected_study_time_says_which_side_selected_it():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    selected = template.split("function selectedTimes(block)")[1].split("function hourChoice")[0]
+    for text in ("'REFERENCE ONLY'", "'SCENARIO ONLY'", "'BOTH'", "Selected by"):
+        assert text in selected, text
+
+
+def test_the_engineering_summary_prepares_a_decision_and_never_releases():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    summary = template.split("function engineeringSummary(c)")[1].split("\n      function ")[0]
+    for text in ("'Further technical investigation required.'",
+                 "'No additional limit violation found in what was assessed.'",
+                 "'The assessment is restricted: results are incomplete.'", "r.impact_text", "r.absolute_text",
+                 "r.completeness_text", "r.gap_text", "This is no release."):
+        assert text in summary, text
+    assert "engineeringSummary(c)].map(whole)," in template
+    assert "is permitted" not in template and "Freischaltung zulässig" not in template
+
+
+def test_the_elements_of_a_state_are_numbered_like_every_other_element_and_no_path_reaches_the_page():
+    tables = {'ScriptedOutageStates': [{'element_keys': '\\P\\L1\n\\P\\L2'}, {'element_keys': ''}],
+              'ScriptedNminusElement': [{'element_path': '\\P\\L2'}]}
+    numbered, profiles = make_report.numbered(tables, {'elements': [{'key': '\\P\\L1'}]})
+    l1, l2 = profiles['elements'][0]['key'], numbered['ScriptedNminusElement'][0]['element_path']
+    assert numbered['ScriptedOutageStates'][0]['element_keys'] == f'{l1}\n{l2}'
+    assert numbered['ScriptedOutageStates'][1]['element_keys'] == ''
+
+
+def _arguments(source, start):
+    """The top-level arguments of the call whose opening bracket is at `start`."""
+    depth, quote, escaped, begin, found = 0, "", False, start + 1, []
+    for place in range(start, len(source)):
+        sign = source[place]
+        if quote:
+            escaped, quote = (False, quote) if escaped else (sign == "\\", "" if sign == quote else quote)
+        elif sign in "'\"`":
+            quote = sign
+        elif sign in "([{":
+            depth += 1
+        elif sign in ")]}":
+            depth -= 1
+            if not depth:
+                return [part.strip() for part in found + [source[begin:place]] if part.strip()]
+        elif sign == "," and depth == 1:
+            found.append(source[begin:place])
+            begin = place + 1
+    raise AssertionError("unclosed call")
+
+
+def test_a_closed_section_is_built_when_the_reader_opens_it():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    assert "folded = (title, hint, build) =>" in template and "d.addEventListener('toggle', fill)" in template
+    calls = [_arguments(template, found.end() - 1) for found in re.finditer(r"(?<![\w.])folded\(", template)]
+    assert len(calls) >= 4, 'the long tables stay closed; the charts are open'
+    for arguments in calls:
+        assert len(arguments) == 3 and arguments[2].startswith("() =>"), arguments[0]
+
+
+def test_the_time_axis_of_all_cases_is_drawn_once():
+    template = make_report.TEMPLATE.read_text(encoding="utf-8")
+    assert "const together = () => (timeAxis ??= drawTogether());" in template
+    body = template[template.index("function drawTogether()"):template.index("function limitations()")]
+    assert "chosen" not in body, "a picture that followed the case filter could not be kept"
+
+
+def test_a_matrix_cell_of_an_element_without_a_usable_value_is_never_ok(tmp_path):
+    events = [dict(_event("K1", 5.0, "L1", "NEW"), element_path="/grid/L1", change_text="-"),
+              dict(_event("K2", 4.0, "L2", "NEW"), element_path="/grid/L2", change_text="-")]
+    register = [{"case_order": 1, "case_name": "C1", "level": "(n-1)'", "study_times": 2, "contingency_name": "K1",
+                 "status_text": "critical, incomplete", "examined_times": 2,
+                 "unread_element_keys": events[1]["element_path"], "unread_times": "1",
+                 "equipment_keys": events[0]["element_path"]}]
+    source = tmp_path / "run.json"
+    source.write_text(json.dumps({"tables": {"ScriptedContingencyEvents": events,
+                                             "ScriptedContingencyRegister": register}}), encoding="utf-8")
+    make_report.write_report(source, tmp_path / "run.html")
+    text = (tmp_path / "run.html").read_text(encoding="utf-8")
+    [matrix] = json.loads(re.search(r'id="data">(.*?)</script>', text, re.S).group(1))["aggregates"]["matrix"]
+    row = next(row for row in matrix["rows"] if row["name"] == "K1")
+    assert row["unread"] == [0, 1] and matrix["elements"] == ["L1", "L2"], "counted per element, not per contingency"
+    assert row["itself"] == [True, False], "an element is not judged after its own outage"
+    assert "/grid/" not in text, "no path of the network reaches the page"
+    assert "r.unread?.[i]" in make_report.TEMPLATE.read_text(encoding="utf-8")

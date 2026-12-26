@@ -55,7 +55,7 @@ def test_a_zero_from_a_sparse_bulk_read_is_not_a_measured_loading(monkeypatch):
     monkeypatch.setattr(pf_columns, 'COLUMN_BUFFER', native.Vector())
     result = native.BulkSub(native.START, [native.C1, native.C2], native.COLUMNS,
                             {(0, 0): (0, 0.0), (1, 0): (3, 0.0)})
-    assert n1_results._n1_column(result, 0, 2, 'loading') == [0.0, None]
+    assert n1_results._n1_column(result, 0, 2) == [0.0, None]
 
 
 @pytest.mark.parametrize('outages', [[None], [native.C1, native.C1]])

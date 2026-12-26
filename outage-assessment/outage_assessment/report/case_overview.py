@@ -25,7 +25,9 @@ from .texts import _element_group, _n1_cases, _names, planning_results, status_t
 
 LIMIT_VIOLATED, NO_VIOLATION, NOT_CALCULATED = 'LIMIT VIOLATED', 'NO VIOLATION FOUND', 'NOT CALCULATED'
 COMPLETE, INCOMPLETE = 'COMPLETE', 'INCOMPLETE'
-NOT_EVALUATED, METHOD_NOT_VERIFIED = 'NOT EVALUATED', 'METHOD NOT VERIFIED'
+NOT_EVALUATED = 'NOT EVALUATED'
+# After a contingency the completeness also says what it refers to: everything, or what the screening selected.
+FULL_AC, SCREENED = 'FULL AC \u2013 ', 'SCREENED \u2013 SELECTED AC '
 CAUSED_HEAD = 'NEW OR WORSENED FINDINGS'
 _N1_STATUSES = ('NEW', 'WORSENED', 'PRE_EXISTING', 'IMPROVED', 'RESOLVED')
 _NOTHING_CHANGED = 'no new or changed violation'
@@ -37,7 +39,11 @@ def _summary(absolute, completeness, caused, compared):
         return completeness
     head = (CAUSED_HEAD if caused else NO_VIOLATION if absolute != LIMIT_VIOLATED else
             'EXISTING VIOLATIONS' if compared else 'LIMIT VIOLATIONS')
-    tail = {INCOMPLETE: 'ASSESSMENT INCOMPLETE', METHOD_NOT_VERIFIED: METHOD_NOT_VERIFIED}.get(completeness)
+    screened = completeness.startswith(SCREENED)
+    if completeness.endswith(INCOMPLETE):
+        tail = 'ASSESSMENT INCOMPLETE' + (' (SCREENED)' if screened else '')
+    else:
+        tail = 'SCREENED' if screened else None
     return head + (' \u2013 ' + tail if tail else '')
 
 
@@ -56,7 +62,7 @@ def _finish(row, absolute, completeness, gaps=(), caused=False, compared=False):
     row.update(absolute_text=absolute, completeness_text=completeness,
                summary_text=_summary(absolute, completeness, caused, compared), gap_text='; '.join(gaps) or '-',
                violation=1 if caused else 2 if absolute == LIMIT_VIOLATED or completeness not in (
-                   COMPLETE, NOT_CALCULATED) else 0)
+                   COMPLETE, FULL_AC + COMPLETE, NOT_CALCULATED) else 0)
     return row
 
 
@@ -169,11 +175,14 @@ def _n0_case(order, name, plan, result):
         gaps.append(unusable_text(assessment))
     not_comparable = statuses.count(STATUS_NOT_COMPARABLE)
     if not_comparable:
-        gaps.append('{} element(s) not comparable with the reference'.format(not_comparable))
+        beyond = sum(1 for _category, record in records
+                     if record['status'] == STATUS_NOT_COMPARABLE and is_critical(record['item'], record['outage']))
+        gaps.append('{} element(s) not comparable with the reference{}'.format(
+            not_comparable, ', {} of them beyond a limit'.format(beyond) if beyond else ''))
     gaps.extend(_voltage_gap(row, result))
     row.update(
         impact_text=_NOTHING_CHANGED if changed == 'none' else changed,
-        new_text=str(statuses.count('NEW') + statuses.count('EXCEEDED')),
+        new_text=str(statuses.count('NEW')),
         worsened_text=str(statuses.count('WORSENED')),
         violation_hours_text=hours_text(assessment.get('violating_hours') or 0.0),
         coverage_text=percent_text(coverage) + ' of the outage time' if coverage is not None else 'whole axis',
@@ -221,8 +230,11 @@ def _method_limitations(entry):
     found = []
     method = entry.get('method') or N1_METHOD_FULL
     if method != N1_METHOD_FULL:
-        found.append('{}: contingencies the screening did not find critical have no AC result, their voltages are not '
-                     'assessed'.format(N1_METHOD_NAMES.get(method, method)))
+        chosen_times = entry['statistics']['coverage'].get('times_screened_out')
+        found.append(('{}: study times it did not select have no AC result, so nothing is known there about violations, '
+                      'voltages or durations' if chosen_times else
+                      '{}: contingencies the screening did not find critical have no AC result, their voltages are not '
+                      'assessed').format(N1_METHOD_NAMES.get(method, method)))
     if entry.get('only_critical'):
         found.append(N1_ONLY_TEXT)
     if voltages_assessed():
@@ -239,7 +251,8 @@ def _n1_gaps(entry):
     coverage = stats['coverage']
     quality = coverage.get('cells_quality') or {}
     gaps = []
-    missed = coverage['times_requested'] - coverage['times_calculated']
+    # A study time the flow estimate did not select is screened out, not missing.
+    missed = coverage['times_requested'] - coverage['times_calculated'] - coverage.get('times_screened_out', 0)
     if missed > 0:
         gaps.append('{} of {} study times not calculated'.format(missed, coverage['times_requested']))
     if coverage.get('pairs_failed'):
@@ -252,11 +265,26 @@ def _n1_gaps(entry):
     return gaps
 
 
-def _n1_completeness(entry, gaps):
-    if gaps:
-        return INCOMPLETE
-    screened = (entry.get('method') or N1_METHOD_FULL) != N1_METHOD_FULL
-    return METHOD_NOT_VERIFIED if screened else COMPLETE
+def _screened(entry):
+    return (entry.get('method') or N1_METHOD_FULL) != N1_METHOD_FULL
+
+
+def _n1_completeness(screened, gaps):
+    return (SCREENED if screened else FULL_AC) + (INCOMPLETE if gaps else COMPLETE)
+
+
+def _screened_out(coverage):
+    """What the screening left without an AC result, as a limitation; [] when it left nothing out."""
+    cells = coverage['balance']['cells']
+    applicable = coverage['cells_required'] - cells['not_applicable']
+    if not cells['screened_out']:
+        return []
+    found = ['screened out: {} of {} applicable values ({}) have no AC result'.format(
+        cells['screened_out'], applicable, percent_text(cells['screened_out'] / applicable))]
+    if coverage.get('times_screened_out'):
+        found.append('{} of {} study times left out by the flow estimate'.format(
+            coverage['times_screened_out'], coverage['times_requested']))
+    return found
 
 
 def _n1_case(order, name, plan, result, wanted):
@@ -295,10 +323,10 @@ def _n1_case(order, name, plan, result, wanted):
         time_count_text=str(stats['critical_times']),
         coverage_text=percent_text(share) + ' of the applicable values' if share is not None else 'none',
         period_text='{} study times inside the outage windows'.format(stats['coverage']['times_requested']),
-        limitation_text='; '.join(_method_limitations(entry)) or '-')
+        limitation_text='; '.join(_screened_out(stats['coverage']) + _method_limitations(entry)) or '-')
     gaps = _n1_gaps(entry)
-    return _finish(row, LIMIT_VIOLATED if any(critical.values()) else NO_VIOLATION, _n1_completeness(entry, gaps), gaps,
-                   caused, prime)
+    return _finish(row, LIMIT_VIOLATED if any(critical.values()) else NO_VIOLATION,
+                   _n1_completeness(_screened(entry), gaps), gaps, caused, prime)
 
 
 def _n1_reference(name, results, wanted):
@@ -331,14 +359,14 @@ def _n1_reference(name, results, wanted):
     open_cases = [case['name'] for _order, case in planning_results(results)
                   if (case.get('n1') or {}).get('status') != 'EVALUATED' or _n1_gaps(case['n1'])]
     gaps = ['gaps in the n-1 results of: ' + ', '.join(open_cases)] if open_cases else []
-    screened = any(_n1_completeness(entry, []) == METHOD_NOT_VERIFIED for _case, entry in cases)
+    # Calculated only where (n-1)' is critical, the reference is no full calculation either.
+    screened = any(_screened(entry) or entry.get('only_critical') for _case, entry in cases)
     row.update(
         impact_text='is the reference', critical_text=_critical_text(critical),
         contingency_count_text=str(len(union['contingency_set'])), time_count_text=str(len(union['time_set'])),
         period_text='{} study times, only inside the outage windows of the cases'.format(len(requested)),
         coverage_text='see the cases', limitation_text='; '.join(limitations) or '-')
-    return _finish(row, LIMIT_VIOLATED if critical else NO_VIOLATION,
-                   INCOMPLETE if gaps else METHOD_NOT_VERIFIED if screened else COMPLETE, gaps)
+    return _finish(row, LIMIT_VIOLATED if critical else NO_VIOLATION, _n1_completeness(screened, gaps), gaps)
 
 
 def _case_overview(payload, results, request):

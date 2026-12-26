@@ -12,7 +12,7 @@ from ..values import _format_pf_time, finite_number
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError
 from ..settings import current_setting
-from ..runtime.logger import LOG_COMPACT
+from ..runtime.logger import LOG_DETAILED
 from ..pf.objects import _format_setting_value, _read_setting, safe_attr
 
 
@@ -126,8 +126,8 @@ def set_qds_step(guard, qds, logger):
     found = '{:g} h'.format(before / 3600) if before else 'unreadable'
 
     def report(text):
-        logger.write("CALCULATION", "TEST step size: GUI setting = {}; ComStatsim before = {}; {}".format(
-            '{} h'.format(hours) if hours else 'As set in ComStatsim', found, text), 4, verbosity=LOG_COMPACT)
+        logger.write("CALCULATION", "Time step: setting = {}; ComStatsim before = {}; {}".format(
+            '{} h'.format(hours) if hours else 'As set in ComStatsim', found, text), 4, verbosity=LOG_DETAILED)
 
     def refused(attribute):
         return OutageAssessmentError(
@@ -206,7 +206,7 @@ def set_qds_span(guard, qds, plans, logger, before=None):
             qds_period_text(qds_period(qds))), details=["Wanted: " + qds_period_text((start, end))])
     logger.write("CALCULATION", "QDS period for every run: {} (calcPeriod 4), from the first planned outage of "
                  "the calculated cases to one QDS step after the last; restored afterwards. As set "
-                 "before: {}.".format(qds_period_text((start, end)), before), 4, verbosity=LOG_COMPACT)
+                 "before: {}.".format(qds_period_text((start, end)), before), 4, verbosity=LOG_DETAILED)
     return {"span": (start, end), "before": before}
 
 
