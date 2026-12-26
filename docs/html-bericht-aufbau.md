@@ -10,16 +10,25 @@ Auf jeder Seite kommen zuerst die Bilder, dann die Tabellen. Diagramme sind offe
 
 | Reiter | Inhalt |
 |---|---|
-| Assessment Overview | Deckblatt, Ergebnis über alle Fälle, Zeitachse aller Fälle, Befunde je Fall, Einschränkungen, Referenz kurz, Fallvergleich |
+| Assessment Overview | Deckblatt, Kennzahlen, Netzzustandsmatrix, Ergebnis über alle Fälle, Zeitachse aller Fälle, Befunde je Fall, Einschränkungen, Referenz kurz, Fallvergleich |
 | Planning Cases | alles zu einem Fall |
 | Reference Network | die Referenz für sich |
-| n-0 Analysis, n-1 Analysis | alle Fälle: Diagramme, dann Ergebnis, Befunde und Methodik |
+| (n-0)′ Analysis, (n-1)′ Analysis | alle Fälle: Diagramme, dann Ergebnis, Befunde und Methodik |
 | Distributions | Histogramme, Referenz gegen Fall, Dauerlinie |
 | Time of day | Lage je Tagesabschnitt, Wochentag, Monat und Stunde |
 | Detailed Analysis | Equipment, Timeline of all cases, All tables |
 | Calculation Quality | Berechnungsnachweis |
 
-In „n-1 Analysis“ steht das Bild der Studienzeitpunkte direkt über der Kontingenzmatrix, das Screening direkt darunter.
+Was zu einem Planungsfall gehört, heißt (n-0)′ und (n-1)′, weil dort die Freischaltungen angewendet sind; n-0 und n-1
+sind die Referenz. Gibt es nur n-1, heißt der Reiter „n-1 Analysis“.
+
+„(n-1)′ Analysis“ beginnt mit „How n-1 and (n-1)' were calculated“: je Fall fünf Schritte von der QDS bis zum Vergleich mit
+den Zahlen des Laufs; das angewandte Verfahren ist umrandet.
+
+Kennzahlen und Netzzustandsmatrix rechnet `core/key_figures.py` aus den Ergebnissen des Laufs. n-0 zählt dort nur die
+Zeitschritte, an denen auch (n-0)′ bewertet wird. Die Zahl kann deshalb kleiner sein als im Reiter Reference Network.
+
+In „(n-1)′ Analysis“ steht das Bild der Studienzeitpunkte direkt über der Kontingenzmatrix, das Screening direkt darunter.
 Fall und Topologie werden nur einmal gewählt, in der Matrix.
 
 ## Auswahl: Filter oder Herkunft
@@ -35,12 +44,12 @@ Ein Zeitpunkt filtert nie, er wird in den Zeitverläufen markiert.
 | Overview: Overall assessment | Planning Cases, zugeklappt „All planning cases side by side“; kurz als Fallvergleich in der Übersicht |
 | Overview: Engineering summary | Planning Cases, „Further investigation needed“ je Fall |
 | Overview: Reference conditions | Reference Network |
-| Overview: Critical findings | Planning Cases und n-0/n-1 Analysis, mit wählbarer Reihenfolge |
+| Overview: Critical findings | Planning Cases und (n-0)′/(n-1)′ Analysis, mit wählbarer Reihenfolge |
 | Overview: Planned outages | Planning Cases je Fall; alle zusammen unter Detailed Analysis „Timeline of all cases“ |
-| Overview: Outage states, Violation durations | Planning Cases je Fall; Dauern auch in n-0 Analysis |
+| Overview: Outage states, Violation durations | Planning Cases je Fall; Dauern auch in (n-0)′ Analysis |
 | Overview: Coverage, Convergence, Method and limits, What was calculated | Calculation Quality |
-| Overview: zwei Diagramme | n-0 Analysis und n-1 Analysis; Befunde je Fall auch in der Übersicht |
-| n-1: Screening, Study times (vorher zuoberst) | n-1 Analysis nach den Ergebnissen; im Kopf Verfahren und AC-Abdeckung |
+| Overview: zwei Diagramme | (n-0)′ Analysis und (n-1)′ Analysis; Befunde je Fall auch in der Übersicht |
+| n-1: Screening, Study times (vorher zuoberst) | (n-1)′ Analysis nach den Ergebnissen; im Kopf Verfahren und AC-Abdeckung |
 | Quality and settings | Calculation Quality |
 | Equipment, All tables | Detailed Analysis |
 | Time of day, Distributions | eigene Reiter wie vorher |
@@ -67,7 +76,7 @@ Synthetische Daten (8760 h, 3 Fälle, 200 Ausfälle), derselbe Rechner, gleiche 
 |---|---|---|
 | Seite laden | 314 ms | 241 ms |
 | Elemente beim Öffnen | 9214 | 7062 |
-| Reiter öffnen | 57–174 ms | 20–176 ms (am längsten n-0 Analysis) |
+| Reiter öffnen | 57–174 ms | 20–176 ms (am längsten (n-0)′ Analysis) |
 | HTML erzeugen | 1,71 s | 1,83 s |
 | HTML-Größe | 12,6 MB | 12,7 MB |
 

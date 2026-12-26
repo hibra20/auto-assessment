@@ -154,6 +154,16 @@ def lodf_matrix(ends, nodes, reactance):
     return lodf, set(np.flatnonzero(bridge).tolist())
 
 
+def highest_lodf(lodf, outages, branches):
+    """(factor, outage, line or transformer): the largest share of its flow an outaged branch moves to another one."""
+    if not outages or len(branches) < 2:
+        return None
+    others = abs(lodf[:, outages])
+    others[outages, range(len(outages))] = 0.0      # a branch gives up its own flow entirely
+    branch, column = divmod(int(others.argmax()), len(outages))
+    return float(lodf[branch, outages[column]]), object_name(branches[outages[column]]), object_name(branches[branch])
+
+
 def lodf_estimate(p, q, loading, lodf, rating):
     """Estimated loading [outage j, element k] in % from the n-0 flows of one time step."""
     import numpy as np
@@ -321,7 +331,8 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                 limits = [_loading_limit_of('line' if class_name(branch) == 'ElmLne' else 'transformer')
                           for branch in modelled]
                 topology = {'side': side, 'moments': list(moments), 'estimable': len(modelled_outages),
-                            'always': sorted(always), 'unusable': [], 'scores': {}}
+                            'always': sorted(always), 'unusable': [], 'scores': {},
+                            'lodf': highest_lodf(lodf, sorted(modelled_outages.values()), modelled)}
                 for moment in moments:
                     row = int(round((moment - first) / step))
                     if unusable[row]:

@@ -48,6 +48,7 @@ from ..report.cases import _reference_text
 from ..report.publish import publish_report, validate_payload
 from ..html_report.launch import start_html_report, target_folder, work_folder
 from ..core.profiles import report_profiles
+from ..core.key_figures import report_key_figures
 from ..core.study_times import report_study_times
 from ..core.network_states import report_stages
 from .request import _generated_by, read_once, saved_log_level
@@ -68,6 +69,7 @@ def write_html_report(payload, request, project, logger, results=()):
         with run_state.RUN_STATS.measure("hand over the HTML report"):
             path = start_html_report(payload, study or project, request["run_id"], request.get("html_open"), folder,
                                      {"study": study, "profiles": report_profiles(results),
+                                      "key_figures": report_key_figures(results),
                                       "study_times": report_study_times(results, request.get("background") or [],
                                                                         request.get("network_stages") or ()),
                                       "network_stages": report_stages(request.get("network_stages"))})

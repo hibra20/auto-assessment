@@ -5,6 +5,17 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.5
+
+- HTML report, Assessment Overview: 'Key figures' (assessment, cases with overload, equipment beyond its loading limit,
+  longest overload, highest loading, largest change, highest |LODF|, most critical case) for all cases or one, in the
+  time series or after a contingency. The LODF is known only with the flow estimate.
+- HTML report: 'Network state matrix' of a case, n-0 to (n-0)' to (n-1)', with the elements beyond a limit in each state
+  and what each step adds and removes. On Assessment Overview and Planning Cases.
+- HTML report: the (n-1)' analysis starts with a picture of how n-1 and (n-1)' were calculated, per case with its method
+  and its own figures.
+- HTML report: what belongs to a planning case is named (n-0)' and (n-1)'; n-0 and n-1 are the reference.
+
 ## 9.3.4
 
 - Coverage: equipment that is not in operation counts as not applicable at every study time, whether it was calculated,

@@ -102,6 +102,7 @@ def test_the_flow_estimate_reads_the_network_of_each_state_at_its_study_time(mon
     monkeypatch.setattr(n1_screening, "contingency_equipment", lambda _command: [])
     monkeypatch.setattr(n1_screening, "network_model", network)
     monkeypatch.setattr(n1_screening, "lodf_matrix", lambda *_a: (None, set()))
+    monkeypatch.setattr(n1_screening, "highest_lodf", lambda *_a: None)
     monkeypatch.setattr(n1_screening, "_n0_flows", flows)
 
     n1_screening.screen_n1_e(app, None, object(), None, [START, START + H], H, [set()], [], {}, [],

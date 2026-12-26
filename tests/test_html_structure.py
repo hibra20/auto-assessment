@@ -13,7 +13,7 @@ from outage_assessment.html_report import make_report
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="node runs the script of the page")
 DOM = Path(__file__).with_name("report_dom.js")
-TABS = ["Assessment Overview", "Planning Cases", "Reference Network", "n-0 Analysis", "n-1 Analysis",
+TABS = ["Assessment Overview", "Planning Cases", "Reference Network", "(n-0)' Analysis", "(n-1)' Analysis",
         "Distributions", "Time of day", "Detailed Analysis", "Calculation Quality"]
 
 
@@ -140,7 +140,7 @@ def _run(report, expression):
 
 
 def _sections(report, tab, before=""):
-    return _run(report, "{}go('{}'), sections()".format(before, tab))
+    return _run(report, "{}go({}), sections()".format(before, json.dumps(tab)))
 
 
 def _in_order(found, wanted):
@@ -167,9 +167,9 @@ def test_every_tab_of_every_kind_of_run_can_be_built(tmp_path):
 
 def test_the_overview_shows_pictures_before_the_comparison_and_no_detail_table(report):
     found = _sections(report, TABS[0])
-    _in_order(found, ["Network State", "Result across", "Outages, violations and findings over time",
+    _in_order(found, ["Network State", "Key figures", "Result across", "Outages, violations and findings over time",
                       "Findings per case", "Restrictions", "Reference network", "Planning cases compared"])
-    assert len(found) == 7, found
+    assert len(found) == 8, found
     assert _run(report, "go('Assessment Overview'), $$('svg').length") >= 2
     text = _run(report, "go('Assessment Overview'), text()")
     assert "1 of 2 planning cases" in text and "already" in text and "only 5 of 60 study times" in text
@@ -183,7 +183,7 @@ def test_without_n1_nothing_is_said_about_violations_after_a_contingency(tmp_pat
 
 def test_a_planning_case_is_read_in_one_place(report):
     _in_order(_sections(report, "Planning Cases"), [
-        "Planning case", "Planned outages", "Outage states", "Result quality", "n-0 and n-1 side by side",
+        "Planning case", "Planned outages", "Outage states", "Result quality", "(n-0)' and (n-1)' side by side",
         "Critical findings", "Critical contingencies", "Smallest reserves", "Violation durations",
         "Further investigation"])
 
@@ -195,18 +195,18 @@ def test_the_reference_stands_on_its_own(report):
 
 
 def test_the_analyses_show_pictures_then_tables(report):
-    _in_order(_sections(report, "n-0 Analysis"), [
-        "When a limit is violated", "Highest line loading", "n-0 result", "Critical findings",
+    _in_order(_sections(report, "(n-0)' Analysis"), [
+        "When a limit is violated", "Highest line loading", "(n-0)' result", "Critical findings",
         "Elements beyond their limit", "Voltages beyond", "Reserves", "Violation durations", "Most loaded"])
-    _in_order(_sections(report, "n-1 Analysis"), [
+    _in_order(_sections(report, "(n-1)' Analysis"), [
         "Critical elements over time", "Findings per case", "Contingency matrix", "Screening", "Study times calculated",
-        "Contingencies by their worst", "Elements by their worst", "How large", "From the contingency", "n-1 result",
+        "Contingencies by their worst", "Elements by their worst", "How large", "From the contingency", "(n-1)' result",
         "Critical findings", "Elements beyond their limit", "Reserves", "Violation periods", "Every single finding"])
 
 
 def test_no_chart_waits_behind_a_closed_section(report):
     assert "'Chart:" not in make_report.TEMPLATE.read_text(encoding="utf-8")
-    assert _run(report, "go('n-1 Analysis'), $$('svg').length") >= 4
+    assert _run(report, "go(N1_TAB), $$('svg').length") >= 4
 
 
 def test_distributions_and_time_of_day_are_tabs_of_their_own(report):
@@ -216,7 +216,7 @@ def test_distributions_and_time_of_day_are_tabs_of_their_own(report):
 
 
 def test_a_picture_with_nothing_to_draw_is_left_out(tmp_path):
-    found = _sections(_report(tmp_path, violations=False), "n-1 Analysis")
+    found = _sections(_report(tmp_path, violations=False), "(n-1)' Analysis")
     assert not [t for t in found if t.startswith(("Contingencies by their worst", "Findings per case", "How large"))], found
 
 
@@ -228,7 +228,7 @@ def test_calculation_quality_holds_the_evidence(report):
 
 def test_the_chosen_case_state_and_contingency_stay_across_tabs_and_back_returns(report):
     seen = _run(report, """(go('Planning Cases', {case: 1}), go('Planning Cases', {state: 2}),
-        go('n-1 Analysis', {contingency: 'Fail Y'}),
+        go(N1_TAB, {contingency: 'Fail Y'}),
         [chosen, context.state, context.contingency, document.getElementById('context').textContent,
          (back(), tab), context.contingency, context.state])""")
     assert seen[:3] == ["1", 2, "Fail Y"]
@@ -317,7 +317,7 @@ def test_the_context_names_a_state_by_its_text_and_not_by_its_internal_number(tm
 
 def test_the_context_tells_a_filter_from_the_way_the_reader_came(report):
     groups = _run(report, """(go('Planning Cases', {case: 1, state: 2, contingency: 'Fail Y', time: '2027-02-03 12:00'}),
-        ['Planning Cases', 'n-0 Analysis', 'n-1 Analysis', 'Reference Network'].map((name) => (go(name),
+        ['Planning Cases', N0_TAB, N1_TAB, 'Reference Network'].map((name) => (go(name),
             Object.fromEntries(['filter', 'part', 'origin'].map((g) => [g,
                 document.getElementById('context').querySelector('.' + g)?.textContent ?? ''])))))""")
     planning, n0, n1, reference = groups
@@ -335,7 +335,7 @@ def test_sections_not_restricted_to_the_chosen_state_say_so(report):
 
 
 def test_the_single_findings_follow_the_chosen_contingency_exactly(report):
-    kept = _run(report, """(go('n-1 Analysis', {case: 1, contingency: 'Fail Y'}),
+    kept = _run(report, """(go(N1_TAB, {case: 1, contingency: 'Fail Y'}),
         rows('ScriptedContingencyEvents').filter(picks).map((r) => r.contingency_name))""")
     assert kept == ["Fail Y"]
 
@@ -418,7 +418,7 @@ def test_the_study_times_stand_right_above_the_matrix_and_share_its_choice(tmp_p
     blocks = [block("(n-1)'", "A", ["2027-02-01 12:00"]), block("(n-1)'", "B", ["2027-02-03 12:00"])]
     page = _written(tmp_path, _tables(), study_times=blocks)
     whole, chosen, screening, reset = _run(page, """(() => {
-        go('n-1 Analysis', {case: 1});
+        go(N1_TAB, {case: 1});
         const hours = () => document.getElementById('matrix-hours'), seen = [hours().textContent];
         matrixShow(1);
         seen.push(hours().textContent, document.getElementById('screening').textContent);
@@ -436,3 +436,62 @@ def test_a_partly_converged_simulation_is_not_called_converged(tmp_path):
     found = _run(_written(tmp_path, tables), """(go('Planning Cases', {case: 1}), $$('.pill')
         .filter((p) => p.textContent === 'PARTLY CONVERGED').map((p) => p.getAttribute('class')))""")
     assert found == ["pill pre"]
+
+
+def _key_figures():
+    moves = {"outage": [3, 1], "outage_after": [5, 2], "contingency": [2, 0], "contingency_case": [6, 0]}
+    case = {"states": {"n0": 0, "n0_case": 3, "n1": 2, "n1_case": 9}, "moves": moves, "lodf": None,
+            "n0": {"overloaded": 2, "longest": {"hours": 12.0, "element": "110 A-B", "share": 0.1}},
+            "n1": {"overloaded": 4, "longest": {"times": 7, "element": "110 C-D", "of": 60}}}
+    other = {"states": dict.fromkeys(case["states"]), "moves": dict.fromkeys(moves), "n0": {"overloaded": 0},
+             "n1": {"overloaded": 0}, "lodf": {"value": -0.62, "outage": "110 X", "element": "110 Y"}}
+    return {"cases": {"Critical works": case, "Screened works": other}, "overloaded": {"n0": 2, "n1": 4},
+            "shared": {"n0": 1, "n1": 0}}
+
+
+def test_the_key_figures_follow_the_chosen_case_and_level(tmp_path):
+    page = _written(tmp_path, _tables(), key_figures=_key_figures())
+    every, after, one = _run(page, """(() => {
+        const seen = () => (render(true), keyFigures().textContent);
+        const all = seen();
+        keyPick.level = 'n1';
+        const second = seen();
+        keyPick.scope = '2';
+        return [all, second, seen()];
+      })()""")
+    assert "1 / 2" in every and "1 of them in 2 or more cases" in every and "110 A-B" in every
+    assert "0.62" in every and "110 X \u2192 110 Y" in every
+    assert "7 study times" in after and "110 C-D" in after and "110 A-B" not in after
+    assert "0 / 1" in one and "110 C-D" not in one
+
+
+def test_the_state_matrix_counts_the_steps_and_leaves_an_unknown_state_open(tmp_path):
+    page = _written(tmp_path, _tables(), key_figures=_key_figures())
+    known, unknown = _run(page, "[1, 2].map((n) => stateMatrix(cases.find((c) => c.case_order === n)).textContent)")
+    for text in ("\u25b2 3", "\u25bc 1", "\u25b2 6", "within limits", "elements beyond a limit"):
+        assert text in known
+    assert "not calculated" in unknown and "not known" in unknown and "within limits" not in unknown
+    assert any(title.startswith("Network state matrix") for title in _sections(page, "Assessment Overview"))
+
+
+def test_the_n1_analysis_starts_with_how_it_was_calculated(tmp_path):
+    tables = _tables()
+    for row in tables["ScriptedCoverage"]:
+        row.update(pairs_theoretical=600, pairs_applicable_case=590, pairs_screened_out=100, pairs_not_applicable=10,
+                   reference_pairs_not_needed=0, pairs_failed=0, pairs_missing=0, contingencies_defined=10)
+    blocks = [{"case": name, "level": level, "topology": "A", "off": [], "stages": [], "times": ["2027-02-01 12:00"],
+               "stamps": ["2027-02-01 12:00"], "counts": [count], "states": ["all"], "method": method}
+              for name, method in (("Critical works", "full AC"), ("Screened works", "DC screening"))
+              for level, count in (("n-1", 10), ("(n-1)'", 9))]
+    page = _written(tmp_path, tables, study_times=blocks)
+    assert _sections(page, "(n-1)' Analysis")[0].startswith("How n-1 and (n-1)' were calculated")
+    full, screened = _run(page, "[1, 2].map((n) => methodPicture(cases.find((c) => c.case_order === n)).textContent)")
+    assert "No pre-selection" in full and "19 load flows" in full and "10 not applicable" in full
+    assert "3. DC screening" in screened and "490 of 590 pairs" in screened
+
+
+def test_a_run_with_n1_alone_does_not_claim_planned_outages(tmp_path):
+    tables = _tables()
+    for row in tables["ScriptedCoverage"]:
+        row["level"] = "n-1"
+    assert _run(_written(tmp_path, tables), "[N0_TAB, N1_TAB]") == ["(n-0)' Analysis", "n-1 Analysis"]

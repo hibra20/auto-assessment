@@ -19,6 +19,7 @@ from outage_assessment import values as oa_values  # noqa: E402
 from outage_assessment.config import N1_PRIME, N1_REFERENCE, PLAN_READY  # noqa: E402
 from outage_assessment.core import cases as core_cases  # noqa: E402
 from outage_assessment.core import compare as core_compare  # noqa: E402
+from outage_assessment.core import key_figures as core_key_figures  # noqa: E402
 from outage_assessment.core import judgement as core_judgement  # noqa: E402
 from outage_assessment.core import profiles as core_profiles  # noqa: E402
 from outage_assessment.core import series as core_series  # noqa: E402
@@ -204,7 +205,19 @@ def sweep(network, outages, hours):
     return found
 
 
-def screen(sides, outages):
+def highest_factor(network, off):
+    """(factor, outage, branch): the flow change per MW of the lost branch equals the flow a transfer of 1 MW between
+    its ends causes without it."""
+    found = []
+    for failed, a, b, _reactance in BRANCHES:
+        matrix = network.matrix(off | {failed})
+        if failed not in off and matrix is not None:
+            transfer = [float(bus == a) - float(bus == b) for bus in BUSES]
+            found += [(flow, failed, name) for name, flow in zip(NAMES, flows(matrix, transfer, off | {failed}))]
+    return max(found)
+
+
+def screen(network, sides, outages):
     """Stands for the flow estimate: per topology the study time with the highest loading after any outage, calculated
     on both sides with every contingency; the other study times lose their results. The groups of the estimate."""
     groups = []
@@ -212,7 +225,7 @@ def screen(sides, outages):
         topologies = {}
         for moment in side['times']:
             topologies.setdefault(frozenset(off_at(fixed, int(moment / 3600.0 - START))), []).append(moment)
-        for moments in topologies.values():
+        for off, moments in topologies.items():
             scores = {}
             for moment in moments:
                 key, value = max((item for item in side['times'][moment].items() if item[0][2] == 'loading'),
@@ -221,7 +234,7 @@ def screen(sides, outages):
             ranking = sorted(scores, key=lambda moment: (-scores[moment][1], moment))
             groups.append({'side': number, 'level': level, 'moments': moments, 'estimable': len(NAMES), 'always': [],
                            'unusable': [], 'scores': scores, 'ranking': ranking, 'chosen': ranking[:1],
-                           'fallback': {}})
+                           'fallback': {}, 'lodf': highest_factor(network, off)})
     selected = {moment for group in groups for moment in group['chosen']}
     for side in sides:
         for name in ('times', 'present', 'absent'):
@@ -238,7 +251,7 @@ def n1_result(network, plan, outages, screened=False):
              'off': {N1_REFERENCE: [], N1_PRIME: windows}}
     if screened:
         sweeps = {'chosen_times': True, 'window_times': sorted(sides[0]['times'])}
-        entry.update(method='E', reference=dict(sweeps), scenario=dict(sweeps), estimate_trace=screen(sides, outages),
+        entry.update(method='E', reference=dict(sweeps), scenario=dict(sweeps), estimate_trace=screen(network, sides, outages),
                      names={'\\Example\\Fail ' + name: name for name in NAMES})
     kept, n1_evaluate.load_sides = n1_evaluate.load_sides, lambda *_sweeps: sides
     try:
@@ -287,11 +300,13 @@ def example():
                                                  'example', 'EXAMPLE - NOT A POWERFACTORY RESULT')
     report_publish.validate_payload(payload)
     return payload, {'study': STUDY, 'profiles': core_profiles.report_profiles(results),
+                     'key_figures': core_key_figures.report_key_figures(results),
                      'study_times': core_study_times.report_study_times(results, [])}
 
 
 if __name__ == '__main__':
-    folder = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'output' / 'html-bericht'
+    folders = [value for value in sys.argv[1:] if value != '--keep']
+    folder = Path(folders[0]) if folders else ROOT / 'output' / 'html-bericht'
     folder.mkdir(parents=True, exist_ok=True)
     tables, extras = example()
     saved, report = folder / 'beispiel.json', folder / 'beispiel.html'

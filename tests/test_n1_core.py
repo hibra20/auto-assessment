@@ -1352,6 +1352,15 @@ def test_lodf_estimate_adds_the_flow_of_the_outaged_branch_to_the_parallel_one()
     assert estimate[0, 1] == pytest.approx(60.0) and estimate[0, 0] == 0.0
 
 
+def test_the_highest_factor_names_the_outage_and_the_branch_and_leaves_out_the_outage_itself():
+    numpy = pytest.importorskip("numpy")
+    branches = [Obj(name, "ElmLne") for name in ("L0", "L1", "L2")]
+    lodf = numpy.array([[-1.0, 0.2, 0.9], [-0.7, -1.0, 0.1], [0.3, 0.4, -1.0]])
+    assert n1_screening.highest_lodf(lodf, [0, 1], branches) == (-0.7, "L0", "L1")
+    assert n1_screening.highest_lodf(lodf, [0, 2], branches) == (0.9, "L2", "L0")
+    assert n1_screening.highest_lodf(lodf, [], branches) is None
+
+
 class SimulationResult(Obj):
     """A result object: it records what has a monitor at the time of the calculation."""
 
@@ -2101,6 +2110,7 @@ def _estimated_screening(monkeypatch, loadings, always=(), unusable=()):
     monkeypatch.setattr(n1_screening, "contingency_equipment", lambda _command: outages)
     monkeypatch.setattr(n1_screening, "network_model", lambda *_a: (lines, None, None, None, None))
     monkeypatch.setattr(n1_screening, "lodf_matrix", lambda *_a: (None, set()))
+    monkeypatch.setattr(n1_screening, "highest_lodf", lambda *_a: None)
     rows = list(range(len(loadings)))
     broken = [row in unusable for row in rows]
     flat = [[row, row] for row in rows]     # the n-0 loading of both lines

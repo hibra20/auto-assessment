@@ -17,6 +17,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 - [ ] **H5** Abdeckung, in PowerFactory ungeprüft: Einen Fall mit DC screening und einen mit Flow estimate rechnen.
       „Not applicable“ muss der Summe der Freischaltstunden je Betriebsmittel entsprechen (plus abgetrennte), im
       Register und in „Coverage“ gleich. „Balance of the n-1 reference“ muss je Zeile aufgehen. (26.12.)
+- [ ] **H6** Kennzahlen, Netzzustandsmatrix und höchster LODF, in PowerFactory ungeprüft: Einen Lauf mit Flow estimate
+      rechnen. Die Kachel „Highest |LODF|“ muss Ausfall und Betriebsmittel nennen, die Zahlen der Matrix müssen zu den
+      Befundlisten des Falls passen. Die LODF-Funktion lief lokal nicht, weil numpy fehlt. (26.12.)
 - [ ] **B30** Variationen ignorieren, in PowerFactory ungeprüft: Mit abgewählter Variation einen Lauf mit n-1 und Flow
       estimate rechnen. Das Log nennt sie „ignored in the topology“, für ihr Datum wird kein Studienzeitpunkt
       eingestellt, und die Variation bleibt aktiv. Liegt ein Betriebsmittel erst durch sie im Netz, hat es keinen
