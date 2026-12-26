@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..values import _format_pf_time
-from .texts import FLOW_KINDS, MARK_FIXED, MARK_IN_CASE
+from .texts import FLOW_COLUMNS, FLOW_KINDS, MARK_FIXED, MARK_IN_CASE
 from .tables import column_widths, filter_rows, sort_rows, timeline_scale
 from .theme import STATUS_TONES, Theme, tooltip_html
 
@@ -654,78 +654,170 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
                     self.on_select(index)
                     return
 
-    class FlowDiagram(QtWidgets.QWidget):
-        """A flowchart of one approach (N1_METHODS)."""
+    class MethodDiagram(QtWidgets.QWidget):
+        """One n-1 method as a flowchart: the reference and two planning cases, per topology the steps of the method."""
 
-        LINE, TITLE, PAD, GAP = 17, 19, 8, 18
+        WIDTH, COLUMN, GAP = 1110, 356, 21
+        HEIGHTS = {'matrix': 104, 'bars': 88, 'taken': 40, 'some': 100, 'all': 100, 'ask': 40}
+        TOP = 134       # where the columns start
+        ORIGIN = 122    # where the topologies of a column come from, above its first topology
 
-        def __init__(self, steps, loop):
+        def __init__(self, steps, ac_line):
             super().__init__()
-            self.steps, self.loop = tuple(steps), loop
-            self.heights = [2 * self.PAD + self.TITLE + self.LINE * len(step[2]) for step in self.steps]
-            self.setMinimumHeight(sum(self.heights) + self.GAP * (len(self.steps) - 1) + 44)
-            self.setMinimumWidth(460)
+            self.steps, self.ac_line = tuple(steps), ac_line
+            block = 58 + sum(self.HEIGHTS[step[0]] + 12 for step in self.steps)
+            self.end = self.TOP + 46 + self.ORIGIN + max(len(column[2]) for column in FLOW_COLUMNS) * (block + 10)
+            self.setFixedSize(self.WIDTH, self.end + 112)
+
+        def box(self, painter, rect, kind, title, detail='', top=False):
+            fill, border, text = FLOW_KINDS[kind]
+            painter.setPen(QtGui.QPen(colour(border), 1.3))
+            painter.setBrush(colour(fill))
+            painter.drawRoundedRect(rect, 7, 7)
+            painter.setPen(colour(text))
+            bold = QtGui.QFont(self.font())
+            bold.setBold(True)
+            painter.setFont(bold)
+            centre = _enum_int(enum('AlignmentFlag.AlignCenter'))
+            if top or detail:
+                painter.drawText(QtCore.QRectF(rect.left(), rect.top() + 4, rect.width(), 16), centre, title)
+                painter.setFont(self.font())
+                if detail:
+                    painter.drawText(QtCore.QRectF(rect.left(), rect.top() + 20, rect.width(), 15), centre, detail)
+            else:
+                painter.drawText(rect, centre, title)
+                painter.setFont(self.font())
+
+        def arrow(self, painter, x, top, bottom):
+            painter.setPen(QtGui.QPen(colour(Theme.MUTED), 1.4))
+            painter.drawLine(QtCore.QPointF(x, top), QtCore.QPointF(x, bottom))
+            for offset in (-4, 4):
+                painter.drawLine(QtCore.QPointF(x + offset, bottom - 5), QtCore.QPointF(x, bottom))
+
+        def square(self, painter, x, y, width, height, fill):
+            painter.setPen(no_pen)
+            painter.setBrush(colour(fill))
+            painter.drawRect(QtCore.QRectF(x, y, width, height))
+
+        def origin(self, painter, x, y, topologies, outages):
+            """The outage windows and expansion stages of a column over the study times, and the topologies they make."""
+            align = _enum_int(enum('AlignmentFlag.AlignCenter'))
+            left = _enum_int(enum('AlignmentFlag.AlignLeft')) | _enum_int(enum('AlignmentFlag.AlignVCenter'))
+            bold = QtGui.QFont(self.font())
+            bold.setBold(True)
+
+            def text(rect, value, shade, how=align, font=None):
+                painter.setFont(font or self.font())
+                painter.setPen(colour(shade))
+                painter.drawText(rect, how, value)
+
+            text(QtCore.QRectF(x - 170, y, 340, 16), 'Where the topologies come from', Theme.TEXT, font=bold)
+            rows = [('Outage ' + name, hours) for name, hours in outages] or [('Outages', ())]
+            top = y + 20
+            for name, hours in rows + [('Stages', ())]:
+                text(QtCore.QRectF(x - 170, top, 76, 14), name, Theme.TEXT, left)
+                self.square(painter, x - 90, top, 240, 14, '#F1F5F9')
+                if hours:
+                    self.square(painter, x - 90 + 10 * (hours[0] - 1), top, 10 * len(hours), 14, '#64748B')
+                    text(QtCore.QRectF(x - 90 + 10 * (hours[0] - 1), top, 10 * len(hours), 14),
+                         'off, h {} to {}'.format(hours[0], hours[-1]), '#FFFFFF')
+                else:
+                    text(QtCore.QRectF(x - 90, top, 240, 14), 'none in this example', '#94A3B8')
+                top += 18
+            of = [next(number for number, entry in enumerate(topologies) if hour in entry[2]) for hour in range(1, 25)]
+            text(QtCore.QRectF(x - 170, top + 4, 76, 18), 'Topology', Theme.TEXT, left, bold)
+            first = 0
+            for hour in range(1, 25):
+                if hour == 24 or of[hour] != of[first]:
+                    band = QtCore.QRectF(x - 90 + 10 * first, top + 4, 10 * (hour - first) - 1, 18)
+                    self.square(painter, band.x(), band.y(), band.width(), band.height(), topologies[of[first]][1])
+                    text(band, 'T{}'.format(of[first] + 1), '#FFFFFF', font=bold)
+                    first = hour
+            text(QtCore.QRectF(x - 170, top + 26, 340, 15),
+                 'each change of the band is another topology' if len(topologies) > 1
+                 else 'a stage taking effect would add a topology', Theme.MUTED)
+
+        def picture(self, painter, step, x, y, colour_name, hours, taken):
+            """The schematic drawing inside one step box, below its two lines; x = middle of the column."""
+            if step == 'matrix':
+                for row in range(5):
+                    for column in range(5):
+                        shade = '#CBD5E1' if row == column else ('#FCA5A5', '#E9EEF4', '#93C5FD', '#FECACA')[
+                            (3 * row + 5 * column) % 4]
+                        self.square(painter, x - 55 + 22 * column, y + 40 + 12 * row, 20, 10, shade)
+            elif step == 'bars':
+                for number in range(24):
+                    height = 3 if number + 1 not in hours else 18 + 9 * ((number * 7) % 5) / 2.0 + (12 if number + 1 == taken else 0)
+                    shade = '#E9EEF4' if number + 1 not in hours else '#D97706' if number + 1 == taken else colour_name
+                    self.square(painter, x - 144 + 12 * number, y + 82 - height, 10, height, shade)
+            elif step in ('some', 'all'):
+                for row in range(5):
+                    for number in range(24):
+                        on = number + 1 in hours and (step == 'all' or (row * 5 + number * 3) % 7 == 0)
+                        shade = colour_name if on else '#C9DCEB' if number + 1 in hours else '#E9EEF4'
+                        self.square(painter, x - 144 + 12 * number, y + 40 + 11 * row, 11, 10, shade)
 
         def paintEvent(self, _event):
             painter = QtGui.QPainter(self)
             painter.setRenderHint(antialias)
             painter.fillRect(self.rect(), colour(Theme.SURFACE))
-            width = self.width()
-            box, side = min(width * 0.62, 460), width * 0.22
-            left = max(24.0, (width - box - side - 36) / 2)
-            centre, top, rects = left + box / 2, 22.0, []
-            for height in self.heights:
-                rects.append(QtCore.QRectF(left, top, box, height))
-                top += height + self.GAP
-            wrap = _enum_int(enum('AlignmentFlag.AlignCenter')) | _enum_int(enum('TextFlag.TextWordWrap'))
-            first, last, caption = self.loop
-            frame = QtCore.QRectF(left - 16, rects[first].top() - 14, box + side + 52,
-                                  rects[last].bottom() - rects[first].top() + 22)
-            painter.setPen(QtGui.QPen(colour('#5B8DEF'), 1.2, enum('PenStyle.DashLine')))
-            painter.setBrush(enum('BrushStyle.NoBrush'))
-            painter.drawRoundedRect(frame, 10, 10)
-            painter.drawText(QtCore.QRectF(frame.left(), frame.top() + 1, frame.width() - 8, 14),
-                             enum('AlignmentFlag.AlignRight'), '↻ ' + caption)
+            centre = self.WIDTH / 2.0
+            middles = [self.COLUMN / 2.0 + number * (self.COLUMN + self.GAP) for number in range(len(FLOW_COLUMNS))]
+            self.box(painter, QtCore.QRectF(centre - 340, 6, 680, 40), 'data',
+                     "Time series (QDS): n-0 for the reference, (n-0)' for every planning case",
+                     'the time steps inside the outage windows of a case are its study times')
+            self.arrow(painter, centre, 46, 60)
+            self.box(painter, QtCore.QRectF(centre - 340, 60, 680, 40), 'data', 'Group the study times by topology',
+                     'topology = equipment switched off + expansion stages in force; one case can have several')
+            painter.setPen(QtGui.QPen(colour(Theme.MUTED), 1.4))
+            painter.drawLine(QtCore.QPointF(centre, 100), QtCore.QPointF(centre, 116))
+            painter.drawLine(QtCore.QPointF(middles[0], 116), QtCore.QPointF(middles[-1], 116))
+            align = _enum_int(enum('AlignmentFlag.AlignCenter'))
             bold = QtGui.QFont(self.font())
             bold.setBold(True)
-            for index, ((kind, title, lines, branch), rect) in enumerate(zip(self.steps, rects)):
-                fill, border, text = FLOW_KINDS[kind]
-                pen = QtGui.QPen(colour(border), 1.3,
-                                 enum('PenStyle.DashLine') if kind == 'planned' else enum('PenStyle.SolidLine'))
-                painter.setPen(pen)
-                painter.setBrush(colour(fill))
-                if kind == 'decision':
-                    cut, middle = 22, rect.center().y()
-                    painter.drawPolygon(QtGui.QPolygonF([
-                        QtCore.QPointF(rect.left(), middle), QtCore.QPointF(rect.left() + cut, rect.top()),
-                        QtCore.QPointF(rect.right() - cut, rect.top()), QtCore.QPointF(rect.right(), middle),
-                        QtCore.QPointF(rect.right() - cut, rect.bottom()), QtCore.QPointF(rect.left() + cut, rect.bottom())]))
-                else:
-                    painter.drawRoundedRect(rect, 7, 7)
-                painter.setPen(colour(text))
+            for number, ((title, under, topologies, outages), x) in enumerate(zip(FLOW_COLUMNS, middles)):
+                self.arrow(painter, x, 116, self.TOP)
+                frame = QtCore.QRectF(x - self.COLUMN / 2.0 + 1, self.TOP, self.COLUMN - 2, self.end + 100 - self.TOP)
+                painter.setPen(QtGui.QPen(colour(topologies[0][1]), 1.2))
+                painter.setBrush(enum('BrushStyle.NoBrush'))
+                painter.drawRoundedRect(frame, 9, 9)
                 painter.setFont(bold)
-                painter.drawText(QtCore.QRectF(rect.left(), rect.top() + self.PAD, box, self.TITLE), wrap, title)
+                painter.drawText(QtCore.QRectF(frame.left(), self.TOP + 6, frame.width(), 17), align, title)
                 painter.setFont(self.font())
-                for number, line in enumerate(lines):
-                    painter.drawText(QtCore.QRectF(rect.left() + 6, rect.top() + self.PAD + self.TITLE
-                                                   + number * self.LINE, box - 12, self.LINE), wrap, line)
-                painter.setPen(QtGui.QPen(colour(Theme.MUTED), 1.4))
-                if index + 1 < len(rects):
-                    end = rects[index + 1].top()
-                    painter.drawLine(QtCore.QPointF(centre, rect.bottom()), QtCore.QPointF(centre, end))
-                    for offset in (-4, 4):
-                        painter.drawLine(QtCore.QPointF(centre + offset, end - 6), QtCore.QPointF(centre, end))
-                if branch is not None:
-                    middle = rect.center().y()
-                    note = QtCore.QRectF(rect.right() + 36, middle - 20, side - 4, 40)
-                    painter.drawLine(QtCore.QPointF(rect.right(), middle), QtCore.QPointF(note.left(), middle))
-                    painter.drawText(QtCore.QRectF(rect.right() + 4, middle - 17, 30, 15),
-                                     enum('AlignmentFlag.AlignCenter'), branch[0])
-                    painter.setPen(QtGui.QPen(colour(Theme.BORDER_STRONG), 1))
-                    painter.setBrush(colour(Theme.SUBTLE))
-                    painter.drawRoundedRect(note, 6, 6)
-                    painter.setPen(colour(Theme.TEXT))
-                    painter.drawText(note.adjusted(3, 0, -3, 0), wrap, branch[1])
+                painter.setPen(colour(Theme.MUTED))
+                painter.drawText(QtCore.QRectF(frame.left(), self.TOP + 24, frame.width(), 15), align, under)
+                self.origin(painter, x, self.TOP + 46, topologies, outages)
+                y = self.TOP + 46 + self.ORIGIN
+                for name, shade, hours in topologies:
+                    painter.setPen(colour(shade))
+                    painter.setFont(bold)
+                    painter.drawText(QtCore.QRectF(frame.left(), y, frame.width(), 16), align, name)
+                    painter.setFont(self.font())
+                    taken = hours[-4] if any(step[0] == 'taken' for step in self.steps) else None
+                    for hour in range(24):
+                        fill = '#D97706' if hour + 1 == taken else shade if hour + 1 in hours else '#E9EEF4'
+                        self.square(painter, x - 144 + 24 * (hour % 12), y + 20 + 17 * (hour // 12), 22, 15, fill)
+                        painter.setPen(colour('#FFFFFF' if hour + 1 in hours else '#94A3B8'))
+                        painter.drawText(QtCore.QRectF(x - 144 + 24 * (hour % 12), y + 20 + 17 * (hour // 12), 22, 15),
+                                         align, str(hour + 1))
+                    y += 58
+                    for step, head, detail in self.steps:
+                        self.arrow(painter, x, y - 2, y + 9)
+                        kind = {'matrix': 'matrix', 'taken': 'taken', 'all': 'data'}.get(step, 'screen')
+                        if step == 'taken':
+                            head = 'Study time taken: h {}'.format(taken)
+                            detail = 'highest estimate ' + detail
+                        self.box(painter, QtCore.QRectF(x - 166, y + 10, 332, self.HEIGHTS[step]), kind, head, detail,
+                                 top=True)
+                        self.picture(painter, step, x, y + 10, shade, hours, taken)
+                        y += self.HEIGHTS[step] + 12
+                    y += 10
+                self.arrow(painter, x, self.end - 8, self.end + 4)
+                self.box(painter, QtCore.QRectF(x - 166, self.end + 4, 332, 40), 'ac', 'AC load flow', self.ac_line)
+                self.arrow(painter, x, self.end + 44, self.end + 54)
+                self.box(painter, QtCore.QRectF(x - 166, self.end + 54, 332, 40), 'data',
+                         'n-1: the baseline' if number == 0 else "(n-1)' against n-1",
+                         'at the study times of each case' if number == 0 else 'same contingency, same study time')
 
     class Window(QtWidgets.QDialog):
         """The dialog window; closing and Escape go through the case manager's own cancel."""
@@ -861,5 +953,5 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
     return types.SimpleNamespace(
         GuideOverlay=GuideOverlay, binding=binding, QtCore=QtCore, QtGui=QtGui, QtWidgets=QtWidgets, Qt=Qt, enum=enum, roles=roles, keys=keys,
         QShortcut=QShortcut, KeyFilter=KeyFilter, FilterTable=FilterTable, Timeline=Timeline, Window=Window,
-        TopologyStrip=TopologyStrip, FlowDiagram=FlowDiagram,
+        TopologyStrip=TopologyStrip, MethodDiagram=MethodDiagram,
         colour=colour, align_left=align_left)

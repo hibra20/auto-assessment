@@ -335,7 +335,7 @@ def test_the_contingency_matrix_is_built_from_every_finding_and_keeps_unknown_ap
 
 def test_the_study_times_name_the_expansion_stages_in_force():
     template = make_report.TEMPLATE.read_text(encoding="utf-8")
-    assert "'Expansion stages in force'" in template and "block.stages" in template
+    assert "'Expansion stages in force: '" in template and "· in force: ${block.stages" in template
 
 
 def _found(contingency, element, excess, time, status, **more):
@@ -388,20 +388,17 @@ def test_the_n1_side_of_a_compared_case_has_its_findings_from_the_values_before_
     assert [group["level"] for group in data["aggregates"]["matrix"]] == ["(n-1)'", "n-1"]
 
 
-def test_the_page_has_the_screening_diagram_and_columns_that_can_be_dragged():
+def test_the_tables_have_columns_that_can_be_dragged():
     template = make_report.TEMPLATE.read_text(encoding="utf-8")
-    assert "'Screening: which study times were calculated'" in template and "col-resize" in template
+    assert "col-resize" in template
     assert template.count("resizable(") >= 3, "the definition, the matrix and the summary tables"
 
 
-def test_the_screening_explains_the_method_with_a_picture_and_is_reached_from_the_head_of_the_n1_page():
+def test_one_flowchart_explains_the_method_and_is_reached_from_the_head_of_the_n1_page():
     template = make_report.TEMPLATE.read_text(encoding="utf-8")
-    assert "reveal('screening')" in template and "screened.id = 'screening'" in template, "results first, one click to the method"
-    assert "function studyPicture(" in template and "class: 'howto'" in template
-    for step in ("Group the study times", "Estimate every cell", "Pick one per topology", "Calculate it exactly",
-                 "Calculate everything", "DC screening of every cell"):
-        assert "'" + step + "'" in template, step
-
+    assert "reveal('method')" in template and "made.id = 'method'" in template
+    for gone in ("function screening(", "function studyTimes(", "function methodPicture("):
+        assert gone not in template, "one drawing of the method, not several: " + gone
 
 def test_an_empty_matrix_cell_can_tell_why_it_is_empty(tmp_path):
     events = [dict(_event("K1", 5.0, "L1", "NEW"), criterion="Loading", change_text="-")]

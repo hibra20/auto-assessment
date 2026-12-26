@@ -452,6 +452,15 @@ def compact(tables):
     return result
 
 
+def case_elements(events):
+    """{case_order: {status: names of the elements with a finding of that status after a contingency}}, complete."""
+    found = {}
+    for event in events:
+        found.setdefault(str(event.get('case_order')), {}).setdefault(event.get('status'), set()).add(
+            event.get('element_name'))
+    return {case: {status: sorted(names, key=str) for status, names in by.items()} for case, by in found.items()}
+
+
 def write_report(source, target):
     """Write the HTML file; it appears complete or not at all."""
     with open(source, encoding='utf-8') as stream:
@@ -468,6 +477,7 @@ def write_report(source, target):
     shown, profiles = numbered(shown, saved.get('profiles'), numbers)
     counted['state_events'] = compact({'': numbered({'': further}, None, numbers)[0]['']})['']
     counted['critical_times'] = critical_times(events)
+    counted['case_elements'] = case_elements(events)
     if saved.get('study_times'):
         counted['topologies'] = topology_summaries(
             saved['tables'].get('ScriptedContingencyEvents') or [],

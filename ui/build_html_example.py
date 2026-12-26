@@ -217,6 +217,25 @@ def highest_factor(network, off):
     return max(found)
 
 
+def worked(network, off, hour):
+    """The estimate of one hour in numbers, as screening.worked_estimate gives it: here a DC model, so exact."""
+    active = network.power[hour][0]
+
+    def signed(without):
+        angles = dict(zip(BUSES, solve(network.matrix(without), active)))
+        return {name: 0.0 if name in without else (angles[a] - angles[b]) / reactance for name, a, b, reactance in BRANCHES}
+    before, found = signed(off), []
+    rating = dict(zip(NAMES, network.rating))
+    for failed in NAMES:
+        if failed in off or network.matrix(off | {failed}) is None:
+            continue
+        after = signed(off | {failed})
+        loading, name = max((100.0 * abs(flow) / rating[name], name) for name, flow in after.items() if name != failed)
+        factor = (after[name] - before[name]) / before[failed] if before[failed] else 0.0
+        found.append(('\\Example\\Fail ' + failed, name, before[name], factor, before[failed], loading))
+    return sorted(found, key=lambda row: -row[5])
+
+
 def screen(network, sides, outages):
     """Stands for the flow estimate: per topology the study time with the highest loading after any outage, calculated
     on both sides with every contingency; the other study times lose their results. The groups of the estimate."""
@@ -234,7 +253,8 @@ def screen(network, sides, outages):
             ranking = sorted(scores, key=lambda moment: (-scores[moment][1], moment))
             groups.append({'side': number, 'level': level, 'moments': moments, 'estimable': len(NAMES), 'always': [],
                            'unusable': [], 'scores': scores, 'ranking': ranking, 'chosen': ranking[:1],
-                           'fallback': {}, 'lodf': highest_factor(network, off)})
+                           'fallback': {}, 'lodf': highest_factor(network, off),
+                           'worked': worked(network, off, int(ranking[0] / 3600.0 - START))})
     selected = {moment for group in groups for moment in group['chosen']}
     for side in sides:
         for name in ('times', 'present', 'absent'):

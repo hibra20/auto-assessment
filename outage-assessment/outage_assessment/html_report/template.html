@@ -273,10 +273,37 @@
       .badge.zero {
         opacity: 0.35;
       }
-      .method + .method {
-        margin-top: 18px;
-        padding-top: 6px;
-        border-top: 1px solid var(--line);
+      .lanes {
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(270px, 1fr);
+        gap: 14px;
+        align-items: start;
+        overflow-x: auto;
+      }
+      .lane {
+        border: 1px solid var(--line2);
+        border-radius: 8px;
+        padding: 10px 12px;
+        overflow-wrap: anywhere;
+      }
+      .lane h3 {
+        text-align: center;
+      }
+      .lane h4 {
+        margin: 12px 0 2px;
+      }
+      .lane .stages {
+        gap: 1px;
+        margin: 3px 0;
+      }
+      .lane .stages .stage {
+        padding: 5px 10px;
+        box-shadow: none;
+      }
+      .lane svg {
+        width: 100%;
+        margin-top: 4px;
       }
       button.link {
         border: 0;
@@ -555,31 +582,6 @@
       .tbl.sized .body .row {
         width: max-content;
         min-width: 100%;
-      }
-      .howto {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-        gap: 8px;
-        margin: 10px 0;
-        padding: 0;
-        list-style: none;
-        counter-reset: step;
-      }
-      .howto li {
-        counter-increment: step;
-        display: flex;
-        flex-direction: column;
-        gap: 3px;
-        padding: 9px 12px;
-        border: 1px solid var(--line);
-        border-radius: 8px;
-      }
-      .howto li b::before {
-        content: counter(step) '. ';
-      }
-      .howto li span {
-        color: var(--mut);
-        font-size: 12.5px;
       }
       .stages {
         display: flex;
@@ -4107,9 +4109,7 @@
       function hourChoice(block) {
         const e = block.estimate;
         if (!e) return { nodes: [], width: 0 };
-        const stage = (head, detail, key) => $('div', { class: key ? 'stage key' : 'stage' }, $('b', {}, head), $('span', {}, detail)),
-          down = () => $('i', { 'aria-hidden': 'true' }, '↓'),
-          list = e.rows.map((row) => ({
+        const list = e.rows.map((row) => ({
             Time: block.times[row.position],
             Rank: row.rank ?? '-',
             'Highest estimated loading %': percentage(row.value),
@@ -4123,18 +4123,6 @@
         return {
           width: 1100,
           nodes: [
-            $(
-              'div',
-              { class: 'stages' },
-              stage(`${block.times.length} study times with this topology`, "n-0 flows of each of them, without a load flow per outage"),
-              down(),
-              stage(
-                e.estimable == null ? 'Estimate not kept with the result' : `Loading estimated after ${e.estimable} outages at each study time`,
-                e.always.length ? `${e.always.length} outages have no estimate; they are calculated wherever a study time is selected` : 'one LODF matrix for this topology',
-              ),
-              down(),
-              stage(`${selectedRows(e).length} study time(s) calculated in AC`, 'with every contingency at the worst one', true),
-            ),
             selectedTimes(block),
             $('h3', {}, 'All study times of this topology'),
             table(list, Object.keys(list[0] || {}), { name: 'hours', wrap: true }),
@@ -4181,45 +4169,6 @@
           Math.max(820, picture.width + 40, estimate.width + 40),
         );
       }
-      function studyTimes() {
-        const BLOCK = Symbol('block'),
-          list = STUDY.filter((b) => chosen === '' || String((cases.find((c) => c.case_name === b.case) || {}).case_order) === String(chosen)),
-          estimate = list.some((b) => b.estimate),
-          staged = list.some((b) => (b.stages || []).length),
-          body = list.map((b) => ({
-            Case: b.case,
-            Level: b.level,
-            Topology: b.topology,
-            'Switched off': b.off.join(', ') || 'nothing',
-            ...(staged ? { 'Expansion stages in force': (b.stages || []).join(', ') || 'none new' } : {}),
-            'Study times': b.times.length,
-            'With a calculation': b.counts.filter((n) => n > 0).length,
-            'Contingencies per study time': spread(b.counts),
-            ...(estimate
-              ? {
-                  'Selected study times': b.estimate ? selectedRows(b.estimate).map((row) => b.times[row.position]).join(', ') || 'none' : '-',
-                }
-              : {}),
-            Method: b.method,
-            [BLOCK]: b,
-          }));
-        return card(
-          'Study times calculated, by topology',
-          terms([
-            ['Topology', 'The equipment switched off at a study time, together with the expansion stages that have taken effect since the first study time. The same letter is the same topology, on n-1 and (n-1)\' and across cases. Switching by characteristics, scripts or events is not seen.'],
-            ['With a calculation', "Study times at which at least one contingency was calculated in AC, counted from the result rows."],
-            ['Selected study times', 'Flow estimate only. For every topology it builds one LODF matrix (how the flow of an outaged line or transformer spreads over the others), applies it to the n-0 flows of every study time and takes the one study time with the highest estimated loading, relative to the limit, after any outage. Only that one is calculated in AC, with every contingency. A contingency that does not converge there is calculated at the next-highest one, at most three study times. The other study times have no n-1 result.'],
-            ['Click', 'A row opens the selected study times with the reason and the outages calculated there, a table of every study time of the topology with its rank, and every day and hour of the case.'],
-          ]),
-          table(body, body.length ? Object.keys(body[0]) : [], {
-            name: 'topologies',
-            wrap: true,
-            empty: 'No study time of n-1 in this run.',
-            click: (r) => studyWindow(r[BLOCK]),
-          }),
-        );
-      }
-
       // ---- (n-0)': tables first ----
       function beyondRows(keep = mine) {
         return [
@@ -4463,8 +4412,7 @@
       };
       const TOPO = AGG.topologies || [], // per block of the study times: counts and its own matrix
         matrixPick = { group: 0, metric: 'Highest value', find: '', topology: null, case: null };
-      let matrixShow = () => {}, // set by the matrix card: show the matrix of one topology
-        screenShow = () => {}; // set by the screening card: follow the case and topology of the matrix
+      let matrixShow = () => {}; // set by the matrix card: show the matrix of one topology
       // every case and level with a finding, and every one with study times
       function matrixGroups() {
         const groups = [...(AGG.matrix || [])];
@@ -4477,21 +4425,7 @@
         return groups.filter((g) => chosen === '' || String(g.case_order) === String(chosen));
       }
       const nMinusOneIsReference = (b) => b.level === 'n-1' && STUDY.some((x) => x.case === b.case && x.level === "(n-1)'");
-      // ---- screening: how the study times were chosen, explained and drawn ----
-      // [title, text] per step, by the method of the case
-      const HOW = {
-        group: ['Group the study times', 'Study times with the same equipment switched off are one topology (A, B, …). It is the coloured band above the grid.'],
-        'Flow estimate': [
-          ['Estimate every cell', "From the n-0 flows, the loading after each contingency is estimated at every study time. No load flow per contingency: fast, but approximate. These cells are pale."],
-          ['Pick one per topology', 'The study time with the highest estimate, relative to the limit, is marked ▲.'],
-          ['Calculate it exactly', 'Only the marked study times are calculated in AC, with every contingency. These cells are dark. Every n-1 table below comes from them.'],
-        ],
-        'DC screening': [
-          ['DC screening of every cell', 'PowerFactory first estimates every contingency at every study time with a simplified DC load flow. These cells are pale.'],
-          ['Calculate what is near a limit', 'Only contingencies near or beyond a limit are calculated in AC. The dark height says how many at each study time, not which ones.'],
-        ],
-        'full AC': [['Calculate everything', 'Nothing is pre-selected: every contingency that applies is calculated in AC at every study time, so the grid is dark.']],
-      };
+      // ---- the method of a case, what it leaves open, and the study times drawn ----
       const CAUTION = {
         'Flow estimate': 'A problem that occurs only at another study time, or only in the voltage, is not found. A contingency that does not converge at the marked time is calculated at the next-highest one.',
         'DC screening': 'The DC load flow does not screen voltages. What it leaves out has no AC result and is not proven within limits.',
@@ -4585,64 +4519,8 @@
         drawing.push(text(L, bottom + 8, labels[0]), text(W - 4, bottom + 8, labels[labels.length - 1] + '  (study times, across)', { 'text-anchor': 'end' }));
         return S('svg', { viewBox: `0 0 ${W} ${bottom + 14}`, role: 'img', 'aria-label': 'Study times against contingencies, by topology' }, ...drawing);
       }
-      function screening() {
-        const title = 'Screening: which study times were calculated',
-          list = STUDY.map((b, i) => ({ b, i })).filter(({ b }) => chosen === '' || String((cases.find((c) => c.case_name === b.case) || {}).case_order) === String(chosen)),
-          explanation = terms([
-            ['Why', 'A contingency is the failure of one element. An AC load flow for every contingency at every study time can take long, so a run can select first and calculate only the selection.'],
-            ['Which case', 'The case and the topology chosen in the contingency matrix above. The grid of its study times stands there.'],
-            ['Estimate', "Flow estimate: for every topology one LODF matrix (how the flow of an outaged line or transformer spreads over the others) is applied to the n-0 flows of every study time. The study time with the highest estimated loading relative to the limit, after any contingency, is taken. Outages without an estimate are calculated at it too."],
-            ['Findings', 'One contingency, element, study time and criterion beyond the limit on this side. A violation that only exists without the outages of the case does not count for (n-1)\'.'],
-          ]);
-        if (!list.length) return card(title, explanation, none('No study time of n-1 in this run.'));
-        const names = [...new Set(list.map(({ b }) => b.case))],
-          place = $('div', {});
-        const draw = () => {
-          const name = names.includes(matrixPick.case) ? matrixPick.case : names[0],
-            found = list.filter(({ b }) => b.case === name),
-            // without a choice: a topology that has something switched off, where one exists
-            selected = found.find((x) => x.i === matrixPick.topology) || found.find(({ b }) => b.off.length) || found[0],
-            block = selected.b,
-            method = methodOf(found.map(({ b }) => b)),
-            steps = [HOW.group, ...HOW[method]],
-            counted = TOPO[selected.i];
-          place.replaceChildren(
-            ...[
-              $('p', {}, `${name} used: `, $('b', {}, method === 'full AC' ? 'Full AC, no pre-selection' : method), '.'),
-              $('ol', { class: 'howto' }, steps.map(([head, detail]) => $('li', {}, $('b', {}, head), $('span', {}, detail)))),
-              CAUTION[method] ? $('p', { class: 'hint caution' }, CAUTION[method]) : null,
-              $('h3', {}, `Topology ${block.topology} · ${LEVEL_TEXT[block.level] || block.level}`),
-              $('p', {}, 'Switched off: ' + (block.off.join(', ') || 'nothing')),
-              (block.stages || []).length ? $('p', {}, 'Expansion stages in force: ' + block.stages.join(', ')) : null,
-              nMinusOneIsReference(block) ? $('p', { class: 'hint' }, "n-1 is the reference of (n-1)': its findings are the values without the outages of the case.") : null,
-              counted
-                ? $(
-                    'p',
-                    {},
-                    `${block.times.length} study times, ${counted.calculated} contingency × study time pairs calculated in AC, ` +
-                      (counted.findings ? `${counted.findings} findings beyond a limit (${counted.contingencies} contingencies, ${counted.elements} elements).` : 'no finding beyond a limit where calculated.'),
-                  )
-                : null,
-              $(
-                'p',
-                {},
-                block.estimate ? $('button', { type: 'button', class: 'chip', onclick: () => studyWindow(block) }, 'Every study time and why') : null,
-                ' ',
-                counted
-                  ? $('button', { type: 'button', class: 'chip', onclick: () => (matrixShow(selected.i), document.getElementById('matrix-place')?.scrollIntoView({ block: 'center' })) }, 'Show in the matrix')
-                  : null,
-              ),
-              block.estimate ? selectedTimes(block) : null,
-            ].filter(Boolean),
-          );
-        };
-        screenShow = draw;
-        draw();
-        return card(title, explanation, place);
-      }
       function contingencyMatrix() {
         const groups = matrixGroups();
-        screenShow = () => {};
         const place = $('div', { id: 'matrix-place' }),
           hours = $('div', { id: 'matrix-hours' }),
           name = (g) => `${g.case} · ${g.level} · ${g.quantity}`,
@@ -4672,7 +4550,6 @@
           matrixPick.case = whole ? whole.case : null;
           if (whole && !blocksOf(whole).some((x) => x.i === matrixPick.topology)) matrixPick.topology = null;
           drawHours(whole);
-          screenShow();
           if (!whole) return place.replaceChildren(none('No finding after a contingency in this selection.'));
           const blocks = blocksOf(whole);
           topology.replaceChildren(
@@ -5178,74 +5055,229 @@
           S('svg', { viewBox: '-2 -2 1206 254', role: 'img', 'aria-label': 'n-0, (n-0) prime, n-1 and (n-1) prime of this case' }, ...drawing),
         );
       }
-      // the way from the time series to the result after a contingency, with the figures of every case
-      const SELECTED_BY = {
-        'Flow estimate': (r) => ['Flow estimate (LODF)', `${r.times_calculated} of ${r.times_requested} study times`, ['LODF × n-0 flows estimate every', 'contingency; the study time with', 'the highest loading per topology']],
-        'DC screening': (r) => ['DC screening', `${(r.pairs_applicable_case - r.pairs_screened_out).toLocaleString('en')} of ${r.pairs_applicable_case.toLocaleString('en')} pairs`, ['PowerFactory estimates each pair', 'with a DC load flow; what is near', 'a limit goes on to AC']],
-        'full AC': (r) => ['No pre-selection', `all ${r.times_requested} study times`, ['every contingency that applies', 'is calculated at every', 'study time']],
-      };
-      function methodPicture(c) {
-        const blocks = STUDY.filter((b) => b.case === c.case_name),
-          r = rows('ScriptedCoverage').find((x) => x[CASE] === c.case_order && x.level !== 'n-0' && x.pairs_theoretical != null);
-        if (!blocks.length || !r) return null;
-        const method = methodOf(blocks),
-          levels = [...new Set(blocks.map((b) => b.level))],
-          of = (level) => blocks.filter((b) => b.level === level),
-          flows = (level) => of(level).reduce((sum, b) => sum + b.counts.reduce((a, n) => a + n, 0), 0),
-          total = levels.reduce((sum, level) => sum + flows(level), 0),
-          found = overviewRow(c.case_order, 'after') || {},
-          compared = levels.length > 1,
-          selection = SELECTED_BY[method](r);
-        const boxes = [
-          ['Time series (QDS)', `${r.times_requested} study times`, ["n-0 and (n-0)' load flows; the", 'time steps in the outage windows', 'become study times']],
-          ['Group by topology', `${new Set(blocks.map((b) => b.topology)).size} topologies`, ['same equipment switched off', ...levels.map((level) => `${level}: ${of(level).length}`)]],
-          selection,
-          ['AC load flow', `${total.toLocaleString('en')} load flows`, ['one per contingency and time', ...levels.map((level) => `${level}: ${flows(level).toLocaleString('en')}`)]],
-          compared
-            ? ["(n-1)' against n-1", `${count(found.new_text)} new, ${count(found.worsened_text)} worsened`, ['elements; same contingency at', 'the same study time, judged', 'against the limits']]
-            : ['Against the limits', String(found.critical_text ?? '-').slice(0, 26), ['elements beyond a limit;', 'nothing to compare with']],
+      // the way from the time series to the result after a contingency: a lane for the reference and for every case, per
+      // topology what was selected there and why
+      const blocksOf = (c, level) => STUDY.filter((b) => b.case === c.case_name && (!level || b.level === level));
+      const down = () => $('i', { 'aria-hidden': 'true' }, '↓'),
+        stageBox = (key, head, ...more) => $('div', { class: key ? 'stage key' : 'stage' }, $('b', {}, head), ...more.filter(Boolean).map((text) => (typeof text === 'string' ? $('span', {}, text) : text)));
+      function estimateBars(block) {
+        const list = block.estimate.rows,
+          top = Math.max(120, ...list.map((row) => row.value || 0)),
+          width = 300 / list.length,
+          y = (value) => 56 - (52 * value) / top;
+        return S(
+          'svg',
+          { viewBox: '0 0 300 58', role: 'img', 'aria-label': 'Highest estimated loading at every study time of this topology' },
+          ...list.map((row) =>
+            S('rect', {
+              x: row.position * width,
+              y: row.value == null ? 54 : y(row.value),
+              width: Math.max(width - 0.6, 0.4),
+              height: row.value == null ? 2 : 56 - y(row.value),
+              fill: row.why === 'worst' || row.why === 'next' ? 'var(--pre)' : row.value == null ? 'var(--open)' : topologyColour(block.topology),
+              tip: `${block.times[row.position]}\n${row.value == null ? 'no estimate' : row.value.toFixed(1) + ' % on ' + row.element}`,
+            }),
+          ),
+          S('line', { x1: 0, x2: 300, y1: y(100), y2: y(100), stroke: 'var(--new)', 'stroke-width': 1, 'stroke-dasharray': '4 3' }),
+        );
+      }
+      const chipButton = (label, onclick) => $('button', { type: 'button', class: 'chip', onclick }, label);
+      // as many contingencies as were calculated in AC, per study time of the topology
+      function countBars(block) {
+        const top = Math.max(1, ...block.counts),
+          width = 300 / block.counts.length;
+        return S(
+          'svg',
+          { viewBox: '0 0 300 34', role: 'img', 'aria-label': 'Contingencies calculated in AC at every study time of this topology' },
+          ...block.counts.map((n, k) =>
+            S('rect', { x: k * width, y: n ? 34 - Math.max(2, (32 * n) / top) : 32, width: Math.max(width - 0.6, 0.4), height: n ? Math.max(2, (32 * n) / top) : 2, fill: n ? topologyColour(block.topology) : 'var(--open)', tip: `${block.times[k]}\n${n} contingencies calculated in AC` }),
+          ),
+        );
+      }
+      // the estimate of the study time taken, in numbers, beside what AC found there
+      function estimateTable(block, c, time) {
+        const found = block.level === "(n-1)'" ? rows('ScriptedContingencyEvents').filter((x) => x[CASE] === c.case_order && time.startsWith(x.time_label)) : null,
+          at = block.estimate.rows.find((row) => block.times[row.position] === time) || { calculated: [], failed: [] },
+          inAc = (w) =>
+            found.find((x) => x.contingency_name === w.outage && x.element_name === w.element && /loading/i.test(x.criterion))?.scenario_text ??
+            (at.failed.includes(w.outage) ? 'not converged' : at.calculated.includes(w.outage) ? 'no finding' : 'not calculated'),
+          list = block.estimate.worked.map((w) => ({
+            Outage: w.outage,
+            'Line or transformer': w.element,
+            'n-0 flow MW (P_k)': w.p_k.toFixed(1),
+            LODF: w.lodf.toFixed(2),
+            'n-0 flow of the outaged MW (P_j)': w.p_j.toFixed(1),
+            'Flow after MW': (w.p_k + w.lodf * w.p_j).toFixed(1),
+            'Estimated loading %': w.loading.toFixed(1),
+            ...(found ? { 'Found in AC': inAc(w) } : {}),
+          }));
+        explain(
+          `${block.case} · topology ${block.topology} · the estimate at ${time}`,
+          $(
+            'div',
+            {},
+            $('p', {}, 'Per outage the line or transformer it loads most, relative to the limit: flow after = P_k + LODF × P_j. The loading also uses Q of n-0 and the rating.'),
+            table(list, Object.keys(list[0] || {}), { name: 'worked', wrap: true }),
+          ),
+          1100,
+        );
+      }
+      function topologySteps(block, c) {
+        const e = block.estimate,
+          method = methodOf([block]),
+          head = [$('h4', {}, `Topology ${block.topology} · ${block.times.length} study time${block.times.length === 1 ? '' : 's'}`), $('p', { class: 'hint' }, 'Switched off: ' + (block.off.join(', ') || 'nothing') + ((block.stages || []).length ? ` · in force: ${block.stages.join(', ')}` : ''))],
+          steps = (...boxes) => [...head, $('div', { class: 'stages' }, ...boxes.flatMap((box, k) => (k ? [down(), box] : [box])))];
+        if (method !== 'Flow estimate')
+          return steps(
+            method === 'full AC' ? stageBox(false, 'No pre-selection', 'every contingency that applies, at every study time') : stageBox(false, 'DC screening by PowerFactory', 'every contingency estimated with a DC load flow; what is near a limit goes on to AC'),
+            stageBox(true, `${spread(block.counts)} contingencies per study time in AC`, countBars(block)),
+          );
+        if (!e) return steps(stageBox(false, 'Estimate not kept with the result'));
+        const taken = e.rows.filter((row) => ['worst', 'next', 'no_flow'].includes(row.why)),
+          chosenBox = (row) => {
+            const time = block.times[row.position],
+              top = row.why === 'worst' ? e.worked?.[0] : null;
+            return stageBox(
+              true,
+              (row.why === 'next' ? 'Also: ' : 'Extreme study time: ') + time,
+              row.value == null ? null : `estimated ${row.value.toFixed(1)} % on ${row.element}` + (row.outage ? ` after ${row.outage}` : ''),
+              top ? `${top.p_k.toFixed(1)} + ${top.lodf.toFixed(2)} × ${top.p_j.toFixed(1)} = ${(top.p_k + top.lodf * top.p_j).toFixed(1)} MW` : null,
+              row.why === 'next' ? `next-highest, ${row.carried} contingencies did not converge above` : null,
+              top ? chipButton(`The estimate in numbers (${e.worked.length} outages)`, () => estimateTable(block, c, time)) : null,
+            );
+          };
+        return steps(
+          stageBox(false, 'LODF matrix of this topology', e.estimable == null ? null : `${e.estimable} outages estimated, ${e.always.length} without an estimate`, e.lodf ? `largest factor ${e.lodf.value.toFixed(2)}: ${e.lodf.outage} → ${e.lodf.element}` : null),
+          stageBox(false, 'Loading estimated at every study time', estimateBars(block), chipButton('Every study time and why', () => studyWindow(block))),
+          ...(taken.length && taken[0].why === 'no_flow' ? [stageBox(true, 'Every study time is calculated', 'no n-0 flow result for this topology')] : taken.map(chosenBox)),
+        );
+      }
+      // where the topologies of one side come from: what is off and which stages are in force over its study times in order,
+      // and below it the topology those make
+      function topologyOrigin(blocks) {
+        const times = blocks
+            .flatMap((block) => block.times.map((label) => ({ label, block })))
+            .sort((a, b) => a.label.localeCompare(b.label)),
+          width = 300 / times.length,
+          runs = (value) =>
+            times.reduce((list, time) => {
+              const last = list[list.length - 1],
+                now = value(time.block);
+              if (last && last.value === now) last.to = time;
+              else list.push({ value: now, from: time, to: time });
+              return list;
+            }, []),
+          bar = (name, value, fill, written) => {
+            let start = 0;
+            const marks = runs(value).flatMap((run) => {
+              const count = times.indexOf(run.to) - start + 1,
+                x = start * width,
+                wide = count * width;
+              start += count;
+              if (!run.value) return [];
+              return [
+                S('rect', { x, y: 0, width: Math.max(wide - 0.6, 0.4), height: 13, fill: fill(run.value), tip: `${name}\n${run.from.label} to ${run.to.label}` }),
+                written && wide > 12 ? S('text', { x: x + wide / 2, y: 10, 'text-anchor': 'middle', 'font-size': 10, 'font-weight': 700, style: 'fill:#fff' }, run.value) : null,
+              ];
+            });
+            return S('svg', { viewBox: '0 0 300 13', role: 'img', 'aria-label': `${name} over the study times` }, S('rect', { x: 0, y: 0, width: 300, height: 13, fill: 'var(--openbg)' }), ...marks.filter(Boolean));
+          },
+          row = (name, holds) => [$('p', { class: 'hint' }, name), bar(name, (block) => (holds(block) ? 'on' : ''), () => 'var(--mut)')],
+          off = [...new Set(blocks.flatMap((block) => block.off))],
+          stages = [...new Set(blocks.flatMap((block) => block.stages || []))];
+        return $(
+          'div',
+          { class: 'origin' },
+          $('h4', {}, 'Where the topologies come from'),
+          off.length ? off.flatMap((name) => row('Switched off: ' + name, (block) => block.off.includes(name))) : $('p', { class: 'hint' }, 'Nothing is switched off.'),
+          stages.length ? stages.flatMap((name) => row('Expansion stage in force: ' + name, (block) => (block.stages || []).includes(name))) : $('p', { class: 'hint' }, 'No expansion stage takes effect.'),
+          $('p', { class: 'hint' }, $('b', {}, blocks.length === 1 ? 'One topology' : `${blocks.length} topologies`)),
+          bar('Topology', (block) => block.topology, topologyColour, true),
+          $('p', { class: 'hint' }, `${times[0].label} to ${times[times.length - 1].label} · study times in order, the time between them is left out`),
+        );
+      }
+      // the study times calculated in AC in these topologies, with the contingencies at each
+      function calculatedTimes(blocks) {
+        const list = blocks
+          .flatMap((b) => b.times.map((time, k) => [time, b.counts[k]]))
+          .filter(([, n]) => n > 0)
+          .sort((a, b) => a[0].localeCompare(b[0]));
+        return [
+          $('span', {}, `${list.length} study times, ${list.reduce((sum, [, n]) => sum + n, 0).toLocaleString('en')} load flows`),
+          $('details', { open: list.length <= 8 ? '' : null }, $('summary', {}, 'Contingencies per study time'), ...list.map(([time, n]) => $('div', {}, `${time}: ${n} contingencies`))),
         ];
-        const W = 214,
-          GAP = 32,
-          drawing = boxes.flatMap(([title, big, lines], i) => {
-            const x = i * (W + GAP),
-              key = i === 2,
-              text = (y, value, more) => S('text', { x: x + 12, y, 'font-size': 12, fill: 'var(--mut)', ...more }, value);
-            return [
-              S('rect', { x, y: 0, width: W, height: 116, rx: 8, fill: key ? 'var(--soft)' : 'var(--card)', stroke: key ? 'var(--acc)' : 'var(--line2)', 'stroke-width': key ? 2 : 1 }),
-              text(22, `${i + 1}. ${title}`, { 'font-size': 13, 'font-weight': 700, fill: 'var(--text)' }),
-              text(46, big, { 'font-size': 16, 'font-weight': 700, fill: 'var(--text)' }),
-              ...lines.map((line, k) => text(67 + 17 * k, line)),
-              ...(i ? [S('path', { d: `M${x - GAP + 4} 58H${x - 11}`, stroke: 'var(--mut)', 'stroke-width': 1.5 }), S('path', { d: `M${x - 12} 53v10l9-5z`, fill: 'var(--mut)' })] : []),
-            ];
-          });
+      }
+      function caseResult(c) {
+        const found = overviewRow(c.case_order, 'after') || {},
+          elements = (status) => AGG.case_elements?.[c.case_order]?.[status] || [];
+        if (!blocksOf(c, 'n-1').length) return stageBox(false, 'Against the limits', 'no reference was calculated, nothing to compare with');
+        const listed = (status, label) => {
+          const names = elements(status);
+          return names.length ? $('details', {}, $('summary', {}, `${names.length} ${label}`), $('span', {}, names.join(', '))) : $('span', {}, `none ${label}`);
+        };
+        return stageBox(true, "(n-1)' against n-1", 'same contingency, same study time', `${count(found.new_text)} new, ${count(found.worsened_text)} worsened elements`, listed('NEW', 'new'), listed('WORSENED', 'worsened'));
+      }
+      // what of the pairs of a case has no AC result
+      function pairText(c) {
+        const r = rows('ScriptedCoverage').find((x) => x[CASE] === c.case_order && x.level !== 'n-0' && x.pairs_theoretical != null);
+        if (!r) return null;
         const part = [['not applicable (already switched off)', r.pairs_not_applicable], ['left out by the screening', r.pairs_screened_out], ['n-1 not needed', r.reference_pairs_not_needed], ['failed', r.pairs_failed], ['missing', r.pairs_missing]]
           .filter(([, n]) => n)
           .map(([label, n]) => `${n.toLocaleString('en')} ${label}`);
-        return $(
-          'div',
-          { class: 'method' },
-          $('h3', {}, `${c.case_name}: ${method === 'full AC' ? 'Full AC, no pre-selection' : method}`),
-          S('svg', { viewBox: `-2 -2 ${5 * W + 4 * GAP + 4} 122`, role: 'img', 'aria-label': `How ${c.case_name} was calculated after a contingency` }, ...drawing),
-          $('p', { class: 'hint' }, `${r.level}: ${r.contingencies_defined} contingencies × ${r.times_requested} study times = ${r.pairs_theoretical.toLocaleString('en')} pairs` + (part.length ? `, of them ${part.join(', ')}.` : ', all calculated.')),
-          CAUTION[method] ? $('p', { class: 'hint caution' }, CAUTION[method]) : null,
-        );
+        return $('p', { class: 'hint' }, `${r.level}: ${r.contingencies_defined} contingencies × ${r.times_requested} study times = ${r.pairs_theoretical.toLocaleString('en')} pairs` + (part.length ? `, of them ${part.join(', ')}.` : ', all calculated.'));
+      }
+      function flowPicture(list) {
+        const references = list.map((c) => [c, blocksOf(c, 'n-1')]).filter(([, blocks]) => blocks.length),
+          same = new Set(references.map(([, blocks]) => JSON.stringify(blocks.map(({ case: _case, counts, states, ...rest }) => rest)))).size < 2,
+          shown = same ? references.slice(0, 1) : references,
+          lane = (title, ...nodes) => $('div', { class: 'lane' }, $('h3', {}, title), ...nodes);
+        return [
+          $('div', { class: 'stages' }, stageBox(false, "Time series (QDS): n-0 for the reference, (n-0)' for every planning case", 'the time steps inside the outage windows of a case are its study times'), down()),
+          $(
+            'div',
+            { class: 'lanes' },
+            references.length
+              ? lane(
+                  'Reference · n-1',
+                  shown.flatMap(([c, blocks]) => [same ? null : $('p', {}, $('b', {}, `Over the study times of ${c.case_name}`)), topologyOrigin(blocks), ...blocks.flatMap((b) => topologySteps(b, c))]),
+                  $('div', { class: 'stages' }, down(), stageBox(false, 'AC load flow of the reference', 'for every case at the study times that case calculates', ...references.flatMap(([c, blocks]) => [$('b', {}, c.case_name), ...calculatedTimes(blocks)]))),
+                )
+              : null,
+            list.map((c) => {
+              const method = methodOf(blocksOf(c));
+              return lane(
+                `${c.case_name} · ${references.length ? "(n-1)'" : CASE_N1}`,
+                $('p', { class: 'hint' }, method === 'full AC' ? 'Full AC, no pre-selection' : method),
+                blocksOf(c, "(n-1)'").length ? topologyOrigin(blocksOf(c, "(n-1)'")) : null,
+                blocksOf(c, "(n-1)'").flatMap((b) => topologySteps(b, c)),
+                $('div', { class: 'stages' }, down(), stageBox(false, 'AC load flow', ...calculatedTimes(blocksOf(c, "(n-1)'"))), down(), caseResult(c)),
+                pairText(c),
+                CAUTION[method] ? $('p', { class: 'hint caution' }, CAUTION[method]) : null,
+              );
+            }),
+          ),
+        ];
       }
       function methodCard() {
-        const drawn = planned().filter((c) => chosen === '' || String(c.case_order) === chosen).map(methodPicture).filter(Boolean);
+        const drawn = planned().filter((c) => (chosen === '' || String(c.case_order) === chosen) && blocksOf(c).length);
         if (!drawn.length) return null;
-        return card(
+        const made = card(
           `How n-1 and (n-1)' were calculated`,
           terms([
-            ['Read', 'From left to right, one row per planning case with its own figures. The framed step is the method that decided what was calculated in AC.'],
-            ['Flow estimate', 'From the DC model of each topology a matrix of outage distribution factors (LODF) is built. Flow after the failure of j: P_k + LODF_kj × P_j, with the flows of the time series. Only the study time with the highest estimated loading is then calculated in AC, with every contingency.'],
+            ['Read', 'From top to bottom, one column for the reference and one for every planning case. A case is calculated on its own; the reference is calculated for each case at the study times of that case.'],
+            ['Topology', 'What one side switches off at its study times, together with the expansion stages then in force. Planned outages whose windows overlap only partly, and stages that take effect, give a case several. The reference has more than one only with outages fixed in every case or with stages.'],
+            ['Flow estimate', "Per topology a matrix of outage distribution factors (LODF) from a DC model of its lines and two-winding transformers. Loading after the failure of j: P_k + LODF_kj × P_j (Q as in n-0), with the flows of an extra time series run per topology. The study time with the highest estimate relative to the limit is taken."],
+            ['Without an estimate', 'Generators, loads, three-winding transformers, outages of several elements and outages that split the network. They do not decide which study time is taken; they are calculated at the study times taken.'],
             ['DC screening', 'PowerFactory calculates every contingency with a DC load flow first and in AC only what is near a limit.'],
             ['Full AC', 'Every contingency that applies, at every study time.'],
+            ['AC load flow', "Flow estimate: the study times taken for the reference and for the case are calculated on both sides with every contingency. With the setting 'n-1 only where (n-1)' is critical' the reference gets only the critical ones."],
+            ['No convergence', 'The load flow is first repeated with other start values; with the flow estimate it is then calculated at the next-highest study time of its topology, at most three study times.'],
             ['Pair', 'One contingency at one study time.'],
           ]),
-          ...drawn,
-          $('button', { type: 'button', class: 'chip', onclick: () => reveal('screening') }, 'Which study times were chosen, and why'),
+          ...flowPicture(drawn),
         );
+        made.id = 'method';
+        return made;
       }
 
       // ---- assessment overview ----
@@ -6012,7 +6044,7 @@
         if (context.contingency) matrixPick.find = context.contingency;
         const header = levelResult(CASE_N1 + ' result per case', 'after', [['Selection of the calculations', screeningLine]]);
         header.firstChild.append(
-          $('button', { type: 'button', class: 'chip', onclick: () => reveal('screening') }, 'How the study times were chosen'),
+          $('button', { type: 'button', class: 'chip', onclick: () => reveal('method') }, 'How it was calculated'),
           $(
             'button',
             {
@@ -6031,16 +6063,11 @@
             'How findings are counted',
           ),
         );
-        const matrix = contingencyMatrix(), // first: the screening follows the case and topology chosen in it
-          screened = screening();
-        screened.id = 'screening';
         return [
           methodCard(),
           picture('Critical elements over time', 'Different elements beyond their limit per study time, all cases.', () => course()),
           picture('Findings per case', 'Counted per element and quantity, by status against the reference.', () => statuses()),
-          matrix,
-          screened,
-          studyTimes(),
+          contingencyMatrix(),
           picture(
             'Contingencies by their worst overload',
             'Bar: highest loading above the limit after this contingency. Voltage findings are in the tables.',

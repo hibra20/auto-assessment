@@ -22,13 +22,18 @@ Auf jeder Seite kommen zuerst die Bilder, dann die Tabellen. Diagramme sind offe
 Was zu einem Planungsfall gehört, heißt (n-0)′ und (n-1)′, weil dort die Freischaltungen angewendet sind; n-0 und n-1
 sind die Referenz. Gibt es nur n-1, heißt der Reiter „n-1 Analysis“.
 
-„(n-1)′ Analysis“ beginnt mit „How n-1 and (n-1)' were calculated“: je Fall fünf Schritte von der QDS bis zum Vergleich mit
-den Zahlen des Laufs; das angewandte Verfahren ist umrandet.
+„(n-1)′ Analysis“ beginnt mit „How n-1 and (n-1)' were calculated“: ein Ablaufbild mit einer Spalte für die Referenz und
+je einer für jeden Planungsfall, je Topologie mit Studienzeitpunkten, Verfahren und den in AC gerechneten Zeitpunkten,
+alles mit den Zahlen des Laufs. Über den Topologien
+zeigt jede Spalte, woher sie kommen: Freigeschaltetes und Ausbaustufen über die Studienzeitpunkte, darunter das
+Topologie-Band. Sind die Referenzblöcke aller Fälle gleich, steht die Referenz nur einmal da. Beim Flow
+estimate öffnet jeder gewählte Zeitpunkt die Zahlen seiner Schätzung. „Every study time and why“ öffnet die Liste aller
+Studienzeitpunkte.
 
 Kennzahlen und Netzzustandsmatrix rechnet `core/key_figures.py` aus den Ergebnissen des Laufs. n-0 zählt dort nur die
 Zeitschritte, an denen auch (n-0)′ bewertet wird. Die Zahl kann deshalb kleiner sein als im Reiter Reference Network.
 
-In „(n-1)′ Analysis“ steht das Bild der Studienzeitpunkte direkt über der Kontingenzmatrix, das Screening direkt darunter.
+In „(n-1)′ Analysis“ steht das Bild der Studienzeitpunkte direkt über der Kontingenzmatrix.
 Fall und Topologie werden nur einmal gewählt, in der Matrix.
 
 ## Auswahl: Filter oder Herkunft
@@ -49,14 +54,14 @@ Ein Zeitpunkt filtert nie, er wird in den Zeitverläufen markiert.
 | Overview: Outage states, Violation durations | Planning Cases je Fall; Dauern auch in (n-0)′ Analysis |
 | Overview: Coverage, Convergence, Method and limits, What was calculated | Calculation Quality |
 | Overview: zwei Diagramme | (n-0)′ Analysis und (n-1)′ Analysis; Befunde je Fall auch in der Übersicht |
-| n-1: Screening, Study times (vorher zuoberst) | (n-1)′ Analysis nach den Ergebnissen; im Kopf Verfahren und AC-Abdeckung |
+| n-1: Screening, Study times (vorher zuoberst) | (n-1)′ Analysis, Ablaufbild „How n-1 and (n-1)' were calculated“; im Kopf Verfahren und AC-Abdeckung |
 | Quality and settings | Calculation Quality |
 | Equipment, All tables | Detailed Analysis |
 | Time of day, Distributions | eigene Reiter wie vorher |
 
 ## Wiederverwendet und neu
 
-Wiederverwendet sind die Tabelle, die Balkendiagramme, die Zeitverläufe, die Matrix, das Screening-Bild und die
+Wiederverwendet sind die Tabelle, die Balkendiagramme, die Zeitverläufe, die Matrix und die
 Zustands-, Dauer- und Abdeckungstabellen; die letzten drei nehmen jetzt einen Fall als Filter. Neu sind die
 Fallvergleichs- und Kennzahlentabellen, die Befundliste, die Zeitachse eines Falls mit Zustandsauswahl und die Leiste
 mit der Auswahl.

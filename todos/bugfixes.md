@@ -20,6 +20,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 - [ ] **H6** Kennzahlen, Netzzustandsmatrix und höchster LODF, in PowerFactory ungeprüft: Einen Lauf mit Flow estimate
       rechnen. Die Kachel „Highest |LODF|“ muss Ausfall und Betriebsmittel nennen, die Zahlen der Matrix müssen zu den
       Befundlisten des Falls passen. Die LODF-Funktion lief lokal nicht, weil numpy fehlt. (26.12.)
+- [ ] **H7** Zahlen der Flow-estimate-Schätzung im Ablaufbild, in PowerFactory ungeprüft: Im selben Lauf den gewählten
+      Studienzeitpunkt öffnen. P nach Ausfall muss P_k + LODF × P_j sein, die Zeilen nach geschätzter Auslastung
+      absteigend, und „Found in AC“ zu den Befunden passen. `worked_estimate` lief lokal nicht, weil numpy fehlt. (26.12.)
 - [ ] **B30** Variationen ignorieren, in PowerFactory ungeprüft: Mit abgewählter Variation einen Lauf mit n-1 und Flow
       estimate rechnen. Das Log nennt sie „ignored in the topology“, für ihr Datum wird kein Studienzeitpunkt
       eingestellt, und die Variation bleibt aktiv. Liegt ein Betriebsmittel erst durch sie im Netz, hat es keinen

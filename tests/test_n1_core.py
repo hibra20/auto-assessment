@@ -1352,6 +1352,16 @@ def test_lodf_estimate_adds_the_flow_of_the_outaged_branch_to_the_parallel_one()
     assert estimate[0, 1] == pytest.approx(60.0) and estimate[0, 0] == 0.0
 
 
+def test_the_worked_estimate_names_per_outage_the_branch_it_loads_most_with_its_numbers():
+    numpy = pytest.importorskip("numpy")
+    branches = [Obj(name, "ElmLne") for name in ("L0", "L1", "L2")]
+    lodf = numpy.array([[-1.0, 0.5, 0.0], [0.4, -1.0, 0.0], [0.6, 0.5, -1.0]])
+    estimate = numpy.array([[0.0, 90.0, 120.0], [110.0, 0.0, 70.0], [10.0, 20.0, 0.0]])
+    found = n1_screening.worked_estimate(numpy.array([30.0, 40.0, 50.0]), estimate, [100.0, 100.0, 130.0], lodf,
+                                         {"a": 0, "b": 1}, branches)
+    assert found == [("b", "L0", 30.0, 0.5, 40.0, 110.0), ("a", "L1", 40.0, 0.4, 30.0, 90.0)]
+
+
 def test_the_highest_factor_names_the_outage_and_the_branch_and_leaves_out_the_outage_itself():
     numpy = pytest.importorskip("numpy")
     branches = [Obj(name, "ElmLne") for name in ("L0", "L1", "L2")]
@@ -2111,6 +2121,7 @@ def _estimated_screening(monkeypatch, loadings, always=(), unusable=()):
     monkeypatch.setattr(n1_screening, "network_model", lambda *_a: (lines, None, None, None, None))
     monkeypatch.setattr(n1_screening, "lodf_matrix", lambda *_a: (None, set()))
     monkeypatch.setattr(n1_screening, "highest_lodf", lambda *_a: None)
+    monkeypatch.setattr(n1_screening, "worked_estimate", lambda *_a: [])
     rows = list(range(len(loadings)))
     broken = [row in unusable for row in rows]
     flat = [[row, row] for row in rows]     # the n-0 loading of both lines

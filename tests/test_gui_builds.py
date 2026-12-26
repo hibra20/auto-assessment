@@ -31,6 +31,30 @@ def test_case_manager_waits_for_setup_only_when_qt_is_missing(monkeypatch, qt_av
     assert len(waits) == int(not qt_available)
 
 
+def test_the_method_window_draws_every_method_and_opens_on_the_chosen_one(tmp_path, monkeypatch):
+    pytest.importorskip("PyQt6")
+    monkeypatch.setitem(os.environ, "QT_QPA_PLATFORM", "offscreen")
+    qt = gui_qt.qt_toolkit()
+    gui_qt.qt_application(qt)
+    editor = gui_editor.CaseEditor([], planning_case_config.empty_case_config("Test project"), (0.0, 3600.0), "", None, [],
+                           gui_texts.CONTINGENCIES_NOT_READ, (), (), ())
+    dialog = gui_dialog.CaseManagerDialog(qt, editor, str(tmp_path / "cases.json"), "")
+    try:
+        dialog.build()
+        dialog.setting_inputs["n1_method"].setCurrentText(dict(oa_config.N1_METHOD_CHOICES)[oa_config.N1_METHOD_E])
+        dialog.explain_methods()
+        tabs = dialog.method_window.findChild(qt.QtWidgets.QTabWidget)
+        assert [method[0] for method in gui_texts.N1_METHODS] == ["full", "P", "E"] and tabs.count() == 3
+        assert tabs.currentIndex() == 2
+        for number in range(tabs.count()):
+            tabs.setCurrentIndex(number)
+            drawing = tabs.widget(number).findChild(qt.QtWidgets.QScrollArea).widget()
+            assert not drawing.grab().isNull() and drawing.height() > 500
+        dialog.method_window.close()
+    finally:
+        dialog.window.close()
+
+
 def test_the_window_is_built_and_the_voltage_check_box_follows_the_setting(tmp_path, monkeypatch):
     pytest.importorskip("PyQt6")
     monkeypatch.setitem(os.environ, "QT_QPA_PLATFORM", "offscreen")

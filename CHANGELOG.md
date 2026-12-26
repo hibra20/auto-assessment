@@ -5,6 +5,8 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.6
+
 ## 9.3.5
 
 - HTML report, Assessment Overview: 'Key figures' (assessment, cases with overload, equipment beyond its loading limit,
@@ -12,9 +14,18 @@ contract versions are named where they change.
   time series or after a contingency. The LODF is known only with the flow estimate.
 - HTML report: 'Network state matrix' of a case, n-0 to (n-0)' to (n-1)', with the elements beyond a limit in each state
   and what each step adds and removes. On Assessment Overview and Planning Cases.
-- HTML report: the (n-1)' analysis starts with a picture of how n-1 and (n-1)' were calculated, per case with its method
-  and its own figures.
+- HTML report: the (n-1)' analysis starts with one flowchart of how n-1 and (n-1)' were calculated: a column for the
+  reference and one per planning case, per topology its study times, its method and the study times calculated in AC,
+  with the figures of the run. With the flow estimate every study time taken shows the numbers of its estimate (P_k,
+  LODF, P_j, estimated loading). The button 'How it was calculated' at the head of the page leads to it.
+- Flowchart and method window show where the topologies of a column come from: the switched-off equipment (outage
+  windows) and the expansion stages over the study times, with the topology band below.
+- HTML report: the separate screening card and the study times table below the contingency matrix are gone; the
+  flowchart holds both.
 - HTML report: what belongs to a planning case is named (n-0)' and (n-1)'; n-0 and n-1 are the reference.
+- Case manager, window 'How n-1/(n-1)' is calculated': one flowchart per method (Full AC, DC screening, Flow estimate)
+  with the reference and two planning cases side by side, one tab each; it opens on the chosen method. No calculation
+  changes.
 
 ## 9.3.4
 

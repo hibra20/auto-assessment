@@ -164,6 +164,20 @@ def highest_lodf(lodf, outages, branches):
     return float(lodf[branch, outages[column]]), object_name(branches[outages[column]]), object_name(branches[branch])
 
 
+def worked_estimate(p, estimate, limits, lodf, outages, branches):
+    """The estimate of one study time in numbers, one row per outage of `outages` = {key: branch number}, the worst
+    first: (outage key, the line or transformer it loads most relative to its limit, the n-0 flow of that branch in MW,
+    the factor, the n-0 flow of the outaged branch in MW, the estimated loading in %).
+    """
+    found = []
+    for key, number in outages.items():
+        above = estimate[number] - limits
+        branch = int(above.argmax())
+        found.append((float(above[branch]), key, object_name(branches[branch]), float(p[branch]),
+                      float(lodf[branch, number]), float(p[number]), float(estimate[number][branch])))
+    return [row[1:] for row in sorted(found, key=lambda row: -row[0])]
+
+
 def lodf_estimate(p, q, loading, lodf, rating):
     """Estimated loading [outage j, element k] in % from the n-0 flows of one time step."""
     import numpy as np
@@ -353,6 +367,10 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                 topology['ranking'] = sorted(topology['scores'],
                                              key=lambda moment: (-topology['scores'][moment][1], moment))
                 topology['chosen'] = topology['ranking'][:1] or list(moments)
+                if topology['ranking'] and modelled_outages:        # only shown: what the worst study time was taken for
+                    row = int(round((topology['ranking'][0] - first) / step))
+                    topology['worked'] = worked_estimate(p[row], lodf_estimate(p[row], q[row], loading[row], lodf, rating),
+                                                         limits, lodf, modelled_outages, modelled)
                 chosen.update(topology['chosen'])
                 topologies.append(topology)
                 if notify:

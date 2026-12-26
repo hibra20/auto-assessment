@@ -199,7 +199,7 @@ def test_the_analyses_show_pictures_then_tables(report):
         "When a limit is violated", "Highest line loading", "(n-0)' result", "Critical findings",
         "Elements beyond their limit", "Voltages beyond", "Reserves", "Violation durations", "Most loaded"])
     _in_order(_sections(report, "(n-1)' Analysis"), [
-        "Critical elements over time", "Findings per case", "Contingency matrix", "Screening", "Study times calculated",
+        "Critical elements over time", "Findings per case", "Contingency matrix",
         "Contingencies by their worst", "Elements by their worst", "How large", "From the contingency", "(n-1)' result",
         "Critical findings", "Elements beyond their limit", "Reserves", "Violation periods", "Every single finding"])
 
@@ -421,12 +421,13 @@ def test_the_study_times_stand_right_above_the_matrix_and_share_its_choice(tmp_p
         go(N1_TAB, {case: 1});
         const hours = () => document.getElementById('matrix-hours'), seen = [hours().textContent];
         matrixShow(1);
-        seen.push(hours().textContent, document.getElementById('screening').textContent);
+        seen.push(hours().textContent, document.getElementById('screening'));
         const areas = hours().querySelectorAll('rect').filter((r) => r.listeners.click);
         areas[areas.length - 1].click();
         return [...seen, matrixPick.topology];
       })()""")
-    assert "all study times" in whole and "only topology B" in chosen and "Topology B" in screening
+    assert "all study times" in whole and "only topology B" in chosen
+    assert screening is None, "the study times are explained in the flowchart, not a second time below the matrix"
     assert reset is None, "a second click shows all study times again"
 
 
@@ -485,9 +486,9 @@ def test_the_n1_analysis_starts_with_how_it_was_calculated(tmp_path):
               for level, count in (("n-1", 10), ("(n-1)'", 9))]
     page = _written(tmp_path, tables, study_times=blocks)
     assert _sections(page, "(n-1)' Analysis")[0].startswith("How n-1 and (n-1)' were calculated")
-    full, screened = _run(page, "[1, 2].map((n) => methodPicture(cases.find((c) => c.case_order === n)).textContent)")
-    assert "No pre-selection" in full and "19 load flows" in full and "10 not applicable" in full
-    assert "3. DC screening" in screened and "490 of 590 pairs" in screened
+    full, screened = _run(page, "go(N1_TAB), $$('.lane').slice(1).map((lane) => lane.textContent)")
+    assert "Full AC, no pre-selection" in full and "1 study times, 9 load flows" in full and "10 not applicable" in full
+    assert "DC screening by PowerFactory" in screened and "500 left out" not in full
 
 
 def test_a_run_with_n1_alone_does_not_claim_planned_outages(tmp_path):
@@ -495,3 +496,43 @@ def test_a_run_with_n1_alone_does_not_claim_planned_outages(tmp_path):
     for row in tables["ScriptedCoverage"]:
         row["level"] = "n-1"
     assert _run(_written(tmp_path, tables), "[N0_TAB, N1_TAB]") == ["(n-0)' Analysis", "n-1 Analysis"]
+
+
+def test_the_flow_estimate_is_drawn_as_a_lane_for_the_reference_and_every_case(tmp_path):
+    tables = _tables()
+    for row in tables["ScriptedCoverage"]:
+        row.update(pairs_theoretical=600, pairs_not_applicable=10, pairs_screened_out=500, reference_pairs_not_needed=0,
+                   pairs_failed=0, pairs_missing=0, contingencies_defined=10, pairs_applicable_case=590)
+
+    def block(case, level, topology, off, why):
+        row = {"position": 0, "why": why, "rank": 1, "value": 123.4, "element": "110 A-B", "outage": "Fail X",
+               "carried": None, "calculated": ["Fail X"], "failed": []}
+        return {"case": case, "level": level, "topology": topology, "off": off, "stages": [], "method": "Flow estimate",
+                "times": ["2027-02-01 12:00"], "stamps": ["2027-02-01 12:00"], "counts": [7], "states": ["part"],
+                "estimate": {"rows": [row], "estimable": 9, "always": ["Gen"], "unusable": 0,
+                             "lodf": {"value": -0.5, "outage": "110 X", "element": "110 Y"}}}
+    blocks = [block(name, level, letter, off, "worst") for name in ("Critical works", "Screened works")
+              for level, letter, off in (("n-1", "A", []), ("(n-1)'", "B", ["FS 1"]))]
+    page = _written(tmp_path, tables, study_times=blocks)
+    titles, text = _run(page, """(go(N1_TAB), [$$('.lane').map((lane) => lane.querySelectorAll('h3')[0].textContent),
+        $$('.lanes')[0].textContent])""")
+    assert titles == ["Reference \u00b7 n-1", "Critical works \u00b7 (n-1)'", "Screened works \u00b7 (n-1)'"]
+    assert "largest factor -0.50: 110 X \u2192 110 Y" in text and "9 outages estimated, 1 without" in text
+    assert "Extreme study time: 2027-02-01 12:00" in text and "2027-02-01 12:00: 7 contingencies" in text
+    assert "new" in text and "110 C-D" in text, "the elements the case adds are named"
+
+
+def test_a_lane_shows_which_outages_and_stages_make_its_topologies(tmp_path):
+    def block(topology, off, stages, times):
+        return {"case": "Critical works", "level": "(n-1)'", "topology": topology, "off": off, "stages": stages,
+                "method": "full AC", "times": times, "stamps": times, "counts": [3] * len(times),
+                "states": ["all"] * len(times)}
+    blocks = [block("A", ["FS 1"], [], ["2027-02-01 09:00", "2027-02-01 18:00"]),
+              block("B", ["FS 1", "FS 2"], [], ["2027-02-01 10:00"]),
+              block("C", ["FS 1"], ["New line"], ["2027-02-02 09:00"])]
+    page = _written(tmp_path, _tables(), study_times=blocks)
+    text, letters = _run(page, """(go(N1_TAB), [$$('.lanes .origin')[0].textContent,
+        [...$$('.lanes .origin')[0].querySelectorAll('svg')].pop().textContent])""")
+    assert "Switched off: FS 1" in text and "Switched off: FS 2" in text and "Expansion stage in force: New line" in text
+    assert "3 topologies" in text and "2027-02-01 09:00 to 2027-02-02 09:00" in text
+    assert letters == "ABAC", "the band follows the study times, a topology that comes back is drawn again"

@@ -214,24 +214,23 @@ class CalculationPage:
         self.refresh_overview()
 
     def explain_methods(self):
-        """Both screening approaches side by side in their own window over the case manager."""
+        """The flowchart of every method, one tab each, in its own window over the case manager."""
         widgets = self.qt.QtWidgets
         window = widgets.QDialog(self.window)
-        window.setWindowTitle('How n-1/(n-1)\' screening works')
+        window.setWindowTitle('How n-1/(n-1)\' is calculated')
         window.setStyleSheet('QDialog {{ background: {}; }}'.format(Theme.BACKGROUND))
-        window.resize(1180, 880)
+        window.resize(1220, 900)
         layout = widgets.QVBoxLayout(window)
-        columns = widgets.QHBoxLayout()
-        columns.setSpacing(12)
-        for _key, title, steps, loop, paragraphs in N1_METHODS:
-            frame, card = self.card(spacing=8)
-            self.card_title(card, title)
-            card.addWidget(self.scrolled(self.qt.FlowDiagram(steps, loop)), 3)
-            text = widgets.QTextBrowser()
-            text.setPlainText('\n\n'.join(paragraphs))
-            card.addWidget(text, 1)
-            columns.addWidget(frame, 1)
-        layout.addLayout(columns, 1)
+        tabs = widgets.QTabWidget()
+        for key, title, steps, ac_line, paragraphs in N1_METHODS:
+            page = widgets.QWidget()
+            column = widgets.QVBoxLayout(page)
+            column.addWidget(self.scrolled(self.qt.MethodDiagram(steps, ac_line)), 1)
+            column.addWidget(self.label('\n'.join(paragraphs), 'hint', wrap=True))
+            tabs.addTab(page, title)
+            if key == self.setting_value('n1_method'):
+                tabs.setCurrentWidget(page)
+        layout.addWidget(tabs, 1)
         legend = widgets.QHBoxLayout()
         for kind, name in FLOW_LEGEND:
             swatch = widgets.QLabel()

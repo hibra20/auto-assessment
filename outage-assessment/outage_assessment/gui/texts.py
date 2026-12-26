@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from ..config import CLASSIFICATION_VERSION, MAX_CASES, N1_METHOD_E, N1_METHOD_P
+from ..config import CLASSIFICATION_VERSION, MAX_CASES, N1_METHOD_E, N1_METHOD_FULL, N1_METHOD_P
 from ..settings import CATEGORY_CALCULATION, CONTINGENCY_SETTINGS_NOTE, SETTINGS_BY_KEY
 from ..runtime.logger import LOG_LEVELS, LOG_LEVEL_HELP, LOG_LEVEL_LABELS
 
@@ -253,55 +253,65 @@ COLUMN_HELP = {
     'prio': "Priority of the planned outage in PowerFactory.",
 }
 
-# The two screening approaches as the window explains them. A step is (kind, title, formula or detail lines,
-# side branch of a decision or None). Kinds: 'data', 'matrix' (sensitivities), 'screen' (cheap), 'ac' (expensive),
-# 'decision', 'planned' (part of the concept, not built).
-FLOW_KINDS = {'data': ('#EEF3F7', '#9FB4C4', '#1B2F44'), 'matrix': ('#E39B3A', '#C47D20', '#FFFFFF'),
+# The n-1 methods as the window draws them: the reference and two planning cases side by side, per topology the steps of
+# the method. A step is (picture, title, detail line); pictures: 'matrix', 'bars', 'taken', 'some', 'all', 'ask'.
+# FLOW_KINDS: fill, border, text.
+FLOW_KINDS = {'data': ('#EEF3F7', '#9FB4C4', '#1B2F44'), 'matrix': ('#FFF3E0', '#C47D20', '#1B2F44'),
               'screen': ('#D6EDF7', '#7FBCD8', '#1B2F44'), 'ac': ('#1D4F7A', '#1D4F7A', '#FFFFFF'),
-              'decision': ('#FFF8EA', '#D6B47D', '#1B2F44'), 'planned': ('#FFFFFF', '#94A3B8', '#64748B')}
-FLOW_LEGEND = (('data', 'Data'), ('matrix', 'Sensitivities'), ('screen', 'Screening (cheap)'),
-               ('ac', 'AC load flow (expensive)'), ('decision', 'Decision'), ('planned', 'Planned, not built'))
-# (key, title, steps, (first, last, caption) of the repeated part, paragraphs)
+              'taken': ('#FFFBEB', '#D97706', '#1B2F44')}
+FLOW_LEGEND = (('data', 'Data'), ('matrix', 'Sensitivities'), ('screen', 'Pre-selection (cheap)'),
+               ('taken', 'Study time taken'), ('ac', 'AC load flow (expensive)'))
+# (title, line under it, its topologies as (name, colour, study times of 24 it holds at),
+#  its planned outages as (name, study times of 24))
+FLOW_COLUMNS = (
+    ('Reference \u00b7 n-1', 'no planned outage', (('Topology 1', '#2563EB', tuple(range(1, 25))),), ()),
+    ('Planning case 1 \u00b7 (n-1)\'', 'outage A all day, outage B h 10 to 17',
+     (('Topology 1: A', '#0D9488', tuple(range(1, 10)) + tuple(range(18, 25))),
+      ('Topology 2: A + B', '#9333EA', tuple(range(10, 18)))),
+     (('A', tuple(range(1, 25))), ('B', tuple(range(10, 18))))),
+    ('Planning case 2 \u00b7 (n-1)\'', 'outage C all day, outage D h 13 to 20',
+     (('Topology 1: C', '#BE185D', tuple(range(1, 13)) + tuple(range(21, 25))),
+      ('Topology 2: C + D', '#7C2D12', tuple(range(13, 21)))),
+     (('C', tuple(range(1, 25))), ('D', tuple(range(13, 21))))),
+)
+# (key, title, steps per topology, the AC load flow of a column, paragraphs)
 N1_METHODS = (
+    (N1_METHOD_FULL, 'Full AC',
+     (('all', 'Study times \u00d7 contingencies', 'no pre-selection: all of them go to AC'),),
+     'every contingency at every study time',
+     ('Every contingency that applies is calculated in AC at every study time, on the reference and on the case.',
+      'Loadings, voltages and durations are known for every study time. The longest run time.')),
     (N1_METHOD_P, 'DC screening (PowerFactory)',
-     (('data', 'Contingencies j', ('one per element',), None),
-      ('screen', 'Screening of every outage j', ('DC load flow per outage (PowerFactory)', 'loading of every element k'), None),
-      ('decision', 'Critical?', ('loading ≥ the limit', 'or ≥ 80 % and changed by 5 against the base case'),
-       ('no', 'no result in the report')),
-      ('ac', 'AC load flow', ('the critical outages (PowerFactory)',), None),
-      ('ac', 'Same outages on both sides', ("what only n-1 or only (n-1)' picked", 'is calculated on the other side too'),
-       None),
-      ('data', 'Results', ('compare the loadings with the limit',), None)),
-     (1, 2, 'for every time step t'),
-     ("PowerFactory's own screening: it screens and calculates the critical outages in one run, at every time step.",
+     (('some', 'DC load flow of every contingency, every study time', 'calculated by PowerFactory'),
+      ('ask', 'Near a limit?', 'loading \u2265 limit, or \u2265 80 % and changed by 5')),
+     'what was selected, on both sides',
+     ("PowerFactory's own screening: it screens and calculates the critical outages in one run, at every study time. "
+      "What only n-1 or only (n-1)' picked is calculated on the other side too.",
       'If the DC base case already exceeds the limit, the absolute limit is raised above it; the log says so.',
       'Voltages are not screened. An outage that would not converge in AC but looks harmless in DC is not seen.',
       'Not measured in PowerFactory yet in this form.')),
     (N1_METHOD_E, "Flow estimate (own n-0/(n-0)' simulation)",
-     (('data', "n-0/(n-0)' quasi-dynamic simulation", ('P_k(t), Q_k(t) of every element, every time step',), None),
-      ('data', 'Group time steps by topology', ('equipment switched off by the outages',), None),
-      ('matrix', 'DC model of the network', ('B = Aᵀ · diag(1/x) · A', 'PTDF = diag(1/x) · A · B⁻¹ · Aᵀ'), None),
-      ('matrix', 'Outage distribution factors', ('LODF_k,j = PTDF_k,j / (1 − PTDF_j,j)',), None),
-      ('decision', 'No estimate for outage j?', ('splits the network, or is no line or two-winding transformer',), ('yes', 'not ranked by it')),
-      ('screen', 'Flow after the outage', ('P_k⁽ʲ⁾(t) = P_k(t) + LODF_k,j · P_j(t)',), None),
-      ('screen', 'Loading after the outage', ('ρ = 100 % · √(P_k⁽ʲ⁾² + Q_k²) / S_max,k', "corrected with the n-0/(n-0)' loading"),
-       None),
-      ('screen', 'Worst time step of the topology', ('t* = argmax over t, j, k of ρ_k⁽ʲ⁾(t) − limit_k',),
-       None),
-      ('ac', 'AC load flow', ('every outage at t*, on n-1 and on (n-1)\'',), None),
-      ('decision', 'Converged?', ('each outage at t*',), ('no', 'next-worst time step, at most three')),
-      ('data', 'Results', ('compare the loadings with the limit',), None)),
-     (2, 7, 'for every topology'),
-     ('Per topology exactly one time step is calculated in AC, with every outage: the one the estimate ranks worst.',
-      'x: series reactance per unit of a line or transformer from its type. A: incidence matrix (branches x nodes). '
-      'S_max: rated apparent power. The estimate is one matrix operation per topology, no load flow.',
-      'The estimate contains no voltages, no reactive redistribution and no controller reactions. The other time steps '
+     (('matrix', 'LODF matrix of this topology', 'from a DC model of lines and transformers'),
+      ('bars', 'Estimate: every study time, every contingency', 'P after = P_k + LODF \u00d7 P_j'),
+      ('taken', 'Study time with the highest estimate', 'relative to the limit')),
+     'every contingency at the study times taken',
+     ('Per topology one study time is taken: the one the estimate ranks worst. The study times taken for the reference '
+      'and for the case are calculated in AC on both sides with every contingency.',
+      'Generators, loads, three-winding transformers and outages that split the network have no estimate: they do not '
+      'decide which study time is taken. A contingency that does not converge is calculated at the next-worst study '
+      'time, at most three.',
+      'DC model: B = A\u1d40 \u00b7 diag(1/x) \u00b7 A, PTDF = diag(1/x) \u00b7 A \u00b7 B\u207b\u00b9 \u00b7 A\u1d40, '
+      "LODF_k,j = PTDF_k,j / (1 \u2212 PTDF_j,j). Loading = 100 % \u00b7 \u221a(P\u00b2 + Q_k\u00b2) / S_max,k, "
+      "corrected with the n-0/(n-0)' loading. x: series reactance per unit from the type, A: incidence matrix, "
+      'S_max: rated apparent power.',
+      'The estimate contains no voltages, no reactive redistribution and no controller reactions. The other study times '
       'have no n-1 result: nothing is known about their violations, voltages or durations.',
       'Not measured in PowerFactory yet.')),
 )
-N1_METHODS_NOTE = ('The method is chosen in step 2, Calculation: DC screening (default), Flow estimate or '
-                   'Full AC. DC screening calculates in AC only the outages it selects, the flow estimate only the worst time '
-                   'step of every topology; if the pre-selection fails, Full AC is calculated and the log says so. A contingency that does not converge in AC is calculated once more '
+N1_METHODS_NOTE = ('The method is chosen in step 2, Calculation: DC screening (default), Flow estimate or Full AC. Every '
+                   'planning case is calculated on its own; the reference is calculated for each case at the study times '
+                   'of that case. The study times of the picture are an example. If a pre-selection fails, Full AC is '
+                   'calculated and the log says so. A contingency that does not converge in AC is calculated once more '
                    'with other start values; if it still does not, it is reported as not evaluated.')
 
 

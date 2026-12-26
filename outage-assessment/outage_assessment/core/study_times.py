@@ -34,6 +34,9 @@ def _estimate(trace, calculated, names, level, moments):
     (selected for another topology or side), 'no_flow' (the topology has no flow result, so all are calculated),
     'kept' (calculated, the estimate is not kept with the result), 'not' and 'not_flow' (not calculated; lower
     estimate or no flow result).
+
+    'lodf' = the largest distribution factor of the topology ({value, outage, element}), None when not kept.
+    'worked' = the estimate of its worst study time, one row per outage with an estimate (screening.worked_estimate).
     """
     groups = {round(moment): group for group in trace if group['level'] == level for moment in group['moments']}
     calculated = {round(moment): found for moment, found in (calculated or {}).items()}
@@ -70,7 +73,13 @@ def _estimate(trace, calculated, names, level, moments):
             row['why'] = 'other' if ranking else 'no_flow'
         rows.append(row)
     seen = [group for group in mine if group is not None]
-    return {'estimable': max((group['estimable'] for group in seen), default=None),
+    factors = [group['lodf'] for group in seen if group.get('lodf')]
+    largest = max(factors, key=lambda item: abs(item[0])) if factors else None
+    worked = next((group['worked'] for group in seen if group.get('worked')), [])
+    return {'worked': [{'outage': names.get(key, key), 'element': element, 'p_k': p_k, 'lodf': factor, 'p_j': p_j,
+                        'loading': loading} for key, element, p_k, factor, p_j, loading in worked],
+            'lodf': None if largest is None else dict(zip(('value', 'outage', 'element'), largest)),
+            'estimable': max((group['estimable'] for group in seen), default=None),
             'always': named({key for group in seen for key in group['always']}),
             'unusable': sum(1 for moment, group in zip(moments, mine)
                             if group is not None and round(moment) in {round(other) for other in group['unusable']}),
