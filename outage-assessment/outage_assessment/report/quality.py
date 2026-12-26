@@ -52,6 +52,12 @@ def _network_variation_quality(payload, results, stages):
              clip_text(', '.join(stage_label(stage) for stage in changing), 200))
 
 
+def _unconverged(results):
+    """'' or how many of the finished calculations hold time steps PowerFactory did not report as converged."""
+    found = sum(1 for result in results if nonconverged_rows(result))
+    return ', {} with time steps not converged'.format(found) if found else ''
+
+
 def _model_quality(payload, results, request=None):
     request = request or {}
     ok = converged(results)
@@ -62,7 +68,8 @@ def _model_quality(payload, results, request=None):
         _quality(payload, 'cases', 'Evaluated cases', 'INFO', N0_SKIPPED_TEXT)
     else:
         _quality(payload, 'cases', 'Evaluated cases', 'PASS' if cases_ok else 'FAIL',
-                 '{} of {} calculation(s) converged; {} result series.'.format(len(ok), len(simulated), total_series))
+                 '{} of {} calculation(s) finished{}; {} result series.'.format(
+                     len(ok), len(simulated), _unconverged(ok), total_series))
     for result in simulated:
         if result['status'] != CONVERGED:
             _quality(payload, 'case_' + result['id'], 'Calculation ' + result['id'], 'FAIL',

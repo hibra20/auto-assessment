@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1978" width="1200" height="1978" font-family="Arial, sans-serif">
-<title>LODF-Zeitreihe: Konzept (Entwurf)</title>
+<title>DC time series: LODF-Zeitreihe</title>
 <rect width="1200" height="1978" fill="#fff"/>
 <text x="600" y="38" font-size="27" fill="#172b42" font-weight="bold" text-anchor="middle">LODF-Zeitreihe: n-1 für jede Stunde als reine DC-Rechnung</text>
 <text x="600" y="62" font-size="15" fill="#64748b" font-weight="normal" text-anchor="middle">Referenz und zwei Planungsfälle · kein n-1-Lastfluss · jeder Fall wird für sich ausgewertet</text>
-<rect x="450" y="74" width="300" height="24" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="1"/>
-<text x="600" y="91" font-size="13" fill="#92400e" font-weight="bold" text-anchor="middle">Entwurf – noch nicht im Tool</text>
+<rect x="370" y="74" width="460" height="24" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="1"/>
+<text x="600" y="91" font-size="13" fill="#92400e" font-weight="bold" text-anchor="middle">Methode „DC time series“ · Werte sind Schätzungen, keine AC-Befunde</text>
 <rect x="170" y="108" width="860" height="62" rx="9" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
 <text x="600" y="134" font-size="18" fill="#172b42" font-weight="bold" text-anchor="middle">1 · Zeitreihe (QDS): n-0 für die Referenz, (n-0)′ für jeden Planungsfall</text>
 <text x="600" y="157" font-size="13" fill="#64748b" font-weight="normal" text-anchor="middle">liefert je Stunde P_k und Q_k jedes Zweigs · Beispiel: 24 Stunden, gleich aufgebaut für 8.760</text>
@@ -904,7 +904,7 @@
 <text x="1020" y="1614" font-size="13" fill="#172b42" font-weight="normal" text-anchor="middle">184 % auf L-01 nach L-04, h 19</text>
 <rect x="30" y="1668" width="1140" height="92" rx="9" fill="#fff" stroke="#cbd5e1" stroke-width="1"/>
 <text x="48" y="1692" font-size="13" fill="#172b42" font-weight="normal" text-anchor="start">•  Alle Werte sind Schätzungen: keine Spannungen, keine Blindleistungsverschiebung, keine Reglerreaktionen. Ein Nachweis in AC entsteht so nicht.</text>
-<text x="48" y="1717" font-size="13" fill="#172b42" font-weight="normal" text-anchor="start">•  Keine Werte für Ausfälle von Erzeugern, Lasten, Dreiwicklungstransformatoren und für Ausfälle, die das Netz trennen: sie fehlen im Ergebnis.</text>
+<text x="48" y="1717" font-size="13" fill="#172b42" font-weight="normal" text-anchor="start">•  Keine Werte für Ausfälle von Erzeugern, Lasten, Dreiwicklungstransformatoren und für Ausfälle, die das Netz trennen: sie stehen als nicht bewertet im Bericht.</text>
 <text x="48" y="1742" font-size="13" fill="#172b42" font-weight="normal" text-anchor="start">•  Unterschied zur DC-Vorauswahl: Dort rechnet PowerFactory jede Stunde und wählt Ausfälle für die AC-Rechnung. Hier ist die Schätzung selbst das Ergebnis.</text>
 <text x="600" y="1786" font-size="13" fill="#64748b" font-weight="normal" text-anchor="middle">Erfundenes Netz mit 4 Knoten und 6 Zweigen, dafür durchgerechnet · kein PowerFactory-Ergebnis</text>
 </g>

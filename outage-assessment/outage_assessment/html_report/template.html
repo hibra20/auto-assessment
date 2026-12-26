@@ -145,6 +145,19 @@
         font-weight: 600;
         color: var(--mut);
       }
+      nav .deeper {
+        margin-left: 22px;
+      }
+      .figures th:first-child {
+        min-width: 130px;
+      }
+      .element {
+        white-space: nowrap;
+      }
+      .extreme {
+        color: var(--mut);
+        font-weight: 600;
+      }
       nav [aria-selected='true'] {
         background: var(--sel);
         color: var(--text);
@@ -230,12 +243,12 @@
         display: block;
         font-size: 19px;
       }
-      .tiles.four {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+      .tiles.three {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         margin-top: 10px;
       }
       @media (max-width: 900px) {
-        .tiles.four {
+        .tiles.three {
           grid-template-columns: repeat(2, minmax(0, 1fr));
         }
       }
@@ -442,6 +455,9 @@
       }
       svg {
         overflow: visible;
+      }
+      .network-state-matrix {
+        margin-inline: auto;
       }
       svg text {
         fill: var(--text);
@@ -3727,7 +3743,7 @@
         ['Screened out', 'The screening did not select the contingency at that time, so no AC result exists. These values are not proven to be within their limits.'],
         ['Evaluated', 'Applicable values that were judged against a limit.'],
         ['Not comparable', 'Calculated or not needed on one side only, so nothing is set against the reference at the same time.'],
-        ['Failed', 'The contingency did not converge or the calculation stopped with an error.'],
+        ['Failed', 'The contingency did not converge, the calculation stopped with an error, or its result row is missing for no known reason.'],
         ['Not evaluated', 'No result was read, or the study time was not calculated.'],
         ['Coverage', 'Evaluated divided by applicable. It says how much was looked at, not how safe the network is.'],
         ['Coverage of the selected', 'Evaluated divided by applicable without the screened out values: how much of what the screening asked for has a result.'],
@@ -4581,6 +4597,9 @@
           // never the whole matrix under a filter that matches none of it
           if (needle && !columns.length)
             return place.replaceChildren(none(`"${matrixPick.find}" is not among the ${g.rows.length} contingencies and ${g.elements.length} elements shown here. The contingency register has every contingency.`));
+          const unproven = (T.ScriptedQualityRegister || []).some(
+            (q) => q.case_name === g.case && String(q.cause).startsWith('values inside the recording limits do not prove the ' + whole.quantity.toLowerCase()),
+          );
           // [symbol, state] of a cell without a finding; OK only when every applicable study time was calculated
           const emptyCell = (r, i) => {
             if (r.itself?.[i]) return ['–', 'NOT APPLICABLE: the element is the equipment this contingency switches off'];
@@ -4591,13 +4610,15 @@
             if (t && !t.examined)
               return lost ? ['?', 'FAILED: no result at any study time'] : left ? ['S', 'SCREENED OUT: never calculated in AC'] : ['–', 'NOT APPLICABLE'];
             if (lost || left) return [lost ? '?' : '◐', 'PARTIAL: no finding where calculated, not every study time was calculated'];
+            if (unproven) return ['?', 'NOT PROVEN: no value recorded, and the recording limits do not prove the limit'];
             return ['·', t ? 'OK: no finding at any applicable study time' : 'No finding where calculated'];
           };
           // of this contingency and this element, not of the contingency alone
           const quality = (r, i) => {
             const t = r.times,
               lost = r.unread?.[i] || 0;
-            if (!t || r.itself?.[i]) return '';
+            if (r.itself?.[i]) return '';
+            if (!t) return '\nCoverage of single cells is not counted in this view (n-1, or one topology without a gap).';
             return `\nThis cell${picked == null ? '' : ', whole case'}: a usable value at ${Math.max(0, t.examined - lost)} of ${t.study - t.not_applicable} applicable study times${lost ? `, no usable value at ${lost}` : ''}`;
           };
           const studied = (t) =>
@@ -4950,9 +4971,7 @@
           }),
           longest = best((c) => mineOf(c).longest && { ...mineOf(c).longest, value: mineOf(c).longest.hours ?? mineOf(c).longest.times }),
           change = best((c) => mineOf(c).change),
-          factor = best((c) => of(c).lodf && { ...of(c).lodf, value: Math.abs(of(c).lodf.value) }),
           equipment = keyCase() ? mineOf(keyCase()).overloaded || 0 : FIGURES.overloaded[keyPick.level] || 0,
-          first = ranked()[0],
           period = periodOf(REF || RUNS[0]) / 24,
           red = 'var(--new)',
           green = 'var(--good)',
@@ -4970,8 +4989,6 @@
             ['Cases with overload, equipment', 'Lines and transformers beyond their loading limit. Every element counts once, however often it occurs. Voltages are not in these two figures.'],
             ['Longest overload', "(n-0)': the time steps of one element beyond its loading limit, added up inside the assessed time. (n-1)': study times, which are moments and no duration."],
             ['Largest change', 'The largest rise of a loading against the reference at one and the same time.'],
-            ['Highest |LODF|', 'Line outage distribution factor: the share of its flow a failing line or transformer moves to another one. 1 = all of it, which is normal where only one other path is left. Known only for the flow estimate, which builds the factors from a DC model of every topology.'],
-            ['Most critical case', 'Most new and worsened elements in the time series, then after a contingency.'],
           ]),
           $(
             'div',
@@ -4981,7 +4998,7 @@
           ),
           $(
             'div',
-            { class: 'tiles four' },
+            { class: 'tiles three' },
             tile(worst, `Assessment ${name}`, [badge('good', '✓', verdict(0), 'nothing beyond a limit'), badge('warn', '!', verdict(2), 'not caused, incomplete or screened'), badge('bad', '×', verdict(1), 'new or worsened')], `${list.length} planning case${list.length === 1 ? '' : 's'}${period ? ` · period ${+period.toFixed(1)} days` : ''}`),
             tile(over.length ? red : nothing(grey), 'Cases with overload', `${over.length} / ${list.length}`, `${percent(over.length, list.length)} of the cases beyond a loading limit`, over.length),
             tile(equipment ? red : nothing(grey), 'Equipment beyond its loading limit', String(equipment), keyCase() ? 'lines and transformers' : `${FIGURES.shared[keyPick.level] || 0} of them in 2 or more cases`, equipment),
@@ -4992,25 +5009,22 @@
             change
               ? tile('var(--pre)', 'Largest change against the reference', `+${change[0].value.toFixed(1)} pp`, who(change[0].element + (change[0].contingency ? ` after ${change[0].contingency}` : ''), change[1]))
               : tile(grey, 'Largest change against the reference', '–', 'no rise, or not compared'),
-            factor ? tile('var(--s1)', 'Highest |LODF|', factor[0].value.toFixed(2), who(`${factor[0].outage} → ${factor[0].element}`, factor[1])) : tile(grey, 'Highest |LODF|', '–', 'not calculated: only the flow estimate builds it'),
-            first
-              ? keyCase()
-                ? tile(worst, 'Rank among the cases', `${ranked().indexOf(keyCase()) + 1} of ${planned().length}`, '1 = most new and worsened elements')
-                : tile(red, 'Most critical case', first.case_name, `${count(overviewRow(first.case_order, 'n-0')?.new_text)} new in ${CASE_N0}` + (hasNminus() ? `, ${count(overviewRow(first.case_order, 'after')?.new_text)} new in ${CASE_N1}` : ''), true)
-              : null,
           ),
         );
       }
       // n-0 → (n-0)' by the planned outages, downwards by a contingency: how many elements are beyond a limit in each
+      const isComplete = (r) => /^(FULL AC – )?COMPLETE$/.test(r?.completeness_text);
       function stateMatrix(c) {
         const f = c && FIGURES.cases[c.case_name];
         if (!f) return null;
-        const covered = rows('ScriptedCoverage').find((r) => r[CASE] === c.case_order && r.level !== 'n-0') || {},
-          partly = covered.screened_out_cells ? ' (screened: at least)' : '',
+        const n0 = overviewRow(c.case_order, 'n-0'),
+          after = overviewRow(c.case_order, 'after'),
           drawing = [],
           text = (x, y, value, more) => S('text', { x, y, 'font-size': 13, fill: 'var(--text)', ...more }, value);
-        const box = (x, y, name, what, number, extra, target) => {
-          const tone = number == null ? 'var(--open)' : number ? 'var(--new)' : 'var(--good)',
+        const box = (x, y, name, what, number, result, target) => {
+          const complete = isComplete(result),
+            said = number ? 'elements beyond a limit' + (complete ? '' : ' (at least: incomplete)') : complete ? 'within limits' : 'none found · incomplete',
+            tone = number == null || (!number && !complete) ? 'var(--open)' : number ? 'var(--new)' : 'var(--good)',
             open = () => go(target, { case: c.case_order });
           drawing.push(
             S('rect', { x, y, width: 480, height: 84, rx: 8, fill: 'var(--openbg)', stroke: 'var(--line2)', onclick: open, style: 'cursor:pointer', tip: `${name}: ${what}\nclick to open ${target}` }),
@@ -5018,7 +5032,7 @@
             text(x + 31, y + 23, name, { 'font-weight': 700, 'pointer-events': 'none' }),
             text(x + 14, y + 43, what, { fill: 'var(--mut)', 'pointer-events': 'none' }),
             text(x + 14, y + 70, number == null ? '–' : String(number), { 'font-size': 22, 'font-weight': 700, fill: tone, 'pointer-events': 'none' }),
-            text(x + 14 + (number == null ? 20 : 10 + 13 * String(number).length), y + 69, number == null ? 'not calculated' : (number ? 'elements beyond a limit' : 'within limits') + extra, { 'font-weight': 600, 'pointer-events': 'none' }),
+            text(x + 14 + (number == null ? 20 : 10 + 13 * String(number).length), y + 69, number == null ? 'not calculated' : said, { 'font-weight': 600, 'pointer-events': 'none' }),
           );
         };
         const step = (x, y, down, name, move, both) => {
@@ -5034,10 +5048,10 @@
           drawing.push(text(both ? x - 6 : x, y + 13, `▲ ${move[0]}`, { 'text-anchor': both ? 'end' : 'middle', fill: 'var(--new)', 'font-weight': 700, 'pointer-events': 'none' }));
           if (both) drawing.push(text(x + 6, y + 13, `▼ ${move[1]}`, { fill: 'var(--good)', 'font-weight': 700, 'pointer-events': 'none' }));
         };
-        box(0, 0, 'n-0', 'Reference network', f.states.n0, '', 'Reference Network');
-        box(720, 0, "(n-0)'", 'Planning network, with the planned outages', f.states.n0_case, '', N0_TAB);
-        box(0, 164, 'n-1', 'Reference network with contingencies', f.states.n1, partly, N1_TAB);
-        box(720, 164, "(n-1)'", 'Planning network with contingencies', f.states.n1_case, partly, N1_TAB);
+        box(0, 0, 'n-0', 'Reference network', f.states.n0, overviewRow(0, 'n-0'), 'Reference Network');
+        box(720, 0, "(n-0)'", 'Planning network, with the planned outages', f.states.n0_case, n0, N0_TAB);
+        box(0, 164, 'n-1', 'Reference network with contingencies', f.states.n1, overviewRow(0, 'after'), N1_TAB);
+        box(720, 164, "(n-1)'", 'Planning network with contingencies', f.states.n1_case, after, N1_TAB);
         step(600, 42, false, 'Planned outages', f.moves.outage, true);
         step(600, 206, false, 'Planned outages', f.moves.outage_after, true);
         step(240, 124, true, 'Contingencies', f.moves.contingency, false);
@@ -5047,12 +5061,20 @@
           terms([
             ['The four states', "To the right the planned outages are applied, that is the apostrophe: n-0 becomes (n-0)', n-1 becomes (n-1)'. Downwards one further element fails."],
             ['Number', 'Different elements (lines, transformers, nodes) beyond a limit at least once.'],
+            ['Incomplete', 'Where a value is missing or was screened out, nothing found is no proof that the limits are kept.'],
             ['▲ and ▼', '▲: beyond a limit only after the step. ▼: beyond a limit only before it, also because the element itself is switched off. Elements beyond a limit on both sides are in neither, so the numbers show the step and not whether a violation grew.'],
             ['Which time', "n-0 and (n-0)': the same time steps, those of the outage windows and any outside where the case differs. n-1 and (n-1)': the study times inside the windows. That is why n-0 may differ from the figure for the whole period in Reference Network."],
-            ['Screened', 'With a screening only a part was calculated in AC; the true number after a contingency can be higher.'],
+            ['At the same time', 'The line below the picture counts what the report classifies: elements beyond a limit that were within it, or less beyond it, in the reference at that very time step or study time and after the same contingency. An element can be new at one time and also violate in the reference at another, so these counts differ from ▲.'],
             ['Click', 'A state opens its analysis.'],
           ]),
-          S('svg', { viewBox: '-2 -2 1206 254', role: 'img', 'aria-label': 'n-0, (n-0) prime, n-1 and (n-1) prime of this case' }, ...drawing),
+          S('svg', { class: 'network-state-matrix', viewBox: '-3 -2 1206 254', role: 'img', 'aria-label': 'n-0, (n-0) prime, n-1 and (n-1) prime of this case' }, ...drawing),
+          $('p', { class: 'hint same-time' },
+            'Against the reference at the same time: ' +
+              [[CASE_N0, n0], [CASE_N1, after]]
+                .filter(([, r]) => /^\d/.test(r?.new_text))
+                .map(([name, r]) => `${name} ${r.new_text} new, ${r.worsened_text} worsened elements`)
+                .join(' · ') +
+              '. ▲ and ▼ count something else: which elements are ever beyond a limit in one state and not in the other.'),
         );
       }
       // the way from the time series to the result after a contingency: a lane for the reference and for every case, per
@@ -5280,6 +5302,89 @@
         return made;
       }
 
+      // the DC time series: n-1 estimated for every study time, nothing calculated in AC. Its figures are no findings.
+      const SERIES = RAW.dc_series || [],
+        SERIES_STATUS = { NEW: 'new', WORSENED: 'worsened', EXCEEDED: 'beyond the limit', PRE_EXISTING: 'pre-existing', RESOLVED: 'resolved', OK: 'within the limit' },
+        SERIES_HOW = () =>
+          terms([
+            ['Estimated (DC)', 'No contingency was calculated in AC. These figures are estimates and are no findings of the assessment.'],
+            ['Flows', "n-0 and (n-0)' from the quasi-dynamic simulation, one run per topology: P and Q of every line and two-winding transformer at every study time."],
+            ['After an outage', 'P_k + LODF_kj × P_j, from the distribution factors of a DC model of the topology. Loading from that P with Q_k kept, related to the rating as the n-0 loading is.'],
+            ['Kept', 'Per element the highest loading, when and after which outage, and the study times beyond its limit.'],
+            ['Compared', "(n-1)' against n-1 only where both have the same study time, outage and element. New: beyond the limit only with the planned outages. Worsened: beyond it in both, at further study times or higher."],
+            ['Not evaluated', 'Generators, loads, three-winding transformers, outages of several elements and outages that split the network.'],
+            ['Missing', 'Voltages, reactive redistribution and controller reactions. A study time without an n-0 result is not estimated.'],
+          ]);
+      const tenth = (value) => +value.toFixed(1),
+        seriesShown = () => SERIES.filter((s) => chosen === '' || String((planned().find((c) => c.case_name === s.case) || {}).case_order) === chosen),
+        seriesNames = (s, status) => s.elements.filter((e) => e.status === status).map((e) => e.element),
+        seriesHighest = (s) => s.elements.reduce((best, e) => (!best || e.sides[e.sides.length - 1].value > best.sides[best.sides.length - 1].value ? e : best), null);
+      function seriesAcross() {
+        if (!SERIES.length) return null;
+        const list = SERIES.map((s) => {
+          const top = seriesHighest(s),
+            last = top && top.sides[top.sides.length - 1];
+          return {
+            'Planning case': s.case,
+            ...(s.levels.length > 1 ? { 'New': seriesNames(s, 'NEW').join(', ') || 'none', 'Worsened': seriesNames(s, 'WORSENED').join(', ') || 'none' } : { 'Beyond the limit': seriesNames(s, 'EXCEEDED').join(', ') || 'none' }),
+            'Study times beyond a limit': s.levels.map((level, k) => `${level}: ${s.times_over[k]}`).join(' · '),
+            'Highest loading %': last ? tenth(last.value) : null,
+            'Where': top ? `${top.element} after ${last.outage}, ${last.time}` : null,
+            'Not evaluated outages': s.not_estimated.length,
+          };
+        });
+        return card('n-1 estimated (DC): planning cases', SERIES_HOW(), table(list, Object.keys(list[0]), { name: 'dcacross', wrap: true }));
+      }
+      function seriesCard(s) {
+        const compared = s.levels.length > 1,
+          list = s.elements.map((e) => ({
+            'Element': e.element,
+            'Grid': e.grid,
+            'Status': SERIES_STATUS[e.status],
+            'Limit %': tenth(e.limit),
+            ...Object.assign(
+              {},
+              ...s.levels.map((level, k) => ({
+                [`${level} max % (DC)`]: tenth(e.sides[k].value),
+                [`${level} at`]: e.sides[k].time,
+                [`${level} after outage`]: e.sides[k].outage,
+                [`${level} study times over`]: e.sides[k].times_over,
+              })),
+            ),
+            ...(compared ? { 'New study times': e.new_times } : {}),
+            'Study times compared': e.times,
+          })),
+          facts = [
+            ...(compared
+              ? [
+                  [String(seriesNames(s, 'NEW').length), 'elements newly beyond the limit'],
+                  [String(seriesNames(s, 'WORSENED').length), 'elements worsened'],
+                  [String(seriesNames(s, 'RESOLVED').length), 'elements resolved'],
+                ]
+              : [[String(seriesNames(s, 'EXCEEDED').length), 'elements beyond the limit']]),
+            ...s.levels.map((level, k) => [String(s.times_over[k]), `study times with an element beyond its limit, ${level}`]),
+            [`${s.evaluated_times} / ${s.study_times}`, 'study times estimated'],
+            [String(s.outages), 'outages estimated'],
+          ];
+        return card(
+          `n-1 estimated (DC) · ${s.case}`,
+          SERIES_HOW(),
+          $('p', { class: 'hint caution' }, 'Estimated (DC), nothing calculated in AC: no release or ban of an outage follows from these figures alone.'),
+          $('div', { class: 'tiles' }, facts.map(([value, label]) => $('div', { class: 'tile' }, $('b', {}, value), $('span', {}, label)))),
+          $('p', {}, `Topologies: ${s.levels.map((level, k) => `${level} ${s.topologies[k]}`).join(', ')}.` + (s.unusable_times ? ` ${s.unusable_times} study times have no n-0 result and are not estimated.` : '')),
+          list.length ? table(list, Object.keys(list[0]), { name: 'dcseries' }) : none('No line or transformer of the assessed grids could be estimated.'),
+          s.not_estimated.length ? $('h3', {}, `Outages not evaluated (${s.not_estimated.length})`) : null,
+          s.not_estimated.length
+            ? table(
+                s.not_estimated.map((item) => ({ 'Outage': item.outage, 'Why there is no estimate': item.why, 'In': item.levels.join(', ') })),
+                ['Outage', 'Why there is no estimate', 'In'],
+                { name: 'dcskipped', wrap: true },
+              )
+            : null,
+        );
+      }
+      const seriesCards = () => [seriesAcross(), ...seriesShown().map(seriesCard)].filter(Boolean);
+
       // ---- assessment overview ----
       function resultAcross() {
         const list = planned(),
@@ -5289,10 +5394,8 @@
             (hasNminus() ? ['n-0', 'after'] : ['n-0']).every((level) => /^(FULL AC – )?COMPLETE$/.test(overviewRow(c.case_order, level)?.completeness_text)),
           ).length;
         const facts = [
-          [String(list.length), list.length === 1 ? 'planning case examined' : 'planning cases examined'],
-          [String(rows('ScriptedOutageWindows').length), 'planned outages in these cases'],
           [of(withNew('n-0')), `with new ${CASE_N0} limit violations`],
-          hasNminus() ? [of(withNew('after')), `with new ${CASE_N1} limit violations`] : ['–', 'n-1 was not calculated: nothing is known about contingencies'],
+          hasNminus() ? [of(withNew('after')), `with new ${CASE_N1} limit violations`] : ['–', SERIES.length ? 'n-1 only estimated (DC), nothing calculated in AC' : 'n-1 was not calculated: nothing is known about contingencies'],
           [of(complete), hasNminus() ? `with a complete ${CASE_N0} and a complete full-AC ${CASE_N1} assessment` : `with a complete ${CASE_N0} assessment`],
         ];
         return card(
@@ -5334,41 +5437,131 @@
           return r ? $('div', {}, levelName(r) + ' ', pill(r.completeness_text)) : null;
         });
       const caseLink = (c) => $('button', { type: 'button', class: 'link', onclick: () => go('Planning Cases', { case: c.case_order }) }, c.case_name);
-      const view = { figures: false, allFindings: false, sort: 'Largest violation' };
+      const view = { allFindings: false, sort: 'Largest violation' };
+      const depthOf = (c) => rows('ScriptedCoverage').find((r) => r[CASE] === c.case_order && r.level !== 'n-0');
+      const depthText = (r) => (r ? `${r.times_calculated} of ${r.times_requested} study times in AC` : 'not calculated');
+      // counts after a contingency compare only between cases calculated to the same depth
+      function depthWarning() {
+        const list = planned().filter((c) => chosen === '' || String(c.case_order) === chosen).map((c) => [c, depthOf(c)]);
+        const depth = ([, r]) => (r ? `${!!r.screened_out_cells} ${(r.times_calculated / r.times_requested).toFixed(3)}` : 'none');
+        if (!hasNminus() || new Set(list.map(depth)).size < 2) return null;
+        return $('p', { class: 'hint caution depth' },
+          `${CASE_N1} was not calculated to the same depth: ${list.map(([c, r]) => `${c.case_name} ${depthText(r)}`).join(', ')}. ` +
+            'Counts and extremes after a contingency cannot be compared directly.');
+      }
+
       function comparison() {
-        const coverage = (c, level) =>
-          rows('ScriptedCoverage').find((r) => r[CASE] === c.case_order && (level === 'n-0') === (r.level === 'n-0'))?.evaluated_share_text || '-';
-        const extra = [
-          [`Highest line loading ${CASE_N0}`, (c) => overviewRow(c.case_order, 'n-0')?.max_line_text || '-'],
-          [`Highest line loading ${CASE_N1}`, (c) => overviewRow(c.case_order, 'after')?.max_line_text || '-'],
-          [`Lowest voltage ${CASE_N0}`, (c) => overviewRow(c.case_order, 'n-0')?.min_voltage_text || '-'],
-          [`Lowest voltage ${CASE_N1}`, (c) => overviewRow(c.case_order, 'after')?.min_voltage_text || '-'],
-          [`Usable results ${CASE_N0}`, (c) => coverage(c, 'n-0')],
-          [`Evaluated results ${CASE_N1}`, (c) => coverage(c, 'after')],
+        const list = ranked();
+        // one column per criterion; the case that is furthest out in it is marked, each criterion on its own
+        const criterion = (name, level, field, sense, word) => {
+          const read = (c) => parseFloat(overviewRow(c.case_order, level)?.[field + '_text']),
+            found = list.map(read).filter(Number.isFinite),
+            extreme = found.length > 1 && new Set(found).size > 1 ? Math[sense](...found) : null;
+          return [name, (c) => [overviewRow(c.case_order, level)?.[field + '_text'] || '-', read(c) === extreme ? $('small', { class: 'extreme' }, ' ' + word) : null]];
+        };
+        const columns = [
+          criterion(`Highest line loading ${CASE_N0}`, 'n-0', 'max_line', 'max', 'highest'),
+          criterion(`Lowest voltage ${CASE_N0}`, 'n-0', 'min_voltage', 'min', 'lowest'),
+          ...(hasNminus()
+            ? [
+                criterion(`Highest line loading ${CASE_N1}`, 'after', 'max_line', 'max', 'highest'),
+                criterion(`Lowest voltage ${CASE_N1}`, 'after', 'min_voltage', 'min', 'lowest'),
+                [`Depth of ${CASE_N1}`, (c) => [depthText(depthOf(c)), sub(`${depthOf(c)?.evaluated_share_text || '-'} evaluated`)]],
+              ]
+            : []),
         ];
-        const more = view.figures ? extra : [],
-          box = $('input', { type: 'checkbox', onchange: (e) => ((view.figures = e.target.checked), render(true)) });
-        box.checked = view.figures;
         return card(
           'Planning cases compared',
           terms([
-            ['Order', 'Most new and worsened elements first: n-0, then after a contingency. The order is no statement about which case may be carried out.'],
+            ['No single ranking', 'Which case is the most critical depends on the criterion: loading, voltage, new or worsened elements. Each column marks its own extreme. The order of the rows (new and worsened elements) is only an order.'],
             [`${CASE_N0}, ${CASE_N1}`, 'The statement of the overall assessment against the reference at the same time, with the number of new and worsened elements.'],
-            ['Data quality', 'Completeness per level. A screening is never complete for what it left out.'],
+            ['Highest and lowest', 'Over all time steps or study times of the case, not against the reference and not at one common time.'],
+            ['Depth', 'How many of the study times were calculated in AC after a contingency, and how much of the applicable values was evaluated. A screening is never complete for what it left out.'],
           ]),
-          $('label', {}, box, ' More key figures'),
-          planned().length
+          depthWarning(),
+          list.length
             ? figures(
-                ['Planning case', CASE_N0, CASE_N1, 'Data quality', ...more.map(([name]) => name)],
-                ranked().map((c) => [
+                ['Planning case', CASE_N0, CASE_N1, 'Data quality', ...columns.map(([name]) => name)],
+                list.map((c) => [
                   caseLink(c),
                   resultCell(overviewRow(c.case_order, 'n-0')),
                   resultCell(overviewRow(c.case_order, 'after')),
                   qualityCell(c),
-                  ...more.map(([, value]) => value(c)),
+                  ...columns.map(([, value]) => value(c)),
                 ]),
               )
             : $('p', {}, 'No planning case in this run.'),
+        );
+      }
+
+      // ---- the bottleneck of an outage state: element, further outage, time, size, reference, duration, gaps ----
+      const bottleneckOf = (s) => (AGG.bottlenecks || {})[`${s[CASE]}|${s.row_order}`] || {};
+      // loadings before voltages, then the size; only findings of one level are ranked against each other
+      const severityOf = (level, f) => [
+        String(f.criterion).toLowerCase() === 'loading' ? 1 : 0,
+        Math.abs(parseFloat(level === 'n1' ? f.violation_text : String(f.criterion).toLowerCase() === 'loading' ? f.peak_text : f.delta_text ?? f.peak_text)) || 0,
+      ];
+      const worse = (level, a, b) => {
+        const [x, y] = [severityOf(level, a), severityOf(level, b)];
+        return x[0] - y[0] || x[1] - y[1];
+      };
+      // one row: where, what, after which further outage, when and how long, against what, and what is unknown there
+      function bottleneckRow(s, level, first) {
+        const f = bottleneckOf(s)[level],
+          n0 = level === 'n0';
+        const gaps = n0 ? s.n0_quality_text : [...new Set([s.nminus_quality_text, s.screening_text].filter((x) => x && x !== '-' && x !== 'full AC'))].join('; ');
+        const where = [first, sub(`${n0 ? CASE_N0 : CASE_N1} · ${s.outage_text}`)];
+        if (!f) return [where, 'no new or worsened violation found', '-', `state ${s.duration_text}`, '-', gaps || '-'];
+        return [
+          where,
+          [$('span', { class: 'element' }, f.element_name), sub(`${String(f.criterion).toLowerCase()}, ${f.status.toLowerCase()}`)],
+          n0 ? 'none needed' : f.contingency_name,
+          n0
+            ? [f.peak_time, sub(`${f.duration_text} from ${f.start_text}`)]
+            : [f.time_label, sub(`${f.times} of ${s.nminus_time_count_text} study times of the state (${s.duration_text})`)],
+          [n0 ? f.peak_text : `${f.scenario_text} (${f.violation_text} beyond ${f.limit_text})`, sub(`without the outages: ${f.reference_text}`)],
+          gaps || '-',
+        ];
+      }
+      const bottleneckTable = (first, body) =>
+        figures([first, 'Bottleneck', 'Further outage', 'When and how long', 'Value with and without the outages', 'Gaps in this state'], body);
+      const BOTTLENECK_TERMS = [
+        ['Bottleneck', 'Of what the planned outages add or enlarge in the state: loadings before voltages, then the largest size. For ' + CASE_N0 + ' the peak of a violation period, for ' + CASE_N1 + ' the largest excess over the limit after one contingency.'],
+        ['Further outage', 'The contingency after which it occurs. ' + CASE_N0 + ' needs none: it happens with the planned outages alone.'],
+        ['Without the outages', 'The value of the same element in the reference at that time, after the same contingency.'],
+        ['How long', CASE_N0 + ': the violation period of the time series, which may begin before or end after the state. ' + CASE_N1 + ': study times are moments; their number is no duration.'],
+        ['Gaps', 'What is missing or screened out in this state. Where something is, nothing found is no proof that the limits are kept.'],
+      ];
+      const stateLink = (s, text) =>
+        $('button', { type: 'button', class: 'link', onclick: () => go('Planning Cases', { case: s[CASE], state: s.row_order, contingency: null }) }, text);
+      const levels = () => (hasNminus() ? ['n0', 'n1'] : ['n0']);
+      function bottlenecksAcross() {
+        const states_ = rows('ScriptedOutageStates');
+        const list = ranked().flatMap((c) =>
+          levels().flatMap((level) => {
+            const found = states_.filter((s) => s[CASE] === c.case_order && bottleneckOf(s)[level]).sort((a, b) => worse(level, bottleneckOf(b)[level], bottleneckOf(a)[level]));
+            return found.length ? [bottleneckRow(found[0], level, stateLink(found[0], `${c.case_name}, ${found[0].state_text}`))] : [];
+          }),
+        );
+        return card(
+          'Worst bottleneck per planning case',
+          terms(BOTTLENECK_TERMS),
+          depthWarning(),
+          list.length
+            ? bottleneckTable('Planning case and state', list)
+            : $('p', {}, 'No outage state with a new or worsened violation was found. Read the restrictions: this is no release.'),
+        );
+      }
+      function bottleneckCard(c) {
+        const own = by('ScriptedOutageStates', (r) => r[CASE] === c.case_order),
+          incomplete = (s, level) => (level === 'n0' ? s.n0_quality_text : s.nminus_quality_text) !== 'complete',
+          list = own.flatMap((s) => levels().filter((level) => bottleneckOf(s)[level] || incomplete(s, level)).map((level) => bottleneckRow(s, level, stateLink(s, s.state_text))));
+        const quiet = own.filter((s) => levels().every((level) => !bottleneckOf(s)[level] && !incomplete(s, level))).length;
+        return card(
+          'Bottleneck per outage state',
+          terms(BOTTLENECK_TERMS),
+          list.length ? bottleneckTable('Outage state', list) : $('p', {}, 'No outage state with a new or worsened violation or a gap.'),
+          quiet ? $('p', { class: 'hint' }, `${quiet} further state${quiet === 1 ? '' : 's'}: complete, and nothing new or worsened.`) : null,
         );
       }
 
@@ -5910,6 +6103,7 @@
         };
         return [
           caseHeader(c),
+          bottleneckCard(c),
           caseOutages(c),
           stateMatrix(c),
           caseStates(c),
@@ -6006,6 +6200,8 @@
         context.contingency || context.element ? `Nothing listed for ${context.contingency || context.element.name}.` : n1Nothing(text);
       function n0Analysis() {
         return [
+          levelResult(CASE_N0 + ' result per case', 'n-0', []),
+          findingsCard(null, 'n-0'),
           picture(
             'When a limit is violated',
             'One bar per violation period: consecutive study times in which the element stays beyond the same limit. A click shows the details.',
@@ -6026,8 +6222,6 @@
           ),
           picture('Highest line loading', 'The 30 highest loaded lines over all cases.', () => loading()),
           ...overTime(),
-          levelResult(CASE_N0 + ' result per case', 'n-0', []),
-          findingsCard(null, 'n-0'),
           beyond(['Line', 'Transformer'], 'Elements beyond their limit', 'n0_beyond'),
           beyond(['Node'], 'Voltages beyond their limit', 'n0_voltages'),
           reserves(false),
@@ -6040,7 +6234,7 @@
         return [methodText(c), covered && covered.times_requested != null ? sub(`${covered.times_calculated} of ${covered.times_requested} study times in AC`) : null];
       }
       function n1Analysis() {
-        if (!hasNminus()) return [card(CASE_N1 + ' result per case', null, none('n-1 was not calculated in this run: nothing is known about contingencies.'))];
+        if (!hasNminus()) return SERIES.length ? seriesCards() : [card(CASE_N1 + ' result per case', null, none('n-1 was not calculated in this run: nothing is known about contingencies.'))];
         if (context.contingency) matrixPick.find = context.contingency;
         const header = levelResult(CASE_N1 + ' result per case', 'after', [['Selection of the calculations', screeningLine]]);
         header.firstChild.append(
@@ -6064,9 +6258,10 @@
           ),
         );
         return [
-          methodCard(),
-          picture('Critical elements over time', 'Different elements beyond their limit per study time, all cases.', () => course()),
-          picture('Findings per case', 'Counted per element and quantity, by status against the reference.', () => statuses()),
+          header,
+          findingsCard(null, 'n-1'),
+          picture('Critical elements over time', 'Different elements beyond their limit per study time, all cases.', () => [depthWarning(), course()]),
+          picture('Findings per case', 'Counted per element and quantity, by status against the reference.', () => [depthWarning(), statuses()]),
           contingencyMatrix(),
           picture(
             'Contingencies by their worst overload',
@@ -6084,8 +6279,7 @@
             'Width: number of elements (per case and quantity) with their worst contingency. Rare names are joined as "others".',
             () => $('div', { class: 'scroll' }, sankey()),
           ),
-          header,
-          findingsCard(null, 'n-1'),
+          methodCard(),
           contingencies(),
           beyondAfter(),
           reserves(true),
@@ -6200,6 +6394,8 @@
               ['Rows', 'Values of the contingency analysis that could not be judged, grouped by case, cause and contingency.'],
               ['Cells', 'One cell is one element, quantity and study time after one contingency; the column counts them.'],
               ['Status', 'Failed, not evaluated, not comparable or not applicable. Only not applicable is no gap.'],
+              ['Failed', 'Also a contingency without a result row for no known reason; the cause says which. A missing row is no proof that the load flow itself failed.'],
+              ['Which study times', 'Those calculated and those missing. What a screening left out is not listed: the coverage table counts every study time, so its totals, also of not applicable values, are larger.'],
             ]),
             table(
               by('ScriptedQualityRegister', mine),
@@ -6244,11 +6440,10 @@
       }
 
       const TABS = {
-        'Assessment Overview': () => [cover(), keyFigures(), stateMatrix(keyCase() || ranked()[0]), resultAcross(),
+        'Assessment Overview': () => [cover(), restrictionCard('Restrictions to know first'), resultAcross(), comparison(), bottlenecksAcross(),
+          keyFigures(), stateMatrix(keyCase() || ranked()[0]),
           picture('Outages, violations and findings over time', "Active planned outages, the stretches beyond a limit in (n-0)' and the study times with a finding after a contingency, per case on one time axis. Lying at the same time is no proof of cause.", () => together()),
-          hasNminus() ? picture('Findings per case', 'Counted per element and quantity, by status against the reference.', () => statuses()) : null,
-          restrictionCard('Restrictions to know first'),
-          card('Reference network in brief', terms([['What', 'The network without the planned outages: what exists before any of them.']]), referenceBrief(), link('Reference network', 'Reference Network', {})), comparison()],
+          seriesAcross()],
         'Planning Cases': planningCases,
         'Reference Network': referenceNetwork,
         [N0_TAB]: n0Analysis,
@@ -6282,7 +6477,7 @@
         go(tab, { case: String(v) });
       }
       nav.append(
-        ...Object.keys(TABS).map((t) => $('button', { type: 'button', role: 'tab', 'data-t': t, onclick: () => go(t) }, t)),
+        ...Object.keys(TABS).map((t) => $('button', { type: 'button', role: 'tab', 'data-t': t, class: t === 'Distributions' ? 'deeper' : null, onclick: () => go(t) }, t)),
         $(
           'span',
           { class: 'tools' },

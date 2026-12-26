@@ -120,7 +120,9 @@ SETTINGS = (
     _setting('n1_method', 'Run', 'n-1/(n-1)\' method', '', N1_METHOD_P, 'choice', CATEGORY_CALCULATION,
              applies="n-1, (n-1)'", choices=N1_METHOD_CHOICES,
              note='DC screening calculates in AC only the contingencies found critical for a loading, Flow estimate only the '
-                  'worst study time of every topology with all contingencies; the rest has no result, also no voltages'),
+                  'worst study time of every topology with all contingencies; the rest has no result, also no voltages. '
+                  'DC time series calculates nothing in AC: it estimates every study time with distribution factors, and '
+                  'the estimates are only in the log and the HTML report'),
     _setting('n1_only_critical', 'Run', "n-1 only where (n-1)' is critical", '', False, 'choice', CATEGORY_CALCULATION,
              applies="(n-1)'", choices=ON_OFF_CHOICES,
              note="on: (n-1)' is calculated first and n-1 only for the contingencies and study times at which it shows a "

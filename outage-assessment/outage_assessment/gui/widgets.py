@@ -813,10 +813,15 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
                         y += self.HEIGHTS[step] + 12
                     y += 10
                 self.arrow(painter, x, self.end - 8, self.end + 4)
-                self.box(painter, QtCore.QRectF(x - 166, self.end + 4, 332, 40), 'ac', 'AC load flow', self.ac_line)
+                if self.ac_line is None:
+                    self.box(painter, QtCore.QRectF(x - 166, self.end + 4, 332, 40), 'screen', 'No n-1 load flow',
+                             'per element: highest value, when, study times over')
+                else:
+                    self.box(painter, QtCore.QRectF(x - 166, self.end + 4, 332, 40), 'ac', 'AC load flow', self.ac_line)
                 self.arrow(painter, x, self.end + 44, self.end + 54)
+                title = 'n-1: the baseline' if number == 0 else "(n-1)' against n-1"
                 self.box(painter, QtCore.QRectF(x - 166, self.end + 54, 332, 40), 'data',
-                         'n-1: the baseline' if number == 0 else "(n-1)' against n-1",
+                         title if self.ac_line is not None else title + ', estimated (DC)',
                          'at the study times of each case' if number == 0 else 'same contingency, same study time')
 
     class Window(QtWidgets.QDialog):

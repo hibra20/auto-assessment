@@ -44,8 +44,8 @@ def test_the_method_window_draws_every_method_and_opens_on_the_chosen_one(tmp_pa
         dialog.setting_inputs["n1_method"].setCurrentText(dict(oa_config.N1_METHOD_CHOICES)[oa_config.N1_METHOD_E])
         dialog.explain_methods()
         tabs = dialog.method_window.findChild(qt.QtWidgets.QTabWidget)
-        assert [method[0] for method in gui_texts.N1_METHODS] == ["full", "P", "E"] and tabs.count() == 3
-        assert tabs.currentIndex() == 2
+        assert [method[0] for method in gui_texts.N1_METHODS] == ["full", "P", "T", "E"] and tabs.count() == 4
+        assert tabs.currentIndex() == 3
         for number in range(tabs.count()):
             tabs.setCurrentIndex(number)
             drawing = tabs.widget(number).findChild(qt.QtWidgets.QScrollArea).widget()
@@ -76,6 +76,13 @@ def test_the_window_is_built_and_the_voltage_check_box_follows_the_setting(tmp_p
         assert dialog.apply_settings(quiet=True) and dialog.method_box.currentText() == full
         dialog.restore_default_settings()
         assert dialog.method_box.currentText() == dict(oa_config.N1_METHOD_CHOICES)[oa_config.N1_METHOD_P]
+        # The DC time series runs no contingency analysis: its options are switched off.
+        dialog.n1_prime_check.setChecked(True)
+        dialog.setting_inputs["n1_method"].setCurrentText(dict(oa_config.N1_METHOD_CHOICES)[oa_config.N1_METHOD_SERIES])
+        assert dialog.apply_settings(quiet=True)
+        assert not dialog.parallel_sweep_check.isEnabled() and not dialog.only_critical_check.isEnabled()
+        dialog.restore_default_settings()
+        dialog.n1_prime_check.setChecked(False)
         # n-1 only where (n-1)' is critical: off until the user ticks it, and only there with n-1 and (n-1)'.
         assert not dialog.only_critical_check.isChecked() and not dialog.only_critical_check.isEnabled()
         dialog.n1_prime_check.setChecked(True)

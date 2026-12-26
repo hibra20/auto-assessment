@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from contextlib import closing
 
 from ..config import N1_METHOD_P, PLANNED_OUTAGE_OPTION, SNAPSHOT_PREFIX
 from ..runtime import environment
@@ -178,17 +179,20 @@ def worked_estimate(p, estimate, limits, lodf, outages, branches):
     return [row[1:] for row in sorted(found, key=lambda row: -row[0])]
 
 
-def lodf_estimate(p, q, loading, lodf, rating):
-    """Estimated loading [outage j, element k] in % from the n-0 flows of one time step."""
+def lodf_estimate(p, q, loading, lodf, rating, outages=None):
+    """Estimated loading [outage j, element k] in % from the n-0 flows of one time step; `outages` = the outaged
+    branches, a row each (None: every branch). A branch is 0 after its own outage."""
     import numpy as np
 
     rating = np.array(rating)
     apparent = 100.0 * np.hypot(p, q) / rating
     # Correct the flow based loading by what PowerFactory reports for n-0 (voltage, current rating).
     factor = np.where(apparent > 5.0, loading / np.where(apparent > 5.0, apparent, 1.0), 1.0)
-    after = p[None, :] + (lodf * p[None, :]).T
+    if outages is None:
+        outages = np.arange(len(p))
+    after = p[None, :] + (lodf[:, outages] * p[outages]).T
     estimate = factor * 100.0 * np.hypot(after, q[None, :]) / rating
-    np.fill_diagonal(estimate, 0.0)
+    estimate[np.arange(len(outages)), outages] = 0.0
     return estimate
 
 
@@ -290,29 +294,23 @@ def _active_at(records, active_keys, windows, moment):
     return frozenset(off)
 
 
-def screen_n1_e(app, study_case, qds, command, times, step, sides, records, windows, excluded, notify=None, stages=()):
-    """E: LODF estimates from the n-0 flows; a Selection of the worst study time of every topology, with every
-    contingency.
+def lodf_topologies(app, study_case, qds, command, times, step, sides, records, windows, excluded, what, notify=None,
+                    stages=()):
+    """Every topology of every side with its distribution factors and n-0 flows, one at a time.
 
     A topology is the equipment one side switches off at its study times together with the `stages` of the project
-    then in force. Its worst study time has the highest estimated loading, relative to the limit of the element,
-    after any outage the DC model can estimate (generators, loads, three-winding transformers and others, and outages
-    that split the network, have no estimate; without any estimable outage the n-0 loading ranks). A study time
-    without a flow result is not ranked; a topology without any is calculated at all its study times.
-
-    A group of the result also holds 'estimable' (the outages with an estimate), 'always' (those without), 'unusable'
-    (study times without a flow result) and 'scores' = {study time: (estimated loading in %, the same relative to
-    the limit, outage key or None, name of that branch)}.
-
-    The network is read at its own study time where a stage takes effect within the period.
+    then in force. `what` names the method in messages. Yields {'side', 'moments', 'switched_off', 'modelled' (the
+    lines and transformers of the DC model), 'bridges', 'lodf', 'rating', 'limits', 'outages' = {outage key:
+    branch number} with an estimate, 'always' = the keys without, 'every' = every outage as (ComOutage, elements),
+    'first', 'p', 'q', 'loading', 'unusable'}. The network is read at its own study time where a stage takes effect
+    within the period, and stays there until the next topology is asked for.
     """
     if qds is None:
-        raise OutageAssessmentError('the flow estimate needs the quasi-dynamic simulation (ComStatsim) for the n-0/(n-0)\' flows')
+        raise OutageAssessmentError('the {} needs the quasi-dynamic simulation (ComStatsim) for the n-0/(n-0)\' '
+                                    'flows'.format(what))
     skipped = {object_key(outage) for outage in excluded}
     defined = [(outage, elements) for outage, elements in contingency_equipment(command)
                if object_key(outage) not in skipped and elements and safe_attr(outage, 'outserv', 0) in (0, False)]
-    every = {object_key(outage) for outage, _elements in defined}
-    chosen, topologies = set(), []
     # A simulation leaves the study time on its last step, so with a stage in the period every group sets its own.
     changing = bool(stages and times and moments_to_read(stages, study_moment(app), min(times), max(times)))
     for side, active_keys in enumerate(sides):
@@ -327,7 +325,7 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                             if safe_attr(branch, 'outserv', 0) != 1]
                 modelled, ends, nodes, reactance, rating = network_model(app, branches, switched_off)
                 if not modelled:
-                    raise OutageAssessmentError('no line or transformer could be modelled for the screening')
+                    raise OutageAssessmentError('no line or transformer could be modelled for the {}'.format(what))
                 lodf, bridges = lodf_matrix(ends, nodes, reactance)
                 position = {object_key(branch): number for number, branch in enumerate(modelled)}
                 modelled_outages, always = {}, set()
@@ -338,49 +336,75 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
                     else:
                         modelled_outages[object_key(outage)] = number
                 if notify:
-                    notify("Flow estimate: n-0/(n-0)' simulation for {} study time(s) of one topology; the loading after "
+                    notify("{}: n-0/(n-0)' simulation for {} study time(s) of one topology; the loading after "
                            "{} contingencies is estimated, {} have no estimate.".format(
-                               len(moments), len(modelled_outages), len(always)))
+                               what[0].upper() + what[1:], len(moments), len(modelled_outages), len(always)))
                 first, p, q, loading, unusable = _n0_flows(study_case, qds, modelled, moments, step, active_keys, records)
-                limits = [_loading_limit_of('line' if class_name(branch) == 'ElmLne' else 'transformer')
-                          for branch in modelled]
-                topology = {'side': side, 'moments': list(moments), 'estimable': len(modelled_outages),
-                            'always': sorted(always), 'unusable': [], 'scores': {},
-                            'lodf': highest_lodf(lodf, sorted(modelled_outages.values()), modelled)}
-                for moment in moments:
-                    row = int(round((moment - first) / step))
-                    if unusable[row]:
-                        topology['unusable'].append(moment)
-                        continue
-                    if modelled_outages:
-                        estimate = lodf_estimate(p[row], q[row], loading[row], lodf, rating)
-                        excess = estimate - limits
-                        worst = excess.argmax(axis=1)
-                        key, number = max(modelled_outages.items(), key=lambda item: excess[item[1]][worst[item[1]]])
-                        branch = worst[number]
-                        value, above = estimate[number][branch], excess[number][branch]
-                    else:
-                        key = None
-                        branch = max(range(len(modelled)), key=lambda number: loading[row][number] - limits[number])
-                        value, above = loading[row][branch], loading[row][branch] - limits[branch]
-                    topology['scores'][moment] = (float(value), float(above), key, object_name(modelled[branch]))
-                topology['ranking'] = sorted(topology['scores'],
-                                             key=lambda moment: (-topology['scores'][moment][1], moment))
-                topology['chosen'] = topology['ranking'][:1] or list(moments)
-                if topology['ranking'] and modelled_outages:        # only shown: what the worst study time was taken for
-                    row = int(round((topology['ranking'][0] - first) / step))
-                    topology['worked'] = worked_estimate(p[row], lodf_estimate(p[row], q[row], loading[row], lodf, rating),
-                                                         limits, lodf, modelled_outages, modelled)
-                chosen.update(topology['chosen'])
-                topologies.append(topology)
-                if notify:
-                    if topology['ranking']:
-                        value, _above, key, element = topology['scores'][topology['ranking'][0]]
-                        notify('Flow estimate: the worst of these study times is {} with an estimated {:.1f} % on {}.'.format(
-                            times_text(topology['ranking'][:1]), value, element))
-                    else:
-                        notify('WARNING: the flow estimate has no n-0 result for this topology; all its study times are '
-                               'calculated.')
+                yield {'side': side, 'moments': list(moments), 'switched_off': switched_off, 'modelled': modelled,
+                       'lodf': lodf, 'bridges': bridges, 'rating': rating, 'outages': modelled_outages, 'always': always,
+                       'every': defined, 'first': first, 'p': p, 'q': q, 'loading': loading, 'unusable': unusable,
+                       'limits': [_loading_limit_of('line' if class_name(branch) == 'ElmLne' else 'transformer')
+                                  for branch in modelled]}
+
+
+def screen_n1_e(app, study_case, qds, command, times, step, sides, records, windows, excluded, notify=None, stages=()):
+    """E: LODF estimates from the n-0 flows; a Selection of the worst study time of every topology, with every
+    contingency.
+
+    The worst study time of a topology (lodf_topologies) has the highest estimated loading, relative to the limit of
+    the element, after any outage the DC model can estimate (generators, loads, three-winding transformers and others,
+    and outages that split the network, have no estimate; without any estimable outage the n-0 loading ranks). A study
+    time without a flow result is not ranked; a topology without any is calculated at all its study times.
+
+    A group of the result also holds 'estimable' (the outages with an estimate), 'always' (those without), 'unusable'
+    (study times without a flow result) and 'scores' = {study time: (estimated loading in %, the same relative to
+    the limit, outage key or None, name of that branch)}.
+    """
+    chosen, topologies, every = set(), [], set()
+    with closing(lodf_topologies(app, study_case, qds, command, times, step, sides, records, windows, excluded,
+                                 'flow estimate', notify, stages)) as walk:
+        for found in walk:
+            every = {object_key(outage) for outage, _elements in found['every']}
+            moments, modelled, modelled_outages = found['moments'], found['modelled'], found['outages']
+            lodf, rating, limits = found['lodf'], found['rating'], found['limits']
+            first, p, q, loading, unusable = (found[name] for name in ('first', 'p', 'q', 'loading', 'unusable'))
+            topology = {'side': found['side'], 'moments': list(moments), 'estimable': len(modelled_outages),
+                        'always': sorted(found['always']), 'unusable': [], 'scores': {},
+                        'lodf': highest_lodf(lodf, sorted(modelled_outages.values()), modelled)}
+            for moment in moments:
+                row = int(round((moment - first) / step))
+                if unusable[row]:
+                    topology['unusable'].append(moment)
+                    continue
+                if modelled_outages:
+                    estimate = lodf_estimate(p[row], q[row], loading[row], lodf, rating)
+                    excess = estimate - limits
+                    worst = excess.argmax(axis=1)
+                    key, number = max(modelled_outages.items(), key=lambda item: excess[item[1]][worst[item[1]]])
+                    branch = worst[number]
+                    value, above = estimate[number][branch], excess[number][branch]
+                else:
+                    key = None
+                    branch = max(range(len(modelled)), key=lambda number: loading[row][number] - limits[number])
+                    value, above = loading[row][branch], loading[row][branch] - limits[branch]
+                topology['scores'][moment] = (float(value), float(above), key, object_name(modelled[branch]))
+            topology['ranking'] = sorted(topology['scores'],
+                                         key=lambda moment: (-topology['scores'][moment][1], moment))
+            topology['chosen'] = topology['ranking'][:1] or list(moments)
+            if topology['ranking'] and modelled_outages:        # only shown: what the worst study time was taken for
+                row = int(round((topology['ranking'][0] - first) / step))
+                topology['worked'] = worked_estimate(p[row], lodf_estimate(p[row], q[row], loading[row], lodf, rating),
+                                                     limits, lodf, modelled_outages, modelled)
+            chosen.update(topology['chosen'])
+            topologies.append(topology)
+            if notify:
+                if topology['ranking']:
+                    value, _above, key, element = topology['scores'][topology['ranking'][0]]
+                    notify('Flow estimate: the worst of these study times is {} with an estimated {:.1f} % on {}.'.format(
+                        times_text(topology['ranking'][:1]), value, element))
+                else:
+                    notify('WARNING: the flow estimate has no n-0 result for this topology; all its study times are '
+                           'calculated.')
     return Selection({moment: set(every) for moment in sorted(chosen)}, topologies)
 
 

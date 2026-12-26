@@ -6,8 +6,8 @@ import sys
 from datetime import datetime
 
 from ..config import (
-    ASSESSMENT_NOT_EVALUATED, DATA_CONTRACT_VERSION, LEVEL_N0, N1_METHOD_E, N1_METHOD_FULL, N1_METHOD_P, N1_PRIME,
-    N1_PRIME_ALONE, TEMPLATE_NAME, PLAN_READY, TEMPLATE_VERSION)
+    ASSESSMENT_NOT_EVALUATED, DATA_CONTRACT_VERSION, LEVEL_N0, N1_ESTIMATE_ONLY_TEXT, N1_METHOD_E, N1_METHOD_FULL,
+    N1_METHOD_P, N1_PRIME, N1_PRIME_ALONE, TEMPLATE_NAME, PLAN_READY, TEMPLATE_VERSION)
 from ..contract import TABLES
 from ..values import format_time_step, period_text
 from ..settings import VOLTAGES_OFF_TEXT, voltage_limits_text, voltages_assessed
@@ -153,6 +153,8 @@ def n1_meta_text(results):
     kinds = {case['n1'].get('kind') for case in cases if case.get('n1', {}).get('status') == 'EVALUATED'}
     if not kinds:
         assessed = any(case.get('n1') for case in cases)
+        if any(case.get('n1', {}).get('dc_series') for case in cases):
+            return '0', 'n-1 was {}.'.format(N1_ESTIMATE_ONLY_TEXT)
         return '0', ('n-1 was requested but could not be evaluated; see the quality register and the model quality page.'
                      if assessed else 'n-1 was not assessed in this run (tick n-1 in the case manager).')
     partial = any(case.get('n1', {}).get('only_critical') for case in cases)

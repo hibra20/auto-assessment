@@ -70,10 +70,3 @@ def test_an_unknown_state_is_no_zero():
 def test_equipment_of_several_cases_counts_once_and_is_named_as_shared():
     found, _ = _figures(_case("one", [_record("A", 1.0), _record("B", 1.0)]), _case("two", [_record("A", 2.0)]))
     assert found["overloaded"] == {"n0": 2, "n1": 0} and found["shared"] == {"n0": 1, "n1": 0}
-
-
-def test_the_largest_factor_of_all_topologies_is_shown_whatever_its_sign():
-    groups = [{"lodf": (0.4, "a", "b")}, {"lodf": (-0.8, "c", "d")}, {"lodf": None}, {}]
-    _, case = _figures(_case("one", [], _n1({}, set(), estimate_trace=groups)))
-    assert case["lodf"] == {"value": -0.8, "outage": "c", "element": "d"}
-    assert _figures(_case("one", [], _n1({}, set())))[1]["lodf"] is None

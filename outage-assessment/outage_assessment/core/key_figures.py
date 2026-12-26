@@ -61,15 +61,6 @@ def _n1(entry):
     return reference, case, set(times), figures
 
 
-def _lodf(entry):
-    """The largest outage distribution factor of the topologies of the flow estimate; None without one."""
-    found = [group['lodf'] for group in entry.get('estimate_trace') or () if group.get('lodf')]
-    if not found:
-        return None
-    value, outage, element = max(found, key=lambda item: abs(item[0]))
-    return {'value': value, 'outage': outage, 'element': element}
-
-
 def report_key_figures(results):
     """{'cases': {case: figures}, 'overloaded' and 'shared': {level: elements of any case, of two or more cases}}.
 
@@ -91,8 +82,7 @@ def report_key_figures(results):
             'states': {name: None if found is None else len(found) for name, found in states.items()},
             'moves': {'outage': _moves(n0, n0_case), 'outage_after': _moves(n1, n1_case),
                       'contingency': _moves(n0, n1), 'contingency_case': _moves(n0_case, n1_case)},
-            'n0': dict(n0_figures, overloaded=len(n0_over)), 'n1': dict(n1_figures, overloaded=len(n1_over)),
-            'lodf': _lodf(entry)}
+            'n0': dict(n0_figures, overloaded=len(n0_over)), 'n1': dict(n1_figures, overloaded=len(n1_over))}
     return {'cases': cases,
             'overloaded': {level: len(set().union(*found)) for level, found in sets.items()},
             'shared': {level: sum(1 for element in set().union(*found) if sum(element in one for one in found) > 1)

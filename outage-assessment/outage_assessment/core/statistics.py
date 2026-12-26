@@ -21,6 +21,8 @@ from .comparison_n1 import (
 # unless a source holds no row for a reason none of the others names.
 BALANCE_CATEGORIES = ('evaluated', 'not_compared', 'failed', 'missing', 'screened_out', 'not_applicable', 'other')
 # The category a contingency without a row to compare falls into, by the status unmatched_contingencies() gives it.
+# How the cause of an unrecorded value begins that the recording limits do not prove to be no violation.
+UNPROVEN_CAUSE = 'values inside the recording limits do not prove the '
 UNMATCHED_CATEGORY = {None: 'not_compared', 'FAILED': 'failed', 'NOT_APPLICABLE': 'not_applicable',
                       'NOT_EVALUATED': 'missing'}
 
@@ -234,8 +236,8 @@ class ScenarioAggregate:
                 self.events['OK'] += implicit
             else:
                 self.events['NOT_EVALUATED'] += implicit
-                self._quality(moment, '*', 'NOT_EVALUATED', 'values inside the recording limits do not prove the {} '
-                              'limit'.format(criterion.replace('_', ' ')), implicit)
+                self._quality(moment, '*', 'NOT_EVALUATED', UNPROVEN_CAUSE + criterion.replace('_', ' ') + ' limit',
+                              implicit)
         # The balance: what the statuses counted, then the pairs that hold no result at all.
         counted = {status: self.events[status] - events_before[status] for status in self.events}
         found = self.balance['cells']

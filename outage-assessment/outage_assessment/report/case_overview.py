@@ -7,7 +7,7 @@ finding does not make an incomplete assessment complete. Both reports print thes
 from __future__ import annotations
 
 from ..config import (
-    COVERAGE_COMPLETE, LEVEL_N0, N1_METHOD_FULL, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, PLAN_READY,
+    COVERAGE_COMPLETE, LEVEL_N0, N1_ESTIMATE_ONLY_TEXT, N1_METHOD_FULL, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, PLAN_READY,
     n1_wanted)
 from ..values import _result_name, hours_text, loading_text, percent_text, period_text
 from ..settings import (
@@ -269,6 +269,16 @@ def _screened(entry):
     return (entry.get('method') or N1_METHOD_FULL) != N1_METHOD_FULL
 
 
+def _reference_lacks(entry):
+    """Whether the n-1 reference of a case is short of a result, whatever (n-1)' of the case is short of."""
+    if not entry or entry.get('status') != 'EVALUATED' or not entry.get('statistics'):
+        return True
+    own = entry['statistics']['coverage'].get('reference_balance')
+    if own is None:      # no comparison: what the case lacks is what the reference lacks
+        return bool(_n1_gaps(entry))
+    return bool(own['failed'] or own['missing'] or own['other'] or entry.get('incomplete'))
+
+
 def _n1_completeness(screened, gaps):
     return (SCREENED if screened else FULL_AC) + (INCOMPLETE if gaps else COMPLETE)
 
@@ -336,7 +346,9 @@ def _n1_reference(name, results, wanted):
     if not cases:
         if not wanted:
             return _not_judged(row, NOT_CALCULATED, 'n-1 is not part of this run')
-        return _not_judged(row, NOT_EVALUATED, 'no case holds an n-1 reference')
+        estimated = any((result.get('n1') or {}).get('dc_series') for result in results)
+        return _not_judged(row, NOT_EVALUATED, 'n-1 is {}'.format(N1_ESTIMATE_ONLY_TEXT) if estimated
+                           else 'no case holds an n-1 reference')
     union = {'critical_set': set(), 'contingency_set': set(), 'time_set': set()}
     requested, meta, max_violation, limitations = set(), {}, {}, []
     for _case, entry in cases:
@@ -356,9 +368,9 @@ def _n1_reference(name, results, wanted):
     for element in union['critical_set']:
         group = _element_group(meta, element)
         critical[group] = critical.get(group, 0) + 1
-    open_cases = [case['name'] for _order, case in planning_results(results)
-                  if (case.get('n1') or {}).get('status') != 'EVALUATED' or _n1_gaps(case['n1'])]
-    gaps = ['gaps in the n-1 results of: ' + ', '.join(open_cases)] if open_cases else []
+    # only what the reference itself lacks; the gaps of a planning case stand in the row of that case
+    open_cases = [case['name'] for _order, case in planning_results(results) if _reference_lacks(case.get('n1'))]
+    gaps = ['the n-1 reference lacks results at the study times of: ' + ', '.join(open_cases)] if open_cases else []
     # Calculated only where (n-1)' is critical, the reference is no full calculation either.
     screened = any(_screened(entry) or entry.get('only_critical') for _case, entry in cases)
     row.update(

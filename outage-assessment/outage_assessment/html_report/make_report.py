@@ -318,6 +318,17 @@ def _reference_side(events):
     return found
 
 
+def _outaged_only(register):
+    """The register without its counts: only which equipment each contingency switches off."""
+    return [{name: row.get(name) for name in ('case_name', 'level', 'contingency_name', 'equipment_keys')}
+            for row in register]
+
+
+def _with_reference(register):
+    """The register, and for the n-1 side of the compared cases what each contingency switches off."""
+    return register + [dict(row, level='n-1') for row in _outaged_only(register) if row['level'] == "(n-1)'"]
+
+
 def topology_summaries(events, register, blocks):
     """Per block of the study times: what was calculated, what is beyond a limit and its matrix."""
     findings = events + _reference_side(events)
@@ -332,7 +343,8 @@ def topology_summaries(events, register, blocks):
                    'contingencies': len({row.get('contingency_name') for row in beyond}),
                    'elements': len({row.get('element_path') or row.get('element_name') for row in beyond}),
                    # without an open study time every contingency of the register is known here
-                   'matrix': _matrix(mine, register if 'open' in (block.get('states') or ()) else [])}
+                   'matrix': _matrix(mine, _with_reference(register if 'open' in (block.get('states') or ())
+                                                           else _outaged_only(register)))}
         found.append(summary)
     return found
 
@@ -354,7 +366,8 @@ def aggregates(tables, shown):
             'flow': {case: _flow(rows) for case, rows in
                      _case_groups(tables.get('ScriptedNminusElement') or []).items()},
             'worst': {key: text for key, (_excess, text) in worst.items()}, 'left_out': left_out,
-            'matrix': _matrix(events + _reference_side(events), tables.get('ScriptedContingencyRegister') or [],
+            'matrix': _matrix(events + _reference_side(events),
+                              _with_reference(tables.get('ScriptedContingencyRegister') or []),
                               {(row.get('case_name'), row.get('level'))
                                for row in tables.get('ScriptedCoverage') or [] if row.get('screened_out_cells')})}
 
@@ -407,6 +420,56 @@ def state_findings(events, states, listed_events):
             'by_contingency': [[name, len(by_contingency[name])] for name in listed],
             'rows': [place(row) for row in sorted(rows.values(), key=size, reverse=True)]}
     return found, further
+
+
+def _severity_of(row):
+    """Loadings before voltages, then the size beyond the limit."""
+    return str(row.get('criterion')).lower() == 'loading', row.get('excess') or 0.0
+
+
+def bottlenecks(events, episodes, states):
+    """{'case_order|state number': {'n0': the worst episode of (n-0)', 'n1': the worst finding of (n-1)'}}.
+
+    Only what the planned outages add or enlarge. 'n0' also holds where no further failure is needed; 'n1' counts the
+    study times of the state at which the same element is affected after the same contingency. A state with neither
+    has no entry.
+    """
+    caused, stretches = {}, {}
+    for row in events:
+        if row.get('level') == "(n-1)'" and row.get('status') in ('NEW', 'WORSENED'):
+            caused.setdefault(row.get('case_name'), []).append(row)
+    for row in episodes:
+        if row.get('row_kind') == 'episode' and row.get('status') in ('NEW', 'WORSENED'):
+            stretches.setdefault(row.get('case_order'), []).append(row)
+    for rows in caused.values():
+        rows.sort(key=lambda row: str(row.get('time_label')))
+    times = {case: [str(row.get('time_label')) for row in rows] for case, rows in caused.items()}
+    element = lambda row: row.get('element_path') or row.get('element_name')
+    size = lambda row: (str(row.get('criterion')).lower() == 'loading', abs(_value(row.get('delta_text')) or 0.0))
+    found = {}
+    for state in states:
+        case, start, end = state.get('case_name'), str(state.get('start_text')), str(state.get('end_text'))
+        entry = {}
+        here = [row for row in stretches.get(state.get('case_order'), ())
+                if str(row.get('start_text')) < end and str(row.get('end_text')) > start]
+        if here:
+            worst = max(here, key=size)
+            entry['n0'] = {name: worst.get(name) for name in (
+                'element_name', 'criterion', 'status', 'start_text', 'end_text', 'duration_text', 'peak_text',
+                'peak_time', 'reference_text')}
+        inside = caused.get(case, [])[bisect_left(times.get(case, []), start):bisect_left(times.get(case, []), end)]
+        if inside:
+            worst = max(inside, key=_severity_of)
+            entry['n1'] = {name: worst.get(name) for name in (
+                'element_name', 'criterion', 'status', 'contingency_name', 'time_label', 'scenario_text', 'limit_text',
+                'violation_text', 'reference_text')}
+            entry['n1']['times'] = len({row.get('time_label') for row in inside
+                                        if element(row) == element(worst)
+                                        and row.get('contingency_name') == worst.get('contingency_name')
+                                        and row.get('criterion') == worst.get('criterion')})
+        if entry:
+            found['{}|{}'.format(state.get('case_order'), state.get('row_order'))] = entry
+    return found
 
 
 def critical_times(events):
@@ -473,6 +536,8 @@ def write_report(source, target):
     events = saved['tables'].get('ScriptedContingencyEvents') or []
     counted['state_findings'], further = state_findings(
         events, saved['tables'].get('ScriptedOutageStates') or [], shown.get('ScriptedContingencyEvents') or [])
+    counted['bottlenecks'] = bottlenecks(events, saved['tables'].get('ScriptedEpisodes') or [],
+                                         saved['tables'].get('ScriptedOutageStates') or [])
     numbers = {}
     shown, profiles = numbered(shown, saved.get('profiles'), numbers)
     counted['state_events'] = compact({'': numbered({'': further}, None, numbers)[0]['']})['']

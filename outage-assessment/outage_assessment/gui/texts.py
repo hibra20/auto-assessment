@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from ..config import CLASSIFICATION_VERSION, MAX_CASES, N1_METHOD_E, N1_METHOD_FULL, N1_METHOD_P
+from ..config import (
+    CLASSIFICATION_VERSION, MAX_CASES, N1_METHOD_E, N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_SERIES)
 from ..settings import CATEGORY_CALCULATION, CONTINGENCY_SETTINGS_NOTE, SETTINGS_BY_KEY
 from ..runtime.logger import LOG_LEVELS, LOG_LEVEL_HELP, LOG_LEVEL_LABELS
 
@@ -26,7 +27,8 @@ N1_NOTE = ("Calculated with a contingency analysis (ComSimoutage) Outage Assessm
            "per branch element, generator and load of the n-1/(n-1)' grids. Its time sweep covers the outage windows of each case: at the QDS "
            "steps with n-0/(n-0)', every 'Time step without n-0/(n-0)'' of step 2 without n-0/(n-0)' (no quasi-dynamic simulation). Results "
            "appear in the log and in the contingency and quality sections of the reports. A contingency that does not "
-           "converge is calculated once more with the standard method and its own start values.")
+           "converge is calculated once more with the standard method and its own start values. With DC time series nothing "
+           "is calculated with it: it only says which contingencies are estimated.")
 # Case-manager help texts describing each control's effect on the calculation.
 HELP_TEXTS = {
     'description': "Click to write or change the description of the case: Enter or a click elsewhere "
@@ -274,7 +276,7 @@ FLOW_COLUMNS = (
       ('Topology 2: C + D', '#7C2D12', tuple(range(13, 21)))),
      (('C', tuple(range(1, 25))), ('D', tuple(range(13, 21))))),
 )
-# (key, title, steps per topology, the AC load flow of a column, paragraphs)
+# (key, title, steps per topology, the AC load flow of a column (None: there is none), paragraphs)
 N1_METHODS = (
     (N1_METHOD_FULL, 'Full AC',
      (('all', 'Study times \u00d7 contingencies', 'no pre-selection: all of them go to AC'),),
@@ -290,6 +292,18 @@ N1_METHODS = (
       'If the DC base case already exceeds the limit, the absolute limit is raised above it; the log says so.',
       'Voltages are not screened. An outage that would not converge in AC but looks harmless in DC is not seen.',
       'Not measured in PowerFactory yet in this form.')),
+    (N1_METHOD_SERIES, 'DC time series (estimate only)',
+     (('matrix', 'LODF matrix of this topology', 'from a DC model of lines and transformers'),
+      ('bars', 'Estimate: every study time, every contingency', 'P after = P_k + LODF \u00d7 P_j')),
+     None,
+     ('No contingency is calculated in AC: the estimate is the result. Per line and transformer the highest value, when '
+      'and after which outage it was, and at how many study times it was beyond its limit.',
+      "(n-1)' is compared with n-1 only where both have the same study time, outage and element. The results are named "
+      'estimated (DC), are in the log and the HTML report and enter no AC finding; the PowerFactory report says that '
+      'n-1 was only estimated.',
+      'Generators, loads, three-winding transformers and outages that split the network are not evaluated. The estimate '
+      'contains no voltages, no reactive redistribution and no controller reactions.',
+      'Not measured in PowerFactory yet.')),
     (N1_METHOD_E, "Flow estimate (own n-0/(n-0)' simulation)",
      (('matrix', 'LODF matrix of this topology', 'from a DC model of lines and transformers'),
       ('bars', 'Estimate: every study time, every contingency', 'P after = P_k + LODF \u00d7 P_j'),
@@ -308,11 +322,12 @@ N1_METHODS = (
       'have no n-1 result: nothing is known about their violations, voltages or durations.',
       'Not measured in PowerFactory yet.')),
 )
-N1_METHODS_NOTE = ('The method is chosen in step 2, Calculation: DC screening (default), Flow estimate or Full AC. Every '
-                   'planning case is calculated on its own; the reference is calculated for each case at the study times '
-                   'of that case. The study times of the picture are an example. If a pre-selection fails, Full AC is '
-                   'calculated and the log says so. A contingency that does not converge in AC is calculated once more '
-                   'with other start values; if it still does not, it is reported as not evaluated.')
+N1_METHODS_NOTE = ('The method is chosen in step 2, Calculation: DC screening (default), Flow estimate, DC time series or '
+                   'Full AC. Every planning case is calculated on its own; the reference is calculated for each case at the '
+                   'study times of that case. The study times of the picture are an example. If a pre-selection fails, Full '
+                   'AC is calculated; a DC time series that fails is reported as not evaluated. A contingency that does not '
+                   'converge in AC is calculated once more with other start values; if it still does not, it is reported as '
+                   'not evaluated.')
 
 
 # The guided tour of the case manager: (highlighted part or None, page, title, text). The parts are the names of
@@ -354,6 +369,9 @@ GUIDE_STEPS = (
      "Flow estimate: the tool estimates from its own n-0/(n-0)' simulation where the power goes when an element fails, and "
      'looks for the worst time step of every grid state (topology). Only that time step is calculated exactly, with every '
      'failure.\n\n'
+     'DC time series: nothing is calculated exactly. Every failure at every time step is estimated the same way as in '
+     'the flow estimate. That answers for the whole period, but only approximately: no voltages, and no estimate for '
+     'generators, loads or failures that split the grid.\n\n'
      'Full AC: every failure exactly. Nothing is left out, but it takes by far the longest.\n\n'
      'With DC screening a failure that was not picked has no result, with the flow estimate a time step that was not '
      'picked: also no voltages there. "How the methods work" shows the details.'),

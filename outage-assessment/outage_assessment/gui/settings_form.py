@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from ..config import N1_METHOD_SERIES
 from ..settings import NOT_VERIFIED, SETTINGS_BY_KEY, SOURCE_USER, parse_setting, setting_source
 from ..values import format_limit
 from .texts import SETTING_HELP, setting_help
@@ -170,7 +171,9 @@ class SettingsForm:
     def enable_settings(self):
         """Each input only where it does something; an invalid entry of a switched-off input is put back."""
         n0, n1, prime = (check.isChecked() for check in (self.n0_check, self.n1_check, self.n1_prime_check))
-        states = {'n1_method': n1 or prime, 'n1_only_critical': n1 and prime, 'n1_parallel_sweep': n1 or prime,
+        ac = self.setting_value('n1_method') != N1_METHOD_SERIES      # the DC time series runs no contingency analysis
+        states = {'n1_method': n1 or prime, 'n1_only_critical': n1 and prime and ac,
+                  'n1_parallel_sweep': (n1 or prime) and ac,
                   'n1_step_hours': (n1 or prime) and not n0, 'qds_step_hours': n0,
                   'n1_limit_global': self.setting_value('n1_limit_mode') == 'global',
                   'voltage_min_pu': self.setting_value('assess_voltage'),

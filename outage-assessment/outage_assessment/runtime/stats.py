@@ -32,6 +32,7 @@ class RunStats:
         'read switch states': ('Preparation', 'Read the switch positions'),
         'n-1: define contingencies': ('Preparation', 'Set up the contingencies for n-1/(n-1)\''),
         'n-1: screening': ('Simulation in PowerFactory', 'Screen the n-1/(n-1)\' contingencies (DC screening or Flow estimate)'),
+        'n-1: DC time series': ('Simulation in PowerFactory', 'Estimate n-1/(n-1)\' at every study time (DC time series)'),
         'QDS calculation (PowerFactory)': ('Simulation in PowerFactory', 'Quasi-dynamic simulation (QDS)'),
         'n-1 contingency analysis (PowerFactory)': ('Simulation in PowerFactory', 'Contingency analysis (n-1/(n-1)\')'),
         'keep a copy of each QDS result': ('Simulation in PowerFactory', 'Save a copy of each simulation result'),

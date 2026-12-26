@@ -5,6 +5,39 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.9
+
+## 9.3.8
+
+- HTML report, Assessment Overview: restrictions, result and the comparison of the cases come before the key figures and
+  pictures. The comparison shows per criterion which case is furthest out and how deep each case was calculated, and
+  warns when the depth differs. Tiles 'highest |LODF|' and 'most critical case' removed; 'Findings per case' and
+  'Reference network in brief' stay on their own tabs.
+- HTML report: new 'bottleneck' of an outage state (element, further outage, time, size, value without the outages,
+  duration, gaps): per state on Planning Cases, the worst per case on the overview.
+- HTML report: the n-0 and n-1 analyses start with the result per case and the worst findings; the calculation picture
+  follows the diagrams. The deeper tabs stand apart in the tab bar.
+- HTML report: the network state matrix never says 'within limits' for an incomplete state and shows the count at the
+  same time beside its set differences.
+- Contingency matrix: topology and n-1 views know which equipment a contingency switches off; where the recording limits
+  do not prove a limit, empty cells show '?' instead of OK and no contingency counts as 'not critical'.
+- The n-1 reference is incomplete only for results the reference lacks, not for gaps of a planning case.
+- Check 'Evaluated cases' says 'finished' instead of 'converged' and names calculations with non-converged time steps.
+- The reference completeness, the register state and the check message also reach the PowerFactory report. Template and
+  data contract unchanged.
+
+## 9.3.7
+
+- New n-1/(n-1)' method 'DC time series' (estimate only): no contingency is calculated in AC. Per topology a matrix of
+  distribution factors is applied to the n-0/(n-0)' flows of every study time, after every outage it can estimate. Per
+  line and transformer: highest loading, when and after which outage, study times beyond the limit; (n-1)' against n-1
+  at the same study time, outage and element (new, worsened, resolved, pre-existing). Outages without estimate are listed
+  as not evaluated.
+- The estimates are named 'estimated (DC)', stand in the log and the HTML report and enter no AC finding; the
+  PowerFactory report says that n-1 was only estimated. A DC time series that fails is reported as not evaluated, full
+  AC is not calculated in its place.
+- 'How n-1/(n-1)' is calculated' has a tab for it. Template and data contract unchanged.
+
 ## 9.3.6
 
 ## 9.3.5

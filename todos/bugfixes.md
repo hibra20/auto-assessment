@@ -17,12 +17,23 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 - [ ] **H5** Abdeckung, in PowerFactory ungeprüft: Einen Fall mit DC screening und einen mit Flow estimate rechnen.
       „Not applicable“ muss der Summe der Freischaltstunden je Betriebsmittel entsprechen (plus abgetrennte), im
       Register und in „Coverage“ gleich. „Balance of the n-1 reference“ muss je Zeile aufgehen. (26.12.)
-- [ ] **H6** Kennzahlen, Netzzustandsmatrix und höchster LODF, in PowerFactory ungeprüft: Einen Lauf mit Flow estimate
-      rechnen. Die Kachel „Highest |LODF|“ muss Ausfall und Betriebsmittel nennen, die Zahlen der Matrix müssen zu den
-      Befundlisten des Falls passen. Die LODF-Funktion lief lokal nicht, weil numpy fehlt. (26.12.)
+- [ ] **H6** Kennzahlen und Netzzustandsmatrix, in PowerFactory ungeprüft: Die Zahlen der Matrix müssen zu den
+      Befundlisten des Falls passen. (26.12.)
+- [ ] **H9** Engpass je Freischaltzustand und Referenzqualität (9.3.8), in PowerFactory ungeprüft: Für einen Zustand
+      Betriebsmittel, Ausfall, Zeitpunkt und Wert in PowerFactory nachrechnen. Die n-1-Referenzzeile darf keine Lücke
+      nennen, die nur ein Planungsfall hat. (26.12.)
+- [ ] **H10** Das ausgefallene Betriebsmittel selbst zählt nach seinem eigenen Ausfall als „innerhalb der
+      Aufzeichnungsgrenzen“ (OK), die Matrix nennt es „not applicable“. Prüfen, ob die Kontingenzanalyse dafür eine
+      Zelle schreibt, dann eine Zählweise festlegen. (26.12.)
+- [ ] **H11** Eine fehlende Ergebniszeile ohne bekannten Grund heißt weiter FAILED (Ursache: „contingency without a
+      result row“). Der HTML-Bericht sagt das jetzt dazu; ob der Status umbenannt werden soll, ist offen. (26.12.)
 - [ ] **H7** Zahlen der Flow-estimate-Schätzung im Ablaufbild, in PowerFactory ungeprüft: Im selben Lauf den gewählten
       Studienzeitpunkt öffnen. P nach Ausfall muss P_k + LODF × P_j sein, die Zeilen nach geschätzter Auslastung
       absteigend, und „Found in AC“ zu den Befunden passen. `worked_estimate` lief lokal nicht, weil numpy fehlt. (26.12.)
+- [ ] **H8** DC time series (9.3.7), in PowerFactory ungeprüft: Einen kleinen Fall rechnen. Es darf kein n-1-Lastfluss
+      starten, ComStatsim muss danach wie vorher eingestellt sein, und die Bibliothek muss numpy finden. Die Werte eines
+      Betriebsmittels mit einem Full-AC-Lauf desselben Falls vergleichen und die Laufzeit für eine Woche und ein Jahr
+      messen. Das Rechenmodul ist lokal mit numpy an drei parallelen Leitungen geprüft. (26.12.)
 - [ ] **B30** Variationen ignorieren, in PowerFactory ungeprüft: Mit abgewählter Variation einen Lauf mit n-1 und Flow
       estimate rechnen. Das Log nennt sie „ignored in the topology“, für ihr Datum wird kein Studienzeitpunkt
       eingestellt, und die Variation bleibt aktiv. Liegt ein Betriebsmittel erst durch sie im Netz, hat es keinen

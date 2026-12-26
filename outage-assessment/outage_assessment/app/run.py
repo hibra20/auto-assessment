@@ -9,7 +9,7 @@ from .. import state as run_state
 from ..report import payload as report_payload
 from . import request as app_request
 from ..config import (
-    CLASSIFICATION_VERSION, N1_METHOD_E, N1_PRIME, PLANNED_OUTAGE_OPTION, PLAN_READY, SNAPSHOT_PREFIX, n1_prime_alone, n1_wanted)
+    CLASSIFICATION_VERSION, N1_METHOD_E, N1_METHOD_SERIES, N1_PRIME, PLANNED_OUTAGE_OPTION, PLAN_READY, SNAPSHOT_PREFIX, n1_prime_alone, n1_wanted)
 from ..contract import TABLES
 from ..version import VERSION_TEXT
 from ..values import _format_pf_time
@@ -72,7 +72,10 @@ def write_html_report(payload, request, project, logger, results=()):
                                       "key_figures": report_key_figures(results),
                                       "study_times": report_study_times(results, request.get("background") or [],
                                                                         request.get("network_stages") or ()),
-                                      "network_stages": report_stages(request.get("network_stages"))})
+                                      "network_stages": report_stages(request.get("network_stages")),
+                                      "dc_series": [dict(result["n1"]["dc_series"], case=result["name"])
+                                                    for result in results
+                                                    if (result.get("n1") or {}).get("dc_series")]})
     except Exception as exc:
         logger.write("REPORT", "The HTML report could not be started ({}: {}). The calculation and the PowerFactory report "
                      "are not affected.".format(type(exc).__name__, exc), 7, "WARNING")
@@ -192,7 +195,7 @@ def execute_outage_assessment(app):
     set_log_level(request.get("log_level"))
     # The settings are fixed here, after the case manager has closed, and apply to the whole run.
     request["settings_snapshot"] = activate_settings(request.get("settings"))
-    if not request.get("evaluate_stamp") and n1_wanted(request.get("assessments")) and current_setting("n1_method") == N1_METHOD_E:
+    if not request.get("evaluate_stamp") and n1_wanted(request.get("assessments")) and current_setting("n1_method") in (N1_METHOD_E, N1_METHOD_SERIES):
         wait_for_numerical_packages()
     request["contingency_scope"] = contingency_scope_text(
         contingencies(), current_setting("contingency_grids"), current_setting("monitoring_grids")) \

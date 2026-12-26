@@ -7,8 +7,9 @@ from datetime import datetime
 
 from .. import state as run_state
 from . import screening as n1_screening
+from . import time_series as n1_time_series
 from ..config import (
-    DEFINED_CONTINGENCIES, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, SNAPSHOT_PREFIX,
+    DEFINED_CONTINGENCIES, N1_METHOD_NAMES, N1_METHOD_SERIES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, SNAPSHOT_PREFIX,
     n1_prime_alone)
 from ..values import clip_text, times_text
 from ..state import timed
@@ -133,6 +134,13 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
 
         def screen(method, times, sides, plan):
             began = time.monotonic()
+            if method == N1_METHOD_SERIES:      # `sides` = [(level, active outage keys)]
+                with run_state.RUN_STATS.measure("n-1: DC time series"):
+                    found = n1_time_series.estimate_time_series(app, study_case, qds, command, times, grid[2], sides,
+                                                                own_records, plan['windows'], excluded, say,
+                                                                request.get('network_stages') or ())
+                say('{} took {:.1f}s.'.format(N1_METHOD_NAMES[method], time.monotonic() - began))
+                return found
             with run_state.RUN_STATS.measure("n-1: screening"):
                 found = n1_screening.screen_n1_e(app, study_case, qds, command, times, grid[2], sides, own_records,
                                     plan['windows'], excluded, say, request.get('network_stages') or ())
@@ -174,6 +182,12 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
                     logger.detail("{}: time sweep read back before the run: {}".format(kind, sweep.get('settings', '-')), verbosity=LOG_DETAILED)
                     logger.detail("{}: study times calculated: {}".format(kind, times_text(sweep.get('calculated_times') or ())), verbosity=LOG_DETAILED)
             logger.detail("Calculated at {} study time(s) in {:.1f}s.".format(entry['times'], time.monotonic() - started))
+        elif entry.get('dc_series'):
+            for text, warning in n1_time_series.series_lines(entry['dc_series']):
+                logger.write("CALCULATION", text, 4, "WARNING" if warning else "INFO")
+            if not request.get('html_report'):
+                logger.write("CALCULATION", "The estimates of the DC time series are only in this log: no HTML report was "
+                             "chosen.", 4, "WARNING")
         else:
             logger.detail("n-1/(n-1)' not evaluated: {}".format(entry['reason']), "WARNING")
             log_error_details(logger, entry.pop('error', None), "WARNING")

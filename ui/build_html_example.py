@@ -188,7 +188,9 @@ def sweep(network, outages, hours):
              'contingencies': {'\\Example\\Fail ' + name: name for name in NAMES},
              'categories': {key: category(name) for name, key in keys.items()},
              'nominal_kv': {key: kilovolts(name) for name, key in keys.items()},
-             'grids': {key: location(name).split(' / ')[0] for name, key in keys.items()}}
+             'grids': {key: location(name).split(' / ')[0] for name, key in keys.items()},
+             # as a contingency analysis records: what it leaves out lies inside these and is no violation
+             'recording_limits': {'loading': (80.0,), 'voltage': (0.95, 1.05)}}
     for hour in hours:
         off, values, present = off_at(outages, hour), {}, set()
         for failed in NAMES:

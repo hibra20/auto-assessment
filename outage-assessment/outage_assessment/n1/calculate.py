@@ -5,7 +5,8 @@ from __future__ import annotations
 import pickle
 
 from ..config import (
-    N1_METHOD_E, N1_METHOD_FULL, N1_METHOD_NAMES, N1_METHOD_P, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, n1_prime_alone)
+    N1_ESTIMATE_ONLY_TEXT, N1_METHOD_E, N1_METHOD_FULL, N1_METHOD_NAMES, N1_METHOD_P, N1_METHOD_SERIES, N1_PRIME,
+    N1_PRIME_ALONE, N1_REFERENCE, n1_prime_alone)
 from ..version import PUBLISHER_VERSION
 from ..settings import current_setting
 from ..pf.restore import StateRestoreError
@@ -42,6 +43,21 @@ def calculate_n1_case(command, plan, request, records, grid, excluded, prime, re
     background = {record['key'] for record in request['background']}
     alone = prime and n1_prime_alone(request.get('assessments'))
     method, selection = current_setting('n1_method'), None
+    if method == N1_METHOD_SERIES:
+        # Nothing is calculated in AC and nothing falls back to AC: what was asked for is an estimate.
+        levels = [] if alone else [(N1_REFERENCE, background)]
+        if prime:
+            levels.append((N1_PRIME, background | {record['key'] for record in plan['members']}))
+        kind = N1_PRIME_ALONE if alone else N1_PRIME if prime else N1_REFERENCE
+        try:
+            found = screen(method, times, levels, plan)
+        except StateRestoreError:
+            raise
+        except Exception as exc:
+            return {'status': 'NOT EVALUATED', 'times': 0, 'kind': kind,
+                    'reason': 'the DC time series failed: {}'.format(exc)}
+        return {'status': 'NOT EVALUATED', 'times': 0, 'kind': kind, 'method': method, 'reason': N1_ESTIMATE_ONLY_TEXT,
+                'dc_series': found}
     if method == N1_METHOD_E and screen is not None:
         sides = [] if alone else [background]
         sides += [background | {record['key'] for record in plan['members']}] if prime else []

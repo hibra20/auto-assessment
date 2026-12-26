@@ -22,9 +22,12 @@ ENERGIZED_MIN_PU = 0.1
 # outages are sampled every N1_STEP_HOURS; with n-0 the n-1 study times are the QDS steps instead.
 N1_STEP_HOURS = 1
 # How n-1 chooses the load flows it calculates in AC.
-N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
-# The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
-N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
+N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E, N1_METHOD_SERIES = 'full', 'P', 'E', 'T'
+# The names shown to the user; 'P', 'E' and 'T' are the values kept in saved configurations and result objects.
+# The DC time series calculates nothing in AC: its results are estimates and enter no finding.
+N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate', N1_METHOD_SERIES: 'DC time series'}
+N1_ESTIMATE_ONLY_TEXT = ('only estimated with the DC time series, nothing calculated in AC; the estimates are in the '
+                         'log and in the HTML report')
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
 
 TEMPLATE_NAME = 'MASTER_OUTAGE_ASSESSMENT'

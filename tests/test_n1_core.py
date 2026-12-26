@@ -28,6 +28,7 @@ from outage_assessment.n1 import load as n1_load
 from outage_assessment.n1 import results as n1_results
 from outage_assessment.n1 import run as n1_run
 from outage_assessment.n1 import screening as n1_screening
+from outage_assessment.n1 import time_series as n1_time_series
 from outage_assessment.n1 import sweep as n1_sweep
 from outage_assessment.pf import columns as pf_columns
 from outage_assessment.pf import objects as pf_objects
@@ -941,7 +942,7 @@ def test_a_failing_screening_falls_back_to_full_ac_and_says_so():
     assert any(message.startswith("WARNING: Flow estimate of") for message in messages)
 
 
-@pytest.mark.parametrize("method", ["P", "E", "full"])
+@pytest.mark.parametrize("method", ["P", "E", "T", "full"])
 def test_a_run_uses_the_chosen_method_and_calls_its_screening_with_fitting_arguments(monkeypatch, method):
     analysis, records, plan, _, planned = _scenario()
     study = Creating([])
@@ -958,6 +959,15 @@ def test_a_run_uses_the_chosen_method_and_calls_its_screening_with_fitting_argum
         return screen
 
     monkeypatch.setattr(n1_screening, "screen_n1_e", fake("E", n1_screening.screen_n1_e))
+    estimate_time_series = n1_time_series.estimate_time_series
+
+    def series(*arguments):
+        inspect.signature(estimate_time_series).bind(*arguments)
+        called.append("T")
+        return {"levels": ["n-1"], "study_times": 1, "evaluated_times": 1, "unusable_times": 0, "topologies": [1],
+                "outages": 0, "not_estimated": [], "times_over": [0], "elements": []}
+
+    monkeypatch.setattr(n1_time_series, "estimate_time_series", series)
     qds = Obj("QDS", "ComStatsim", startTime=START, endTime=START + 23 * H, stepSize=1, stepUnit=2)
     clock = {"object": Obj("time", "SetTime", cDate=1, cTime=2), "date": 1, "time": 2}
     settings.activate_settings({"n1_method": method})
@@ -967,16 +977,16 @@ def test_a_run_uses_the_chosen_method_and_calls_its_screening_with_fitting_argum
     finally:
         settings.reset_settings()
 
-    assert called == (["E"] if method == "E" else []), "DC screening runs inside the contingency analysis itself"
+    assert called == ([method] if method in ("E", "T") else []), "DC screening runs inside the contingency analysis itself"
     assert entries["C1"]["method"] == method
     assert [item["level"] for item in entries["C1"].get("estimate_trace") or ()] == (["n-1"] if method == "E" else [])
 
 
 def test_dc_screening_is_the_default_and_every_method_can_be_chosen_and_stays():
     assert settings.default_settings()["n1_method"] == "P"
-    assert [value for value, _label in oa_config.N1_METHOD_CHOICES] == ["P", "E", "full"]
+    assert [value for value, _label in oa_config.N1_METHOD_CHOICES] == ["P", "E", "T", "full"]
     assert settings.clean_overrides({"n1_method": "P"}) == {}
-    for method in ("E", "full"):
+    for method in ("E", "T", "full"):
         assert settings.validate_settings({"n1_method": method}) == []
         assert settings.clean_overrides({"n1_method": method}) == {"n1_method": method}
 
@@ -2172,3 +2182,78 @@ def test_the_evaluation_passes_on_what_the_estimate_picked_and_the_names_of_the_
     entry.update(estimated={START: 1}, estimate_trace=[{"level": "n-1"}], names={"k": "Outage K"})
     result = n1_evaluate.evaluate_n1_case(entry, plan, {})
     assert (result["estimate_trace"], result["names"]) == ([{"level": "n-1"}], {"k": "Outage K"})
+
+
+def test_the_dc_time_series_calculates_nothing_in_ac_and_does_not_fall_back_to_it():
+    asked = []
+
+    def screen(method, times, levels, _plan):
+        asked.append((method, [level for level, _keys in levels], len(times)))
+        return {"elements": []}
+
+    analysis, _plan, _outages, entry, _messages = _screened_case(screen, "T")
+    assert not analysis.runs and asked == [("T", ["n-1", "(n-1)'"], asked[0][2])]
+    assert (entry["status"], entry["times"], entry["method"]) == ("NOT EVALUATED", 0, "T")
+    assert entry["dc_series"] == {"elements": []} and entry["reason"] == oa_config.N1_ESTIMATE_ONLY_TEXT
+
+    def failing(*_arguments):
+        raise RuntimeError("no result")
+
+    analysis, _plan, _outages, entry, _messages = _screened_case(failing, "T")
+    assert not analysis.runs and "no result" in entry["reason"] and "dc_series" not in entry
+
+
+def _parallel_lines(monkeypatch, sides, broken=()):
+    """estimate_time_series over three equal parallel lines of 100 MVA carrying 150 MW together, one generator
+    outage without estimate and one planned outage of line L2; `sides` = the levels to estimate."""
+    numpy = pytest.importorskip("numpy")
+    pytest.importorskip("scipy")
+    lines = [Obj(name, "ElmLne") for name in ("L0", "L1", "L2")]
+    generator = Obj("G", "ElmSym")
+    outages = [(Obj("fail " + element.loc_name, "ComOutage"), [element]) for element in lines + [generator]]
+
+    def network(_app, branches, switched_off):
+        modelled = [line for line in branches if pf_objects.object_key(line) not in switched_off]
+        return modelled, [(0, 1)] * len(modelled), 2, [0.1] * len(modelled), [100.0] * len(modelled)
+
+    def flows(_study_case, _qds, branches, moments, step, _keys, _records):
+        rows = int(round((max(moments) - min(moments)) / step)) + 1
+        p = numpy.full((rows, len(branches)), 150.0 / len(branches))
+        unusable = numpy.array([row in broken for row in range(rows)])
+        return min(moments), p, numpy.zeros_like(p), p.copy(), unusable
+
+    monkeypatch.setattr(n1_screening, "contingency_equipment", lambda _command: outages)
+    monkeypatch.setattr(n1_screening, "network_model", network)
+    monkeypatch.setattr(n1_screening, "_n0_flows", flows)
+    app = types.SimpleNamespace(GetCalcRelevantObjects=lambda kind: lines if kind == "*.ElmLne" else [])
+    key = pf_objects.object_key(lines[2])
+    records = [{"key": "O1", "component_keys": [key]}]
+    levels = [(level, set() if level == "n-1" else {"O1"}) for level in sides]
+    return n1_time_series.estimate_time_series(app, None, object(), None, [START, START + H, START + 2 * H], H, levels,
+                                               records, {"O1": (None, None)}, [])
+
+
+def test_the_dc_time_series_compares_each_element_after_the_same_outage_at_the_same_time(monkeypatch):
+    found = _parallel_lines(monkeypatch, ("n-1", "(n-1)'"), broken=(1,))
+
+    assert (found["study_times"], found["evaluated_times"], found["unusable_times"]) == (3, 2, 1)
+    assert found["topologies"] == [1, 1] and found["times_over"] == [0, 2]
+    # without the planned outage 50 + 50 % of 50 = 75 %; with it 75 + 75 = 150 %; L2 is switched off in (n-1)'
+    assert [row["element"] for row in found["elements"]] == ["L0", "L1"]
+    row = found["elements"][0]
+    assert (row["status"], row["times"], row["new_times"], row["limit"]) == ("NEW", 2, 2, 100.0)
+    before, after = row["sides"]
+    assert (round(before["value"], 3), before["times_over"], before["outage"]) == (75.0, 0, "fail L1")
+    assert (round(after["value"], 3), after["times_over"], after["outage"]) == (150.0, 2, "fail L1")
+    assert [(item["outage"], item["why"], item["levels"]) for item in found["not_estimated"]] == [
+        ("fail G", n1_time_series.NO_MODEL, ["n-1", "(n-1)'"])]
+    text = " ".join(line for line, _warning in n1_time_series.series_lines(found))
+    assert "2 element(s) newly beyond the limit: L0, L1" in text and "not evaluated: fail G" in text
+
+
+def test_the_dc_time_series_of_one_side_names_what_is_beyond_its_limit(monkeypatch):
+    found = _parallel_lines(monkeypatch, ("(n-1)'",))
+
+    assert found["levels"] == ["(n-1)'"] and found["times_over"] == [3]
+    assert [row["status"] for row in found["elements"]] == ["EXCEEDED", "EXCEEDED"]
+    assert all(row["new_times"] == 0 and len(row["sides"]) == 1 for row in found["elements"])

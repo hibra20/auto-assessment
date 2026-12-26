@@ -9,6 +9,7 @@ from ..settings import NUMERIC_TOLERANCE, loading_limit, loading_warning, voltag
 from ..pf.objects import element_grid_name
 from ..core.criteria import CRITERIA, STATUS_RANK, criterion_violation
 from ..core.cases import CASE_N0_SKIPPED, CONVERGED, find_reference
+from ..core.statistics import UNPROVEN_CAUSE
 from .texts import (
     CATEGORY_TYPES, CRITERION_LABELS, _count_text, _element_type, _n1_cases, _n1_failed, _names, _source_text,
     _time_text, change_amount_text, criterion_limit_text, criterion_value_text, n1_status_text, planning_results,
@@ -117,10 +118,10 @@ REGISTER_STATES = ('critical, incomplete', 'critical', 'incomplete', 'not select
                    'not applicable')
 
 
-def _register_state(register, events, study_times, screened, only_critical):
+def _register_state(register, events, study_times, screened, only_critical, unproven=False):
     """One of REGISTER_STATES. Never 'not critical' for a contingency with a study time that failed or is missing,
     or with an element that has no usable value after it."""
-    if register['failed'] or register['missing'] or register.get('unread'):
+    if register['failed'] or register['missing'] or register.get('unread') or (unproven and register['examined']):
         return 'critical, incomplete' if events else 'incomplete'
     if events:
         return 'critical'
@@ -165,13 +166,15 @@ def _contingency_register(payload, results):
         findings = {}
         for event in stats['events_top']:
             findings.setdefault(event['contingency'], []).append(event)
+        # values the recording limits do not prove are counted per study time, not per contingency: no one is clear
+        unproven = any(item['cause'].startswith(UNPROVEN_CAUSE) for item in stats.get('quality') or ())
         rows = []
         for contingency in set(meta['contingencies']) | set(stats['register']):
             register = stats['register'].get(contingency) or {
                 'examined': 0, 'not_applicable': 0, 'failed': 0, 'missing': 0, 'critical_times': (), 'elements': (),
                 'events': {'NEW': 0, 'WORSENED': 0}}
             events = sum(register['events'].values())
-            state = _register_state(register, events, study_times, screened, entry.get('only_critical'))
+            state = _register_state(register, events, study_times, screened, entry.get('only_critical'), unproven)
             name = meta['contingencies'].get(contingency, element_label(contingency))
             found = findings.get(contingency, [])
             rows.append(((REGISTER_STATES.index(state), -events, name.casefold()), {

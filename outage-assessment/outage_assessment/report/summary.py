@@ -50,6 +50,8 @@ def _n1_hint(entry, requested):
     """(one line for the case summary, row colour): what n-1 found, so that the n-0 verdict does not stand alone."""
     if not entry:
         return ('n-1: NOT EVALUATED', 2) if requested else ('n-1: not assessed', 0)
+    if entry.get('dc_series'):
+        return 'n-1: estimated (DC) only, see the HTML report', 2
     if entry.get('status') != 'EVALUATED':
         return 'n-1: NOT EVALUATED', 2
     counts, open_elements = _n1_counts(entry)
