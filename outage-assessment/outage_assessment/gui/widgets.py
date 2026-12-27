@@ -38,7 +38,8 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
     keys = {name: _enum_int(enum('Key.Key_' + name)) for name in
             ('Delete', 'Backspace', 'Space', 'Return', 'Enter', 'Escape', 'F2')}
     events = {name: _enum_int(enum('Type.' + name, QtCore.QEvent)) for name in
-              ('KeyPress', 'ToolTip', 'MouseButtonDblClick', 'Resize')}
+              ('KeyPress', 'ToolTip', 'MouseButtonPress', 'MouseButtonRelease', 'MouseButtonDblClick', 'Resize')}
+    left_button = _enum_int(enum('MouseButton.LeftButton'))
     flags = types.SimpleNamespace(enabled=enum('ItemFlag.ItemIsEnabled'), selectable=enum('ItemFlag.ItemIsSelectable'),
                                   editable=enum('ItemFlag.ItemIsEditable'))
     antialias = enum('RenderHint.Antialiasing', QtGui.QPainter)
@@ -283,6 +284,7 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
             self.editable = set(editable)
             self.tint, self.muted = tint, muted
             self.on_edit = self.edit_text = None
+            self.check_column, self.on_tick, self.ticking = check_column, None, False
             layout = QtWidgets.QVBoxLayout(self)
             layout.setContentsMargins(0, 0, 0, 0)
             layout.setSpacing(round(6 * dialog.zoom))
@@ -398,10 +400,30 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
             self.header.place_inputs()
 
         def eventFilter(self, obj, event):
-            if _enum_int(event.type()) == events['Resize']:
+            kind = _enum_int(event.type())
+            if kind == events['Resize']:
                 self.empty.setGeometry(obj.rect().adjusted(12, 0, -12, 0))
                 self.layout_columns()
+            elif kind in (events['MouseButtonPress'], events['MouseButtonRelease'], events['MouseButtonDblClick']):
+                return self.tick_selected(kind, event)
             return False
+
+        def tick_selected(self, kind, event):
+            """The check box of one of several selected rows stands for all of them: on_tick(key) is called and the
+            view does not get the click, which would leave only the clicked row selected."""
+            if kind == events['MouseButtonRelease']:
+                taken, self.ticking = self.ticking, False
+                return taken
+            self.ticking = False
+            if self.on_tick is None or _enum_int(event.button()) != left_button or _enum_int(event.modifiers()):
+                return False
+            index = self.view.indexAt(event.position().toPoint() if hasattr(event, 'position') else event.pos())
+            key, chosen = self.key_at(index), self.selection()
+            if index.column() != self.check_column or key not in chosen or len(chosen) < 2:
+                return False
+            self.ticking = True
+            self.on_tick(key)
+            return True
 
         def heading_tip(self, logical):
             tip = self.tips.get(self.columns[logical][0])

@@ -128,6 +128,7 @@ class CasesPage:
             tint=lambda cells: Theme.PRIMARY_SOFT if cells[0] == MARK_IN_CASE else None)
         self.tip(self.case_title, HELP_TEXTS['planned_outages'])
         card.addWidget(self.outage_table, 1)
+        self.outage_table.on_tick = lambda key: self.safe(lambda: self.toggle_outage(key))()
         view = self.outage_table.view
         view.clicked.connect(lambda index: self.safe(lambda: self.on_outage_click(index))())
         view.doubleClicked.connect(lambda index: self.safe(lambda: self.on_outage_double_click(index))())
@@ -244,7 +245,10 @@ class CasesPage:
         fixed = [key for key in keys if key in self.editor.config['background']]
         inside = [key for key in keys if key in members]
         case = self.editor.case(self.selected) is not None
-        self.add_button.setEnabled(case and len(inside) + len(fixed) < len(keys))
+        addable = len(keys) - len(inside) - len(fixed)
+        self.add_button.setText('Add {} to case'.format(addable) if addable > 1 else 'Add to case')
+        self.add_button.setEnabled(case and addable > 0)
+        self.remove_button.setText('Remove {} from case'.format(len(inside)) if len(inside) > 1 else 'Remove from case')
         self.remove_button.setEnabled(bool(inside))
         self.fix_button.setText('No longer fixed' if keys and len(fixed) == len(keys) else 'Fix in every case')
         self.fix_button.setEnabled(bool(keys))
@@ -385,22 +389,37 @@ class CasesPage:
                                                   for key in self.outage_table.selection() if key not in members])
 
     def on_outage_click(self, index):
-        """A click into the check-box column ticks or unticks that outage; elsewhere it selects as usual."""
-        if index.column() == 0:
+        """A click into the check-box column ticks or unticks that outage; elsewhere, or with Ctrl or Shift, it selects
+        as usual."""
+        if index.column() == 0 and not self.selecting():
             self.toggle_outage(self.outage_table.key_at(index))
 
     def on_outage_double_click(self, index):
         # A quick second click in the box ticks again; elsewhere it opens the details.
-        if index.column() == 0:
-            self.toggle_outage(self.outage_table.key_at(index))
-        else:
+        if index.column() != 0:
             self.show_details()
+        elif not self.selecting():
+            self.toggle_outage(self.outage_table.key_at(index))
+
+    def selecting(self):
+        """Whether Ctrl or Shift is held: the click then extends the selection and ticks nothing."""
+        modifiers = self.qt.QtWidgets.QApplication.keyboardModifiers()
+        return bool(modifiers & (self.qt.enum('KeyboardModifier.ControlModifier')
+                                 | self.qt.enum('KeyboardModifier.ShiftModifier')))
 
     def toggle_outage(self, key):
+        """Tick or untick one outage; when it is one of several selected rows, all of them like it."""
         if not key:
             return
         if self.selected is None:
             self.info('Add to case', 'Create or select a planning case first.')
+            return
+        chosen = self.outage_table.selection()
+        if key in chosen and len(chosen) > 1:
+            if key in {record['key'] for record in self.editor.members(self.selected)}:
+                self.remove_selected()
+            else:
+                self.add_selected()
             return
         self._after_outage_change('Add to case', [self.editor.toggle_outage(self.selected, key)])
 

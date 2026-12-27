@@ -49,8 +49,9 @@ HELP_TEXTS = {
     'One case per planned outage': "Replaces all cases by one case per planned outage in the simulated period (Outage Assessment 7 "
                       "behaviour), up to the case limit. Ignored and fixed outages get none. Asks "
                       "before replacing.",
-    'add': "Assigns all selected planned outages to the selected case at once. Same as Enter. For one outage, "
-           "tick its box in the first column.\n"
+    'add': "Assigns all selected planned outages to the selected case at once. Same as Enter.\n"
+           "Select several by dragging with the mouse, or with Ctrl-click and Shift-click. The box in the first column "
+           "ticks one outage; the box of a selected row ticks all selected ones.\n"
            "An outage already in the case or fixed is refused with the reason.",
     'fix': "A fixed outage is active in the reference (Rfix) and in every case, within its own time window. Use it for "
            "outages that are already certain. Not possible while the outage is assigned to a case, so it never acts "

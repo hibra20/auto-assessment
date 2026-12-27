@@ -7,6 +7,9 @@ contract versions are named where they change.
 
 ## 9.3.17
 
+- Case manager: the check box of a selected planned outage ticks or unticks all selected ones and keeps the
+  selection. The buttons say how many outages they add or remove.
+
 ## 9.3.16
 
 - The script file of the ComPython can be the start script inside the downloaded code: it updates that code and itself,

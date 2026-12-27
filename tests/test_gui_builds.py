@@ -363,3 +363,29 @@ def test_the_window_says_why_the_saved_cases_are_missing_and_keeps_the_damaged_f
     copy, = tmp_path.glob("cases.json.damaged-*")
     assert copy.read_text(encoding="utf-8") == "{ not json" and str(copy) in window.messages[-1][1]
     assert planning_case_config.load_case_config(str(path))["revision"] == 1
+
+
+def test_the_check_box_of_a_selected_row_ticks_every_selected_outage(window):
+    from PyQt6.QtCore import Qt
+    from PyQt6.QtTest import QTest
+    window.window.resize(1500, 950)
+    window.window.show()
+    window.qt.QtWidgets.QApplication.processEvents()
+    table, names = window.outage_table, [record["key"] for record in window.editor.records]
+
+    def click(row, column, modifier=Qt.KeyboardModifier.NoModifier):
+        point = table.view.visualRect(table.model.index(row, column)).center()
+        QTest.mouseClick(table.view.viewport(), Qt.MouseButton.LeftButton, modifier, point, 500)
+
+    click(0, 1)
+    click(2, 1, Qt.KeyboardModifier.ShiftModifier)
+    assert list(table.selection()) == names and window.add_button.text() == "Add 2 to case"
+    click(2, 0)
+    assert window.editor.case("C1")["outages"] == names and list(table.selection()) == names and not window.messages
+    assert window.remove_button.text() == "Remove 3 from case"
+    click(1, 0)
+    assert window.editor.case("C1")["outages"] == [] and list(table.selection()) == names
+    click(1, 0, Qt.KeyboardModifier.ControlModifier)
+    assert list(table.selection()) == [names[0], names[2]] and window.editor.case("C1")["outages"] == []
+    click(1, 0)
+    assert window.editor.case("C1")["outages"] == [names[1]], "a box outside the selection stands for its row alone"
