@@ -1,6 +1,8 @@
 """powerfactory_tests/benchmark_external.py with invented result objects in place of PowerFactory."""
 import os
+import pickle
 import runpy
+import subprocess
 import sys
 import types
 from pathlib import Path
@@ -140,7 +142,8 @@ def test_the_kept_results_are_read_and_evaluated_both_ways(powerfactory):
     # n-1: 3 times x 2 outages x 3 branches on both sides; QDS: 200 steps x 3 branches
     assert "36 Werte" in text and "1200 Werte" in text
     assert "Einordnung aller Werte: NEW 9, WORSENED 9\n" in text, "O1 goes over 100 % only with the outage, O2 is over without"
-    assert text.count("Ergebnis gleich") == 6 and "VERSCHIEDEN" not in text
+    # 1 + 3 stages with two comparisons each, 2 HTML files, n-1 read in blocks in two ways
+    assert text.count("Ergebnis gleich") == 12 and "VERSCHIEDEN" not in text
     assert not study.vectors, "the temporary IntVec is deleted"
     assert all(result.loaded == 0 for result in study.GetContents("*.ElmRes", 1))
 
@@ -168,7 +171,8 @@ def test_every_step_is_announced_and_a_long_one_says_how_far_it_is(powerfactory,
     assert "Lesen OA_261227-100000_C1_N1, Zeitpunkte: " in said
     assert "Vergleich mit und ohne Freischaltung: " in said and "noch etwa" in said
     assert "der eigene Prozess arbeitet seit" in said, "the wait for the own process is visible"
-    assert said.count("Ergebnis gleich") == 6 and "VERSCHIEDEN" not in said
+    assert "Blockweise lesen und auswerten, Teilergebnisse: " in said
+    assert said.count("Ergebnis gleich") == 12 and "VERSCHIEDEN" not in said
 
 
 def runs_of(home):
@@ -185,9 +189,10 @@ def test_every_case_runs_five_times_with_statistics_and_resources(powerfactory, 
     runs = runs_of(tmp_path)
     stage = [run for run in runs if (run["teil"], run["schritte"]) == ("QDS", "168")]
     assert sorted((run["weg"], run["lauf"]) for run in stage) == sorted(
-        (way, str(number)) for way in ("PowerFactory", "eigener Prozess") for number in range(1, 6))
+        (way, str(number)) for way in ("PowerFactory", "eigener Prozess", "eigener Prozess in Blöcken")
+        for number in range(1, 6))
     assert all(run["gleich"] == "ja" and float(run["sekunden"].replace(",", ".")) >= 0 for run in stage)
-    assert all(run["ram_eigener_prozess_mb"] for run in stage if run["weg"] == "eigener Prozess")
+    assert all(run["ram_eigener_prozess_mb"] for run in stage if run["weg"] != "PowerFactory")
     assert [run["lauf"] for run in runs if run["teil"] == "n-1 Lesen"] == ["1", "2", "3", "4", "5"]
     said = "\n".join(printed)
     assert "Median" in said and "Streuung" in said and "1. Lauf" in said and "Kerne" in said
@@ -207,6 +212,8 @@ def test_a_stage_that_takes_too_long_is_marked_and_not_compared(powerfactory, tm
     assert "s hochgerechnet, nicht gemessen)" in said
     assert not [run for run in runs_of(tmp_path) if (run["teil"], run["schritte"], run["weg"]) == ("QDS", "200",
                                                                                                  "PowerFactory")]
+    unmeasured = {run["weg"]: run["gleich"] for run in runs_of(tmp_path) if (run["teil"], run["schritte"]) == ("QDS", "200")}
+    assert unmeasured == {"eigener Prozess": "", "eigener Prozess in Blöcken": "ja"}, "blocks are compared all the same"
 
 
 def test_the_data_access_is_profiled_and_the_export_checked(powerfactory):
@@ -240,3 +247,263 @@ def test_differing_results_are_counted_with_their_size(monkeypatch):
     assert check({"a": [1.0, 2]}, {"a": [1.0, 2]}) == (True, 0, 0.0)
     assert check((1.0,), (1.0 + 1e-12,))[:2] == (True, 0), "within the tolerance"
     assert check({"a": 1.0, "b": 2}, {"a": 1.5}) == (False, 2, 0.5)
+
+
+# ---------------------------------------------------------------- blocks
+@pytest.fixture
+def script(powerfactory, monkeypatch):
+    """The functions of the script, able to start their own process; `use(BLOCK_STEPS=2)` changes a setting."""
+    _study, printed = powerfactory
+    monkeypatch.setattr(sys, "argv", ["", "--parse"])
+    found = types.SimpleNamespace(**runpy.run_path(str(SCRIPT)))
+    settings = found.compare.__globals__
+    settings["APP"] = types.SimpleNamespace(PrintPlain=printed.append)
+    found.use = settings.update
+    return found
+
+
+@pytest.fixture
+def started(monkeypatch):
+    """Every process started from here on."""
+    found, popen = [], subprocess.Popen
+
+    def start(*arguments, **options):
+        found.append(popen(*arguments, **options))
+        return found[-1]
+    monkeypatch.setattr(subprocess, "Popen", start)
+    return found
+
+
+def one(*values, outage="O1", element="L1"):
+    """{step: {(outage, element): value}} from one value per step; "-" leaves the step out."""
+    return {step: {(outage, element): value} for step, value in enumerate(values) if value != "-"}
+
+
+# outage O1, line L1: [maximum, steps above, longest run, last step above, current run]
+REFERENCE = one(90.0, 101.0, 101.0, 90.0, 101.0, 105.0)
+SCENARIO = one(101.0, 102.0, 101.1, 104.0, 99.0, 103.0)
+EXPECTED = ({"NEW": 2, "WORSENED": 1, "PRE_EXISTING": 2, "RESOLVED": 1},
+            {("O1", "L1"): [104.0, 5, 4, 5, 1]},
+            [(0, "O1", "L1", "NEW", 101.0), (1, "O1", "L1", "WORSENED", 102.0), (2, "O1", "L1", "PRE_EXISTING", 101.1),
+             (3, "O1", "L1", "NEW", 104.0), (5, "O1", "L1", "PRE_EXISTING", 103.0)],
+            ({"L1": [105.0, 4, 2, 5, 2]}, {"O1": [105.0, 4, 2, 5, 2]}),
+            ({"L1": [104.0, 5, 4, 5, 1]}, {"O1": [104.0, 5, 4, 5, 1]}))
+
+
+def test_the_calculation_itself_matches_values_worked_out_by_hand(script):
+    assert script.compare((REFERENCE, SCENARIO)) == EXPECTED
+
+
+@pytest.mark.parametrize("size", [1, 2, 3, 4, 6, 100])
+def test_an_overload_lasting_across_a_block_boundary_is_one_overload(script, size):
+    script.use(BLOCK_STEPS=size)
+
+    assert script.compare_blocks(str(SCRIPT), script.blocks((REFERENCE, SCENARIO)))[0] == EXPECTED
+
+
+@pytest.mark.parametrize("size", [1, 2, 3, 100])
+def test_times_and_outages_on_one_side_only(script, size):
+    script.use(BLOCK_STEPS=size)
+    # time 1 only without, times 2 and 5 only with the switching; O2 is missing at time 3 with it, O3 without
+    reference = {0: {("O1", "L1"): 110.0}, 1: {("O1", "L1"): 120.0}, 3: {("O1", "L1"): 110.0, ("O2", "L1"): 130.0},
+                 4: {("O1", "L1"): None}}
+    scenario = {0: {("O1", "L1"): 120.0}, 2: {("O1", "L1"): 150.0}, 3: {("O1", "L1"): 120.0, ("O3", "L1"): 101.0},
+                4: {("O1", "L1"): 101.0}, 5: {("O1", "L1"): 90.0}}
+    expected = (
+        {"WORSENED": 2, "NOT_APPLICABLE": 2, "NEW": 2},
+        {("O1", "L1"): [120.0, 3, 2, 3, 2], ("O3", "L1"): [101.0, 1, 1, 2, 1]},     # the steps of the reference count
+        [(0, "O1", "L1", "WORSENED", 120.0), (3, "O1", "L1", "WORSENED", 120.0), (3, "O3", "L1", "NEW", 101.0),
+         (4, "O1", "L1", "NEW", 101.0)],
+        ({"L1": [130.0, 3, 3, 2, 3]}, {"O1": [120.0, 3, 3, 2, 3], "O2": [130.0, 1, 1, 2, 1]}),
+        ({"L1": [150.0, 4, 4, 3, 4]}, {"O1": [150.0, 4, 4, 3, 4], "O3": [101.0, 1, 1, 2, 1]}))
+
+    assert script.compare((reference, scenario)) == expected
+    assert script.compare_blocks(str(SCRIPT), script.blocks((reference, scenario)))[0] == expected
+
+
+def test_no_values_at_all_give_the_same_empty_result(script):
+    assert script.compare_blocks(str(SCRIPT), script.blocks(({}, {})))[0] == script.compare(({}, {}))
+
+
+def test_blocks_much_larger_than_a_pipe_arrive_and_leave_one_process(script, started):
+    script.use(BLOCK_STEPS=5)
+    data = tuple({step: {("Outage {}".format(outage), "Line {}".format(line)): 95.0 + shift + (step * outage + line) % 13
+                         for outage in range(60) for line in range(50)} for step in range(12)} for shift in (0, 1))
+    assert len(pickle.dumps(data)) > 1_000_000
+
+    assert script.compare_blocks(str(SCRIPT), script.blocks(data))[0] == script.compare(data)
+    assert len(started) == 1 and started[0].returncode == 0
+
+
+def test_an_error_in_the_own_process_is_named_and_leaves_no_process(script, started):
+    big = {step: {("O1", str(number)): 1.0 for number in range(50_000)} for step in range(2)}
+
+    def parts():
+        yield {0: {}}, {0: {}}
+        yield {1: "no values"}, {}
+        while True:     # it is gone by now: the hand-over notices, not only the end
+            yield big, big
+
+    with pytest.raises(RuntimeError, match="ValueError|AttributeError|TypeError"):
+        script.compare_blocks(str(SCRIPT), parts())
+    assert len(started) == 1 and started[0].returncode not in (None, 0)
+
+
+@pytest.mark.parametrize("breaking", ["reading", "waiting"])
+def test_an_error_in_powerfactory_ends_the_own_process(script, started, breaking):
+    def parts():
+        yield {0: {}}, {0: {}}
+        if breaking == "reading":
+            raise ValueError("broken")
+        while True:
+            yield ({step: {("O1", str(number)): 1.0 for number in range(20_000)} for step in range(20)}, {})
+
+    def fail(_message):
+        raise ValueError("broken")
+
+    if breaking == "waiting":
+        script.use(PROGRESS_SECONDS=0.0001, emit=fail)
+    with pytest.raises(ValueError, match="broken"):
+        script.compare_blocks(str(SCRIPT), parts())
+    assert len(started) == 1 and started[0].returncode is not None
+
+
+def test_an_unreadable_pipe_is_named_and_leaves_no_process(script, started):
+    def fail():
+        raise OSError("unreadable")
+
+    with pytest.raises(OSError, match="unreadable"):
+        with script.OwnProcess(str(SCRIPT), ["--compare-blocks"]) as process:
+            process.start(fail, process.broken).join()
+            process.send(pickle.dumps(None))
+            process.finish()
+    assert len(started) == 1 and started[0].returncode is not None
+
+
+def edited(tmp_path, **settings):
+    text = SCRIPT.read_text(encoding="utf-8")
+    for name, value in settings.items():
+        line, = [line for line in text.splitlines() if line.startswith(name + " = ")]
+        text = text.replace(line, "{} = {}".format(name, value))
+    path = tmp_path / "benchmark_edited.py"
+    path.write_text(text, encoding="utf-8")
+    return str(path)
+
+
+@pytest.mark.parametrize("size", [1, 2, 100])
+def test_n1_in_blocks_equals_reading_in_one_go(powerfactory, tmp_path, monkeypatch, size):
+    study, printed = powerfactory
+    reference, scenario = [result for result in study.results if result.parts]
+    del scenario.parts[1]       # a time only without the switching
+    scenario.parts.append(sweep("late", 8.0).parts[2])      # and one only with it
+    scenario.parts[-1].cnttime = 1.8e9 + 3600 * 9
+    order, load = [], Result.Load
+    monkeypatch.setattr(Result, "Load", lambda self: (order.append(self), load(self))[1])
+
+    runpy.run_path(edited(tmp_path, BLOCK_STEPS=size, RUNS=2, PROFILE=False))
+
+    said = "\n".join(printed)
+    direct = [run for run in runs_of(tmp_path) if run["teil"] == "n-1 Lesen und Auswerten"]
+    assert [(run["weg"], run["lauf"], run["gleich"], run["schritte"], run["werte_je_seite"]) for run in direct] == [
+        (way, number, "ja", "3", "18") for way in ("durchgehend, rohe Spalten", "durchgehend, fertige Werte")
+        for number in ("1", "2")]
+    assert all(run["sekunden"] and run["cpu_sekunden"] and run["ram_powerfactory_mb"] and run["ram_eigener_prozess_mb"]
+               for run in direct)
+    assert "durchgehend, rohe Spalten: Ergebnis gleich (2 von 2 Läufen" in said
+    assert "durchgehend, fertige Werte: Ergebnis gleich (2 von 2 Läufen" in said and "VERSCHIEDEN" not in said
+    assert said.index("Durchgehend in Blöcken") < said.index("Lese die Auslastungen aus PowerFactory")
+    if size == 1:       # both sides of a time before the next time, not one side after the other
+        first = order.index(reference.parts[0])
+        assert order[first:first + 4] == [reference.parts[0], scenario.parts[0], reference.parts[1], reference.parts[2]]
+    assert all(result.loaded == 0 for result in study.GetContents("*.ElmRes", 1))
+
+
+def test_a_deviation_of_the_blocks_is_reported(powerfactory, tmp_path):
+    _study, printed = powerfactory
+    path = Path(edited(tmp_path, BLOCK_STEPS=1, RUNS=1, PROFILE=False))
+    text = path.read_text(encoding="utf-8")
+    assert text.count("self.steps[number] += len(side)") == 1
+    path.write_text(text.replace("self.steps[number] += len(side)", "pass"), encoding="utf-8")   # restarts in every block
+
+    runpy.run_path(str(path))
+
+    said = "\n".join(printed)
+    assert "eigener Prozess in Blöcken: Faktor" in said and "ERGEBNIS VERSCHIEDEN (0 von 1 Läufen" in said
+    assert {run["weg"]: run["gleich"] for run in runs_of(tmp_path) if run["teil"] in ("n-1", "n-1 Lesen und Auswerten")} == {
+        "PowerFactory": "ja", "eigener Prozess": "ja", "eigener Prozess in Blöcken": "nein",
+        "durchgehend, rohe Spalten": "nein", "durchgehend, fertige Werte": "nein"}
+
+
+def test_a_read_error_later_on_keeps_the_finished_runs(powerfactory, tmp_path, monkeypatch, started):
+    study, _printed = powerfactory
+    broken = [result for result in study.results if result.parts][0].parts[2]
+    calls, read = [], broken.GetObjectValue
+
+    def fail_later(row):
+        calls.append(row)
+        if len(calls) > 4:      # three rows in the first way
+            raise ValueError("broken")
+        return read(row)
+    monkeypatch.setattr(broken, "GetObjectValue", fail_later, raising=False)
+
+    with pytest.raises(ValueError, match="broken"):
+        runpy.run_path(edited(tmp_path, BLOCK_STEPS=1, RUNS=2))
+
+    run, = runs_of(tmp_path)
+    assert (run["weg"], run["lauf"], run["gleich"], run["werte_je_seite"]) == ("durchgehend, rohe Spalten", "1", "", "18")
+    assert len(started) == 2 and all(process.returncode is not None for process in started)
+    assert not study.vectors
+
+
+def test_raw_columns_are_arranged_as_worked_out_by_hand(script):
+    part = Result("part", [(LINES[0], "m:loading", [1.0, 2.0, 3.0, 4.0]), (LINES[0], "c:loading", [50.0, 95.0, 1e35, 7.0]),
+                           (LINES[2], "c:loading", [50.0, float("nan"), 101.0, 8.0]), (LINES[1], "m:u", [1.0] * 4)],
+                  [None, OUTAGES[0], OUTAGES[1], OUTAGES[0]], cnttime=5.0)
+    o1, o2, l1, t1 = (thing.GetFullName() for thing in (*OUTAGES, LINES[0], LINES[2]))
+    expected = {(o1, l1): 95.0, (o2, l1): None, (o1, t1): None, (o2, t1): 101.0}
+
+    for vector in (None, Thing("buffer", "IntVec")):
+        raw = script.read_part(part, vector)
+        assert raw[:2] == (5.0, {o1: 1, o2: 2}) and raw[2][l1] == [50.0, 95.0, 1e35, 7.0], "nothing is converted yet"
+        assert script.arranged(pickle.loads(pickle.dumps(raw))) == expected
+        assert script.read_sweep([part], vector, 1) == {5.0: expected}
+    assert part.loaded == 0
+
+
+def test_writing_the_handover_file_is_shown_on_its_own(powerfactory, tmp_path):
+    _study, printed = powerfactory
+
+    runpy.run_path(edited(tmp_path, RUNS=2, PROFILE=False))
+
+    assert "\n".join(printed).count("davon Übergabedatei schreiben (in PowerFactory) Median") == 2
+    runs = [run for run in runs_of(tmp_path) if run["teil"] == "n-1 HTML, davon Übergabedatei schreiben"]
+    assert [run["lauf"] for run in runs] == ["1", "2"] and all(run["sekunden"] for run in runs)
+
+
+def test_an_export_without_a_readable_line_shows_its_first_lines(powerfactory, tmp_path, monkeypatch):
+    study, printed = powerfactory
+    execute = Export.Execute
+
+    def with_dates(self):
+        execute(self)
+        path = Path(self.f_name)
+        lines = path.read_text(encoding="latin-1").splitlines()
+        path.write_text("\n".join(lines[:2] + ["01.01.2026 " + line for line in lines[2:]]), encoding="latin-1")
+        return 0
+    monkeypatch.setattr(Export, "Execute", with_dates)
+
+    runpy.run_path(edited(tmp_path, RUNS=1))
+
+    said = "\n".join(printed)
+    assert said.count("FEHLER ComRes-Export") == 2 and "Spalten wiedergefunden" not in said
+    assert "    'row;L1;L2;T1;N1'\n    '-;c:loading;c:loading;c:loading;m:u'\n    '01.01.2026 0,0;70,0;" in said
+    assert printed[-1].startswith("Einzelne Läufe: ") and not study.vectors
+
+
+def test_the_export_is_rated_by_the_values_that_are_needed(powerfactory, tmp_path):
+    _study, printed = powerfactory
+
+    runpy.run_path(edited(tmp_path, RUNS=1))
+
+    said = "\n".join(printed)
+    assert "Gebraucht werden davon 18 Werte." in said and "Gebraucht werden davon 600 Werte." in said

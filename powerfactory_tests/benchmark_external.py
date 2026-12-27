@@ -10,10 +10,20 @@ Gelesen werden die Auslastungen der Leitungen und Transformatoren aus
 Gibt es zu einem Ergebnis keinen Partner, wird es mit sich selbst verglichen. Andere Ergebnisse lassen sich unten
 bei N1_PAIR und QDS_PAIR nennen; die gefundenen stehen mit ihrer Größe im Ausgabefenster.
 
-Die gelesenen Werte werden in Stufen zweimal ausgewertet (neue, verschlechterte und bestehende Überlasten, Maximum,
-Stunden und Dauer): im Python von PowerFactory und in einem eigenen python.exe, mit der Übergabe hin und zurück. Aus
-den gefundenen Überlasten wird außerdem auf beiden Wegen eine HTML-Datei geschrieben. Das Lesen bleibt in jedem Fall
-in PowerFactory und wird getrennt gemessen.
+Die gelesenen Werte werden in Stufen auf drei Wegen ausgewertet (neue, verschlechterte und bestehende Überlasten,
+Maximum, Stunden und Dauer): im Python von PowerFactory, in einem eigenen python.exe am Stück und in einem eigenen
+python.exe in Blöcken von BLOCK_STEPS Zeitschritten, jeweils mit der Übergabe hin und zurück. Beim Blockweg nimmt ein
+einziger Prozess die Blöcke nacheinander an und hält nur den Zwischenstand. Aus den gefundenen Überlasten wird
+außerdem in PowerFactory und im eigenen Prozess eine HTML-Datei geschrieben. Das Lesen bleibt in jedem Fall in
+PowerFactory und wird getrennt gemessen.
+
+Für n-1 läuft davor der durchgehende Blockweg: Block lesen, übergeben, freigeben, nächster Block. Gemessen wird die
+Gesamtzeit samt Lesen, je Lauf in zwei Fassungen: Entweder gehen die Spalten roh mit ihren Namenslisten hinüber und erst
+der eigene Prozess ordnet sie nach Ausfall und Betriebsmittel, oder PowerFactory ordnet sie schon beim Lesen. Die rohe
+Fassung läuft zuerst, ein warmer Zwischenspeicher hilft also höchstens der anderen. Nur hier zeigt der Arbeitsspeicher
+von PowerFactory, was der Blockweg spart; in den Stufen liegen alle Werte ohnehin schon dort. Verglichen wird später mit
+dem ungeteilten Weg, die Zeilen stehen deshalb erst nach den Stufen in der CSV-Datei. Beim späteren Lesen am Stück ist
+der Zwischenspeicher schon warm.
 
 Wiederholbarkeit: jede Messung läuft RUNS-mal. Angegeben werden Median, kleinster und größter Wert,
 Standardabweichung, der erste Lauf für sich (kalter Zwischenspeicher, die späteren sind warm), CPU-Zeit, genutzte
@@ -21,9 +31,10 @@ Kerne und der größte belegte Arbeitsspeicher. Jeder einzelne Lauf steht zusät
 echten Kaltstart PowerFactory vorher neu starten; beim Suchen wird jede Zeitreihe einmal geöffnet, ihr erster Lauf
 ist deshalb schon halb warm.
 
-Gleichheit: beide Wege rechnen mit demselben Code und derselben Python-Installation, erwartet ist bitgleich. Zahlen
-dürfen höchstens COMPARE_TOLERANCE abweichen; Schlüssel, Kategorien und Anzahlen müssen identisch sein. Das ist
-etwas anderes als TOLERANCE, die Schwelle, ab der eine Überlast als verschlechtert gilt.
+Gleichheit: alle Wege rechnen mit demselben Code und derselben Python-Installation, erwartet ist bitgleich.
+PowerFactory und der eigene Prozess am Stück werden miteinander verglichen, die Blockwege immer mit dem eigenen Prozess
+am Stück. Zahlen dürfen höchstens COMPARE_TOLERANCE abweichen; Schlüssel, Kategorien und Anzahlen müssen identisch
+sein. Das ist etwas anderes als TOLERANCE, die Schwelle, ab der eine Überlast als verschlechtert gilt.
 
 Datenzugriff: nach den Messungen wird an einer Stichprobe verglichen, was Zelle-für-Zelle-Lesen, das Lesen ganzer
 Spalten und der Ergebnisexport (ComRes) kosten und wie viele PowerFactory-Aufrufe sie brauchen.
@@ -32,12 +43,13 @@ Am Projekt ändert sich nichts: ein IntVec und für den Export ein ComRes im Ber
 Diese Datei als Skriptdatei eines ComPython eintragen (nicht den Text einfügen). Das Fenster reagiert während der
 Messung nicht. Mit RUNS = 5 und Jahresergebnissen dauert ein Lauf Stunden; RUNS = 1 für einen kurzen Durchlauf.
 INSIDE_LIMIT_S begrenzt eine einzelne Auswertung: was in PowerFactory länger dauern würde, wird nicht gemessen,
-sondern linear hochgerechnet, mit * markiert und nicht verglichen.
+sondern linear hochgerechnet, mit * markiert und nicht verglichen. Die Blockwege werden auch dann verglichen.
 
 Jeder Schritt wird angekündigt; dauert er länger, steht alle PROGRESS_SECONDS da, wie weit er ist. Am Ende jedes
 Teils folgt die Tabelle. Alles steht im Ausgabefenster und unter ~/OutageAssessment/benchmark.
 """
 
+import contextlib
 import csv
 import functools
 import gc
@@ -60,6 +72,7 @@ SCRIPT = r''
 N1_PAIR = ('', '')                  # Namen (ohne, mit Freischaltung); leer: das größte Ergebnis
 QDS_PAIR = ('', '')                 # Namen (Vergleich, Fall); leer: das größte Ergebnis
 STAGES = (24, 168, 730, 2190)       # Zeitschritte je Stufe; die letzte Stufe sind immer alle gelesenen
+BLOCK_STEPS = 730                   # Zeitschritte je Block in den Blockwegen
 RUNS = 5                            # Läufe je Testfall
 INSIDE_LIMIT_S = 3600               # längste einzelne Auswertung in PowerFactory, die noch gemessen wird
 COMPARE_TOLERANCE = 1e-9            # größte erlaubte Abweichung einer Zahl zwischen beiden Wegen
@@ -83,15 +96,17 @@ APP = None
 LOG_PATH = None
 RUNS_PATH = None
 
+INSIDE_WAY = 'PowerFactory'         # Namen der Wege in Tabelle und CSV-Datei
+OWN_WAY = 'eigener Prozess'
+BLOCK_WAY = 'eigener Prozess in Blöcken'
+RAW_WAY = 'durchgehend, rohe Spalten'
+DIRECT_WAY = 'durchgehend, fertige Werte'
+
 
 # ---------------------------------------------------------------- Lesen aus PowerFactory
 def usable(value):
     """Eine Auslastung; None für alles, was kein Wert ist (nicht aufgezeichnet, 1e35, keine Zahl)."""
     return value if isinstance(value, float) and 0.0 < value < 1e30 else None
-
-
-def cell(returned):
-    return usable(returned[1]) if returned[0] == 0 else None
 
 
 def loading_columns(result):
@@ -108,13 +123,18 @@ def loading_columns(result):
     return found
 
 
-def column_values(result, column, rows, vector):
-    """Eine ganze Spalte mit einem Aufruf, ohne IntVec oder bei einem Fehler Zelle für Zelle."""
+def raw_values(result, column, rows, vector):
+    """Eine ganze Spalte ungeprüft mit einem Aufruf, ohne IntVec oder bei einem Fehler Zelle für Zelle."""
     if vector is not None and result.GetColumnValues(vector, column) == 0:
         found = vector.V
         if len(found) == rows:
-            return [usable(value) for value in found]
-    return [cell(result.GetValue(row, column)) for row in range(rows)]
+            return list(found)
+    cells = (result.GetValue(row, column) for row in range(rows))
+    return [returned[1] if returned[0] == 0 else None for returned in cells]
+
+
+def column_values(result, column, rows, vector):
+    return [usable(value) for value in raw_values(result, column, rows, vector)]
 
 
 def read_series(result, vector, limit, progress=None, what=''):
@@ -134,26 +154,39 @@ def read_series(result, vector, limit, progress=None, what=''):
     return dict(enumerate(steps))
 
 
+def read_part(part, vector):
+    """Ein n-1-Teilergebnis roh: (Zeitpunkt, {Ausfall: Zeile}, {Betriebsmittel: ganze Spalte})"""
+    part.Load()
+    try:
+        rows = part.GetNumberOfRows()
+        outages = {}                # die Zeile ohne Ausfall und Wiederholungen fallen weg
+        for row in range(rows):
+            returned = part.GetObjectValue(row)
+            if returned[0] == 0 and returned[1] is not None:
+                outages.setdefault(returned[1].GetFullName(), row)
+        return part.cnttime, outages, {path: raw_values(part, column, rows, vector)
+                                       for path, column in loading_columns(part).items()}
+    finally:
+        part.Release()
+
+
+def arranged(raw):
+    """Rohes Teilergebnis -> {(Ausfall, Betriebsmittel): Wert oder None}; in PowerFactory oder im eigenen Prozess."""
+    _moment, outages, columns = raw
+    values = {}
+    for path, column in columns.items():
+        entries = [usable(value) for value in column]
+        for outage, row in outages.items():
+            values[(outage, path)] = entries[row]
+    return values
+
+
 def read_sweep(parts, vector, limit, progress=None, what=''):
     """n-1-Ergebnis -> {Zeitpunkt: {(Ausfall, Betriebsmittel): Wert oder None}} der ersten `limit` Zeitpunkte."""
     found, total = {}, len(parts[:limit])
     for number, part in enumerate(parts[:limit], 1):
-        part.Load()
-        try:
-            rows = part.GetNumberOfRows()
-            outages = {}                # Ausfall -> Zeile; die Zeile ohne Ausfall und Wiederholungen fallen weg
-            for row in range(rows):
-                returned = part.GetObjectValue(row)
-                if returned[0] == 0 and returned[1] is not None:
-                    outages.setdefault(returned[1].GetFullName(), row)
-            values = {}
-            for path, column in loading_columns(part).items():
-                entries = column_values(part, column, rows, vector)
-                for outage, row in outages.items():
-                    values[(outage, path)] = entries[row]
-            found[part.cnttime] = values
-        finally:
-            part.Release()
+        raw = read_part(part, vector)
+        found[raw[0]] = arranged(raw)
         if progress:
             progress(what + ', Zeitpunkte', number, total)
     return found
@@ -232,43 +265,71 @@ def collect(table, name, value, step):
         entry[3] = step
 
 
-def level_statistics(side, progress=None, what=''):
-    """Eine Seite für sich: je Betriebsmittel und je Ausfall."""
-    elements, outages = {}, {}
-    for step, moment in enumerate(sorted(side)):
-        values = {key: value for key, value in side[moment].items() if value is not None}
-        for (outage, element), value in values.items():
-            collect(elements, element, value, step)
-            collect(outages, outage, value, step)
-        if progress:
-            progress(what, step + 1, len(side))
-    return elements, outages
+class Comparison:
+    """Die Auswertung als Zwischenstand, der Block für Block wächst. Die Blöcke kommen in zeitlicher Reihenfolge, und
+    ein Zeitpunkt liegt auf beiden Seiten im selben Block."""
+
+    def __init__(self):
+        self.counts, self.pairs, self.findings = {}, {}, []
+        self.levels = ({}, {}), ({}, {})        # je Seite: Betriebsmittel, Ausfälle
+        self.steps = [0, 0]                     # je Seite: Zeitpunkte aller bisherigen Blöcke
+
+    def add(self, reference, scenario, progress=None):
+        # sorted, so every way calculates in the same order
+        for step, moment in enumerate(sorted(reference), self.steps[0]):
+            before, after = reference[moment], scenario.get(moment, {})
+            present = {outage for outage, _element in after}
+            for key in sorted(set(before) | set(after)):
+                outage, element = key
+                if outage not in present:
+                    status = 'NOT_APPLICABLE'
+                else:
+                    new = after.get(key)
+                    status = classify(before.get(key), new)
+                    if new is not None:
+                        collect(self.pairs, key, new, step)
+                        if new > LIMIT:
+                            self.findings.append((moment, outage, element, status, new))
+                self.counts[status] = self.counts.get(status, 0) + 1
+            if progress:
+                progress('Vergleich mit und ohne Freischaltung', step + 1 - self.steps[0], len(reference))
+        self.add_level(0, reference, progress, 'Statistik ohne Freischaltung')
+        self.add_level(1, scenario, progress, 'Statistik mit Freischaltung')
+
+    def add_level(self, number, side, progress, what):
+        """Eine Seite für sich: je Betriebsmittel und je Ausfall."""
+        elements, outages = self.levels[number]
+        first = self.steps[number]
+        for step, moment in enumerate(sorted(side), first):
+            values = {key: value for key, value in side[moment].items() if value is not None}
+            for (outage, element), value in values.items():
+                collect(elements, element, value, step)
+                collect(outages, outage, value, step)
+            if progress:
+                progress(what, step + 1 - first, len(side))
+        self.steps[number] += len(side)
+
+    def result(self):
+        return self.counts, self.pairs, self.findings, *self.levels
 
 
 def compare(data, progress=None):
     """(ohne, mit Freischaltung) je {Zeitpunkt: {(Ausfall, Betriebsmittel): Wert oder None}} -> die Statistik beider
-    Seiten und des Vergleichs. Sortiert wird, damit beide Wege in derselben Reihenfolge rechnen."""
-    reference, scenario = data
-    counts, pairs, findings = {}, {}, []
-    for step, moment in enumerate(sorted(reference)):
-        before, after = reference[moment], scenario.get(moment, {})
-        present = {outage for outage, _element in after}
-        for key in sorted(set(before) | set(after)):
-            outage, element = key
-            if outage not in present:
-                status = 'NOT_APPLICABLE'
-            else:
-                new = after.get(key)
-                status = classify(before.get(key), new)
-                if new is not None:
-                    collect(pairs, key, new, step)
-                    if new > LIMIT:
-                        findings.append((moment, outage, element, status, new))
-            counts[status] = counts.get(status, 0) + 1
-        if progress:
-            progress('Vergleich mit und ohne Freischaltung', step + 1, len(reference))
-    return (counts, pairs, findings, level_statistics(reference, progress, 'Statistik ohne Freischaltung'),
-            level_statistics(scenario, progress, 'Statistik mit Freischaltung'))
+    Seiten und des Vergleichs, alles als ein einziger Block."""
+    comparison = Comparison()
+    comparison.add(*data, progress)
+    return comparison.result()
+
+
+def chunks(moments):
+    size = max(1, BLOCK_STEPS)
+    return [moments[start:start + size] for start in range(0, len(moments), size)]
+
+
+def blocks(data):
+    """Beide Seiten in Blöcken von BLOCK_STEPS Zeitpunkten; geteilt wird die gemeinsame Zeitachse."""
+    for moments in chunks(sorted(set(data[0]) | set(data[1]))):
+        yield tuple({moment: side[moment] for moment in moments if moment in side} for side in data)
 
 
 def write_html(source, target):
@@ -383,11 +444,29 @@ def child_compare():
     pickle.dump(result, sys.stdout.buffer, pickle.HIGHEST_PROTOCOL)
 
 
+def child_compare_blocks(prepare=tuple):
+    """Blöcke annehmen, bis None kommt; `prepare` macht daraus die beiden Seiten. Bricht
+    die Eingabe vorher ab, endet der Prozess mit EOFError."""
+    comparison = Comparison()
+    while True:
+        block = None        # free it before the next one arrives
+        block = pickle.load(sys.stdin.buffer)
+        if block is None:
+            break
+        comparison.add(*prepare(block))
+    pickle.dump(comparison.result(), sys.stdout.buffer, pickle.HIGHEST_PROTOCOL)
+
+
+def child_compare_raw():
+    child_compare_blocks(lambda block: [{raw[0]: arranged(raw) for raw in side} for side in block])
+
+
 def child_parse(*paths):
     sys.stdout.write(str(sum(len(parse_export(path)) for path in paths)))
 
 
-CHILDREN = {'--compare': child_compare, '--html': write_html, '--parse': child_parse}
+CHILDREN = {'--compare': child_compare, '--compare-blocks': child_compare_blocks, '--compare-raw': child_compare_raw,
+            '--html': write_html, '--parse': child_parse}
 
 
 # ---------------------------------------------------------------- Messung
@@ -430,34 +509,123 @@ class Progress:
             what, done, total, 100.0 * done / total, now - self.began, left))
 
 
+class OwnProcess:
+    """Ein eigener python.exe, dem nacheinander Daten übergeben werden. Nach dem with-Block läuft er nicht mehr, auch
+    nicht nach einem Fehler. Threads bedienen nur die Pipes; PowerFactory wird allein vom Skript aufgerufen."""
+
+    def __init__(self, script, arguments):
+        self.began = time.perf_counter()
+        self.process = subprocess.Popen(
+            [os.path.join(sys.base_prefix, 'python.exe'), '-I', '-B', script, *arguments], stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        self.output, self.errors, self.threads, self.broken = [], [], [], []
+        try:        # both are read from the start: a full pipe would stop the process
+            self.readers = [self.start(lambda: self.output.append(self.process.stdout.read()), self.broken),
+                            self.start(lambda: self.errors.append(self.process.stderr.read()), self.broken)]
+        except BaseException:
+            self.__exit__()
+            raise
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_error):
+        if self.process.poll() is None:
+            try:
+                self.process.kill()
+            except OSError:     # Windows refuses it for a process that is ending right now
+                pass
+        self.process.wait()
+        for thread in self.threads:
+            thread.join()
+        for stream in (self.process.stdin, self.process.stdout, self.process.stderr):
+            try:
+                stream.close()
+            except OSError:     # what a dead process did not take
+                pass
+
+    def start(self, work, broken):
+        """`work` in einem Thread; ein Fehler daraus landet in der Liste `broken`."""
+        def guarded():
+            try:
+                work()
+            except BaseException as error:
+                broken.append(error)
+
+        thread = threading.Thread(target=guarded)
+        thread.start()
+        self.threads.append(thread)
+        return thread
+
+    def wait(self, thread):
+        while True:
+            thread.join(PROGRESS_SECONDS)
+            if not thread.is_alive():
+                return
+            emit('    der eigene Prozess arbeitet seit {:.0f} s'.format(time.perf_counter() - self.began))
+
+    def send(self, data):
+        """Kehrt zurück, wenn der Prozess die Daten bis auf den Rest in der Pipe abgeholt hat."""
+        def work():
+            self.process.stdin.write(data)
+            self.process.stdin.flush()
+
+        failed = []
+        writer = self.start(work, failed)
+        self.wait(writer)
+        self.threads.remove(writer)
+        if failed:
+            if isinstance(failed[0], OSError):      # it ended early: its own message says why
+                self.finish()
+            raise failed[0]
+
+    def finish(self):
+        """(Ausgabe, {'cpu', 'ram'} des eigenen Prozesses)"""
+        try:
+            self.process.stdin.close()
+        except OSError:
+            pass
+        for reader in self.readers:
+            self.wait(reader)
+            if self.broken:
+                raise self.broken[0]
+        errors = self.errors[0].decode(errors='replace').strip()
+        if self.process.wait():
+            raise RuntimeError(errors[-800:] or 'Der eigene Prozess endete mit {}.'.format(self.process.returncode))
+        said = [line for line in errors.splitlines() if line.startswith('USAGE ')]
+        return self.output[0], json.loads(said[-1][6:]) if said else {'cpu': 0.0, 'ram': None}
+
+
 def own_process(script, arguments, data=None):
     """(Ausgabe, {'cpu', 'ram'} des eigenen Prozesses)"""
-    command = [os.path.join(sys.base_prefix, 'python.exe'), '-I', '-B', script, *arguments]
-    outcome = []
+    with OwnProcess(script, arguments) as process:
+        if data is not None:
+            process.send(data)
+        return process.finish()
 
-    def work():     # a thread only waits for the process; PowerFactory is called from the script alone
-        try:
-            outcome.append(subprocess.run(command, input=data, capture_output=True,
-                                          creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0)))
-        except BaseException as error:
-            outcome.append(error)
 
-    waiting = threading.Thread(target=work)
-    began = time.perf_counter()
-    waiting.start()
-    while True:
-        waiting.join(PROGRESS_SECONDS)
-        if not waiting.is_alive():
-            break
-        emit('    der eigene Prozess arbeitet seit {:.0f} s'.format(time.perf_counter() - began))
-    done = outcome[0]
-    if isinstance(done, BaseException):
-        raise done
-    errors = done.stderr.decode(errors='replace').strip()
-    if done.returncode:
-        raise RuntimeError(errors[-800:])
-    said = [line for line in errors.splitlines() if line.startswith('USAGE ')]
-    return done.stdout, json.loads(said[-1][6:]) if said else {'cpu': 0.0, 'ram': None}
+def compare_blocks(script, parts, child='--compare-blocks'):
+    """(Ergebnis, {'cpu', 'ram'}): die Blöcke aus `parts` nacheinander in einem einzigen eigenen Prozess auswerten."""
+    with OwnProcess(script, [child]) as process:
+        parts = iter(parts)
+        while True:
+            block = next(parts, None)
+            packed = pickle.dumps(block, pickle.HIGHEST_PROTOCOL)
+            last, block = block is None, None       # free it before the hand-over and the next one
+            process.send(packed)
+            packed = None
+            if last:
+                break
+        output, usage = process.finish()
+    return pickle.loads(output), usage
+
+
+def timed_own(function, *arguments):
+    """Wie timed() für einen Aufruf, der (Ergebnis, Verbrauch des eigenen Prozesses) liefert; beides zusammen."""
+    (found, usage), spent = timed(function, *arguments)
+    spent['cpu'] += usage['cpu']
+    spent['child'] = usage['ram']
+    return found, spent
 
 
 def free_memory():
@@ -516,30 +684,35 @@ def shown(size):
     return '-' if size is None else '{:.0f} MB'.format(size / 1e6)
 
 
-COLUMNS = '{:>10} {:>11}  {:<14}{:>10}{:>10}{:>10}{:>10}{:>10}{:>9}{:>7}{:>10}{:>11}'
+COLUMNS = '{:>10} {:>11}  {:<28}{:>10}{:>10}{:>10}{:>10}{:>10}{:>9}{:>7}{:>10}{:>11}'
 
 
 def table(first, second, stages):
-    """`stages` = [(Größe, Menge, Läufe in PowerFactory, Läufe im eigenen Prozess, hochgerechnete Sekunden,
-    Ergebnisvergleich)]"""
+    """`stages` = [(Größe, Menge, [(Weg, Läufe, Ergebnisvergleich)], hochgerechnete Sekunden in PowerFactory)]"""
     emit('')
     emit(COLUMNS.format(first, second, 'Weg', 'Median', 'min', 'max', 'Streuung', '1. Lauf', 'CPU', 'Kerne',
                         'RAM PF', 'RAM Proz.'))
-    for size, count, inside, own, estimate, verdict in stages:
-        ways = [summary(own)]
-        if inside:
-            ways.insert(0, summary(inside))
-        for name, found in zip(('PowerFactory', 'eig. Prozess')[-len(ways):], ways):
+    for size, count, ways, estimate in stages:
+        medians = {}
+        for name, runs, _verdict in ways:
+            found = summary(runs)
+            medians[name] = found['median']
             emit(COLUMNS.format(size, count, name, *['{:.1f} s'.format(found[key]) for key in
                                                      ('median', 'low', 'high', 'spread', 'first', 'cpu')],
                                 '{:.1f}'.format(found['cores']), shown(found['ram']), shown(found['child'])))
             size = count = ''
-        outer = ways[-1]['median']
-        inner = ways[0]['median'] if inside else estimate
-        emit('{:>24}Faktor {:.1f} x, gespart {:.1f} s{}{}'.format(
-            '', inner / outer if outer else 0.0, inner - outer,
-            '' if inside else '  (PowerFactory * = {:.1f} s hochgerechnet, nicht gemessen)'.format(estimate),
-            '  ' + verdict if verdict else ''))
+        inner = medians.get(INSIDE_WAY, estimate)
+        for name, _runs, verdict in ways:
+            said = []
+            if name != INSIDE_WAY and inner is not None:
+                outer = medians[name]
+                said.append('Faktor {:.1f} x, gespart {:.1f} s{}'.format(
+                    inner / outer if outer else 0.0, inner - outer, '' if INSIDE_WAY in medians else
+                    '  (PowerFactory * = {:.1f} s hochgerechnet, nicht gemessen)'.format(inner)))
+            if verdict:
+                said.append(verdict)
+            if said:
+                emit('{:>24}{}: {}'.format('', name, '  '.join(said)))
 
 
 def differences(first, second):
@@ -570,6 +743,20 @@ def check(here, there):
     return count == 0, count, worst
 
 
+def verdict_of(checks, against):
+    """Der Ergebnisvergleich mehrerer Läufe in einem Satz; leer ohne Vergleich."""
+    if not checks:
+        return ''
+    equal = sum(1 for within, _count, _worst in checks if within)
+    return '{} ({} von {} Läufen, abweichende Einträge {}, größte Abweichung {:g}, verglichen mit: {})'.format(
+        'Ergebnis gleich' if equal == len(checks) else 'ERGEBNIS VERSCHIEDEN', equal, len(checks),
+        max(count for _within, count, _worst in checks), max(worst for _within, _count, worst in checks), against)
+
+
+def yes(checked):
+    return 'ja' if checked[0] else 'nein'
+
+
 class Inside:
     """Wie teuer ein Wert in diesem Python ist, aus der letzten gemessenen Stufe."""
 
@@ -584,7 +771,7 @@ class Inside:
 
 
 def measure_evaluation(script, part, reference, scenario):
-    """Die Stufen der Auswertung; zurück kommt das Ergebnis des eigenen Prozesses über alle Zeitschritte."""
+    """Die Stufen der Auswertung; zurück kommt (Ergebnis, Läufe) des eigenen Prozesses über alle Zeitschritte."""
     moments = sorted(reference)
     stages = [stage for stage in STAGES if stage < len(moments)] + [len(moments)]
     inside, there, found = Inside(), None, []
@@ -608,42 +795,44 @@ def measure_evaluation(script, part, reference, scenario):
             output, usage = own_process(script, ['--compare'], packed)
             return pickle.loads(output), usage
 
-        owns, insides, verdicts = [], [], []
+        owns, insides, splits, checks, split_checks = [], [], [], [], []
         for run in range(1, RUNS + 1):
             emit('    Lauf {} von {}, a) eigener Prozess: Werte übergeben, auswerten, Ergebnis zurückholen ...'
                  .format(run, RUNS))
-            there = here = None     # free the last run first
-            (there, usage), spent = timed(outside)
-            spent['cpu'] += usage['cpu']
-            spent['child'] = usage['ram']
+            there = None        # free the last run first
+            there, spent = timed_own(outside)
             owns.append(spent)
             emit('    a) fertig nach {:.1f} s'.format(spent['seconds']))
             same = ''
             if not estimated:
                 emit('    Lauf {} von {}, b) PowerFactory wertet dieselben Werte aus ...'.format(run, RUNS))
                 here, spent_here = timed(compare, data, Progress())
-                verdicts.append(check(here, there))
-                same = 'ja' if verdicts[-1][0] else 'nein'
+                checks.append(check(here, there))
+                here = None
+                same = yes(checks[-1])
                 insides.append(spent_here)
-                record(part, stage, cells, 'PowerFactory', run, spent_here, same)
+                record(part, stage, cells, INSIDE_WAY, run, spent_here, same)
                 emit('    b) fertig nach {:.1f} s'.format(spent_here['seconds']))
-            record(part, stage, cells, 'eigener Prozess', run, spent, same)
+            record(part, stage, cells, OWN_WAY, run, spent, same)
+            emit('    Lauf {} von {}, c) eigener Prozess in Blöcken zu {} Zeitschritten ...'.format(run, RUNS,
+                                                                                                BLOCK_STEPS))
+            split, spent_split = timed_own(compare_blocks, script, blocks(data))
+            split_checks.append(check(there, split))
+            split = None
+            splits.append(spent_split)
+            record(part, stage, cells, BLOCK_WAY, run, spent_split, yes(split_checks[-1]))
+            emit('    c) fertig nach {:.1f} s'.format(spent_split['seconds']))
         if insides:
             inside.rate = statistics.median(run['seconds'] for run in insides) / max(1, cells)
-        verdict = ''
-        if verdicts:
-            equal = sum(1 for within, _count, _worst in verdicts if within)
-            worst = max(gap for _within, _count, gap in verdicts)
-            differing = max(count for _within, count, _worst in verdicts)
-            verdict = '{} ({} von {} Läufen, abweichende Einträge {}, größte Abweichung {:g})'.format(
-                'Ergebnis gleich' if equal == len(verdicts) else 'ERGEBNIS VERSCHIEDEN', equal, len(verdicts),
-                differing, worst)
-        found.append((stage, cells, insides, owns, inside.estimate(cells), verdict))
+        ways = [(INSIDE_WAY, insides, '')] if insides else []
+        ways += [(OWN_WAY, owns, verdict_of(checks, INSIDE_WAY)),
+                 (BLOCK_WAY, splits, verdict_of(split_checks, OWN_WAY))]
+        found.append((stage, cells, ways, inside.estimate(cells)))
     everything = sum(len(reference[moment]) + sum(1 for key in scenario.get(moment, {}) if key not in reference[moment])
                      for moment in reference)
     table('Schritte', 'Werte/Seite', found)
     emit('  Vollständigkeit: {} von {} Wertepaaren eingeordnet'.format(sum(there[0].values()), everything))
-    return there
+    return there, owns
 
 
 def measure_html(script, part, rows):
@@ -653,17 +842,18 @@ def measure_html(script, part, rows):
     try:
         source, there, here = (os.path.join(folder, name) for name in ('findings.json', 'own.html', 'here.html'))
 
-        def outside():      # as with n-1: handing the rows over counts
+        def hand_over():
             with open(source, 'w', encoding='utf-8') as stream:
-                json.dump(rows, stream, ensure_ascii=False)
-            return own_process(script, ['--html', source, there])[1]
+                stream.write(json.dumps(rows, ensure_ascii=False))      # json.dump never uses the fast C encoder
 
-        owns, insides, equal = [], [], 0
+        def outside():      # as with n-1: handing the rows over counts
+            writes.append(timed(hand_over)[1])
+            return own_process(script, ['--html', source, there])
+
+        owns, insides, writes, equal = [], [], [], 0
         for run in range(1, RUNS + 1):
             emit('    Lauf {} von {}: eigener Prozess, dann PowerFactory ...'.format(run, RUNS))
-            usage, spent = timed(outside)
-            spent['cpu'] += usage['cpu']
-            spent['child'] = usage['ram']
+            _none, spent = timed_own(outside)
             _none, spent_here = timed(build_html, rows, here)
             with open(there, 'rb') as first, open(here, 'rb') as second:
                 same = first.read() == second.read()
@@ -671,11 +861,15 @@ def measure_html(script, part, rows):
             owns.append(spent)
             insides.append(spent_here)
             record(part + ' HTML', len(rows), len(rows), 'PowerFactory', run, spent_here, 'ja' if same else 'nein')
+            record(part + ' HTML, davon Übergabedatei schreiben', len(rows), len(rows), INSIDE_WAY, run, writes[-1])
             record(part + ' HTML', len(rows), len(rows), 'eigener Prozess', run, spent, 'ja' if same else 'nein')
         verdict = '{} ({} von {} Läufen, Byte für Byte)'.format(
             'Ergebnis gleich' if equal == RUNS else 'ERGEBNIS VERSCHIEDEN', equal, RUNS)
-        table('Befunde', 'Daten', [(len(rows), '{:.0f} MB'.format(os.path.getsize(source) / 1e6), insides, owns, None,
-                                    verdict)])
+        table('Befunde', 'Daten', [(len(rows), '{:.0f} MB'.format(os.path.getsize(source) / 1e6),
+                                    [(INSIDE_WAY, insides, ''), (OWN_WAY, owns, verdict)], None)])
+        written = summary(writes)
+        emit('{:>24}{}: davon Übergabedatei schreiben (in PowerFactory) Median {:.1f} s, min {:.1f} s, max {:.1f} s'
+             .format('', OWN_WAY, written['median'], written['low'], written['high']))
     finally:
         shutil.rmtree(folder, ignore_errors=True)
 
@@ -691,23 +885,34 @@ def fingerprint(sides):
     return count, used, total
 
 
-def measure(script, part, title, name, read, limit, total):
-    """Ein Paar RUNS-mal lesen, die Auswertung in Stufen messen und die HTML-Datei aus seinen Befunden."""
+@contextlib.contextmanager
+def no_collection():
+    """Beim Lesen entstehen Millionen Werte, von denen keiner aufzuräumen ist: der Sammler würde nur suchen."""
+    collecting = gc.isenabled()
+    gc.disable()
+    try:
+        yield
+    finally:
+        if collecting:
+            gc.enable()
+
+
+def announce(title, name, limit, total):
     emit('')
     emit('=== {}: {} gegen {}'.format(title, name[1], name[0]))
     if limit < total:
         emit('Nur die ersten {} von {} Zeitschritten: mehr passt nicht in den Speicher.'.format(limit, total))
+
+
+def measure(script, part, name, read, first='kalt'):
+    """Ein Paar RUNS-mal lesen, die Auswertung in Stufen messen und die HTML-Datei aus seinen Befunden. Zurück kommt
+    (Ergebnis des eigenen Prozesses, Median Lesen + Auswerten am Stück) oder None, wenn nichts zu vergleichen ist."""
     sides, reads, marks = None, [], []
     for run in range(1, RUNS + 1):
         emit('  Lese die Auslastungen aus PowerFactory, Lauf {} von {} ...'.format(run, RUNS))
         sides = None        # one copy at a time
-        collecting = gc.isenabled()
-        gc.disable()        # millions of values in one go; nothing to collect while reading
-        try:
+        with no_collection():
             sides, spent = timed(read)
-        finally:
-            if collecting:
-                gc.enable()
         reads.append(spent)
         marks.append(fingerprint(sides))
         record(part + ' Lesen', len(sides[1]), marks[-1][0] // 2, 'PowerFactory', run, spent,
@@ -719,14 +924,14 @@ def measure(script, part, title, name, read, limit, total):
     emit('    alle Läufe: Median {:.1f} s, min {:.1f} s, max {:.1f} s, Streuung {:.1f} s'.format(
         found['median'], found['low'], found['high'], found['spread']))
     if later:
-        emit('    1. Lauf (kalt) {:.1f} s, Läufe 2 bis {} (warm) Median {:.1f} s'.format(found['first'], RUNS,
-                                                                                    statistics.median(later)))
+        emit('    1. Lauf ({}) {:.1f} s, Läufe 2 bis {} (warm) Median {:.1f} s'.format(first, found['first'], RUNS,
+                                                                                  statistics.median(later)))
     emit('    CPU {:.1f} s, Kerne {:.1f}, RAM PowerFactory {}; alle Läufe dieselben Werte: {}'.format(
         found['cpu'], found['cores'], shown(found['ram']), 'ja' if len(set(marks)) == 1 else 'NEIN'))
     if not set(reference) & set(scenario):
         emit('Die beiden Ergebnisse haben keinen gemeinsamen Zeitschritt: nicht vergleichbar.')
-        return
-    result = measure_evaluation(script, part, reference, scenario)
+        return None
+    result, owns = measure_evaluation(script, part, reference, scenario)
     findings = result[2][:MAX_FINDINGS]
     emit('  Einordnung aller Werte: {}'.format(', '.join('{} {}'.format(status, count)
                                                        for status, count in sorted(result[0].items()))))
@@ -734,6 +939,7 @@ def measure(script, part, title, name, read, limit, total):
         measure_html(script, part, finding_rows(name[1], findings))
     else:
         emit('Keine Auslastung über {:.0f} %: kein HTML-Vergleich.'.format(LIMIT))
+    return result, found['median'] + summary(owns)['median']
 
 
 # ---------------------------------------------------------------- Datenzugriff
@@ -820,8 +1026,14 @@ def matching(expected, exported):
     return found, worst
 
 
-def profile_export(script, study_case, results, expected, values):
-    """Der Ergebnisexport (ComRes) als CSV: exportieren, dann in PowerFactory und im eigenen Prozess einlesen."""
+def raw_lines(path, count=3):
+    with open(path, encoding='latin-1') as stream:
+        return [line.rstrip('\r\n') for _number, line in zip(range(count), stream)]
+
+
+def profile_export(script, study_case, results, expected, part, used):
+    """Der Ergebnisexport (ComRes) als CSV: exportieren, dann in PowerFactory und im eigenen Prozess einlesen. `used` =
+    so viele Werte braucht die Auswertung davon; der Export schreibt immer alle Spalten."""
     folder = tempfile.mkdtemp(prefix='oa_benchmark_')
     command = None
     try:
@@ -837,7 +1049,17 @@ def profile_export(script, study_case, results, expected, values):
                     raise RuntimeError('Execute hat keine Datei geschrieben')
 
         _none, exported = timed(export)
-        columns, parsed = timed(lambda: [column for path in paths for column in parse_export(path)])
+        record(part + ' ComRes-Export', len(results), used, 'PowerFactory', 1, exported)
+        tables, parsed = timed(lambda: [parse_export(path) for path in paths])
+        for path, found in zip(paths, tables):
+            if not found:
+                emit('  FEHLER ComRes-Export: {:.2f} s, {:.1f} MB geschrieben, aber keine Zeile beginnt mit einer '
+                     'Zahl. Nichts eingelesen. Die ersten Zeilen (je höchstens 300 Zeichen):'.format(
+                         exported['seconds'], os.path.getsize(path) / 1e6))
+                for line in raw_lines(path):
+                    emit('    ' + repr(line[:300]))
+                return
+        columns = [column for found in tables for column in found]
         _output, parsed_outside = timed(own_process, script, ['--parse', *paths])
         found, worst = matching(expected, columns)
         size = sum(os.path.getsize(path) for path in paths)
@@ -846,13 +1068,12 @@ def profile_export(script, study_case, results, expected, values):
             len(paths), exported['seconds'], size / 1e6, written))
         emit('    Einlesen und Umwandeln: in PowerFactory {:.2f} s, im eigenen Prozess {:.2f} s'.format(
             parsed['seconds'], parsed_outside['seconds']))
-        emit('    Export und Einlesen samt Prozessstart je 1 Mio. Zahlen: {:.1f} s; {} von {} Spalten wiedergefunden, größte '
-             'Abweichung {:g} (erlaubt {:g})'.format(
-                 (exported['seconds'] + parsed_outside['seconds']) / max(1, written) * 1e6, found, len(expected),
-                 worst, EXPORT_TOLERANCE))
-        record(values[0] + ' ComRes-Export', len(results), written, 'PowerFactory', 1, exported)
-        record(values[0] + ' ComRes einlesen', len(results), written, 'PowerFactory', 1, parsed)
-        record(values[0] + ' ComRes einlesen', len(results), written, 'eigener Prozess', 1, parsed_outside)
+        emit('    Gebraucht werden davon {} Werte. Export und Einlesen im eigenen Prozess samt Start: {:.1f} s je '
+             '1 Mio. gebrauchter Werte'.format(used, (exported['seconds'] + parsed_outside['seconds']) / max(1, used) * 1e6))
+        emit('    {} von {} Spalten wiedergefunden, größte Abweichung {:g} (erlaubt {:g})'.format(
+            found, len(expected), worst, EXPORT_TOLERANCE))
+        record(part + ' ComRes einlesen', len(results), used, 'PowerFactory', 1, parsed)
+        record(part + ' ComRes einlesen', len(results), used, 'eigener Prozess', 1, parsed_outside)
     except Exception as error:      # an export PowerFactory does not take this way must not end the benchmark
         emit('  ComRes-Export nicht möglich: {}: {}'.format(type(error).__name__, error))
     finally:
@@ -886,7 +1107,7 @@ def profile_ways(script, study_case, part, results, read, vector, most=None):
     emit('  häufigste Aufrufe ({}):'.format(name))
     for call, (count, seconds) in sorted(book.items(), key=lambda item: -item[1][1])[:6]:
         emit('    {:<22}{:>9} x {:>10}'.format(call, count, '{:.2f} s'.format(seconds)))
-    profile_export(script, study_case, results, raw_columns(results, vector, most), (part,))
+    profile_export(script, study_case, results, raw_columns(results, vector, most), part, values)
 
 
 def profile_access(script, study_case, sweeps, series, vector):
@@ -908,6 +1129,93 @@ def profile_access(script, study_case, sweeps, series, vector):
                      lambda results, buffer: raw_columns(results, buffer, PROFILE_COLUMNS), vector, PROFILE_COLUMNS)
 
 
+class Direct:
+    """n-1 durchgehend in Blöcken: lesen, übergeben, freigeben. Die Ergebnisse warten in Dateien auf den Vergleich mit
+    dem ungeteilten Weg, sonst zählten sie bei dessen Arbeitsspeicher mit."""
+
+    WAYS = (RAW_WAY, '--compare-raw'), (DIRECT_WAY, '--compare-blocks')
+
+    def __init__(self, script, parts, limit, vector, folder):
+        self.script, self.vector, self.folder = script, vector, folder
+        # the same selection as reading in one go: the last of equal times, only times the reference has
+        self.sides = [{part.cnttime: part for part in side[:limit]} for side in parts]
+        self.moments = sorted(self.sides[0])
+        self.comparable = any(moment in self.sides[1] for moment in self.moments)
+        self.runs = {way: [] for way, _child in self.WAYS}
+        self.cells = self.counted = 0
+        self.reading = 0.0
+
+    def read_block(self, way, moments, progress):
+        """Roh: je Seite [read_part()]; sonst je Seite, was read_sweep() liefert."""
+        began, block = time.perf_counter(), []
+        with no_collection():
+            for side in self.sides:
+                parts = [side[moment] for moment in moments if moment in side]
+                if way == RAW_WAY:
+                    block.append([])
+                    for part in parts:
+                        block[-1].append(read_part(part, self.vector))
+                        progress()
+                else:
+                    block.append(read_sweep(parts, self.vector, len(parts), progress))
+        self.reading += time.perf_counter() - began
+        self.counted += (sum(len(outages) * len(columns) for _moment, outages, columns in block[0]) if way == RAW_WAY
+                         else sum(len(values) for values in block[0].values()))
+        return block
+
+    def read(self, way):
+        """Die Blöcke, jeder erst gelesen, wenn er gebraucht wird."""
+        said, done = Progress(), [0, len(self.moments) + sum(moment in self.sides[1] for moment in self.moments)]
+
+        def progress(*_block):
+            done[0] += 1
+            said('Blockweise lesen und auswerten, Teilergebnisse', *done)
+
+        self.counted, self.reading = 0, 0.0
+        for moments in chunks(self.moments):
+            yield self.read_block(way, moments, progress)       # not kept here, or it would outlive the hand-over
+
+    def path(self, child, number):
+        return os.path.join(self.folder, '{}{}.pickle'.format(child, number))
+
+    def measure(self):
+        emit('  Durchgehend in Blöcken zu {} Zeitpunkten: lesen, übergeben, freigeben. PowerFactory belegt vorher {}.'
+             .format(BLOCK_STEPS, shown(memory()[0])))
+        for run in range(1, RUNS + 1):
+            for way, child in self.WAYS:
+                emit('    Lauf {} von {}, {} ...'.format(run, RUNS, way))
+                result, spent = timed_own(compare_blocks, self.script, self.read(way), child)
+                with open(self.path(child, run), 'wb') as stream:
+                    pickle.dump(result, stream, pickle.HIGHEST_PROTOCOL)
+                result = None
+                self.runs[way].append(spent)
+                self.cells = self.counted
+                emit('    fertig nach {:.1f} s, davon {:.1f} s Lesen in PowerFactory; RAM PowerFactory {}, eigener '
+                     'Prozess {}'.format(spent['seconds'], self.reading, shown(spent['ram']), shown(spent['child'])))
+
+    def report(self, whole):
+        """Läufe festhalten und zeigen; `whole` = was measure() liefert, None ohne ungeteiltes Ergebnis."""
+        ways = []
+        for way, child in self.WAYS:
+            checks = []
+            for run, spent in enumerate(self.runs[way], 1):
+                if whole:
+                    with open(self.path(child, run), 'rb') as stream:       # written by measure() above
+                        checks.append(check(whole[0], pickle.load(stream)))
+                record('n-1 Lesen und Auswerten', len(self.moments), self.cells, way, run, spent,
+                       yes(checks[-1]) if whole else '')
+            if self.runs[way]:
+                ways.append((way, self.runs[way], verdict_of(checks, OWN_WAY)))
+        if not ways:
+            return
+        emit('')
+        emit('  n-1 durchgehend in Blöcken zu {} Zeitpunkten, Zeiten samt Lesen'.format(BLOCK_STEPS))
+        table('Schritte', 'Werte/Seite', [(len(self.moments), self.cells, ways, None)])
+        if whole:
+            emit('{:>24}zum Vergleich am Stück: Lesen und eigener Prozess zusammen {:.1f} s (Mediane)'.format(
+                '', whole[1]))
+
+
 def run_n1(script, sweeps, vector):
     pair = pick(sweeps, N1_PAIR, lambda name: len(sweeps[name][1]), sweep_partner)
     parts = [sweeps[name][1] for name in pair]
@@ -919,9 +1227,20 @@ def run_n1(script, sweeps, vector):
         first.Release()
     total, limit = len(parts[1]), fitting_steps(cells)
     progress = Progress()
-    measure(script, 'n-1', 'n-1-Ergebnisse', pair,
-            lambda: [read_sweep(side, vector, limit, progress, 'Lesen {}'.format(name))
-                     for name, side in zip(pair, parts)], min(limit, total), total)
+    announce('n-1-Ergebnisse', pair, min(limit, total), total)
+    folder, whole = tempfile.mkdtemp(prefix='oa_benchmark_'), None
+    direct = Direct(script, parts, limit, vector, folder)
+    try:
+        if direct.comparable:       # first: later PowerFactory holds all values anyway
+            direct.measure()
+        whole = measure(script, 'n-1', pair,
+                        lambda: [read_sweep(side, vector, limit, progress, 'Lesen {}'.format(name))
+                                 for name, side in zip(pair, parts)], 'nach dem Blockweg')
+    finally:
+        try:
+            direct.report(whole)
+        finally:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def run_qds(script, series, vector):
@@ -929,9 +1248,9 @@ def run_qds(script, series, vector):
     _result, total, columns = series[pair[1]]
     limit = fitting_steps(columns)
     progress = Progress()
-    measure(script, 'QDS', 'QDS-Zeitreihen', pair,
-            lambda: [read_series(series[name][0], vector, limit, progress, 'Lesen {}'.format(name)) for name in pair],
-            min(limit, total), total)
+    announce('QDS-Zeitreihen', pair, min(limit, total), total)
+    measure(script, 'QDS', pair,
+            lambda: [read_series(series[name][0], vector, limit, progress, 'Lesen {}'.format(name)) for name in pair])
 
 
 def run():
@@ -953,10 +1272,11 @@ def run():
     LOG_PATH = os.path.join(target, 'benchmark_{}.txt'.format(stamp))
     RUNS_PATH = os.path.join(target, 'laeufe_{}.csv'.format(stamp))
     emit('BENCHMARK eigener Prozess, Python {}, {} Prozessoren'.format(sys.version.split()[0], os.cpu_count()))
-    emit('{} Läufe je Messung; Vergleich beider Wege: bitgleich erwartet, Zahlen höchstens {:g} verschieden. Für '
+    emit('{} Läufe je Messung; Vergleich der Wege: bitgleich erwartet, Zahlen höchstens {:g} verschieden. Für '
          'einen echten Kaltstart PowerFactory vorher neu starten.'.format(RUNS, COMPARE_TOLERANCE))
-    emit('Ablauf: Ergebnisse suchen, ihre Auslastungen lesen, in Stufen zweimal auswerten (eigener Prozess und '
-         'PowerFactory), aus den Überlasten zweimal eine HTML-Datei schreiben. Gerechnet wird nichts neu am Netz.')
+    emit('Ablauf: Ergebnisse suchen, n-1 durchgehend in Blöcken lesen und auswerten, dann alle Auslastungen lesen, in '
+         'Stufen auf drei Wegen auswerten (eigener Prozess am Stück, PowerFactory, eigener Prozess in Blöcken), aus '
+         'den Überlasten zweimal eine HTML-Datei schreiben. Gerechnet wird nichts neu am Netz.')
     emit('Ausgewertet wird je Wert: Überlast über {:.0f} % neu, verschlechtert, schon vorhanden oder behoben; je '
          'Betriebsmittel und Ausfall Maximum, Schritte über der Grenze und längste Dauer.'.format(LIMIT))
     emit('Suche Ergebnisobjekte im Berechnungsfall ...')
@@ -981,7 +1301,8 @@ def run():
             vector.Delete()
     emit('')
     emit('Fertig. * = nicht gemessen, sondern linear aus der letzten gemessenen Stufe hochgerechnet, weil ein Lauf '
-         'länger als INSIDE_LIMIT_S gedauert hätte; dort gibt es keinen Ergebnisvergleich.')
+         'länger als INSIDE_LIMIT_S gedauert hätte; dort fehlt der Vergleich mit PowerFactory, die Blockwege '
+         'sind trotzdem mit dem eigenen Prozess am Stück verglichen.')
     emit('Protokoll: {}'.format(LOG_PATH))
     emit('Einzelne Läufe: {}'.format(RUNS_PATH))
 
