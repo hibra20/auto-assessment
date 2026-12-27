@@ -38,7 +38,7 @@ weitgehend, Versionsangaben und einzelne Regeln nicht.
 2. Nur [`start_outage_assessment.py`](outage-assessment/start_outage_assessment.py) auf den PowerFactory-Rechner kopieren,
    als Skriptdatei des `ComPython` unter dem zugehörigen `IntReport` eintragen und ausführen. Alternativ den Inhalt direkt
    in dieses `ComPython` einfügen. Beim ersten Start holt das Skript den Code mit Git nach
-   `C:\LocalData\OutageAssessment\source`. Es legt unter `C:\LocalData\OutageAssessment\runtime` eine venv für die
+   `C:\LocalData\Outage-Assessments\source`. Es legt unter `C:\LocalData\Outage-Assessments\runtime` eine venv für die
    Python-Version und Architektur von PowerFactory an. Die Einrichtung läuft in einem Hintergrundprozess. Der Fallmanager
    öffnet sich mit dem PyQt im Python von PowerFactory; fehlt es, installiert das Skript PyQt6 dort und wartet darauf. NumPy und SciPy werden parallel weiter
    installiert. Folgeläufe verwenden die lokale Installation wieder und holen vorher den neuesten Stand. Ist der Server nicht
@@ -64,7 +64,7 @@ gewählten Ordner. Bei leerem Feld liegt er unter Windows in `C:\LocalData\Outag
 macOS-Vorschau unter `~/LocalData/Outage-Assessments/<Studienname>`. Ohne Studiennamen wird der Projektname verwendet.
 Der HTML-Bericht und der n-1-Hilfsprozess verwenden die venv aus Schritt 2, sobald sie vollständig eingerichtet ist.
 Der HTML-Bericht verwendet für die Zwischenzeit das Basis-Python. Die n-1-Methode *Flow estimate* wartet nach der
-Fallauswahl bei Bedarf auf NumPy und SciPy. Das Setup-Protokoll liegt unter `C:\LocalData\OutageAssessment\runtime`, das
+Fallauswahl bei Bedarf auf NumPy und SciPy. Das Setup-Protokoll liegt unter `C:\LocalData\Outage-Assessments\runtime`, das
 HTML-Protokoll unter `~/OutageAssessment/reports`.
 Berechnete `ElmRes`-Kopien bleiben im Studienfall (`OA_<Zeitstempel>_<Studie>_<Fall>`).
 

@@ -16,8 +16,9 @@ PACKAGE_FOLDER = r''
 # in the address.
 REPOSITORY_URL = '<AZURE-DEVOPS-URL>'
 REPOSITORY_REF = 'main'
-# The downloaded code (source) and its Python environment (runtime) go here. Cases and reports stay in the user folder.
-INSTALL_FOLDER = r'C:\LocalData\OutageAssessment'
+# The downloaded code (source) and its Python environment (runtime) go here, beside the folders of the HTML reports.
+# Saved cases stay in the user folder.
+INSTALL_FOLDER = r'C:\LocalData\Outage-Assessments'
 # Optional path if PowerFactory's Python has no python.exe beside it.
 PYTHON_EXECUTABLE = r''
 

@@ -6,6 +6,7 @@ import contextlib
 import importlib
 import importlib.util
 import os
+import signal
 import site
 import subprocess
 import sys
@@ -136,13 +137,35 @@ class RuntimeSetup:
                 self.log = log.name
                 self.process = subprocess.Popen(
                     [self.base, '-I', '-B', '-u', str(Path(__file__).resolve()), str(self.folder), python_signature()],
-                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=NO_WINDOW)
+                    stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=NO_WINDOW,
+                    start_new_session=os.name != 'nt')   # its own group, so that stop() reaches pip too
         except OSError as error:
             self.problem = 'Could not start Python setup with {} ({}). Set PYTHON_EXECUTABLE in the starter.'.format(
                 self.base, error)
             notify('[OA] WARNING: ' + self.problem)
         else:
             notify('[OA] Python setup is running in the background. Log: {}'.format(self.log))
+
+    def running(self):
+        return self.process is not None and self.process.poll() is None
+
+    def stop(self, notify):
+        """End a setup that is still running, with the programs it started: none stays behind holding the folder. The
+        next start installs what is missing."""
+        if not self.running():
+            return
+        try:
+            if os.name == 'nt':
+                subprocess.run(['taskkill', '/T', '/F', '/PID', str(self.process.pid)], stdin=subprocess.DEVNULL,
+                               capture_output=True, timeout=30, creationflags=NO_WINDOW)
+            else:
+                os.killpg(self.process.pid, signal.SIGKILL)
+        except (OSError, subprocess.SubprocessError):
+            pass      # the setup process itself is ended below in any case
+        if self.running():
+            self.process.kill()
+        self.process.wait()
+        notify('[OA] Python setup stopped; the next start continues it.')
 
     def ready(self, *, qt_only=False):
         return runtime_ready(self.program, self.packages, qt_only=qt_only)
@@ -170,6 +193,15 @@ def active_runtime(home, python, notify):
         yield
     finally:
         _ACTIVE = previous
+        runtime.stop(notify)
+
+
+def finish_setup(notify):
+    """After a successful run: wait for a setup that is still installing, so that it is neither cut off nor left behind.
+    pip has its own time limits."""
+    if _ACTIVE is not None and _ACTIVE.running():
+        notify('[OA] Waiting for the Python setup to finish; this happens after the first start only.')
+        _ACTIVE.process.wait()
 
 
 @contextlib.contextmanager

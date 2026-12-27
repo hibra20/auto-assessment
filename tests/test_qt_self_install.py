@@ -1,7 +1,10 @@
 """Without PyQt the tool installs it into the Python PowerFactory runs on; only inside PowerFactory."""
 
 import os
+import subprocess
 import sys
+import time
+from pathlib import Path
 
 from outage_assessment.gui import qt as gui_qt
 from outage_assessment.runtime import environment
@@ -42,3 +45,27 @@ def test_a_folder_an_uninstall_left_behind_is_not_an_installed_pyqt(monkeypatch,
     sys.path_importer_cache.pop(str(tmp_path), None)
     assert gui_qt.find_qt() is None
     assert not [key for key in sys.modules if key.split(".")[0] in gui_qt.QT_BINDINGS]
+
+
+def test_a_running_setup_is_stopped_with_the_programs_it_started(tmp_path):
+    beat = tmp_path / "beat"
+    child = "import pathlib, time\nwhile True:\n    pathlib.Path({!r}).write_text(str(time.time()))\n    time.sleep(0.05)".format(str(beat))
+    runtime = environment.RuntimeSetup(tmp_path, "")
+    runtime.process = subprocess.Popen(
+        [sys.executable, "-c", "import subprocess, sys; subprocess.run([sys.executable, '-c', {!r}])".format(child)],
+        start_new_session=os.name != "nt")
+    deadline = time.monotonic() + 20
+    while not beat.exists() and time.monotonic() < deadline:
+        time.sleep(0.05)
+    said = []
+    runtime.stop(said.append)
+    assert not runtime.running() and "stopped" in said[0]
+    time.sleep(0.3)
+    last = beat.read_text()
+    time.sleep(0.5)
+    assert beat.read_text() == last, "the program the setup had started still runs"
+
+
+def test_the_code_is_installed_beside_the_html_reports():
+    starter = Path(__file__).parent.parent / "outage-assessment" / "start_outage_assessment.py"
+    assert "INSTALL_FOLDER = r'C:\\LocalData\\Outage-Assessments'" in starter.read_text(encoding="utf-8")

@@ -5,6 +5,16 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.15
+
+## 9.3.14
+
+- The background Python setup no longer stays behind: a successful run waits for it, a cancelled or failed run stops it
+  with the programs it started. NumPy, SciPy or PyQt already loaded from the environment stay locked until PowerFactory
+  is closed.
+- The start script installs into C:\LocalData\Outage-Assessments, the folder of the HTML reports. The copy of the script
+  in PowerFactory has to be replaced; the old C:\LocalData\OutageAssessment can then be deleted.
+
 ## 9.3.13
 
 - HTML report: the (n-0)' bottleneck of an outage state is the episode with the highest peak loading, as its explanation

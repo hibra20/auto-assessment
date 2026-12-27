@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from . import run as app_run
+from ..runtime.environment import finish_setup
 from ..runtime.errors import OutageAssessmentCancelled, _friendly_exception
 from ..settings import reset_settings
 from ..runtime.logger import LOG_COMPACT, RunLogger, log_failure, log_run_summary
@@ -38,6 +39,7 @@ def main():
     logger = RunLogger(app)
     try:
         app_run.execute_outage_assessment(app)
+        finish_setup(app.PrintPlain)
         return True
     except OutageAssessmentCancelled as exc:
         logger.check_list()
