@@ -3,106 +3,312 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Benchmark: Was ein eigener Python-Prozess bringt</title>
+<title>Benchmark: Auswertung außerhalb von PowerFactory</title>
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-  body { background: #f4f6f8; padding: 24px; }
-  main { max-width: 1280px; margin: 0 auto; }
-  .figure { background: #fff; border: 1px solid #cfd7de; border-radius: 8px; overflow-x: auto; }
-  svg { display: block; width: 100%; min-width: 960px; }
-  @page { size: A4 landscape; margin: 8mm; }
-  @media print { body { padding: 0; background: #fff; } .figure { border: 0; overflow: visible; } svg { min-width: 0; } }
+  :root { color-scheme: light; --ink: #17212b; --muted: #5d6b78; --line: #cfd7de; --pf: #f47230; --own: #257de0;
+          --read: #b8c2cc; }
+  body { font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; background: #f4f6f8; color: var(--ink);
+         padding: 32px 20px 64px; }
+  main { max-width: 1000px; margin: 0 auto; }
+  section { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 28px; margin-top: 20px; }
+  h1 { font-size: 32px; line-height: 1.2; margin-bottom: 10px; }
+  h2 { font-size: 22px; line-height: 1.3; margin-bottom: 12px; }
+  h3 { font-size: 17px; margin: 24px 0 8px; }
+  p { margin-bottom: 12px; max-width: 75ch; }
+  ul, ol { margin: 0 0 12px 22px; max-width: 75ch; }
+  li { margin-bottom: 4px; }
+  .lead { font-size: 18px; color: var(--muted); }
+  .eyebrow { font-size: 13px; font-weight: 700; letter-spacing: 2px; color: var(--own); }
+  nav { margin-top: 16px; display: flex; flex-wrap: wrap; gap: 8px; }
+  nav a { font-size: 14px; color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 16px;
+          padding: 4px 12px; text-decoration: none; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin: 16px 0 4px; }
+  .tile { border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+  .tile b { display: block; font-size: 28px; line-height: 1.2; }
+  .tile span { display: block; font-weight: 600; font-size: 14px; margin-top: 6px; }
+  .tile small { display: block; color: var(--muted); font-size: 13px; line-height: 1.4; }
+  .figure { overflow-x: auto; margin: 12px 0; }
+  svg { display: block; width: 100%; min-width: 860px; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .box { fill: #fff; stroke: var(--ink); stroke-width: 1.2; }
+  .focal { fill: #e6f1fc; stroke: var(--own); stroke-width: 2.4; }
+  .zone { fill: #f4f6f8; stroke: var(--line); }
+  .zone2 { fill: #eef5fd; stroke: var(--line); }
+  .loop { fill: #f7f9fb; stroke: var(--line); stroke-dasharray: 4,3; }
+  .line { fill: none; stroke: #5d6b78; stroke-width: 1.6; }
+  .axis { stroke: var(--line); }
+  .t { font-size: 15px; font-weight: 700; fill: var(--ink); text-anchor: middle; }
+  .s { font-size: 13px; fill: var(--muted); text-anchor: middle; }
+  .lbl { font-size: 12px; font-weight: 700; fill: var(--muted); }
+  .zl { font-size: 12px; font-weight: 700; letter-spacing: 1px; fill: var(--muted); }
+  .note { font-size: 13px; fill: var(--muted); }
+  .big { font-size: 24px; font-weight: 700; fill: var(--ink); }
+  .scroll { overflow-x: auto; margin: 12px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line); padding: 7px 10px; text-align: left; vertical-align: top; }
+  th { background: #eef1f4; font-weight: 600; }
+  code { font: 13px ui-monospace, Menlo, Consolas, monospace; background: #eef1f4; padding: 1px 4px; border-radius: 3px; }
+  pre { font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; background: #f4f6f8; padding: 14px; overflow-x: auto;
+        border-radius: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; margin: 8px 0 14px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; }
+  .row { display: grid; grid-template-columns: 130px 1fr; align-items: center; margin-bottom: 8px; font-size: 14px; }
+  .track { display: flex; align-items: center; gap: 2px; min-height: 18px; white-space: nowrap; }
+  .seg { display: inline-block; height: 16px; flex: none; }
+  .seg:last-of-type { border-radius: 0 4px 4px 0; }
+  .read { background: var(--read); } .pf { background: var(--pf); } .own { background: var(--own); }
+  .est { background: repeating-linear-gradient(45deg, var(--pf) 0 5px, #fbc3a6 5px 9px); }
+  .val { margin-left: 8px; font-size: 13px; }
+  .val small { color: var(--muted); }
+  .group { display: grid; grid-template-columns: 210px 1fr; align-items: center; margin-bottom: 12px; font-size: 14px; }
+  .glab small { display: block; color: var(--muted); font-size: 12px; line-height: 1.3; }
+  .bars .track + .track { margin-top: 2px; }
+  .chip { display: inline-block; font-size: 12px; font-weight: 700; border: 1px solid var(--line); border-radius: 10px;
+          padding: 0 8px; white-space: nowrap; }
+  .callout { border-left: 4px solid var(--own); background: #eef5fd; padding: 12px 16px; margin: 14px 0; }
+  .callout p:last-child { margin: 0; }
+  details summary { cursor: pointer; font-weight: 600; }
+  details pre { margin-top: 10px; }
+  @media (max-width: 640px) { .row, .group { grid-template-columns: 1fr; } section { padding: 18px; } }
+  @media print { body { background: #fff; padding: 0; } nav { display: none; } section { border: 0; padding: 12px 0; }
+                 svg { min-width: 0; } .figure, .row, .group, tr { break-inside: avoid; }
+                 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 </style>
 </head>
 <body>
 <main>
-<div class="figure">
-<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="benchmark-ablauf-title benchmark-ablauf-desc" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
-  <title id="benchmark-ablauf-title">Ablauf des Benchmarks und gemessene Zeiten</title>
-  <desc id="benchmark-ablauf-desc">Der Benchmark liest echte PowerFactory-Ergebnisse, wertet dieselben Werte in einem eigenen Python-Prozess und im Python von PowerFactory aus, prüft die Gleichheit und stellt die Zeiten gegenüber.</desc>
-  <defs>
-    <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5d6b78"/></marker>
-  </defs>
-  <rect width="1280" height="720" fill="#ffffff"/>
 
-  <text x="40" y="44" font-size="13" font-weight="700" letter-spacing="2" fill="#0b6bcb">BENCHMARK</text>
-  <text x="40" y="80" font-size="30" font-weight="700" fill="#17212b">Wie viel Zeit spart ein eigener Python-Prozess?</text>
-  <text x="40" y="108" font-size="16" fill="#5d6b78">Dieselben echten Ergebnisse, zwei Rechenwege, ein direkter Vergleich</text>
+<p class="eyebrow">BENCHMARK · POWERFACTORY</p>
+<h1>Wie viel Zeit spart es, Ergebnisse außerhalb von PowerFactory auszuwerten?</h1>
+<p class="lead">Ein Skript liest echte Berechnungsergebnisse aus PowerFactory und wertet sie zweimal aus: einmal im
+Python, das in PowerFactory steckt, und einmal in einem eigenen Python-Programm daneben. Diese Seite erklärt, was
+dabei passiert und was herauskam.</p>
+<nav><a href="#kurz">Ergebnis</a><a href="#grund">Worum geht es?</a><a href="#idee">Die Idee</a>
+<a href="#ablauf">Ablauf</a><a href="#rechnung">Was berechnet wird</a><a href="#zahlen">Messwerte</a>
+<a href="#grenzen">Was das nicht zeigt</a><a href="#selbst">Selbst ausführen</a></nav>
 
-  <rect x="340" y="144" width="596" height="320" rx="8" fill="#f7f9fb" stroke="#cfd7de" stroke-width="1" stroke-dasharray="4,3"/>
-  <text x="360" y="168" font-size="12" font-weight="700" letter-spacing="1" fill="#5d6b78">STUFE FÜR STUFE: 24 · 168 · 730 · 2 190 · ALLE ZEITSCHRITTE</text>
-
-  <g fill="none" stroke="#5d6b78" stroke-width="1.6">
-    <path d="M 288,276 H 316 Q 324,276 324,268 V 244 Q 324,236 332,236 H 360" marker-end="url(#arrow)"/>
-    <path d="M 288,324 H 316 Q 324,324 324,332 V 372 Q 324,380 332,380 H 360" marker-end="url(#arrow)"/>
-    <path d="M 680,236 H 700 Q 708,236 708,244 V 300"/>
-    <path d="M 680,380 H 700 Q 708,380 708,372 V 300"/>
-    <path d="M 708,300 H 736" marker-end="url(#arrow)"/>
-    <path d="M 912,300 H 976" marker-end="url(#arrow)"/>
-    <path d="M 824,364 V 404" marker-end="url(#arrow)"/>
-  </g>
-  <circle cx="708" cy="300" r="4" fill="#17212b"/>
-  <g font-size="12" font-weight="600" fill="#5d6b78">
-    <text x="956" y="290" text-anchor="middle">JA</text>
-    <text x="836" y="389">NEIN</text>
-  </g>
-
-  <rect x="40" y="232" width="248" height="136" rx="6" fill="#ffffff" stroke="#17212b" stroke-width="1.2"/>
-  <text x="60" y="264" font-size="17" font-weight="700" fill="#17212b">Echte Ergebnisse lesen</text>
-  <text x="60" y="290" font-size="13" fill="#5d6b78">n-1 und Zeitreihen aus dem</text>
-  <text x="60" y="308" font-size="13" fill="#5d6b78">Berechnungsfall</text>
-  <text x="60" y="334" font-size="13" fill="#5d6b78">Nichts wird neu gerechnet.</text>
-  <text x="60" y="352" font-size="13" fill="#5d6b78">Lesezeit steht getrennt da.</text>
-
-  <rect x="360" y="188" width="320" height="96" rx="6" fill="#e6f1fc" stroke="#0b6bcb" stroke-width="2.4"/>
-  <text x="380" y="218" font-size="17" font-weight="700" fill="#17212b">a) Eigener Python-Prozess</text>
-  <text x="380" y="242" font-size="13" fill="#5d6b78">Werte hin, auswerten, Ergebnis zurück</text>
-  <text x="380" y="262" font-size="13" font-weight="600" fill="#0b6bcb">Die Übergabe wird mitgestoppt.</text>
-
-  <rect x="360" y="332" width="320" height="96" rx="6" fill="#ffffff" stroke="#17212b" stroke-width="1.2"/>
-  <text x="380" y="362" font-size="17" font-weight="700" fill="#17212b">b) Python in PowerFactory</text>
-  <text x="380" y="386" font-size="13" fill="#5d6b78">wertet dieselben Werte aus</text>
-  <text x="380" y="406" font-size="13" fill="#5d6b78">Über 10 Minuten: wird hochgerechnet.</text>
-  <text x="360" y="450" font-size="12" fill="#5d6b78">Aufgabe für beide: Überlasten, Maximum, Stunden, Dauer</text>
-
-  <polygon points="824,236 912,300 824,364 736,300" fill="#ffffff" stroke="#17212b" stroke-width="1.2"/>
-  <g font-size="14" font-weight="700" fill="#17212b" text-anchor="middle">
-    <text x="824" y="296">Gleiches</text>
-    <text x="824" y="314">Ergebnis?</text>
-  </g>
-
-  <rect x="744" y="404" width="160" height="40" rx="6" fill="#ffffff" stroke="#5d6b78" stroke-width="1" stroke-dasharray="4,3"/>
-  <text x="824" y="429" font-size="13" fill="#17212b" text-anchor="middle">wird gemeldet</text>
-
-  <rect x="976" y="232" width="264" height="136" rx="6" fill="#ffffff" stroke="#17212b" stroke-width="1.2"/>
-  <text x="996" y="264" font-size="17" font-weight="700" fill="#17212b">Zeiten gegenüberstellen</text>
-  <text x="996" y="290" font-size="13" fill="#5d6b78">PowerFactory und eigener</text>
-  <text x="996" y="308" font-size="13" fill="#5d6b78">Prozess, Faktor, gesparte Zeit</text>
-  <text x="996" y="334" font-size="13" fill="#5d6b78">Dazu eine HTML-Datei, auch</text>
-  <text x="996" y="352" font-size="13" fill="#5d6b78">auf beiden Wegen geschrieben.</text>
-
-  <text x="40" y="496" font-size="13" font-weight="700" letter-spacing="2" fill="#5d6b78">GEMESSEN: PYTHON IN POWERFACTORY → EIGENER PROZESS</text>
-
-  <rect x="40" y="512" width="384" height="128" rx="8" fill="#e6f1fc" stroke="#0b6bcb" stroke-width="2.4"/>
-  <text x="64" y="562" font-size="34" font-weight="700" fill="#0b6bcb">13:48 min* → 57 s</text>
-  <text x="64" y="594" font-size="15" font-weight="600" fill="#17212b">n-1 auswerten, 14-mal schneller</text>
-  <text x="64" y="618" font-size="13" fill="#5d6b78">8 760 Zeitpunkte, 30 Mio. Werte je Seite</text>
-
-  <rect x="448" y="512" width="384" height="128" rx="8" fill="#eef1f4"/>
-  <text x="472" y="562" font-size="34" font-weight="700" fill="#17212b">2:11 min → 5 s</text>
-  <text x="472" y="594" font-size="15" font-weight="600" fill="#17212b">Zeitreihen auswerten, 27-mal schneller</text>
-  <text x="472" y="618" font-size="13" fill="#5d6b78">52 584 Zeitschritte, 2,4 Mio. Werte je Seite</text>
-
-  <rect x="856" y="512" width="384" height="128" rx="8" fill="#eef1f4"/>
-  <text x="880" y="562" font-size="34" font-weight="700" fill="#17212b">26 → 14 min*</text>
-  <text x="880" y="594" font-size="15" font-weight="600" fill="#17212b">n-1 samt Lesen, halbe Wartezeit</text>
-  <text x="880" y="618" font-size="13" fill="#5d6b78">12:33 min Lesen bleibt in PowerFactory</text>
-
-  <text x="40" y="670" font-size="15" fill="#17212b"><tspan font-weight="700">Fair verglichen:</tspan> dieselben Werte · Übergabe mitgemessen · Ergebnisse geprüft · am Netz ändert sich nichts</text>
-  <text x="40" y="692" font-size="12" fill="#5d6b78">* Hochgerechnet. Gemessen bis 2 190 Zeitpunkte: 3:27 min → 14 s, gleiches Ergebnis. 8 Prozessoren, 46 Leitungen und Trafos.</text>
-  <text x="40" y="708" font-size="12" fill="#5d6b78">Jedes Ergebnisobjekt wurde mit sich selbst verglichen: gleiche Rechenarbeit, aber keine Aussage über Freischaltungen.</text>
-</svg>
+<section id="kurz">
+<h2>Das Ergebnis in Kürze</h2>
+<div class="tiles">
+  <div class="tile"><b>14×</b><span>schneller: n-1 auswerten</span><small>13:48 min* → 57,3 s bei
+  8 760 Zeitpunkten</small></div>
+  <div class="tile"><b>27×</b><span>schneller: Zeitreihen auswerten</span><small>2:11 min → 4,9 s bei
+  52 584 Zeitschritten</small></div>
+  <div class="tile"><b>26:21 min* → 13:30 min</b><span>n-1 samt Lesen</span><small>Die Wartezeit halbiert sich
+  etwa.</small></div>
+  <div class="tile"><b>2:51 min → 45,3 s</b><span>Zeitreihen samt Lesen</span><small>Alle Werte gemessen.</small></div>
 </div>
+<p><small>* nicht gemessen, sondern hochgerechnet: In diesem Lauf lag die Grenze für eine einzelne Messung bei 10
+Minuten. Das heutige Skript misst bis zu einer Stunde.</small></p>
+<div class="callout"><p><b>In einem Satz:</b> Das reine Auswerten wird im eigenen Programm um ein Vielfaches schneller;
+das Lesen der Werte aus PowerFactory bleibt gleich lang und ist danach der größte Posten.</p></div>
+</section>
+
+<section id="grund">
+<h2>Worum geht es?</h2>
+<p><b>PowerFactory</b> ist eine Software, mit der Stromnetze berechnet werden. Ein Netz besteht unter anderem aus
+Leitungen und Transformatoren. Jedes dieser Betriebsmittel hat eine <b>Auslastung</b> in Prozent. Über 100 % heißt:
+überlastet.</p>
+<p>Werden Betriebsmittel für Arbeiten abgeschaltet (<b>Freischaltung</b>), muss man vorher wissen, ob das Netz das
+aushält. Dafür rechnet PowerFactory viele Situationen durch, und ein Skript vergleicht <i>ohne</i> und <i>mit</i>
+Freischaltung. Dabei entstehen Millionen Einzelwerte.</p>
+<div class="scroll"><table>
+<tr><th>Begriff</th><th>Bedeutung</th></tr>
+<tr><td>Zeitreihe (QDS, quasi-dynamische Simulation)</td><td>Das Netz wird für viele aufeinanderfolgende Zeitschritte
+berechnet. Ergebnis: je Zeitschritt und Betriebsmittel eine Auslastung.</td></tr>
+<tr><td>n-1 (Ausfallanalyse)</td><td>Zusätzlich fällt jeweils ein Betriebsmittel aus. Ergebnis: je Zeitpunkt,
+Ausfall und Betriebsmittel eine Auslastung. Deshalb viel mehr Werte.</td></tr>
+<tr><td>Ergebnisobjekt (ElmRes)</td><td>Die Stelle in PowerFactory, an der die berechneten Werte liegen.</td></tr>
+<tr><td>Lesen</td><td>Das Skript holt die Werte aus dem Ergebnisobjekt. Das geht nur innerhalb von PowerFactory.</td></tr>
+<tr><td>Auswerten</td><td>Die gelesenen Werte vergleichen und zusammenzählen. Dafür braucht man PowerFactory nicht
+mehr.</td></tr>
+</table></div>
+<h3>Das Problem</h3>
+<p>PowerFactory bringt Python mit: Skripte laufen <i>im</i> Programm. Dort rechnet reines Python sehr langsam. Ein
+Prüfskript hat dieselbe Rechnung (Matrixmultiplikation 200 × 200) zweimal ausgeführt: <b>42,12 s in
+PowerFactory</b>, <b>0,28 s in einem eigenen Python-Programm</b> auf demselben Rechner. Warum das eingebettete
+Python so viel langsamer ist, wurde nicht untersucht; gemessen ist nur, dass es so ist.</p>
+</section>
+
+<section id="idee">
+<h2>Die Idee: Lesen innen, rechnen außen</h2>
+<p>Das Skript bleibt in PowerFactory und liest dort die Werte. Zum Auswerten startet es ein zweites, ganz normales
+<code>python.exe</code> von derselben Python-Installation, schickt ihm die Werte und bekommt das fertige Ergebnis
+zurück.</p>
+<div class="figure"><svg viewBox="0 0 960 312" role="img" aria-labelledby="teile-title teile-desc"><title id="teile-title">Wer mit wem Daten austauscht</title><desc id="teile-desc">PowerFactory rechnet und speichert Ergebnisse, das Skript im Python von PowerFactory liest sie und übergibt die Werte an einen eigenen python.exe-Prozess, der das Ergebnis zurückschickt.</desc><defs><marker id="a0" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5d6b78"/></marker></defs><rect x="24" y="16" width="568" height="280" rx="8" class="zone"/><text x="44" y="44" text-anchor="start" class="zl">POWERFACTORY (ein Programm)</text><rect x="696" y="16" width="240" height="280" rx="8" class="zone2"/><text x="716" y="44" text-anchor="start" class="zl">ZWEITES PROGRAMM</text><path d="M 168,144 V 192" class="line" marker-end="url(#a0)"/><path d="M 288,232 H 316 Q 324,232 324,224 V 192 Q 324,184 332,184 H 344" class="line" marker-end="url(#a0)"/><path d="M 568,144 H 712" class="line" marker-end="url(#a0)"/><path d="M 712,200 H 568" class="line" marker-end="url(#a0)"/><rect x="48" y="64" width="240" height="80" rx="6" class="box"/><text x="168.0" y="100.0" class="t">Netzmodell und Berechnung</text><text x="168.0" y="120.0" class="s">Lastfluss, Ausfallanalyse, QDS</text><rect x="48" y="192" width="240" height="80" rx="6" class="box"/><text x="168.0" y="228.0" class="t">Ergebnisobjekte (ElmRes)</text><text x="168.0" y="248.0" class="s">Auslastung je Betriebsmittel</text><rect x="344" y="112" width="224" height="120" rx="6" class="box"/><text x="456.0" y="168.0" class="t">Das Skript</text><text x="456.0" y="188.0" class="s">im Python von PowerFactory</text><rect x="712" y="112" width="200" height="120" rx="6" class="focal"/><text x="812.0" y="168.0" class="t">python.exe</text><text x="812.0" y="188.0" class="s">eigener Prozess</text><text x="180" y="172" text-anchor="start" class="lbl">RECHNET</text><text x="332" y="252" text-anchor="start" class="lbl">LIEST</text><text x="644" y="134" text-anchor="middle" class="lbl">WERTE</text><text x="644" y="220" text-anchor="middle" class="lbl">ERGEBNIS</text><text x="644" y="254" text-anchor="middle" class="note">nur im</text><text x="644" y="270" text-anchor="middle" class="note">Arbeitsspeicher</text></svg></div>
+<p>Die Übergabe ist nicht umsonst: Die Werte müssen verpackt, übertragen und wieder ausgepackt werden. Diese Zeit
+<b>zählt beim eigenen Prozess immer mit</b>. Nur so ist der Vergleich ehrlich. Für die HTML-Datei werden die Befunde
+über eine Datei in einem temporären Ordner übergeben, der danach gelöscht wird.</p>
+</section>
+
+<section id="ablauf">
+<h2>Was das Skript Schritt für Schritt tut</h2>
+<div class="figure"><svg viewBox="0 0 960 1244" role="img" aria-labelledby="skript-title skript-desc"><title id="skript-title">Ablauf des Benchmark-Skripts</title><desc id="skript-desc">Das Skript sucht Ergebnisse, liest die Auslastungen, lässt sie je Stufe im eigenen Prozess und in PowerFactory auswerten, vergleicht, schreibt HTML auf beiden Wegen und räumt auf.</desc><defs><marker id="a1" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5d6b78"/></marker></defs><rect x="164" y="392" width="452" height="320" rx="8" class="loop"/><text x="600" y="412" text-anchor="end" class="zl">JE STUFE</text><path d="M 400,72 V 104" class="line" marker-end="url(#a1)"/><path d="M 400,168 V 192" class="line" marker-end="url(#a1)"/><path d="M 400,272 V 304" class="line" marker-end="url(#a1)"/><path d="M 400,368 V 424" class="line" marker-end="url(#a1)"/><path d="M 512,232 H 656" class="line" marker-end="url(#a1)"/><path d="M 400,488 V 512" class="line" marker-end="url(#a1)"/><path d="M 400,576 V 608" class="line" marker-end="url(#a1)"/><path d="M 400,688 V 744" class="line" marker-end="url(#a1)"/><path d="M 288,648 H 200 Q 192,648 192,640 V 464 Q 192,456 200,456 H 216" class="line" marker-end="url(#a1)"/><path d="M 400,808 V 832" class="line" marker-end="url(#a1)"/><path d="M 400,912 V 944" class="line" marker-end="url(#a1)"/><path d="M 512,872 H 624 Q 632,872 632,880 V 1032 Q 632,1040 624,1040 H 404" class="line" marker-end="url(#a1)"/><path d="M 400,1008 V 1040" class="line"/><path d="M 400,1040 V 1056" class="line" marker-end="url(#a1)"/><path d="M 288,1096 H 136 Q 128,1096 128,1088 V 344 Q 128,336 136,336 H 216" class="line" marker-end="url(#a1)"/><path d="M 400,1136 V 1168" class="line" marker-end="url(#a1)"/><rect x="216" y="24" width="368" height="48" rx="24" class="box"/><text x="400.0" y="53.0" class="t">1 · Skript in PowerFactory starten</text><rect x="216" y="104" width="368" height="64" rx="6" class="box"/><text x="400.0" y="132.0" class="t">2 · Ergebnisse suchen</text><text x="400.0" y="152.0" class="s">alle Ergebnisobjekte des Berechnungsfalls</text><polygon points="400,192 512,232 400,272 288,232" class="box"/><text x="400" y="237" class="t">Etwas da?</text><rect x="656" y="208" width="248" height="48" rx="24" class="box"/><text x="780.0" y="237.0" class="t">Hinweis ausgeben, Ende</text><rect x="216" y="304" width="368" height="64" rx="6" class="box"/><text x="400.0" y="332.0" class="t">3 · Auslastungen lesen</text><text x="400.0" y="352.0" class="s">Vergleich und Fall, Zeit wird gestoppt</text><rect x="216" y="424" width="368" height="64" rx="6" class="focal"/><text x="400.0" y="452.0" class="t">4a · Eigener Prozess wertet aus</text><text x="400.0" y="472.0" class="s">Übergabe hin und zurück zählt mit</text><rect x="216" y="512" width="368" height="64" rx="6" class="box"/><text x="400.0" y="540.0" class="t">4b · PowerFactory wertet aus</text><text x="400.0" y="560.0" class="s">dieselben Werte, danach Vergleich beider</text><polygon points="400,608 512,648 400,688 288,648" class="box"/><text x="400" y="653" class="t">Weitere Stufe?</text><rect x="216" y="744" width="368" height="64" rx="6" class="box"/><text x="400.0" y="772.0" class="t">5 · Tabelle ausgeben, einordnen</text><text x="400.0" y="792.0" class="s">Zeiten, Faktor, Zahl der Überlasten</text><polygon points="400,832 512,872 400,912 288,872" class="box"/><text x="400" y="877" class="t">Über 100 %?</text><rect x="216" y="944" width="368" height="64" rx="6" class="box"/><text x="400.0" y="972.0" class="t">6 · HTML-Datei auf beiden Wegen</text><text x="400.0" y="992.0" class="s">Byte für Byte verglichen</text><circle cx="400" cy="1040" r="4" fill="#17212b"/><polygon points="400,1056 512,1096 400,1136 288,1096" class="box"/><text x="400" y="1101" class="t">Zweites Paar?</text><rect x="216" y="1168" width="368" height="48" rx="24" class="box"/><text x="400.0" y="1197.0" class="t">7 · Zugriff vergleichen, aufräumen</text><text x="520" y="222" text-anchor="start" class="lbl">NEIN</text><text x="410" y="292" text-anchor="start" class="lbl">JA</text><text x="280" y="638" text-anchor="end" class="lbl">JA</text><text x="410" y="724" text-anchor="start" class="lbl">NEIN</text><text x="520" y="862" text-anchor="start" class="lbl">NEIN</text><text x="410" y="932" text-anchor="start" class="lbl">JA</text><text x="280" y="1086" text-anchor="end" class="lbl">JA</text><text x="410" y="1156" text-anchor="start" class="lbl">NEIN</text><text x="656" y="128" text-anchor="start" class="zl">GEMESSENER LAUF</text><text x="656" y="150" text-anchor="start" class="note">1 n-1-Ergebnis: 8 760 Zeitpunkte</text><text x="656" y="168" text-anchor="start" class="note">1 Zeitreihe: 52 584 Schritte</text><text x="656" y="340" text-anchor="start" class="note">n-1: 12:33 min · Zeitreihe: 40,4 s</text><text x="656" y="460" text-anchor="start" class="note">n-1, größte Stufe: 57,3 s</text><text x="656" y="548" text-anchor="start" class="note">n-1, größte Stufe: 13:48 min*</text><text x="656" y="972" text-anchor="start" class="note">300 000 Zeilen:</text><text x="656" y="990" text-anchor="start" class="note">1,9 s gegen 5,8 s</text><text x="400" y="1232" text-anchor="middle" class="note">3 bis 6 laufen zweimal: zuerst n-1, dann die Zeitreihen.</text></svg></div>
+<ol>
+<li><b>Start.</b> Die Datei <code>benchmark_external.py</code> läuft als ComPython-Skript im aktiven
+Berechnungsfall. Sie braucht nichts aus dem eigentlichen Werkzeug und nur die Python-Standardbibliothek.</li>
+<li><b>Suchen.</b> Es findet die vorhandenen n-1-Ergebnisse und Zeitreihen und schreibt ihre Größe ins
+Ausgabefenster. Am Netz wird nichts neu gerechnet. Ohne Ergebnisse endet es mit einem Hinweis.</li>
+<li><b>Lesen, fünfmal.</b> Je ein Ergebnis ohne und mit Freischaltung. Der erste Lesedurchgang (kalt) wird getrennt
+von den späteren (warm) ausgewiesen; alle müssen dieselben Werte liefern. Gibt es keinen Partner, wird das Ergebnis mit sich
+selbst verglichen. Vorher wird geschätzt, wie viele Zeitschritte in den Arbeitsspeicher passen. Passt nicht alles,
+wird das gemeldet.</li>
+<li><b>Auswerten in Stufen.</b> Erst 24, dann 168, 730, 2 190 und schließlich alle Zeitschritte. So sieht man,
+wie der Gewinn mit der Datenmenge wächst. Je Stufe rechnen fünfmal zuerst der eigene Prozess, dann PowerFactory,
+und jedes Mal werden beide Ergebnisse verglichen: erwartet ist bitgleich, Zahlen dürfen höchstens 10<sup>-9</sup>
+abweichen, Kategorien und Anzahlen müssen identisch sein. Würde eine einzelne Auswertung in PowerFactory länger als
+eine Stunde dauern, wird sie linear hochgerechnet (mit * markiert) und nicht verglichen.</li>
+<li><b>Tabelle und Einordnung.</b> Median, kleinster und größter Wert, Streuung, CPU-Zeit, genutzte Kerne und
+größter Arbeitsspeicher werden gegenübergestellt und die Werte nach Kategorien gezählt
+(siehe nächster Abschnitt).</li>
+<li><b>HTML-Datei.</b> Gibt es Auslastungen über 100 %, wird aus höchstens 300 000 davon eine Datei
+geschrieben, einmal außen und einmal in PowerFactory. Beide Dateien müssen Byte für Byte gleich sein.</li>
+<li><b>Datenzugriff und Ende.</b> An einer Stichprobe werden drei Wege verglichen, die Werte aus PowerFactory zu
+holen: Zelle für Zelle, ganze Spalten und der Ergebnisexport (ComRes) als CSV, jeweils mit Zahl der Aufrufe und Kosten
+der Umwandlung. Danach werden die zwei angelegten Hilfsobjekte gelöscht. Protokoll und eine CSV-Datei mit jedem
+einzelnen Lauf liegen unter <code>~/OutageAssessment/benchmark</code>.</li>
+</ol>
+<p>Während der Läufe meldet das Skript jeden Schritt und bei langen Schritten regelmäßig den Stand.</p>
+</section>
+
+<section id="rechnung">
+<h2>Was beim Auswerten berechnet wird</h2>
+<p>Für jede Kombination aus Zeitpunkt, Ausfall und Betriebsmittel stehen zwei Zahlen nebeneinander: die Auslastung
+ohne und mit Freischaltung. Daraus folgt eine Kategorie. Die Werte in der Tabelle sind Beispiele.</p>
+<div class="scroll"><table>
+<tr><th>ohne</th><th>mit</th><th>Kategorie</th><th>Bedeutung</th></tr>
+<tr><td>92 %</td><td>104 %</td><td><span class="chip">NEW</span></td><td>neue Überlast durch die Freischaltung</td></tr>
+<tr><td>108 %</td><td>112 %</td><td><span class="chip">WORSENED</span></td><td>schon überlastet, jetzt um mehr als 0,2 Punkte schlimmer</td></tr>
+<tr><td>108 %</td><td>108,1 %</td><td><span class="chip">PRE_EXISTING</span></td><td>Überlast gab es auch ohne Freischaltung</td></tr>
+<tr><td>104 %</td><td>97 %</td><td><span class="chip">RESOLVED</span></td><td>Überlast verschwindet</td></tr>
+<tr><td>80 %</td><td>85 %</td><td><span class="chip">WITHIN</span></td><td>beides unter 100 %</td></tr>
+<tr><td>95 %</td><td>–</td><td><span class="chip">NOT_APPLICABLE</span></td><td>diesen Ausfall gibt es mit Freischaltung nicht</td></tr>
+</table></div>
+<p>Zusätzlich wird je Betriebsmittel und je Ausfall zusammengefasst: höchste Auslastung, Zahl der Zeitschritte über
+100 % und längste Dauer am Stück. Ein Beispiel mit erfundenen Werten für eine Leitung:</p>
+<div class="figure"><svg viewBox="0 0 960 280" role="img" aria-labelledby="beispiel-title beispiel-desc"><title id="beispiel-title">Beispiel: Maximum, Stunden und Dauer</title><desc id="beispiel-desc">Erfundene Auslastung einer Leitung über zwölf Stunden: Maximum 112 Prozent, sechs Stunden über 100 Prozent, längste zusammenhängende Dauer vier Stunden.</desc><defs><marker id="a2" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5d6b78"/></marker></defs><line x1="56" y1="40" x2="56" y2="232" class="axis"/><line x1="56" y1="232" x2="656" y2="232" class="axis"/><path d="M 68,232 V 159.2 Q 68,155.2 72,155.2 H 97 Q 101,155.2 101,159.2 V 232 Z" fill="#9fb3c8"><title>Stunde 1: 72 %</title></path><text x="84" y="149.2" text-anchor="middle" class="note">72</text><text x="84" y="250" text-anchor="middle" class="note">1</text><path d="M 117,232 V 128.0 Q 117,124.0 121,124.0 H 146 Q 150,124.0 150,128.0 V 232 Z" fill="#9fb3c8"><title>Stunde 2: 85 %</title></path><text x="133" y="118.0" text-anchor="middle" class="note">85</text><text x="133" y="250" text-anchor="middle" class="note">2</text><path d="M 166,232 V 101.6 Q 166,97.6 170,97.6 H 195 Q 199,97.6 199,101.6 V 232 Z" fill="#9fb3c8"><title>Stunde 3: 96 %</title></path><text x="182" y="113.6" text-anchor="middle" class="note">96</text><text x="182" y="250" text-anchor="middle" class="note">3</text><path d="M 215,232 V 84.80000000000001 Q 215,80.80000000000001 219,80.80000000000001 H 244 Q 248,80.80000000000001 248,84.80000000000001 V 232 Z" fill="#d63a3b"><title>Stunde 4: 103 %</title></path><text x="231" y="74.80000000000001" text-anchor="middle" class="note">103</text><text x="231" y="250" text-anchor="middle" class="note">4</text><path d="M 264,232 V 72.80000000000001 Q 264,68.80000000000001 268,68.80000000000001 H 293 Q 297,68.80000000000001 297,72.80000000000001 V 232 Z" fill="#d63a3b"><title>Stunde 5: 108 %</title></path><text x="280" y="62.80000000000001" text-anchor="middle" class="note">108</text><text x="280" y="250" text-anchor="middle" class="note">5</text><path d="M 313,232 V 94.4 Q 313,90.4 317,90.4 H 342 Q 346,90.4 346,94.4 V 232 Z" fill="#9fb3c8"><title>Stunde 6: 99 %</title></path><text x="329" y="106.4" text-anchor="middle" class="note">99</text><text x="329" y="250" text-anchor="middle" class="note">6</text><path d="M 362,232 V 89.6 Q 362,85.6 366,85.6 H 391 Q 395,85.6 395,89.6 V 232 Z" fill="#d63a3b"><title>Stunde 7: 101 %</title></path><text x="378" y="79.6" text-anchor="middle" class="note">101</text><text x="378" y="250" text-anchor="middle" class="note">7</text><path d="M 411,232 V 82.4 Q 411,78.4 415,78.4 H 440 Q 444,78.4 444,82.4 V 232 Z" fill="#d63a3b"><title>Stunde 8: 104 %</title></path><text x="427" y="72.4" text-anchor="middle" class="note">104</text><text x="427" y="250" text-anchor="middle" class="note">8</text><path d="M 460,232 V 63.20000000000002 Q 460,59.20000000000002 464,59.20000000000002 H 489 Q 493,59.20000000000002 493,63.20000000000002 V 232 Z" fill="#d63a3b"><title>Stunde 9: 112 %</title></path><text x="476" y="53.20000000000002" text-anchor="middle" class="note">112</text><text x="476" y="250" text-anchor="middle" class="note">9</text><path d="M 509,232 V 75.20000000000002 Q 509,71.20000000000002 513,71.20000000000002 H 538 Q 542,71.20000000000002 542,75.20000000000002 V 232 Z" fill="#d63a3b"><title>Stunde 10: 107 %</title></path><text x="525" y="65.20000000000002" text-anchor="middle" class="note">107</text><text x="525" y="250" text-anchor="middle" class="note">10</text><path d="M 558,232 V 104.0 Q 558,100.0 562,100.0 H 587 Q 591,100.0 591,104.0 V 232 Z" fill="#9fb3c8"><title>Stunde 11: 95 %</title></path><text x="574" y="116.0" text-anchor="middle" class="note">95</text><text x="574" y="250" text-anchor="middle" class="note">11</text><path d="M 607,232 V 140.0 Q 607,136.0 611,136.0 H 636 Q 640,136.0 640,140.0 V 232 Z" fill="#9fb3c8"><title>Stunde 12: 80 %</title></path><text x="623" y="130.0" text-anchor="middle" class="note">80</text><text x="623" y="250" text-anchor="middle" class="note">12</text><line x1="56" y1="88.0" x2="656" y2="88.0" stroke="#17212b" stroke-width="1.4" stroke-dasharray="6,4"/><text x="48" y="92.0" text-anchor="end" class="note">100 %</text><text x="362" y="270" text-anchor="middle" class="note">Stunde</text><path d="M 362,32 V 24 H 542 V 32" class="line"/><text x="452.0" y="17" text-anchor="middle" class="note">längste Dauer: 4 h</text><text x="712" y="80" text-anchor="start" class="big">112 %</text><text x="712" y="100" text-anchor="start" class="note">Maximum</text><text x="712" y="144" text-anchor="start" class="big">6 h</text><text x="712" y="164" text-anchor="start" class="note">über 100 %</text><text x="712" y="208" text-anchor="start" class="big">4 h</text><text x="712" y="228" text-anchor="start" class="note">längste Dauer am Stück</text></svg></div>
+<h3>Warum das so viele Werte sind</h3>
+<div class="scroll"><table>
+<tr><th>Datensatz</th><th>Zusammensetzung</th><th>Werte je Seite</th></tr>
+<tr><td>n-1</td><td>8 760 Zeitpunkte × rund 3 450 Werte je Zeitpunkt (etwa 75 Ausfälle × 46 Leitungen und
+Trafos, aus der Gesamtzahl zurückgerechnet)</td><td>30 201 442</td></tr>
+<tr><td>Zeitreihe</td><td>52 584 Zeitschritte × 46 Leitungen und Trafos</td><td>2 418 864</td></tr>
+</table></div>
+<p>Gelesen werden immer beide Seiten, also doppelt so viele Werte.</p>
+</section>
+
+<section id="zahlen">
+<h2>Die Messwerte</h2>
+<p>Ein Lauf auf einem Rechner mit 8 Prozessoren, Python 3.12.10, 46 Leitungen und Trafos.</p>
+
+<h3>1. Wie lange wartet man insgesamt?</h3>
+<div class="legend"><span><i class="read"></i>Lesen (immer in PowerFactory)</span><span><i class="pf"></i>Auswerten in
+PowerFactory</span><span><i class="own"></i>Auswerten im eigenen Prozess</span></div>
+<p><b>n-1, 8 760 Zeitpunkte</b></p>
+<div class="row"><span class="lab">PowerFactory</span><span class="track"><span class="seg read" style="width:26.66%" title="Lesen: 12:33 min"></span><span class="seg est" style="width:29.34%" title="Auswerten: 13:48 min*"></span><span class="val"><b>26:21 min*</b> <small>= 12:33 min Lesen + 13:48 min* Auswerten</small></span></span></div><div class="row"><span class="lab">eigener Prozess</span><span class="track"><span class="seg read" style="width:26.66%" title="Lesen: 12:33 min"></span><span class="seg own" style="width:2.03%" title="Auswerten: 57,3 s"></span><span class="val"><b>13:30 min</b> <small>= 12:33 min Lesen + 57,3 s Auswerten</small></span></span></div>
+<p style="margin-top:16px"><b>Zeitreihen, 52 584 Zeitschritte</b> (eigene Skala)</p>
+<div class="row"><span class="lab">PowerFactory</span><span class="track"><span class="seg read" style="width:13.24%" title="Lesen: 40,4 s"></span><span class="seg pf" style="width:42.76%" title="Auswerten: 2:11 min"></span><span class="val"><b>2:51 min</b> <small>= 40,4 s Lesen + 2:11 min Auswerten</small></span></span></div><div class="row"><span class="lab">eigener Prozess</span><span class="track"><span class="seg read" style="width:13.24%" title="Lesen: 40,4 s"></span><span class="seg own" style="width:1.61%" title="Auswerten: 4,9 s"></span><span class="val"><b>45,3 s</b> <small>= 40,4 s Lesen + 4,9 s Auswerten</small></span></span></div>
+<p><small>* hochgerechnet.</small></p>
+
+<h3>2. Auswerten allein, Stufe für Stufe: n-1</h3>
+<div class="legend"><span><i class="pf"></i>PowerFactory</span><span><i class="own"></i>eigener Prozess</span>
+<span><i class="est"></i>hochgerechnet</span></div>
+<div class="group"><div class="glab">24 Zeitpunkte<small>81 480 Werte je Seite</small></div><div class="bars"><div class="track" title="PowerFactory: 2,8 s"><span class="seg pf" style="width:0.30%"></span><span class="val">2,8 s</span></div><div class="track" title="eigener Prozess: 0,3 s"><span class="seg own" style="width:0.30%"></span><span class="val">0,3 s</span></div></div></div><div class="group"><div class="glab">168 Zeitpunkte<small>559 042 Werte je Seite</small></div><div class="bars"><div class="track" title="PowerFactory: 15,8 s"><span class="seg pf" style="width:1.56%"></span><span class="val">15,8 s</span></div><div class="track" title="eigener Prozess: 1,7 s"><span class="seg own" style="width:0.30%"></span><span class="val">1,7 s</span></div></div></div><div class="group"><div class="glab">730 Zeitpunkte<small>2 497 942 Werte je Seite</small></div><div class="bars"><div class="track" title="PowerFactory: 68,8 s"><span class="seg pf" style="width:6.81%"></span><span class="val">68,8 s</span></div><div class="track" title="eigener Prozess: 4,5 s"><span class="seg own" style="width:0.45%"></span><span class="val">4,5 s</span></div></div></div><div class="group"><div class="glab">2 190 Zeitpunkte<small>7 534 942 Werte je Seite</small></div><div class="bars"><div class="track" title="PowerFactory: 3:27 min"><span class="seg pf" style="width:20.46%"></span><span class="val">3:27 min</span></div><div class="track" title="eigener Prozess: 14,1 s"><span class="seg own" style="width:1.40%"></span><span class="val">14,1 s</span></div></div></div><div class="group"><div class="glab">8 760 Zeitpunkte<small>30 201 442 Werte je Seite</small></div><div class="bars"><div class="track" title="PowerFactory: 13:48 min*"><span class="seg pf est" style="width:82.00%"></span><span class="val">13:48 min*</span></div><div class="track" title="eigener Prozess: 57,3 s"><span class="seg own" style="width:5.67%"></span><span class="val">57,3 s</span></div></div></div>
+<div class="scroll"><table><tr><th>Zeitpunkte</th><th>Werte je Seite</th><th>PowerFactory</th><th>eigener Prozess</th><th>Faktor</th><th>PowerFactory je 1 Mio. Werte</th><th>Ergebnis verglichen</th></tr><tr><td>24</td><td>81 480</td><td>2,8 s</td><td>0,3 s</td><td>10,6×</td><td>34,4 s</td><td>ja, gleich</td></tr><tr><td>168</td><td>559 042</td><td>15,8 s</td><td>1,7 s</td><td>9,3×</td><td>28,3 s</td><td>ja, gleich</td></tr><tr><td>730</td><td>2 497 942</td><td>68,8 s</td><td>4,5 s</td><td>15,4×</td><td>27,5 s</td><td>ja, gleich</td></tr><tr><td>2 190</td><td>7 534 942</td><td>3:27 min</td><td>14,1 s</td><td>14,7×</td><td>27,4 s</td><td>ja, gleich</td></tr><tr><td>8 760</td><td>30 201 442</td><td>13:48 min*</td><td>57,3 s</td><td>14,5×</td><td>–</td><td>nein, hochgerechnet</td></tr></table></div>
+
+<h3>3. Auswerten allein, Stufe für Stufe: Zeitreihen</h3>
+<div class="legend"><span><i class="pf"></i>PowerFactory</span><span><i class="own"></i>eigener Prozess</span></div>
+<div class="group"><div class="glab">24 Schritte<small>1 104 Werte je Seite</small></div><div class="bars"><div class="track" title="PowerFactory: 0,1 s"><span class="seg pf" style="width:0.30%"></span><span class="val">0,1 s</span></div><div class="track" title="eigener Prozess: 0,1 s"><span class="seg own" style="width:0.30%"></span><span class="val">0,1 s</span></div></div></div><div class="group"><div class="glab">168 Schritte<small>7 728 Werte je Seite</small></div><div class="bars"><div class="track" title="PowerFactory: 0,4 s"><span class="seg pf" style="width:0.30%"></span><span class="val">0,4 s</span></div><div class="track" title="eigener Prozess: 0,1 s"><span class="seg own" style="width:0.30%"></span><span class="val">0,1 s</span></div></div></div><div class="group"><div class="glab">730 Schritte<small>33 580 Werte je Seite</small></div><div class="bars"><div class="track" title="PowerFactory: 1,8 s"><span class="seg pf" style="width:1.13%"></span><span class="val">1,8 s</span></div><div class="track" title="eigener Prozess: 0,2 s"><span class="seg own" style="width:0.30%"></span><span class="val">0,2 s</span></div></div></div><div class="group"><div class="glab">2 190 Schritte<small>100 740 Werte je Seite</small></div><div class="bars"><div class="track" title="PowerFactory: 5,5 s"><span class="seg pf" style="width:3.46%"></span><span class="val">5,5 s</span></div><div class="track" title="eigener Prozess: 0,3 s"><span class="seg own" style="width:0.30%"></span><span class="val">0,3 s</span></div></div></div><div class="group"><div class="glab">52 584 Schritte<small>2 418 864 Werte je Seite</small></div><div class="bars"><div class="track" title="PowerFactory: 2:11 min"><span class="seg pf" style="width:82.00%"></span><span class="val">2:11 min</span></div><div class="track" title="eigener Prozess: 4,9 s"><span class="seg own" style="width:3.08%"></span><span class="val">4,9 s</span></div></div></div>
+<div class="scroll"><table><tr><th>Zeitschritte</th><th>Werte je Seite</th><th>PowerFactory</th><th>eigener Prozess</th><th>Faktor</th><th>PowerFactory je 1 Mio. Werte</th><th>Ergebnis verglichen</th></tr><tr><td>24</td><td>1 104</td><td>0,1 s</td><td>0,1 s</td><td>0,5×</td><td>90,6 s</td><td>ja, gleich</td></tr><tr><td>168</td><td>7 728</td><td>0,4 s</td><td>0,1 s</td><td>3,4×</td><td>51,8 s</td><td>ja, gleich</td></tr><tr><td>730</td><td>33 580</td><td>1,8 s</td><td>0,2 s</td><td>10,8×</td><td>53,6 s</td><td>ja, gleich</td></tr><tr><td>2 190</td><td>100 740</td><td>5,5 s</td><td>0,3 s</td><td>18,5×</td><td>54,6 s</td><td>ja, gleich</td></tr><tr><td>52 584</td><td>2 418 864</td><td>2:11 min</td><td>4,9 s</td><td>26,7×</td><td>54,0 s</td><td>ja, gleich</td></tr></table></div>
+<div class="callout"><p><b>Ablesen:</b> Bei sehr wenigen Werten (1 104) lohnt sich der eigene Prozess nicht,
+weil Start und Übergabe mehr kosten als die Rechnung selbst. Ab einigen Tausend Werten ist er schneller, und der Abstand
+wächst.</p></div>
+
+<h3>4. HTML-Datei aus den Befunden</h3>
+<div class="scroll"><table>
+<tr><th>Befunde</th><th>Übergabedatei</th><th>PowerFactory</th><th>eigener Prozess</th><th>Faktor</th><th>Dateien gleich</th></tr>
+<tr><td>300 000</td><td>135 MB</td><td>5,8 s</td><td>1,9 s</td><td>3,0×</td><td>ja</td></tr>
+</table></div>
+<p>Hier ist der Gewinn klein: wenige Sekunden. Bei den Zeitreihen gab es keine Auslastung über 100 %, deshalb
+entfiel dieser Teil.</p>
+</section>
+
+<section id="grenzen">
+<h2>Was diese Messung nicht zeigt</h2>
+<ul>
+<li><b>Sie sagt nichts über Freischaltungen.</b> Je Datensatz gab es nur ein Ergebnis, es wurde mit sich selbst
+verglichen. Deshalb gibt es keine neuen oder verschlechterten Überlasten: n-1 ergab 514 786 bestehende und
+29 686 656 Werte innerhalb der Grenze, die Zeitreihen nur Werte innerhalb. Für die Zeitmessung ist die
+Rechenarbeit dieselbe.</li>
+<li><b>Die größte n-1-Stufe ist in PowerFactory nicht gemessen.</b> Die 13:48 min sind hochgerechnet; die
+Ergebnisse wurden dort nicht verglichen. Gemessen und gleich ist alles bis 2 190 Zeitpunkte. Die Hochrechnung
+ist plausibel: Ab 168 Zeitpunkten braucht PowerFactory fast gleichbleibend rund 27 bis 28 s je Million Werte.</li>
+<li><b>Sie ist ein einzelner Lauf</b> einer früheren Fassung des Skripts, auf einem Rechner und einem Netz. Das
+Skript misst inzwischen jeden Fall fünfmal (Median, Streuung, Arbeitsspeicher, CPU, kalt und warm) und vergleicht die
+Zugriffswege. Diese Messung steht noch aus.</li>
+<li><b>Sie misst nicht das ganze Werkzeug.</b> Netzberechnung und Berichtserstellung sind nicht enthalten.</li>
+</ul>
+<h3>Was davon schon im Werkzeug steckt</h3>
+<p>Das Outage-Assessment-Werkzeug rechnet den n-1-Vergleich seit Version 8.11.0 in einem eigenen Prozess; am
+Testnetz IEEE39 sank diese Auswertung von 6:08 min auf 12 s. Seit 9.0.0 läuft sie, während schon der nächste Fall
+gelesen wird.</p>
+<h3>Der nächste Hebel</h3>
+<p>Im eigenen Prozess macht das Lesen beim n-1-Datensatz über 90 % der Wartezeit aus (12:33 min von
+13:30 min). Wer noch schneller werden will, muss dort ansetzen: weniger lesen oder schneller lesen.</p>
+</section>
+
+<section id="selbst">
+<h2>Selbst ausführen</h2>
+<ol>
+<li>In PowerFactory ein Projekt und einen Berechnungsfall aktivieren, für den die Ausfallanalyse oder die
+quasi-dynamische Simulation schon gerechnet wurde.</li>
+<li>Ein ComPython anlegen und <code>powerfactory_tests/benchmark_external.py</code> als Skriptdatei eintragen (nicht
+den Text einfügen).</li>
+<li>Für einen echten Kaltstart PowerFactory vorher neu starten.</li>
+<li>Ausführen. Während der Messung reagiert das Fenster nicht auf Eingaben. Mit fünf Läufen und Jahresergebnissen
+dauert das Stunden (hochgerechnet aus diesem Lauf etwa drei); <code>RUNS = 1</code> gibt einen kurzen Durchlauf.</li>
+</ol>
+<div class="scroll"><table>
+<tr><th>Einstellung oben im Skript</th><th>Wirkung</th></tr>
+<tr><td><code>N1_PAIR</code>, <code>QDS_PAIR</code></td><td>Namen der Ergebnisse ohne und mit Freischaltung, wenn
+nicht das größte genommen werden soll</td></tr>
+<tr><td><code>STAGES</code></td><td>Zeitschritte je Stufe (24, 168, 730, 2 190; die letzte sind immer alle)</td></tr>
+<tr><td><code>RUNS</code></td><td>Läufe je Testfall (5)</td></tr>
+<tr><td><code>INSIDE_LIMIT_S</code></td><td>längste einzelne Auswertung in PowerFactory, die noch gemessen wird
+(3 600 s)</td></tr>
+<tr><td><code>COMPARE_TOLERANCE</code></td><td>erlaubte Abweichung einer Zahl zwischen beiden Wegen (10<sup>-9</sup>)</td></tr>
+<tr><td><code>PROFILE</code></td><td>Datenzugriff am Ende vergleichen (an)</td></tr>
+<tr><td><code>MAX_FINDINGS</code></td><td>höchste Zeilenzahl der HTML-Datei (300 000)</td></tr>
+<tr><td><code>PROGRESS_SECONDS</code></td><td>wie oft ein langer Schritt seinen Stand meldet (5 s)</td></tr>
+</table></div>
+<details><summary>Originalprotokoll dieses Laufs</summary><pre>BENCHMARK eigener Prozess, Python 3.12.10, 8 Prozessoren
+ n-1  Contingency Analysis AC: 8760 Zeitpunkte
+ QDS  Quasi-Dynamic Simulation AC: 52584 Zeitschritte, 46 Leitungen und Trafos
+
+n-1-Ergebnisse: Contingency Analysis AC gegen Contingency Analysis AC
+Gelesen in PowerFactory: 60402884 Werte in 752.6 s. Das bleibt in jedem Fall dort.
+ Schritte Werte/Seite  PowerFactory  eig. Proz.    Faktor     gespart
+       24       81480         2.8 s       0.3 s    10.6 x       2.5 s  Ergebnis gleich
+      168      559042        15.8 s       1.7 s     9.3 x      14.1 s  Ergebnis gleich
+      730     2497942        68.8 s       4.5 s    15.4 x      64.3 s  Ergebnis gleich
+     2190     7534942       206.6 s      14.1 s    14.7 x     192.5 s  Ergebnis gleich
+     8760    30201442      828.1 s*      57.3 s    14.5 x     770.8 s
+Einordnung aller Werte: PRE_EXISTING 514786, WITHIN 29686656
+  Befunde       Daten  PowerFactory  eig. Proz.    Faktor     gespart
+   300000      135 MB         5.8 s       1.9 s     3.0 x       3.8 s  Ergebnis gleich
+
+QDS-Zeitreihen: Quasi-Dynamic Simulation AC gegen Quasi-Dynamic Simulation AC
+Gelesen in PowerFactory: 4837728 Werte in 40.4 s. Das bleibt in jedem Fall dort.
+ Schritte Werte/Seite  PowerFactory  eig. Proz.    Faktor     gespart
+       24        1104         0.1 s       0.1 s     0.5 x      -0.1 s  Ergebnis gleich
+      168        7728         0.4 s       0.1 s     3.4 x       0.3 s  Ergebnis gleich
+      730       33580         1.8 s       0.2 s    10.8 x       1.6 s  Ergebnis gleich
+     2190      100740         5.5 s       0.3 s    18.5 x       5.2 s  Ergebnis gleich
+    52584     2418864       130.5 s       4.9 s    26.7 x     125.6 s  Ergebnis gleich
+Einordnung aller Werte: WITHIN 2418864
+Keine Auslastung über 100 %: kein HTML-Vergleich.</pre></details>
+</section>
+
 </main>
 </body>
 </html>

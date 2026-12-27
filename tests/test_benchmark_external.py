@@ -65,6 +65,22 @@ class Result(Thing):
         return 0
 
 
+class Export(Thing):
+    """ComRes writing what PowerFactory would: two header rows, then a row number and every column."""
+
+    def SetAttribute(self, name, value):
+        setattr(self, name, value)
+
+    def Execute(self):
+        assert (self.iopt_exp, self.col_Sep, self.dec_Sep) == (6, ";", ",")
+        rows = [["row"] + [column[0].loc_name for column in self.pResult.columns],
+                ["-"] + [column[1] for column in self.pResult.columns]]
+        rows += [["{},0".format(row)] + [str(column[2][row]).replace(".", ",") for column in self.pResult.columns]
+                 for row in range(self.pResult.GetNumberOfRows())]
+        Path(self.f_name).write_text("".join(";".join(row) + "\n" for row in rows), encoding="latin-1")
+        return 0
+
+
 class Study(Thing):
     def __init__(self, results):
         super().__init__("Study", "IntCase")
@@ -74,7 +90,7 @@ class Study(Thing):
         return self.results + [part for result in self.results for part in result.parts]
 
     def CreateObject(self, kind, name):
-        vector = Thing(name, kind)
+        vector = Export(name, kind) if kind == "ComRes" else Thing(name, kind)
         vector.Delete = lambda: self.vectors.remove(vector)
         self.vectors.append(vector)
         return vector
@@ -148,8 +164,79 @@ def test_every_step_is_announced_and_a_long_one_says_how_far_it_is(powerfactory,
     runpy.run_path(str(often))
 
     said = "\n".join(printed)
-    assert "Lese die Auslastungen aus PowerFactory ..." in said and "Stufe 3 von 3: 200 Zeitschritte" in said
+    assert "Lese die Auslastungen aus PowerFactory, Lauf 1 von 5 ..." in said and "Stufe 3 von 3: 200 Zeitschritte" in said
     assert "Lesen OA_261227-100000_C1_N1, Zeitpunkte: " in said
     assert "Vergleich mit und ohne Freischaltung: " in said and "noch etwa" in said
     assert "der eigene Prozess arbeitet seit" in said, "the wait for the own process is visible"
     assert said.count("Ergebnis gleich") == 6 and "VERSCHIEDEN" not in said
+
+
+def runs_of(home):
+    path, = (home / "OutageAssessment" / "benchmark").glob("laeufe_*.csv")
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
+    return [dict(zip(lines[0].split(";"), line.split(";"))) for line in lines[1:]]
+
+
+def test_every_case_runs_five_times_with_statistics_and_resources(powerfactory, tmp_path):
+    _study, printed = powerfactory
+
+    runpy.run_path(str(SCRIPT))
+
+    runs = runs_of(tmp_path)
+    stage = [run for run in runs if (run["teil"], run["schritte"]) == ("QDS", "168")]
+    assert sorted((run["weg"], run["lauf"]) for run in stage) == sorted(
+        (way, str(number)) for way in ("PowerFactory", "eigener Prozess") for number in range(1, 6))
+    assert all(run["gleich"] == "ja" and float(run["sekunden"].replace(",", ".")) >= 0 for run in stage)
+    assert all(run["ram_eigener_prozess_mb"] for run in stage if run["weg"] == "eigener Prozess")
+    assert [run["lauf"] for run in runs if run["teil"] == "n-1 Lesen"] == ["1", "2", "3", "4", "5"]
+    said = "\n".join(printed)
+    assert "Median" in said and "Streuung" in said and "1. Lauf" in said and "Kerne" in said
+    assert "5 von 5 Läufen, abweichende Einträge 0" in said and "Vollständigkeit: 18 von 18" in said
+
+
+def test_a_stage_that_takes_too_long_is_marked_and_not_compared(powerfactory, tmp_path):
+    _study, printed = powerfactory
+    short = tmp_path / "benchmark_short.py"
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "INSIDE_LIMIT_S = 3600 " in text
+    short.write_text(text.replace("INSIDE_LIMIT_S = 3600 ", "INSIDE_LIMIT_S = 0 "), encoding="utf-8")
+
+    runpy.run_path(str(short))
+
+    said = "\n".join(printed)
+    assert "s hochgerechnet, nicht gemessen)" in said
+    assert not [run for run in runs_of(tmp_path) if (run["teil"], run["schritte"], run["weg"]) == ("QDS", "200",
+                                                                                                 "PowerFactory")]
+
+
+def test_the_data_access_is_profiled_and_the_export_checked(powerfactory):
+    study, printed = powerfactory
+
+    runpy.run_path(str(SCRIPT))
+
+    said = "\n".join(printed)
+    assert "Zelle für Zelle" in said and "ganze Spalte" in said and "GetColumnValues" in said
+    assert said.count("Werte gleich auf beiden Wegen: ja") == 2
+    assert "ComRes-Export (CSV): 3 Execute" in said and "9 von 9 Spalten wiedergefunden" in said
+    assert "3 von 3 Spalten wiedergefunden" in said
+    assert not study.vectors, "IntVec and ComRes are deleted"
+
+
+def test_an_export_that_fails_is_reported_and_the_benchmark_ends(powerfactory, monkeypatch):
+    study, printed = powerfactory
+    monkeypatch.setattr(Export, "Execute", lambda self: 1)
+
+    runpy.run_path(str(SCRIPT))
+
+    assert "ComRes-Export nicht möglich: RuntimeError" in "\n".join(printed)
+    assert printed[-1].startswith("Einzelne Läufe: ") and not study.vectors
+
+
+def test_differing_results_are_counted_with_their_size(monkeypatch):
+    monkeypatch.setattr(sys, "argv", ["", "--parse"])       # a child with nothing to do: only the functions
+    script = runpy.run_path(str(SCRIPT))
+    check = script["check"]
+
+    assert check({"a": [1.0, 2]}, {"a": [1.0, 2]}) == (True, 0, 0.0)
+    assert check((1.0,), (1.0 + 1e-12,))[:2] == (True, 0), "within the tolerance"
+    assert check({"a": 1.0, "b": 2}, {"a": 1.5}) == (False, 2, 0.5)
