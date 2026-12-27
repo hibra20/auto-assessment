@@ -65,6 +65,12 @@ def find_qt():
         try:
             modules = [importlib.import_module(name + '.' + part) for part in ('QtCore', 'QtGui', 'QtWidgets')]
         except (ImportError, OSError) as exc:
+            if isinstance(exc, ModuleNotFoundError) and str(exc.name).startswith(name + '.'):
+                # A folder an uninstall left behind, or a half installation: not installed. Forgotten, so that the next
+                # look does not take it for a loaded binding and finds what is installed meanwhile.
+                for key in [key for key in sys.modules if key == name or key.startswith(name + '.')]:
+                    del sys.modules[key]
+                continue
             raise CaseManagerUnavailable('{} could not be loaded: {}. Check the Python version, the architecture and '
                                          'the Qt installation.'.format(name, exc)) from None
         return (name,) + tuple(modules)

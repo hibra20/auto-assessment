@@ -5,6 +5,11 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.12
+
+- A PyQt folder left behind by an uninstall (no module 'PyQt5.QtCore') counts as not installed: PyQt6 is installed
+  instead of the run stopping with 'could not be loaded'.
+
 ## 9.3.11
 
 - Missing PyQt is installed by the tool itself into the Python PowerFactory runs on (PyQt6 6.12.1, for the user when
