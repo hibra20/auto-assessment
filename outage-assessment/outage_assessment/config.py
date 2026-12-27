@@ -35,8 +35,8 @@ TEMPLATE_VERSION = '7.6.0'
 DATA_CONTRACT_VERSION = '7.6'
 RUN_REFERENCE_CASE = True
 # Where the planning cases come from:
-#   'gui'        open the case manager; without PyQt use the saved
-#                configuration, without one fall back to 'per_outage'
+#   'gui'        open the case manager; without PyQt the run stops and
+#                calculates nothing
 #   'saved'      the configuration saved for this project, no dialog
 #   'per_outage' one case per planned outage in the simulated period
 CASE_SOURCE = 'gui'

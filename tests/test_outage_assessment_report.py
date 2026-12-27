@@ -2406,35 +2406,22 @@ def test_main_still_returns_success_after_publishing_a_report(monkeypatch):
     assert app.report.tables
 
 
-def test_v31_without_tkinter_the_saved_configuration_is_used(monkeypatch):
+@pytest.mark.parametrize("saved", [True, False])
+def test_without_the_window_nothing_is_calculated_that_nobody_chose(monkeypatch, saved):
     outages = (PlannedOutage("FS1"), PlannedOutage("FS2"))
     app = App(outages)
     monkeypatch.setattr(oa_config, "CASE_SOURCE", "gui")
-    _save_cases([{"id": "A", "name": "A", "outages": [_key(outages[1])]}])
+    if saved:
+        _save_cases([{"id": "A", "name": "A", "outages": [_key(outages[1])]}])
 
     def unavailable(*_args, **_kwargs):
-        raise gui_qt.CaseManagerUnavailable("no display")
+        raise gui_qt.CaseManagerUnavailable("Neither PyQt6 nor PyQt5 is installed.")
     monkeypatch.setattr(gui_window, "run_case_manager", unavailable)
 
-    app_run.execute_outage_assessment(app)
-
-    assert app.qds.active_outages[1] == ["FS2"]
-    assert any("Using the saved configuration revision 1" in line for line in app.messages)
-
-
-def test_v31_without_tkinter_and_without_configuration_falls_back_to_one_case_per_outage(monkeypatch):
-    app = App((PlannedOutage("FS1"), PlannedOutage("FS2")))
-    monkeypatch.setattr(oa_config, "CASE_SOURCE", "gui")
-
-    def unavailable(*_args, **_kwargs):
-        raise gui_qt.CaseManagerUnavailable("no display")
-    monkeypatch.setattr(gui_window, "run_case_manager", unavailable)
-
-    app_run.execute_outage_assessment(app)
-
-    assert app.qds.active_outages[1:] == [["FS1"], ["FS2"]]
-    meta = app.report.tables["ReportMeta"]["values"]
-    assert "case manager unavailable" in meta[0, "case_source_text"]
+    with pytest.raises(runtime_errors.OutageAssessmentError, match="Nothing was calculated") as error:
+        app_run.execute_outage_assessment(app)
+    assert "PyQt" in str(error.value) and "CASE_SOURCE" in str(error.value)
+    assert app.qds.execute_calls == 0 and not app.report.tables
 
 
 def _damaged_cases():

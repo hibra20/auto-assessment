@@ -128,18 +128,11 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
                                       contingencies=contingencies, kept=kept, elements=elements,
                                       stages=stages, variations=variations, damage=str(damage or ""))
     except CaseManagerUnavailable as exc:
-        if damage is not None:
-            # Without the window nobody can decide; another set of cases must not be calculated instead.
-            raise OutageAssessmentError("{} {}".format(exc, damage)) from None
-        if saved is not None:
-            logger.write("CASES", "{} Using the saved configuration revision {} instead.".format(exc, saved.get("revision")), 3, "WARNING")
-            return planning_requests.resolve_request(saved, records, period, "saved",
-                                   "saved configuration revision {} (case manager unavailable)".format(saved.get("revision")))
-        logger.write("CASES", "{} No saved configuration exists, so every planned outage in the simulated period is "
-                     "calculated as its own case.".format(exc), 3, "WARNING")
-        request = per_outage_request(records, candidates, period, project_key)
-        request["source_text"] += " (case manager unavailable)"
-        return request
+        # Without the window nobody has chosen what to calculate: nothing is calculated in its place.
+        raise OutageAssessmentError(
+            "{} Nothing was calculated and nothing was changed. Install PyQt6 in the Python of PowerFactory and start "
+            "again. To run without the window on purpose, set CASE_SOURCE in outage_assessment/config.py to 'saved' or "
+            "'per_outage'.{}".format(exc, " {}".format(damage) if damage else "")) from None
     if config is None:
         raise OutageAssessmentCancelled("Cancelled in the case manager. Nothing was calculated and nothing was changed.")
     try:

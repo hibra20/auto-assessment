@@ -96,9 +96,7 @@ flowchart TD
     SRC -- saved --> SV["gespeicherte Konfiguration"]
     SRC -- per_outage --> PO["je Außerbetriebnahme ein Fall"]
     G -- Abbrechen --> X(["Stopp: nichts gerechnet,<br/>nichts geändert"])
-    G -- "Fenster öffnet nicht" --> FB{"gespeicherte Konfiguration?"}
-    FB -- ja --> SV
-    FB -- nein --> PO
+    G -- "Fenster öffnet nicht" --> E(["Abbruch mit Meldung:<br/>nichts gerechnet"])
     G -- "Start calculation" --> RQ
     SV --> RQ
     PO --> RQ["Fälle auflösen: Mitglieder, Fenster,<br/>Regeln, Netzzustände, Fingerabdrücke"]
@@ -150,7 +148,7 @@ Outages* während der Läufe.
 
    | `CASE_SOURCE` | Verhalten |
    |---|---|
-   | `'gui'` (Standard) | der Fallmanager öffnet sich; PowerFactory wartet, bis er geschlossen ist. *Start calculation* übergibt die Konfiguration, *Cancel* beendet den Lauf ohne jede Änderung. Kann das Fenster nicht öffnen, gilt die gespeicherte Konfiguration; ohne sie wird jede Außerbetriebnahme im Zeitraum ein eigener Fall. |
+   | `'gui'` (Standard) | der Fallmanager öffnet sich; PowerFactory wartet, bis er geschlossen ist. *Start calculation* übergibt die Konfiguration, *Cancel* beendet den Lauf ohne jede Änderung. Kann das Fenster nicht öffnen, bricht der Lauf mit Meldung ab und rechnet nichts. |
    | `'saved'` | die für dieses Projekt gespeicherte Konfiguration, ohne Fenster |
    | `'per_outage'` | je Außerbetriebnahme im simulierten Zeitraum ein Fall, ohne Fenster |
 

@@ -144,7 +144,7 @@ Unter macOS wirkt Command wie Ctrl.
 
 | `CASE_SOURCE` | Verhalten |
 |---|---|
-| `'gui'` (Standard) | das Fenster, vorbelegt mit der gespeicherten Konfiguration. Kann es nicht öffnen: die gespeicherte Konfiguration; ohne sie je Außerbetriebnahme ein Fall. Der Bericht nennt die Quelle. |
+| `'gui'` (Standard) | das Fenster, vorbelegt mit der gespeicherten Konfiguration. Kann es nicht öffnen (etwa ohne PyQt): Abbruch mit Meldung, nichts wird gerechnet. |
 | `'saved'` | die gespeicherte Konfiguration, ohne Fenster |
 | `'per_outage'` | je Planned Outage ein Fall, ohne Fenster, ohne Fallgrenze |
 
@@ -154,7 +154,7 @@ Benutzer und Zeit.
 
 Ist die Datei beschädigt, öffnet das Fenster ohne Fälle und nennt Datei und Grund. Die Datei bleibt, wie sie ist, bis
 gespeichert wird; vorher entsteht daneben die Kopie `….damaged-Datum-Uhrzeit`. Mit `'saved'` oder ohne Fenster endet der
-Lauf mit dieser Meldung, statt andere Fälle zu rechnen.
+Lauf mit einer Meldung, die den Schaden nennt, statt andere Fälle zu rechnen.
 
 ## Das Fenster ausprobieren, ohne zu rechnen
 

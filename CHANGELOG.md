@@ -5,6 +5,11 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.10
+
+- Without PyQt the run stops with an error and calculates nothing. Before, it calculated the saved cases, or one case per
+  planned outage, after only a warning. CASE_SOURCE 'saved' and 'per_outage' still run without the window.
+
 ## 9.3.9
 
 ## 9.3.8
