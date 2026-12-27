@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Benchmark: Was ein eigener Python-Prozess bringt</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #f4f6f8; padding: 24px; }
+  main { max-width: 1280px; margin: 0 auto; }
+  .figure { background: #fff; border: 1px solid #cfd7de; border-radius: 8px; overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 960px; }
+  @page { size: A4 landscape; margin: 8mm; }
+  @media print { body { padding: 0; background: #fff; } .figure { border: 0; overflow: visible; } svg { min-width: 0; } }
+</style>
+</head>
+<body>
+<main>
+<div class="figure">
+<svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="benchmark-ablauf-title benchmark-ablauf-desc" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+  <title id="benchmark-ablauf-title">Ablauf des Benchmarks und gemessene Zeiten</title>
+  <desc id="benchmark-ablauf-desc">Der Benchmark liest echte PowerFactory-Ergebnisse, wertet dieselben Werte in einem eigenen Python-Prozess und im Python von PowerFactory aus, prüft die Gleichheit und stellt die Zeiten gegenüber.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5d6b78"/></marker>
+  </defs>
+  <rect width="1280" height="720" fill="#ffffff"/>
+
+  <text x="40" y="44" font-size="13" font-weight="700" letter-spacing="2" fill="#0b6bcb">BENCHMARK</text>
+  <text x="40" y="80" font-size="30" font-weight="700" fill="#17212b">Wie viel Zeit spart ein eigener Python-Prozess?</text>
+  <text x="40" y="108" font-size="16" fill="#5d6b78">Dieselben echten Ergebnisse, zwei Rechenwege, ein direkter Vergleich</text>
+
+  <rect x="340" y="144" width="596" height="320" rx="8" fill="#f7f9fb" stroke="#cfd7de" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="360" y="168" font-size="12" font-weight="700" letter-spacing="1" fill="#5d6b78">STUFE FÜR STUFE: 24 · 168 · 730 · 2 190 · ALLE ZEITSCHRITTE</text>
+
+  <g fill="none" stroke="#5d6b78" stroke-width="1.6">
+    <path d="M 288,276 H 316 Q 324,276 324,268 V 244 Q 324,236 332,236 H 360" marker-end="url(#arrow)"/>
+    <path d="M 288,324 H 316 Q 324,324 324,332 V 372 Q 324,380 332,380 H 360" marker-end="url(#arrow)"/>
+    <path d="M 680,236 H 700 Q 708,236 708,244 V 300"/>
+    <path d="M 680,380 H 700 Q 708,380 708,372 V 300"/>
+    <path d="M 708,300 H 736" marker-end="url(#arrow)"/>
+    <path d="M 912,300 H 976" marker-end="url(#arrow)"/>
+    <path d="M 824,364 V 404" marker-end="url(#arrow)"/>
+  </g>
+  <circle cx="708" cy="300" r="4" fill="#17212b"/>
+  <g font-size="12" font-weight="600" fill="#5d6b78">
+    <text x="956" y="290" text-anchor="middle">JA</text>
+    <text x="836" y="389">NEIN</text>
+  </g>
+
+  <rect x="40" y="232" width="248" height="136" rx="6" fill="#ffffff" stroke="#17212b" stroke-width="1.2"/>
+  <text x="60" y="264" font-size="17" font-weight="700" fill="#17212b">Echte Ergebnisse lesen</text>
+  <text x="60" y="290" font-size="13" fill="#5d6b78">n-1 und Zeitreihen aus dem</text>
+  <text x="60" y="308" font-size="13" fill="#5d6b78">Berechnungsfall</text>
+  <text x="60" y="334" font-size="13" fill="#5d6b78">Nichts wird neu gerechnet.</text>
+  <text x="60" y="352" font-size="13" fill="#5d6b78">Lesezeit steht getrennt da.</text>
+
+  <rect x="360" y="188" width="320" height="96" rx="6" fill="#e6f1fc" stroke="#0b6bcb" stroke-width="2.4"/>
+  <text x="380" y="218" font-size="17" font-weight="700" fill="#17212b">a) Eigener Python-Prozess</text>
+  <text x="380" y="242" font-size="13" fill="#5d6b78">Werte hin, auswerten, Ergebnis zurück</text>
+  <text x="380" y="262" font-size="13" font-weight="600" fill="#0b6bcb">Die Übergabe wird mitgestoppt.</text>
+
+  <rect x="360" y="332" width="320" height="96" rx="6" fill="#ffffff" stroke="#17212b" stroke-width="1.2"/>
+  <text x="380" y="362" font-size="17" font-weight="700" fill="#17212b">b) Python in PowerFactory</text>
+  <text x="380" y="386" font-size="13" fill="#5d6b78">wertet dieselben Werte aus</text>
+  <text x="380" y="406" font-size="13" fill="#5d6b78">Über 10 Minuten: wird hochgerechnet.</text>
+  <text x="360" y="450" font-size="12" fill="#5d6b78">Aufgabe für beide: Überlasten, Maximum, Stunden, Dauer</text>
+
+  <polygon points="824,236 912,300 824,364 736,300" fill="#ffffff" stroke="#17212b" stroke-width="1.2"/>
+  <g font-size="14" font-weight="700" fill="#17212b" text-anchor="middle">
+    <text x="824" y="296">Gleiches</text>
+    <text x="824" y="314">Ergebnis?</text>
+  </g>
+
+  <rect x="744" y="404" width="160" height="40" rx="6" fill="#ffffff" stroke="#5d6b78" stroke-width="1" stroke-dasharray="4,3"/>
+  <text x="824" y="429" font-size="13" fill="#17212b" text-anchor="middle">wird gemeldet</text>
+
+  <rect x="976" y="232" width="264" height="136" rx="6" fill="#ffffff" stroke="#17212b" stroke-width="1.2"/>
+  <text x="996" y="264" font-size="17" font-weight="700" fill="#17212b">Zeiten gegenüberstellen</text>
+  <text x="996" y="290" font-size="13" fill="#5d6b78">PowerFactory und eigener</text>
+  <text x="996" y="308" font-size="13" fill="#5d6b78">Prozess, Faktor, gesparte Zeit</text>
+  <text x="996" y="334" font-size="13" fill="#5d6b78">Dazu eine HTML-Datei, auch</text>
+  <text x="996" y="352" font-size="13" fill="#5d6b78">auf beiden Wegen geschrieben.</text>
+
+  <text x="40" y="496" font-size="13" font-weight="700" letter-spacing="2" fill="#5d6b78">BISHER GEMESSEN: PYTHON IN POWERFACTORY → EIGENER PROZESS</text>
+
+  <rect x="40" y="512" width="384" height="128" rx="8" fill="#e6f1fc" stroke="#0b6bcb" stroke-width="2.4"/>
+  <text x="64" y="562" font-size="34" font-weight="700" fill="#0b6bcb">6:08 min → 12 s</text>
+  <text x="64" y="594" font-size="15" font-weight="600" fill="#17212b">n-1-Auswertung im Tool</text>
+  <text x="64" y="618" font-size="13" fill="#5d6b78">IEEE39, 1,8 Mio. Ergebnisse, gleiche Daten</text>
+
+  <rect x="448" y="512" width="384" height="128" rx="8" fill="#eef1f4"/>
+  <text x="472" y="562" font-size="34" font-weight="700" fill="#17212b">42 s → 0,3 s</text>
+  <text x="472" y="594" font-size="15" font-weight="600" fill="#17212b">reine Rechnung</text>
+  <text x="472" y="618" font-size="13" fill="#5d6b78">Matrixprodukt 200 × 200</text>
+
+  <rect x="856" y="512" width="384" height="128" rx="8" fill="#eef1f4"/>
+  <text x="880" y="562" font-size="34" font-weight="700" fill="#17212b">5,8 s → 1,1 s</text>
+  <text x="880" y="594" font-size="15" font-weight="600" fill="#17212b">Tabellenarbeit samt Übergabe</text>
+  <text x="880" y="618" font-size="13" fill="#5d6b78">500 000 Werte</text>
+
+  <text x="40" y="676" font-size="15" fill="#17212b"><tspan font-weight="700">Fair verglichen:</tspan> dieselben Werte · Übergabe mitgemessen · Ergebnisse geprüft · am Netz ändert sich nichts</text>
+  <text x="40" y="700" font-size="12" fill="#5d6b78">Die drei Zahlen stammen aus dem Tool (Versionen 8.10.2 und 8.11.0) und aus Prüfskripten, noch nicht aus diesem Benchmark.</text>
+</svg>
+</div>
+</main>
+</body>
+</html>

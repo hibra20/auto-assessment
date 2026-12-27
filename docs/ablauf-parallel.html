@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outage Assessment: Was läuft nacheinander, was gleichzeitig</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font: 15px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; background: #f4f6f8; color: #17212b;
+         padding: 32px 24px; }
+  main { max-width: 962px; margin: 0 auto; }
+  h1 { font-size: 26px; line-height: 1.2; margin-bottom: 8px; }
+  h2 { font-size: 18px; margin: 32px 0 8px; }
+  .sub { color: #5d6b78; margin-bottom: 16px; }
+  .figure { background: #fff; border: 1px solid #cfd7de; border-radius: 8px; overflow-x: auto; }
+  svg { display: block; width: 100%; min-width: 960px; }
+  .note { color: #5d6b78; font-size: 13px; margin-top: 8px; }
+  details { margin-top: 32px; }
+  summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; background: #fff; font-size: 14px; }
+  th, td { border: 1px solid #cfd7de; padding: 8px 10px; text-align: left; vertical-align: top; }
+  th { background: #eef1f4; }
+  td.time { white-space: nowrap; text-align: right; }
+  @media print { body { padding: 0; background: #fff; } .figure { overflow: visible; } svg { min-width: 0; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Was läuft nacheinander, was gleichzeitig?</h1>
+  <p class="sub">Von oben nach unten lesen. <b>Links</b> steht, was der Reihe nach passieren muss. <b>Rechts</b> steht,
+  was nebenher läuft.</p>
+
+  <div class="figure">
+  <svg viewBox="0 0 960 680" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ablauf-parallel-title ablauf-parallel-desc" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <title id="ablauf-parallel-title">Ablauf: nacheinander und gleichzeitig</title>
+    <desc id="ablauf-parallel-desc">Sechs Schritte laufen in PowerFactory der Reihe nach; daneben rechnet PowerFactory auf mehreren Kernen, ein eigenes Python wertet aus und ein eigenes Programm schreibt den HTML-Bericht.</desc>
+    <defs>
+      <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#5d6b78"/></marker>
+    </defs>
+    <rect width="960" height="680" fill="#ffffff"/>
+
+    <rect x="16" y="16" width="440" height="648" rx="8" fill="#eef1f4"/>
+    <rect x="520" y="16" width="424" height="648" rx="8" fill="#eef7f1"/>
+    <text x="40" y="48" font-size="15" font-weight="700" fill="#17212b">Nacheinander</text>
+    <text x="40" y="66" font-size="12" fill="#5d6b78">in PowerFactory, ein Schritt nach dem anderen</text>
+    <text x="544" y="48" font-size="15" font-weight="700" fill="#2e7d4f">Gleichzeitig daneben</text>
+    <text x="544" y="66" font-size="12" fill="#5d6b78">das haben wir nebenher laufen</text>
+
+    <g fill="none" stroke="#5d6b78" stroke-width="1.6" marker-end="url(#arrow)">
+      <path d="M 264,152 V 176"/><path d="M 264,248 V 272"/><path d="M 264,344 V 368"/>
+      <path d="M 264,440 V 464"/><path d="M 264,536 V 560"/>
+      <path d="M 432,212 H 544"/>
+      <path d="M 432,404 H 544"/>
+      <path d="M 544,484 H 432"/>
+      <path d="M 432,512 H 480 Q 488,512 488,520 V 588 Q 488,596 496,596 H 544"/>
+    </g>
+    <g font-size="11" fill="#5d6b78" text-anchor="middle">
+      <text x="488" y="396">WERTE</text>
+      <text x="488" y="474">ERGEBNIS</text>
+    </g>
+
+    <g fill="#ffffff" stroke="#5d6b78" stroke-width="1">
+      <rect x="96" y="80" width="336" height="72" rx="8"/>
+      <rect x="96" y="176" width="336" height="72" rx="8"/>
+      <rect x="96" y="272" width="336" height="72" rx="8"/>
+      <rect x="96" y="368" width="336" height="72" rx="8"/>
+      <rect x="96" y="464" width="336" height="72" rx="8"/>
+      <rect x="96" y="560" width="336" height="72" rx="8"/>
+    </g>
+
+    <g fill="#17212b">
+      <circle cx="56" cy="116" r="16"/><circle cx="56" cy="212" r="16"/><circle cx="56" cy="308" r="16"/>
+      <circle cx="56" cy="404" r="16"/><circle cx="56" cy="500" r="16"/><circle cx="56" cy="596" r="16"/>
+    </g>
+    <g fill="#ffffff" font-size="14" font-weight="700" text-anchor="middle">
+      <text x="56" y="121">1</text><text x="56" y="217">2</text><text x="56" y="313">3</text>
+      <text x="56" y="409">4</text><text x="56" y="505">5</text><text x="56" y="601">6</text>
+    </g>
+
+    <g fill="#17212b" font-size="15" font-weight="600">
+      <text x="112" y="112">Planungsfälle wählen</text>
+      <text x="112" y="208">Netz über die Zeit rechnen</text>
+      <text x="112" y="304">Ausfälle durchrechnen (n-1)</text>
+      <text x="112" y="400">n-1-Ergebnisse auslesen</text>
+      <text x="112" y="496">Bericht befüllen</text>
+      <text x="112" y="592">PDF erzeugen</text>
+    </g>
+    <g fill="#5d6b78" font-size="12">
+      <text x="112" y="132">der Anwender entscheidet</text>
+      <text x="112" y="228">ohne und mit Freischaltungen, Fall für Fall</text>
+      <text x="112" y="324">ein Fall nach dem anderen</text>
+      <text x="112" y="420">nur das Skript sieht das Modell</text>
+      <text x="112" y="516">schreibt in PowerFactory</text>
+      <text x="112" y="612">macht PowerFactory selbst</text>
+    </g>
+    <g fill="#17212b" font-size="15" font-weight="700" text-anchor="end">
+      <text x="416" y="228">0:27</text>
+      <text x="416" y="324">1:22</text>
+      <text x="416" y="420">3:31</text>
+      <text x="416" y="516">1:51</text>
+    </g>
+
+    <rect x="544" y="176" width="376" height="72" rx="8" fill="#ffffff" stroke="#2e7d4f" stroke-width="1.4"/>
+    <text x="560" y="208" font-size="15" font-weight="600" fill="#17212b">Auf mehreren Kernen rechnen</text>
+    <text x="560" y="228" font-size="12" fill="#5d6b78">das kann PowerFactory selbst, wir schalten es ein</text>
+
+    <text x="560" y="304" font-size="12" font-style="italic" fill="#5d6b78">Zu 3: Verteilen ist möglich, war aber langsamer</text>
+    <text x="560" y="322" font-size="12" font-style="italic" fill="#5d6b78">(24 Zeitpunkte: 7,4 s statt 0,8 s). Deshalb aus.</text>
+
+    <rect x="544" y="376" width="376" height="136" rx="8" fill="#e6f1fc" stroke="#0b6bcb" stroke-width="2.4"/>
+    <text x="560" y="408" font-size="15" font-weight="600" fill="#17212b">Auswerten im eigenen Python</text>
+    <text x="560" y="428" font-size="12" fill="#5d6b78">n-1 vergleichen und zusammenfassen</text>
+    <text x="560" y="464" font-size="24" font-weight="700" fill="#0b6bcb">12 s statt 6:08 min</text>
+    <text x="560" y="492" font-size="12" fill="#5d6b78">läuft für Fall 1, während Fall 2 ausgelesen wird</text>
+
+    <rect x="544" y="560" width="376" height="72" rx="8" fill="#ffffff" stroke="#2e7d4f" stroke-width="1.4"/>
+    <text x="560" y="592" font-size="15" font-weight="600" fill="#17212b">HTML-Bericht schreiben</text>
+    <text x="560" y="612" font-size="12" fill="#5d6b78">eigenes Programm, der Lauf wartet nicht darauf</text>
+  </svg>
+  </div>
+
+  <h2>Was es bringt: 17 Minuten werden 11</h2>
+  <div class="figure">
+  <svg viewBox="0 0 960 176" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ablauf-gewinn-title ablauf-gewinn-desc" font-family="system-ui, -apple-system, 'Segoe UI', sans-serif">
+    <title id="ablauf-gewinn-title">Dauer eines Laufs vorher und nachher</title>
+    <desc id="ablauf-gewinn-desc">Vorher 17:00 Minuten, davon 6:08 Auswertung; nachher 11:08 Minuten, davon 12 Sekunden Auswertung.</desc>
+    <rect width="960" height="176" fill="#ffffff"/>
+    <g font-size="14" font-weight="600" fill="#17212b">
+      <text x="32" y="52">Vorher</text><text x="32" y="108">Nachher</text>
+    </g>
+    <rect x="112" y="28" width="460" height="40" fill="#c3ccd4"/>
+    <rect x="572" y="28" width="260" height="40" fill="#0b6bcb"/>
+    <rect x="112" y="84" width="463" height="40" fill="#c3ccd4"/>
+    <rect x="575" y="84" width="9" height="40" fill="#0b6bcb"/>
+    <g font-size="13" fill="#17212b" text-anchor="middle">
+      <text x="342" y="53">alles Übrige</text><text x="343" y="109">alles Übrige</text>
+    </g>
+    <text x="702" y="53" font-size="13" font-weight="600" fill="#ffffff" text-anchor="middle">Auswertung 6:08</text>
+    <text x="592" y="109" font-size="13" font-weight="600" fill="#0b6bcb">Auswertung 0:12</text>
+    <g font-size="15" font-weight="700" fill="#17212b" text-anchor="end">
+      <text x="928" y="53">17:00</text><text x="928" y="109">11:08</text>
+    </g>
+    <text x="112" y="156" font-size="12" fill="#5d6b78">Balken maßstäblich. Gleiches Netz, gleiche Daten, gleiche Ergebnisse.</text>
+  </svg>
+  </div>
+  <p class="note">Gemessen am kleinen Testnetz IEEE39 am 24.12.2026 (Balken: Version 8.10.2 und 8.11.0; Zeiten an den
+  Schritten: Version 8.11.2). Größere Netze sind noch nicht gemessen. Dass Auslesen und Auswerten gleichzeitig laufen,
+  kam erst danach dazu und steckt in diesen Zeiten noch nicht. Beim allerersten Start installiert das Tool nebenher
+  fehlende Pakete.</p>
+
+  <details>
+    <summary>Alle Zahlen und Gründe als Tabelle</summary>
+    <div class="scroll">
+    <table>
+      <tr><th>Schritt</th><th>Gleichzeitig?</th><th>Gewinn oder Grund</th><th>IEEE39</th></tr>
+      <tr><td>Netz über die Zeit rechnen (QDS)</td><td>Fälle nacheinander, innerhalb eines Falls ja</td>
+        <td>PowerFactory verteilt die Simulation auf eigene Prozesse. Die Fälle stellen denselben Berechnungsfall um
+        und kommen deshalb nacheinander.</td><td class="time">0:27</td></tr>
+      <tr><td>Ausfälle durchrechnen (n-1)</td><td>nein, wählbar</td>
+        <td>Verteilt war es bei wenigen Zeitpunkten langsamer (24: 7,4 s statt 0,8 s; 168: 14,9 s statt 5,1 s).</td>
+        <td class="time">1:22</td></tr>
+      <tr><td>n-1-Ergebnisse auslesen</td><td>nein</td>
+        <td>Auf das Modell greift nur das Skript in PowerFactory zu, ein Aufruf nach dem anderen.</td>
+        <td class="time">3:31</td></tr>
+      <tr><td>Vergleichen und zusammenfassen</td><td><b>ja, eigener Prozess</b></td>
+        <td>Nur noch Rechnen mit gelesenen Werten. Das Python in PowerFactory ist dabei viel langsamer.</td>
+        <td class="time">6:08 → 0:12</td></tr>
+      <tr><td>Bericht befüllen</td><td>nein</td>
+        <td>Das Übergeben (1:37) schreibt nach PowerFactory. Das Bauen der Tabellen (0:14) ließe sich auslagern,
+        läuft aber noch dort.</td><td class="time">1:51</td></tr>
+      <tr><td>HTML-Bericht</td><td>ja, eigenes Programm</td>
+        <td>In PowerFactory noch nicht gemessen.</td><td class="time">–</td></tr>
+      <tr><td>DC screening (wählbares Verfahren, nicht im Bild)</td><td>nein</td>
+        <td>Am IEEE39 wählt es alle Ausfälle aus und spart deshalb nichts.</td><td class="time">2:51</td></tr>
+      <tr><td>Übriges</td><td>nein</td><td>Nicht einzeln aufgeschlüsselt.</td><td class="time">2:21</td></tr>
+      <tr><th colspan="3">Ganzer Lauf (Version 8.11.2)</th><th style="text-align:right">12:35</th></tr>
+    </table>
+    </div>
+  </details>
+</main>
+</body>
+</html>
