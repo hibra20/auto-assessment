@@ -1,31 +1,33 @@
 """Benchmark: wie viel Zeit spart ein eigener Python-Prozess gegenüber dem Python in PowerFactory?
 
-Eigenständiges Skript: eine Datei, nur die Standardbibliothek, kein Tool, kein Projekt, keine Änderung am Modell.
-Die Arbeit ist der Auswertung nachgebildet, mit erfundenen Daten:
+Eigenständiges ComPython mit echten Ergebnissen aus dem aktiven Berechnungsfall. Gerechnet wird nichts neu: erst die
+Ausfallanalyse oder die quasi-dynamische Simulation ausführen (auch über ein Jahr) oder das Tool laufen lassen.
+Gelesen werden die Auslastungen der Leitungen und Transformatoren aus
 
-1. n-1: je Stunde, Ausfall und Betriebsmittel den Wert mit Freischaltung gegen den ohne einordnen und je
-   Betriebsmittel Maximum, Stunden über der Grenze und längste Dauer sammeln; 24 Stunden bis ein Jahr
-2. HTML-Bericht: aus 10 000 bis 300 000 Befunden sortieren, zählen und eine HTML-Datei schreiben
+1. den aufbewahrten n-1-Ergebnissen (OA_..._N1 ohne und OA_..._N1P mit Freischaltung)
+2. den QDS-Zeitreihen (OA_..._REF als Vergleich zu OA_..._<Fall>)
 
-Jede Größe wird zweimal gerechnet: in diesem Python und in einem eigenen python.exe. Bei n-1 zählt für den eigenen
-Prozess die Übergabe der Daten hin und zurück mit. Beide Ergebnisse werden verglichen.
+Gibt es zu einem Ergebnis keinen Partner, wird es mit sich selbst verglichen. Andere Ergebnisse lassen sich unten
+bei N1_PAIR und QDS_PAIR nennen; die gefundenen stehen mit ihrer Größe im Ausgabefenster.
 
-In PowerFactory: diese Datei als Skriptdatei eines ComPython eintragen (nicht den Text einfügen) und ausführen. Das
-Fenster reagiert während der Messung nicht. INSIDE_LIMIT_S begrenzt die Wartezeit: eine Stufe, die in PowerFactory
-länger dauern würde, wird hochgerechnet (mit * markiert).
+Die gelesenen Werte werden in Stufen zweimal ausgewertet (neue, verschlechterte und bestehende Überlasten, Maximum,
+Stunden und Dauer): im Python von PowerFactory und in einem eigenen python.exe, mit der Übergabe hin und zurück. Aus
+den gefundenen Überlasten wird außerdem einmal auf beiden Wegen eine HTML-Datei geschrieben. Die Ergebnisse beider
+Wege werden verglichen. Das Lesen bleibt in jedem Fall in PowerFactory und wird getrennt gemessen.
 
-Außerhalb:   python benchmark_external.py
-Das zeigt, wie die Zeiten mit der Datenmenge wachsen und was die Übergabe kostet, nicht den Gewinn gegenüber
-PowerFactory.
+Am Projekt ändert sich nichts außer einem IntVec im Berechnungsfall, mit dem ganze Spalten gelesen werden; er wird
+am Ende gelöscht. Diese Datei als Skriptdatei eines ComPython eintragen (nicht den Text einfügen). Das Fenster
+reagiert während der Messung nicht. INSIDE_LIMIT_S begrenzt die Wartezeit: eine Stufe, die in PowerFactory länger
+dauern würde, wird hochgerechnet (mit * markiert).
 
 Die Tabelle steht im Ausgabefenster und unter ~/OutageAssessment/benchmark.
 """
 
 import gc
 import json
-import math
 import os
 import pickle
+import re
 import shutil
 import subprocess
 import sys
@@ -36,23 +38,139 @@ from datetime import datetime
 # Nur nötig, wenn PowerFactory __file__ nicht setzt: der volle Pfad dieser Datei.
 SCRIPT = r''
 
-HOURS = (24, 168, 730, 8760)        # Stunden je Stufe; 8760 = ein Jahr
-CONTINGENCIES = 30                  # Werte je Stunde und Seite = CONTINGENCIES x ELEMENTS; an das Netz anpassen
-ELEMENTS = 60
-FINDINGS = (10_000, 100_000, 300_000)
+N1_PAIR = ('', '')                  # Namen (ohne, mit Freischaltung); leer: das größte Ergebnis
+QDS_PAIR = ('', '')                 # Namen (Vergleich, Fall); leer: das größte Ergebnis
+STAGES = (24, 168, 730, 2190)       # Zeitschritte je Stufe; die letzte Stufe sind immer alle gelesenen
 INSIDE_LIMIT_S = 600
+MAX_FINDINGS = 300_000              # Zeilen der HTML-Datei
 
 LIMIT = 100.0                       # % Auslastung
-RECORDED = 80.0                     # darunter steht kein Wert, wie bei einer Ausfallanalyse
 TOLERANCE = 0.2
 BYTES_PER_CELL = 450                # Speicher je Wert: beide Seiten und die Kopie im zweiten Prozess (grob)
 PAGE_ROWS = 2000                    # Zeilen je Fall in der HTML-Datei
+LOADING = ('c:loading', 'm:loading')
+BRANCHES = ('ElmLne', 'ElmTr2', 'ElmTr3')
+BUFFER_NAME = 'OA_benchmark_buffer'
 
 APP = None
 LOG_PATH = None
 
 
-# ---------------------------------------------------------------- die nachgebildete Auswertung
+# ---------------------------------------------------------------- Lesen aus PowerFactory
+def usable(value):
+    """Eine Auslastung; None für alles, was kein Wert ist (nicht aufgezeichnet, 1e35, keine Zahl)."""
+    return value if isinstance(value, float) and 0.0 < value < 1e30 else None
+
+
+def cell(returned):
+    return usable(returned[1]) if returned[0] == 0 else None
+
+
+def loading_columns(result):
+    """{voller Pfad der Leitung oder des Trafos: Spalte mit der Auslastung}"""
+    found = {}
+    for column in range(result.GetNumberOfColumns()):
+        variable = result.GetVariable(column)
+        element = result.GetObject(column) if variable in LOADING else None
+        if element is None or element.GetClassName() not in BRANCHES:
+            continue
+        path = element.GetFullName()
+        if variable == LOADING[0] or path not in found:
+            found[path] = column
+    return found
+
+
+def column_values(result, column, rows, vector):
+    """Eine ganze Spalte mit einem Aufruf, ohne IntVec oder bei einem Fehler Zelle für Zelle."""
+    if vector is not None and result.GetColumnValues(vector, column) == 0:
+        found = vector.V
+        if len(found) == rows:
+            return [usable(value) for value in found]
+    return [cell(result.GetValue(row, column)) for row in range(rows)]
+
+
+def read_series(result, vector, limit):
+    """QDS-Ergebnis -> {Zeitschritt: {('n-0', Betriebsmittel): Wert oder None}} der ersten `limit` Schritte."""
+    result.Load()
+    try:
+        rows = result.GetNumberOfRows()
+        steps = [{} for _ in range(min(rows, limit))]
+        for path, column in loading_columns(result).items():
+            for step, value in zip(steps, column_values(result, column, rows, vector)):
+                step[('n-0', path)] = value
+    finally:
+        result.Release()
+    return dict(enumerate(steps))
+
+
+def read_sweep(parts, vector, limit):
+    """n-1-Ergebnis -> {Zeitpunkt: {(Ausfall, Betriebsmittel): Wert oder None}} der ersten `limit` Zeitpunkte."""
+    found = {}
+    for part in parts[:limit]:
+        part.Load()
+        try:
+            rows = part.GetNumberOfRows()
+            outages = {}                # Ausfall -> Zeile; die Zeile ohne Ausfall und Wiederholungen fallen weg
+            for row in range(rows):
+                returned = part.GetObjectValue(row)
+                if returned[0] == 0 and returned[1] is not None:
+                    outages.setdefault(returned[1].GetFullName(), row)
+            values = {}
+            for path, column in loading_columns(part).items():
+                entries = column_values(part, column, rows, vector)
+                for outage, row in outages.items():
+                    values[(outage, path)] = entries[row]
+            found[part.cnttime] = values
+        finally:
+            part.Release()
+    return found
+
+
+def find_results(study_case):
+    """({Name: (n-1-Ergebnis, Teilergebnisse)}, {Name: (QDS-Ergebnis, Zeitschritte, Spalten)})"""
+    sweeps, series, inner = {}, {}, set()
+    objects = study_case.GetContents('*.ElmRes', 1)
+    for result in objects:
+        parts = [part for part in result.GetContents('*.ElmRes') if getattr(part, 'cnttime', None) is not None]
+        if parts:
+            sweeps[result.loc_name] = result, sorted(parts, key=lambda part: part.cnttime)
+            inner.update(part.GetFullName() for part in parts)
+    for result in objects:
+        if result.loc_name in sweeps or result.GetFullName() in inner:
+            continue
+        result.Load()
+        try:
+            rows = result.GetNumberOfRows()
+            columns = len(loading_columns(result)) if rows > 1 else 0
+        finally:
+            result.Release()
+        if columns:
+            series[result.loc_name] = result, rows, columns
+    return sweeps, series
+
+
+def pick(found, chosen, size, partner):
+    """(Name ohne, Name mit Freischaltung): die genannten, sonst das größte Ergebnis, lieber mit Partner."""
+    if chosen[0]:
+        pair = chosen[0], chosen[1] or chosen[0]
+        missing = [name for name in pair if name not in found]
+        if missing:
+            raise RuntimeError('Kein Ergebnis mit dem Namen {} im Berechnungsfall.'.format(', '.join(missing)))
+        return pair
+    pairs = [(partner(name) if partner(name) in found else name, name) for name in found]
+    return max(pairs, key=lambda pair: (size(pair[1]), pair[0] != pair[1], pair[1]))
+
+
+def sweep_partner(name):
+    return name[:-1] if name.endswith('_N1P') else name
+
+
+def series_partner(name):
+    stamp = re.match(r'(OA_\d{6}-\d{6})_', name)
+    return stamp.group(1) + '_REF' if stamp else name
+
+
+# ---------------------------------------------------------------- die Auswertung
 def classify(old, new):
     over_before = old is not None and old > LIMIT
     over_after = new is not None and new > LIMIT
@@ -63,38 +181,38 @@ def classify(old, new):
     return 'RESOLVED' if over_before else 'WITHIN'
 
 
-def collect(table, name, value, hour):
-    """[Maximum, Stunden über der Grenze, längste Dauer, letzte Stunde darüber, laufende Dauer] je Name."""
+def collect(table, name, value, step):
+    """[Maximum, Schritte über der Grenze, längste Dauer, letzter Schritt darüber, laufende Dauer] je Name."""
     entry = table.get(name)
     if entry is None:
         entry = table[name] = [value, 0, 0, None, 0]
     elif value > entry[0]:
         entry[0] = value
-    if value > LIMIT and entry[3] != hour:
-        entry[4] = entry[4] + 1 if entry[3] == hour - 1 else 1
+    if value > LIMIT and entry[3] != step:
+        entry[4] = entry[4] + 1 if entry[3] == step - 1 else 1
         entry[1] += 1
         entry[2] = max(entry[2], entry[4])
-        entry[3] = hour
+        entry[3] = step
 
 
 def level_statistics(side):
     """Eine Seite für sich: je Betriebsmittel und je Ausfall."""
     elements, outages = {}, {}
-    for hour in sorted(side):
-        values = {key: value for key, value in side[hour].items() if value is not None}
+    for step, moment in enumerate(sorted(side)):
+        values = {key: value for key, value in side[moment].items() if value is not None}
         for (outage, element), value in values.items():
-            collect(elements, element, value, hour)
-            collect(outages, outage, value, hour)
+            collect(elements, element, value, step)
+            collect(outages, outage, value, step)
     return elements, outages
 
 
 def compare(data):
-    """(ohne, mit Freischaltung) je {Stunde: {(Ausfall, Betriebsmittel): Wert oder None}} -> die Statistik beider
+    """(ohne, mit Freischaltung) je {Zeitpunkt: {(Ausfall, Betriebsmittel): Wert oder None}} -> die Statistik beider
     Seiten und des Vergleichs. Sortiert wird, damit beide Wege in derselben Reihenfolge rechnen."""
     reference, scenario = data
-    counts, pairs, hours = {}, {}, {}
-    for hour in sorted(reference):
-        before, after = reference[hour], scenario[hour]
+    counts, pairs, findings = {}, {}, []
+    for step, moment in enumerate(sorted(reference)):
+        before, after = reference[moment], scenario.get(moment, {})
         present = {outage for outage, _element in after}
         for key in sorted(set(before) | set(after)):
             outage, element = key
@@ -104,11 +222,11 @@ def compare(data):
                 new = after.get(key)
                 status = classify(before.get(key), new)
                 if new is not None:
-                    collect(pairs, key, new, hour)
+                    collect(pairs, key, new, step)
+                    if new > LIMIT:
+                        findings.append((moment, outage, element, status, new))
             counts[status] = counts.get(status, 0) + 1
-            if status == 'NEW' or status == 'WORSENED':
-                hours.setdefault(hour, []).append((element, outage, status))
-    return counts, pairs, hours, level_statistics(reference), level_statistics(scenario)
+    return counts, pairs, findings, level_statistics(reference), level_statistics(scenario)
 
 
 def write_html(source, target):
@@ -118,8 +236,7 @@ def write_html(source, target):
     cases, elements = {}, {}
     for row in rows:
         cases.setdefault(row['case'], []).append(row)
-        key = row['element']
-        entry = elements.setdefault(key, [0, 0.0])
+        entry = elements.setdefault(row['element'], [0, 0.0])
         entry[0] += 1
         entry[1] = max(entry[1], row['peak'])
     shown = {case: sorted(found, key=lambda row: (row['status'] != 'NEW', -row['peak'], row['time']))[:PAGE_ROWS]
@@ -132,60 +249,22 @@ def write_html(source, target):
         stream.write('</script>')
 
 
-# ---------------------------------------------------------------- erfundene Daten (im eigenen Prozess erzeugt)
-def synthetic(hours, contingencies, elements):
-    """Jeder Ausfall belastet drei feste Betriebsmittel im Tagesgang; die Freischaltung hebt die Auslastung."""
-    lines = ['Leitung {:04d}'.format(number) for number in range(elements)]
-    outages = ['Ausfall {:04d}'.format(number) for number in range(contingencies)]
-    weak = [{lines[(number * 7 + step * 13) % elements]: 66.0 + (number * 11 + step * 5) % 34 for step in range(3)}
-            for number in range(contingencies)]
-    sides = []
-    for shift, switched_off in ((0.0, ()), (6.0, outages[:3])):
-        side = {}
-        for hour in range(hours):
-            day = 14.0 * math.sin(2.0 * math.pi * hour / 24.0) + 6.0 * math.sin(2.0 * math.pi * hour / 8760.0)
-            values = {}
-            for outage, loaded in zip(outages, weak):
-                if outage in switched_off:
-                    continue
-                for key in lines:
-                    base = loaded.get(key)
-                    value = None if base is None or base + day + shift <= RECORDED else base + day + shift
-                    values[(outage, key)] = value
-            side[hour] = values
-        sides.append(side)
-    return tuple(sides)
+def finding_rows(name, findings):
+    def label(moment):      # a QDS step is a row number, a contingency time an epoch
+        return datetime.fromtimestamp(moment).strftime('%Y-%m-%d %H:%M') if moment > 1e8 else 'Schritt {}'.format(moment)
 
-
-def findings(count):
-    return [{'case': 'Fall {}'.format(number % 5 + 1), 'time': '2027-{:02d}-{:02d} {:02d}:00'.format(
-                 number // 700 % 12 + 1, number // 24 % 28 + 1, number % 24),
-             'contingency': 'Ausfall {:04d}'.format(number % 97), 'element': 'Leitung {:04d}'.format(number % 613),
-             'status': ('NEW', 'WORSENED', 'PRE_EXISTING')[number % 3], 'peak': 100.0 + number % 351 / 10.0,
-             'limit': '100 %', 'path': 'Netz\\Umspannwerk {:03d}\\Leitung {:04d}'.format(number % 211, number % 613)}
-            for number in range(count)]
+    return [{'case': name, 'time': label(moment), 'contingency': outage, 'element': element, 'status': status,
+             'peak': peak} for moment, outage, element, status, peak in findings]
 
 
 # ---------------------------------------------------------------- der eigene Prozess
-def child_prepare_n1(path, hours, contingencies, elements):
-    gc.disable()
-    with open(path, 'wb') as stream:
-        pickle.dump(synthetic(int(hours), int(contingencies), int(elements)), stream, pickle.HIGHEST_PROTOCOL)
-
-
-def child_prepare_html(path, count):
-    with open(path, 'w', encoding='utf-8') as stream:
-        json.dump(findings(int(count)), stream, ensure_ascii=False)
-
-
 def child_compare():
     # stdin comes from the process that started this one, nowhere else
     result = compare(pickle.load(sys.stdin.buffer))
     pickle.dump(result, sys.stdout.buffer, pickle.HIGHEST_PROTOCOL)
 
 
-CHILDREN = {'--prepare-n1': child_prepare_n1, '--prepare-html': child_prepare_html, '--compare': child_compare,
-            '--html': write_html}
+CHILDREN = {'--compare': child_compare, '--html': write_html}
 
 
 # ---------------------------------------------------------------- Messung
@@ -193,14 +272,11 @@ def emit(message):
     if LOG_PATH:
         with open(LOG_PATH, 'a', encoding='utf-8') as stream:
             stream.write(message + '\n')
-    if APP is not None:
-        APP.PrintPlain(message)
-    else:
-        print(message, flush=True)
+    APP.PrintPlain(message)
 
 
-def own_process(program, script, arguments, data=None):
-    done = subprocess.run([program, '-I', '-B', script, *[str(item) for item in arguments]], input=data,
+def own_process(script, arguments, data=None):
+    done = subprocess.run([os.path.join(sys.base_prefix, 'python.exe'), '-I', '-B', script, *arguments], input=data,
                           capture_output=True, creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
     if done.returncode:
         raise RuntimeError(done.stderr.decode(errors='replace').strip()[-800:])
@@ -208,7 +284,7 @@ def own_process(program, script, arguments, data=None):
 
 
 def free_memory():
-    """Freier Speicher in Byte; unter macOS der gesamte; None, wenn unbekannt."""
+    """Freier Speicher in Byte; None, wenn unbekannt."""
     try:
         if os.name == 'nt':
             import ctypes
@@ -223,6 +299,12 @@ def free_memory():
         return os.sysconf('SC_PHYS_PAGES') * os.sysconf('SC_PAGE_SIZE')
     except (AttributeError, ValueError, OSError):
         return None
+
+
+def fitting_steps(cells_per_step):
+    """So viele Zeitschritte passen in den Speicher."""
+    free = free_memory()
+    return 10 ** 9 if free is None else max(1, int(0.7 * free / (BYTES_PER_CELL * max(1, cells_per_step))))
 
 
 def clocked(function, *arguments):
@@ -242,95 +324,143 @@ class Inside:
         if self.rate is not None and self.rate * size > INSIDE_LIMIT_S:
             return None, self.rate * size, True
         found, seconds = clocked(function, *arguments)
-        self.rate = seconds / size
+        self.rate = seconds / max(1, size)
         return found, seconds, False
 
 
-def header(title, first, label):
-    emit('')
-    emit(title)
-    emit('{:>10} {:>9} {:>13} {:>11} {:>9} {:>11}'.format(first, 'Daten', label, 'eig. Proz.', 'Faktor', 'gespart'))
-
-
-def line(size, data, inside, estimated, own, same):
-    emit('{:>10} {:>9} {:>13} {:>11} {:>9} {:>11}  {}'.format(
-        size, '{:.0f} MB'.format(data / 1e6), '{:.1f} s{}'.format(inside, '*' if estimated else ''),
-        '{:.1f} s'.format(own), '{:.1f} x'.format(inside / own), '{:.1f} s'.format(inside - own),
+def line(size, count, inside, estimated, own, same):
+    emit('{:>10} {:>11} {:>13} {:>11} {:>9} {:>11}  {}'.format(
+        size, count, '{:.1f} s{}'.format(inside, '*' if estimated else ''), '{:.1f} s'.format(own),
+        '{:.1f} x'.format(inside / own), '{:.1f} s'.format(inside - own),
         {True: 'Ergebnis gleich', False: 'ERGEBNIS VERSCHIEDEN', None: ''}[same]))
 
 
-def measure_n1(program, script, folder, label):
-    header('n-1: {} Ausfälle x {} Betriebsmittel je Stunde, ohne und mit Freischaltung'.format(CONTINGENCIES, ELEMENTS),
-           'Stunden', label)
-    inside, path = Inside(), os.path.join(folder, 'n1.pickle')
-    for hours in HOURS:
-        needed, free = hours * CONTINGENCIES * ELEMENTS * BYTES_PER_CELL, free_memory()
-        if free is not None and needed > 0.7 * free:
-            emit('{:>10}  ausgelassen: etwa {:.0f} GB nötig, {:.0f} GB frei'.format(hours, needed / 1e9, free / 1e9))
-            continue
-        own_process(program, script, ['--prepare-n1', path, hours, CONTINGENCIES, ELEMENTS])
-        collecting = gc.isenabled()
-        gc.disable()        # loading only; the data come from the line above, in this run's own temporary folder
-        try:
-            with open(path, 'rb') as stream:
-                data = pickle.load(stream)
-        finally:
-            if collecting:
-                gc.enable()
-        os.remove(path)
-        sizes = []
+def header(first, second):
+    emit('{:>10} {:>11} {:>13} {:>11} {:>9} {:>11}'.format(first, second, 'PowerFactory', 'eig. Proz.', 'Faktor',
+                                                       'gespart'))
+
+
+def measure_evaluation(script, reference, scenario):
+    """Die Stufen der Auswertung; zurück kommt das Ergebnis des eigenen Prozesses über alle Zeitschritte."""
+    moments = sorted(reference)
+    stages = [stage for stage in STAGES if stage < len(moments)] + [len(moments)]
+    header('Schritte', 'Werte/Seite')
+    inside, there = Inside(), None
+    for stage in stages:
+        data = tuple({moment: side[moment] for moment in moments[:stage] if moment in side}
+                     for side in (reference, scenario))
+        cells = sum(len(values) for values in data[0].values())
 
         def outside():
             packed = pickle.dumps(data, pickle.HIGHEST_PROTOCOL)
-            sizes.append(len(packed))
-            return pickle.loads(own_process(program, script, ['--compare'], packed))
+            return pickle.loads(own_process(script, ['--compare'], packed))
 
         there, own = clocked(outside)
-        here, seconds, estimated = inside.measure(hours, compare, data)
-        line(hours, sizes[0], seconds, estimated, own, None if estimated else here == there)
-        data = here = there = None
+        here, seconds, estimated = inside.measure(cells, compare, data)
+        line(stage, cells, seconds, estimated, own, None if estimated else here == there)
+    return there
 
 
-def measure_html(program, script, folder, label):
-    header('HTML-Bericht', 'Befunde', label)
-    inside, source = Inside(), os.path.join(folder, 'findings.json')
-    there, here = os.path.join(folder, 'own.html'), os.path.join(folder, 'here.html')
-    for count in FINDINGS:
-        own_process(program, script, ['--prepare-html', source, count])
-        _done, own = clocked(own_process, program, script, ['--html', source, there])
-        _none, seconds, estimated = inside.measure(count, write_html, source, here)
-        same = None
-        if not estimated:
-            with open(there, 'rb') as first, open(here, 'rb') as second:
-                same = first.read() == second.read()
-        line(count, os.path.getsize(source), seconds, estimated, own, same)
+def measure_html(script, rows):
+    header('Befunde', 'Daten')
+    folder = tempfile.mkdtemp(prefix='oa_benchmark_')
+    try:
+        source, there, here = (os.path.join(folder, name) for name in ('findings.json', 'own.html', 'here.html'))
+        with open(source, 'w', encoding='utf-8') as stream:
+            json.dump(rows, stream, ensure_ascii=False)
+        _done, own = clocked(own_process, script, ['--html', source, there])
+        _none, seconds = clocked(write_html, source, here)
+        with open(there, 'rb') as first, open(here, 'rb') as second:
+            same = first.read() == second.read()
+        line(len(rows), '{:.0f} MB'.format(os.path.getsize(source) / 1e6), seconds, False, own, same)
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def measure(script, title, name, read, limit, total):
+    """Ein Paar lesen, die Auswertung in Stufen messen und die HTML-Datei aus seinen Befunden."""
+    emit('')
+    emit('{}: {} gegen {}'.format(title, name[1], name[0]))
+    if limit < total:
+        emit('Nur die ersten {} von {} Zeitschritten: mehr passt nicht in den Speicher.'.format(limit, total))
+    collecting = gc.isenabled()
+    gc.disable()        # millions of values in one go; nothing to collect while reading
+    try:
+        (reference, scenario), seconds = clocked(read)
+    finally:
+        if collecting:
+            gc.enable()
+    cells = sum(len(values) for side in (reference, scenario) for values in side.values())
+    emit('Gelesen in PowerFactory: {} Werte in {:.1f} s. Das bleibt in jedem Fall dort.'.format(cells, seconds))
+    if not set(reference) & set(scenario):
+        emit('Die beiden Ergebnisse haben keinen gemeinsamen Zeitschritt: nicht vergleichbar.')
+        return
+    found = measure_evaluation(script, reference, scenario)
+    findings = found[2][:MAX_FINDINGS]
+    emit('Einordnung aller Werte: {}'.format(', '.join('{} {}'.format(status, count)
+                                                       for status, count in sorted(found[0].items()))))
+    if findings:
+        measure_html(script, finding_rows(name[1], findings))
+    else:
+        emit('Keine Auslastung über {:.0f} %: kein HTML-Vergleich.'.format(LIMIT))
+
+
+def run_n1(script, sweeps, vector):
+    pair = pick(sweeps, N1_PAIR, lambda name: len(sweeps[name][1]), sweep_partner)
+    parts = [sweeps[name][1] for name in pair]
+    first = parts[1][0]
+    first.Load()
+    try:
+        cells = first.GetNumberOfRows() * len(loading_columns(first))
+    finally:
+        first.Release()
+    total, limit = len(parts[1]), fitting_steps(cells)
+    measure(script, 'n-1-Ergebnisse', pair, lambda: [read_sweep(side, vector, limit) for side in parts],
+            min(limit, total), total)
+
+
+def run_qds(script, series, vector):
+    pair = pick(series, QDS_PAIR, lambda name: series[name][1] * series[name][2], series_partner)
+    _result, total, columns = series[pair[1]]
+    limit = fitting_steps(columns)
+    measure(script, 'QDS-Zeitreihen', pair, lambda: [read_series(series[name][0], vector, limit) for name in pair],
+            min(limit, total), total)
 
 
 def run():
     global APP, LOG_PATH
-    in_powerfactory = os.path.basename(sys.executable or '').lower().startswith('powerfactory')
-    if in_powerfactory:
-        import powerfactory
-        APP = powerfactory.GetApplication()
+    import powerfactory
+    APP = powerfactory.GetApplication()
     script = SCRIPT or globals().get('__file__')
     if not script or not os.path.isfile(script):
         emit('Der Pfad dieser Datei ist unbekannt: oben bei SCRIPT eintragen.')
         return
     script = os.path.abspath(script)
-    program = os.path.join(sys.base_prefix, 'python.exe') if in_powerfactory else sys.executable
-
+    study_case = APP.GetActiveStudyCase()
+    if study_case is None:
+        emit('Erst ein Projekt und einen Berechnungsfall aktivieren.')
+        return
     target = os.path.join(os.path.expanduser('~'), 'OutageAssessment', 'benchmark')
     os.makedirs(target, exist_ok=True)
     LOG_PATH = os.path.join(target, 'benchmark_{}.txt'.format(datetime.now().strftime('%Y%m%d_%H%M%S')))
-    emit('BENCHMARK eigener Prozess, Python {}, {} Prozessoren{}'.format(
-        sys.version.split()[0], os.cpu_count(), ', in PowerFactory' if in_powerfactory else ''))
-    label = 'PowerFactory' if in_powerfactory else 'selber Proz.'
-    folder = tempfile.mkdtemp(prefix='oa_benchmark_')
+    emit('BENCHMARK eigener Prozess, Python {}, {} Prozessoren'.format(sys.version.split()[0], os.cpu_count()))
+    sweeps, series = find_results(study_case)
+    for name, (_result, parts) in sorted(sweeps.items()):
+        emit('  n-1  {}: {} Zeitpunkte'.format(name, len(parts)))
+    for name, (_result, rows, columns) in sorted(series.items()):
+        emit('  QDS  {}: {} Zeitschritte, {} Leitungen und Trafos'.format(name, rows, columns))
+    if not sweeps and not series:
+        emit('Keine Ergebnisse mit Auslastungen: erst die Ausfallanalyse oder die QDS rechnen.')
+        return
+    vector = study_case.CreateObject('IntVec', BUFFER_NAME)
     try:
-        measure_n1(program, script, folder, label)
-        measure_html(program, script, folder, label)
+        if sweeps:
+            run_n1(script, sweeps, vector)
+        if series:
+            run_qds(script, series, vector)
     finally:
-        shutil.rmtree(folder, ignore_errors=True)
+        if vector is not None:
+            vector.Delete()
     emit('')
     emit('* hochgerechnet aus der letzten gemessenen Stufe. Protokoll: {}'.format(LOG_PATH))
 
