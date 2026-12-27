@@ -13,7 +13,9 @@ from pathlib import Path
 # Optional local folder containing outage_assessment. An adjacent copy also works.
 PACKAGE_FOLDER = r''
 # Address of the Azure DevOps repository, for the first installation and the updates. Git uses its existing sign-in; no credentials
-# in the address.
+# in the address. Set the script file of the ComPython to
+# <INSTALL_FOLDER>\source\outage-assessment\start_outage_assessment.py once the code is downloaded: the script then
+# updates itself with the code and takes the address the code was downloaded from.
 REPOSITORY_URL = '<AZURE-DEVOPS-URL>'
 REPOSITORY_REF = 'main'
 # The downloaded code (source) and its Python environment (runtime) go here, beside the folders of the HTML reports.
@@ -50,8 +52,10 @@ def run_program(arguments, step, timeout=60):
 
 def update_clone(clone):
     """Bring the downloaded code to the state of the server. Without the server the installed code starts."""
-    if REPOSITORY_URL.startswith('<') or not (clone / '.git').is_dir():
+    if not (clone / '.git').is_dir():
         return
+    # The script in the downloaded code holds no address; that folder knows where it came from.
+    address = 'origin' if REPOSITORY_URL.startswith('<') else REPOSITORY_URL
     git = shutil.which('git')
     if not git:
         say('[OA] WARNING: {}. No update; the installed code starts.'.format(GIT_MISSING))
@@ -61,7 +65,7 @@ def update_clone(clone):
         return run_program([git, '-C', str(clone), *arguments], 'git ' + arguments[0], seconds)
 
     try:
-        run('fetch', '--depth', '1', '--', REPOSITORY_URL, REPOSITORY_REF, seconds=90)
+        run('fetch', '--depth', '1', '--', address, REPOSITORY_REF, seconds=90)
         installed, latest = run('rev-parse', 'HEAD'), run('rev-parse', 'FETCH_HEAD')
         if installed == latest:
             say('[OA] Outage Assessment is up to date ({}).'.format(installed[:7]))
@@ -202,7 +206,9 @@ def start():
     if PACKAGE_FOLDER:
         folder = Path(PACKAGE_FOLDER).absolute()
     managed = in_powerfactory()
-    download = managed and not PACKAGE_FOLDER and (folder is None or not (folder / PACKAGE).is_dir())
+    # Run from the downloaded code itself, the script updates that code like a copy elsewhere does.
+    own = managed and folder == Path(INSTALL_FOLDER).absolute() / 'source' / 'outage-assessment'
+    download = managed and not PACKAGE_FOLDER and (folder is None or own or not (folder / PACKAGE).is_dir())
     if download:
         folder = None
     if not managed and folder is None:
@@ -218,7 +224,8 @@ def start():
     try:
         entry = load(folder)
     except InstallationError as error:
-        remedy = ('Rename the cached source folder {} and start again to download a fresh copy.'.format(folder.parent)
+        remedy = ('Rename the cached source folder {} and {} to download a fresh copy.'.format(
+                      folder.parent, 'run a copy of the start script once' if own else 'start again')
                   if download else 'Copy the complete folder {} there again, replacing the old one.'.format(PACKAGE))
         say('[OA] ERROR: Outage Assessment cannot start from {}.\n     {}\n     {} No calculation was started.'.format(
             folder, error, remedy))

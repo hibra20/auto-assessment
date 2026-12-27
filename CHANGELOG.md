@@ -5,6 +5,14 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.17
+
+## 9.3.16
+
+- The script file of the ComPython can be the start script inside the downloaded code: it updates that code and itself,
+  with the address the code was downloaded from. Nothing has to be copied into PowerFactory any more. A new start script
+  takes effect from the start after the one that fetched it.
+
 ## 9.3.15
 
 ## 9.3.14

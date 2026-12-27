@@ -456,3 +456,42 @@ def test_two_complete_runs_in_one_interpreter_the_second_with_changed_files(tmp_
     for run, second in zip(runs, (False, True)):
         assert run[2] == "0" and int(run[3]) > 10 and run[4] == "True" and run[6] == "True", done.stdout
         assert (int(run[5]) > 10) is second, "every log line names the version of the files that ran"
+
+
+def test_the_script_in_the_downloaded_code_updates_that_code(powerfactory, tmp_path):
+    """The ComPython points at the script inside the clone, which holds no address of the repository."""
+    git = shutil.which("git")
+    if not git:
+        pytest.skip("Git is needed to exercise an update")
+    upstream = tmp_path / "upstream"
+    package = upstream / "outage-assessment" / PACKAGE
+    (package / "app").mkdir(parents=True)
+    (package / "__init__.py").touch()
+    (package / "app" / "main.py").touch()
+    shutil.copy(START, upstream / "outage-assessment" / START.name)
+
+    def publish(text):
+        (package / "marker.py").write_text(text, encoding="utf-8")
+        for args in (["add", "-A"], ["-c", "user.name=OA Test", "-c", "user.email=oa@example.invalid",
+                                     "-c", "commit.gpgsign=false", "commit", "-m", text]):
+            subprocess.run([git, *args], cwd=upstream, check=True, capture_output=True)
+
+    subprocess.run([git, "init", "-b", "main"], cwd=upstream, check=True, capture_output=True)
+    publish("first")
+    home = tmp_path / "install"
+    home.mkdir()
+    subprocess.run([git, "clone", "--depth", "1", "--branch", "main", upstream.as_uri(), str(home / "source")],
+                   check=True, capture_output=True)
+    publish("second")
+    script = home / "source" / "outage-assessment" / START.name
+    starter = {"__name__": "installed_starter", "__file__": str(script)}
+    exec(compile(script.read_text(encoding="utf-8"), str(script), "exec"), starter)
+
+    def stop_after_the_update(_folder):
+        raise starter["InstallationError"]("enough for this test")
+    starter.update(in_powerfactory=lambda: True, INSTALL_FOLDER=str(home), load=stop_after_the_update)
+
+    assert starter["start"]() == 1
+    assert (script.parent / PACKAGE / "marker.py").read_text(encoding="utf-8") == "second"
+    assert any("Updated Outage Assessment" in line for line in powerfactory.lines)
+    assert "run a copy of the start script once" in powerfactory.lines[-1]

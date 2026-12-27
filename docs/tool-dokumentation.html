@@ -105,7 +105,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <body class="full">
 <header>
   <h1>Outage Assessment: von den Fällen bis zum Bericht</h1>
-  <p class="sub">Outage Assessment 9.3.15 · PowerFactory 2026 SP3 · Stand 27.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
+  <p class="sub">Outage Assessment 9.3.17 · PowerFactory 2026 SP3 · Stand 27.12.2026 · Ergebnisse sind eine technische Vorprüfung, keine Freigabe. Von links nach rechts, in jeder Spalte von oben nach unten. Ansichten wählen (mehrere gleichzeitig möglich, erneuter Klick nimmt eine zurück; was dafür nötig ist, wird gestrichelt mit aktiviert) oder eine Karte anklicken. <a href="#easy">Neu hier? Kurz erklärt &darr;</a> · <a href="#explain">Ausführliche Erklärung &darr;</a> · <a href="#abhaengigkeiten">Hinter den Kulissen</a> · <a href="#begriffe">Begriffe</a> · <a href="#fenster">Das Fenster</a> · <a href="#berichtlesen">Den Bericht lesen</a></p>
   <div class="bar" id="views"></div>
   <div class="bar">
     <button id="full" aria-pressed="true">Details auf den Karten</button><span class="sep"></span>
@@ -699,6 +699,7 @@ button.auto{border:1.5px dashed var(--acc);background:var(--acc-bg)}
 <li>Im Projekt einen Bericht (<code>IntReport</code>) anlegen und darunter ein <code>ComPython</code>. Als Skriptdatei <code>start_outage_assessment.py</code> eintragen oder den Text dort einfügen. Mehr muss nicht auf den Rechner kopiert werden.</li>
 <li>Oben im Skript bei <code>REPOSITORY_URL</code> die Adresse des Azure-DevOps-Repositorys eintragen, ohne Zugangsdaten.</li>
 <li>Ausführen. Beim ersten Mal holt das Skript den Code nach <code>C:\LocalData\Outage-Assessments\source</code> und richtet unter <code>C:\LocalData\Outage-Assessments\runtime</code> im Hintergrund eine eigene Python-Umgebung mit PyQt6, NumPy und SciPy ein. Der Fallmanager öffnet sich mit dem vorhandenen PyQt oder sobald PyQt6 installiert ist. Spätere Läufe verwenden beides wieder und holen vorher den neuesten Code. Ist der Server nicht erreichbar, startet der vorhandene Stand.</li>
+<li>Danach als Skriptdatei des <code>ComPython</code> <code>C:\LocalData\Outage-Assessments\source\outage-assessment\start_outage_assessment.py</code> eintragen. Dann aktualisiert sich auch das Startskript; im <code>ComPython</code> ist nichts mehr zu kopieren. Eine neue Fassung des Startskripts wirkt ab dem Start nach dem, der sie geholt hat.</li>
 <li>Im Stimulsoft-Designer zuerst das Dictionary <code>MASTER_OUTAGE_ASSESSMENT_TABLES.dct</code> laden, dann die Seiten <code>00_Cover.pg</code> bis <code>12_Settings.pg</code> in Dateinamenreihenfolge (Ordner <code>designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES</code>).</li>
 </ol>
 </details>

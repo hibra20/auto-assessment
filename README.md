@@ -43,6 +43,10 @@ weitgehend, Versionsangaben und einzelne Regeln nicht.
    öffnet sich mit dem PyQt im Python von PowerFactory; fehlt es, installiert das Skript PyQt6 dort und wartet darauf. NumPy und SciPy werden parallel weiter
    installiert. Folgeläufe verwenden die lokale Installation wieder und holen vorher den neuesten Stand. Ist der Server nicht
    erreichbar, startet der vorhandene. Geänderte Dateien in `source` überschreibt das Skript nicht.
+   Danach einmal als Skriptdatei des `ComPython`
+   `C:\LocalData\Outage-Assessments\source\outage-assessment\start_outage_assessment.py` eintragen: Dann
+   aktualisiert sich auch das Startskript, und im `ComPython` ist nichts mehr zu kopieren. Eine neue Fassung des
+   Startskripts selbst wirkt ab dem Start nach dem, der sie geholt hat.
 3. Im Fallmanager Planungsfälle, Referenz, Berechnungsarten und Netzfilter prüfen und starten.
 4. Vorlage laden. Am schnellsten als eine Datei: `.venv/bin/python ui/pack_report.py` packt Dictionary und alle Seiten
    nach `output/report/MASTER_OUTAGE_ASSESSMENT_TABLES.mrt`; im Stimulsoft-Designer diese Datei öffnen. Das ersetzt die
