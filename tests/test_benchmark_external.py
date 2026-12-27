@@ -136,3 +136,20 @@ def test_a_study_case_without_results_says_what_to_do(powerfactory):
     runpy.run_path(str(SCRIPT))
 
     assert printed[-1].startswith("Keine Ergebnisse") and not study.vectors
+
+
+def test_every_step_is_announced_and_a_long_one_says_how_far_it_is(powerfactory, tmp_path):
+    study, printed = powerfactory
+    often = tmp_path / "benchmark_often.py"     # the same script, reporting at every step
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "PROGRESS_SECONDS = 5.0" in text
+    often.write_text(text.replace("PROGRESS_SECONDS = 5.0", "PROGRESS_SECONDS = 0.000001"), encoding="utf-8")
+
+    runpy.run_path(str(often))
+
+    said = "\n".join(printed)
+    assert "Lese die Auslastungen aus PowerFactory ..." in said and "Stufe 3 von 3: 200 Zeitschritte" in said
+    assert "Lesen OA_261227-100000_C1_N1, Zeitpunkte: " in said
+    assert "Vergleich mit und ohne Freischaltung: " in said and "noch etwa" in said
+    assert "der eigene Prozess arbeitet seit" in said, "the wait for the own process is visible"
+    assert said.count("Ergebnis gleich") == 6 and "VERSCHIEDEN" not in said
