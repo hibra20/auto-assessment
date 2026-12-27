@@ -40,7 +40,7 @@ weitgehend, Versionsangaben und einzelne Regeln nicht.
    in dieses `ComPython` einfügen. Beim ersten Start holt das Skript den Code mit Git nach
    `C:\LocalData\OutageAssessment\source`. Es legt unter `C:\LocalData\OutageAssessment\runtime` eine venv für die
    Python-Version und Architektur von PowerFactory an. Die Einrichtung läuft in einem Hintergrundprozess. Der Fallmanager
-   öffnet sich mit dem vorhandenen PyQt oder sobald PyQt6 installiert ist. NumPy und SciPy werden parallel weiter
+   öffnet sich mit dem PyQt im Python von PowerFactory; fehlt es, installiert das Skript PyQt6 dort und wartet darauf. NumPy und SciPy werden parallel weiter
    installiert. Folgeläufe verwenden die lokale Installation wieder und holen vorher den neuesten Stand. Ist der Server nicht
    erreichbar, startet der vorhandene. Geänderte Dateien in `source` überschreibt das Skript nicht.
 3. Im Fallmanager Planungsfälle, Referenz, Berechnungsarten und Netzfilter prüfen und starten.

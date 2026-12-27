@@ -6,6 +6,7 @@ import contextlib
 import importlib
 import importlib.util
 import os
+import site
 import subprocess
 import sys
 import sysconfig
@@ -193,6 +194,35 @@ def wait_for_qt():
     if _ACTIVE is None:
         return False
     _ACTIVE.wait(qt_only=True)
+    return True
+
+
+def in_powerfactory():
+    return os.path.basename(sys.executable or '').lower().startswith('powerfactory')
+
+
+def install_qt(notify=print):
+    """Install PyQt6 into the Python PowerFactory runs on, not into the environment of the tool; True after that.
+
+    Only inside PowerFactory: sys.executable is PowerFactory there, so pip runs with the python.exe of the same
+    installation. Where that is write-protected, pip installs for the user. A failure is said and returns False.
+    """
+    if not in_powerfactory():
+        return False
+    program = os.path.join(sys.base_prefix, 'python.exe')
+    notify('[OA] PyQt is missing. Installing PyQt6 into the Python of PowerFactory ({}); this can take a few '
+           'minutes.'.format(sys.base_prefix))
+    # -P: nothing from the current folder; not -I, which would forbid the installation for the user
+    arguments = [program, '-P', '-m', 'pip', 'install', '--no-input', '--disable-pip-version-check',
+                 '--only-binary=:all:', '--force-reinstall', 'PyQt6=={}'.format(VERSIONS['PyQt6'])]
+    try:
+        run_install_command(arguments, 'Installing PyQt6', 1200)
+    except RuntimeSetupError as error:
+        notify('[OA] WARNING: PyQt6 could not be installed: {}'.format(error))
+        return False
+    if site.ENABLE_USER_SITE:      # a user folder pip has just created is not yet on the search path
+        site.addsitedir(site.getusersitepackages())
+    importlib.invalidate_caches()
     return True
 
 

@@ -21,8 +21,14 @@ _QT_APPLICATION = None
 
 def load_qt():
     """(binding, QtCore, QtGui, QtWidgets) of one PyQt binding; CaseManagerUnavailable when none can be loaded."""
-    with environment.site_packages(qt_only=True):
+    # The Python of PowerFactory first: its own PyQt, else PyQt6 installed into it. The environment of the tool is what
+    # is left when that installation is not possible.
+    qt = find_qt()
+    if qt is None and QT_BINDING != 'PyQt5' and environment.install_qt():
         qt = find_qt()
+    if qt is None:
+        with environment.site_packages(qt_only=True):
+            qt = find_qt()
     if qt is None and environment.wait_for_qt():
         with environment.site_packages(qt_only=True):
             qt = find_qt()

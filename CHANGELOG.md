@@ -5,6 +5,12 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.11
+
+- Missing PyQt is installed by the tool itself into the Python PowerFactory runs on (PyQt6 6.12.1, for the user when
+  that Python is write-protected). The run waits for it. If the installation fails, the copy in the environment of the
+  tool is used; without one the run stops. Only inside PowerFactory.
+
 ## 9.3.10
 
 - Without PyQt the run stops with an error and calculates nothing. Before, it calculated the saved cases, or one case per
