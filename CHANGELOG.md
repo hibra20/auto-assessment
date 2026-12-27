@@ -5,6 +5,12 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.13
+
+- HTML report: the (n-0)' bottleneck of an outage state is the episode with the highest peak loading, as its explanation
+  says. It was the one with the largest change against the reference.
+- Cleanup without a change of behaviour: unused function and style rules removed, duplicated code joined.
+
 ## 9.3.12
 
 - A PyQt folder left behind by an uninstall (no module 'PyQt5.QtCore') counts as not installed: PyQt6 is installed

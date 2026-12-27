@@ -14,6 +14,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 
 ## Offene Fehler
 
+- [ ] **B31** Cancel im Fallmanager: PowerFactory erzeugt den Bericht trotzdem, obwohl das Skript mit `SystemExit(1)`
+      endet (gemeldet 27.12.). Mit `powerfactory_tests/probe_report_cancel.py` messen, welches Ende die Erzeugung
+      stoppt; danach den Abbruch so bauen. Dokumentiert ist es nirgends Öffentliches. (27.12.)
 - [ ] **H5** Abdeckung, in PowerFactory ungeprüft: Einen Fall mit DC screening und einen mit Flow estimate rechnen.
       „Not applicable“ muss der Summe der Freischaltstunden je Betriebsmittel entsprechen (plus abgetrennte), im
       Register und in „Coverage“ gleich. „Balance of the n-1 reference“ muss je Zeile aufgehen. (26.12.)

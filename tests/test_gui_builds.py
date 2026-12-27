@@ -22,7 +22,6 @@ def test_case_manager_waits_for_setup_only_when_qt_is_missing(monkeypatch, qt_av
         nonlocal available
         available = True
         waits.append(True)
-        return True
 
     monkeypatch.setattr(gui_qt, "find_qt", lambda: binding if available else None)
     monkeypatch.setattr(gui_qt.environment, "wait_for_qt", wait_for_qt)

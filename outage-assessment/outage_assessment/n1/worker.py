@@ -14,7 +14,7 @@ from ..core import operation as core_operation
 from ..config import N1_PRIME_ALONE, N1_REFERENCE
 from ..core.comparison_n1 import compare_n1
 from ..core.statistics import compare_scenario, level_statistics, sweep_balance
-from ..runtime.environment import worker_program
+from ..runtime.environment import in_powerfactory, worker_program
 from .results import LoadedSweep
 
 
@@ -83,7 +83,7 @@ def n1_worker_program():
     managed = worker_program()
     if managed:
         return managed
-    if not os.path.basename(sys.executable or '').lower().startswith('powerfactory'):
+    if not in_powerfactory():
         return None
     return os.path.join(sys.base_prefix, 'python.exe')
 
@@ -166,8 +166,3 @@ class N1Calculation:
                     self.notify('WARNING: the second Python process {} delivered no result ({}: {}); calculating inside '
                                 'PowerFactory, which takes far longer.'.format(self.program, type(exc).__name__, exc))
         return n1_calculations(self.job)
-
-
-def run_n1_calculations(job, notify=None):
-    """n1_calculations(job), in a process of its own where that is faster; here when that process fails."""
-    return N1Calculation(job, notify).result()

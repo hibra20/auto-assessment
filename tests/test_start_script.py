@@ -257,7 +257,7 @@ assert release.exists()
     main.write_text(MAIN.replace("    return figures", """    from pathlib import Path
     from ..runtime import environment
     release = Path({!r})
-    assert environment.wait_for_qt()
+    environment.wait_for_qt()
     with environment.site_packages(qt_only=True):
         assert Path(environment.worker_program()).is_file()
     if not release.exists():

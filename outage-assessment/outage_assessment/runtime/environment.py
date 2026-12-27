@@ -191,10 +191,8 @@ def site_packages(*, qt_only=False):
 
 
 def wait_for_qt():
-    if _ACTIVE is None:
-        return False
-    _ACTIVE.wait(qt_only=True)
-    return True
+    if _ACTIVE is not None:
+        _ACTIVE.wait(qt_only=True)
 
 
 def in_powerfactory():

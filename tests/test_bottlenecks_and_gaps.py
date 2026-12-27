@@ -24,6 +24,8 @@ def test_the_bottleneck_of_a_state_is_its_largest_caused_loading():
     episodes = [{"case_order": 1, "row_kind": "episode", "status": "NEW", "element_name": "L9", "criterion": "loading",
                  "start_text": "2027-01-31 20:00", "end_text": "2027-02-01 02:00", "peak_text": "126.4 %",
                  "delta_text": "+40.0 pp"}]
+    # a larger change to a lower peak: the peak loading decides
+    episodes.append(dict(episodes[0], element_name="L8", peak_text="105.0 %", delta_text="+60.0 pp"))
     found = make_report.bottlenecks(events, episodes, [
         _state(1, "2027-02-01 00:00", "2027-02-02 00:00"), _state(2, "2027-02-03 00:00", "2027-02-04 00:00")])
     assert set(found) == {"1|1"}, "a state without a new or worsened finding has no entry"

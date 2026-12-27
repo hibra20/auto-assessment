@@ -379,6 +379,29 @@ _STATE_FIELDS = ('time_label', 'contingency_name', 'element_name', 'element_path
                  'scenario_text', 'reference_text', 'limit_text', 'change_text', 'violation_text')
 
 
+def _severity_of(row):
+    """Loadings before voltages, then the size beyond the limit."""
+    return str(row.get('criterion')).lower() == 'loading', row.get('excess') or 0.0
+
+
+def _caused_within(events):
+    """A function (state) -> the new and worsened findings of (n-1)' of its case that fall into its time."""
+    caused = {}
+    for row in events:
+        if row.get('level') == "(n-1)'" and row.get('status') in ('NEW', 'WORSENED'):
+            caused.setdefault(row.get('case_name'), []).append(row)
+    for rows in caused.values():
+        rows.sort(key=lambda row: str(row.get('time_label')))
+    times = {case: [str(row.get('time_label')) for row in rows] for case, rows in caused.items()}
+
+    def within(state):
+        case = state.get('case_name')
+        stamps = times.get(case, [])
+        return caused.get(case, [])[bisect_left(stamps, str(state.get('start_text'))):
+                                    bisect_left(stamps, str(state.get('end_text')))]
+    return within
+
+
 def state_findings(events, states, listed_events):
     """({'case_order|state number': what the outages add or enlarge after a contingency while the state holds},
     [findings the list of the page lacks]).
@@ -394,37 +417,22 @@ def state_findings(events, states, listed_events):
             further.append({field: row.get(field) for field in _STATE_FIELDS})
         return places[id(row)]
 
-    caused = {}
-    for row in events:
-        if row.get('level') == "(n-1)'" and row.get('status') in ('NEW', 'WORSENED'):
-            caused.setdefault(row.get('case_name'), []).append(row)
-    for rows in caused.values():
-        rows.sort(key=lambda row: str(row.get('time_label')))
-    times = {case: [str(row.get('time_label')) for row in rows] for case, rows in caused.items()}
-    size = lambda row: (str(row.get('criterion')).lower() == 'loading', row.get('excess') or 0.0)
-    found = {}
+    within, found = _caused_within(events), {}
     for state in states:
-        case = state.get('case_name')
-        inside = caused.get(case, [])[bisect_left(times.get(case, []), str(state.get('start_text'))):
-                                      bisect_left(times.get(case, []), str(state.get('end_text')))]
+        inside = within(state)
         by_contingency = {}
         for row in inside:
             by_contingency.setdefault(row.get('contingency_name'), []).append(row)
-        worst = {name: max(rows, key=size) for name, rows in by_contingency.items()}
-        listed = sorted(worst, key=lambda name: (size(worst[name]), str(name)), reverse=True)[:STATE_CONTINGENCIES]
-        rows = {id(row): row for row in heapq.nlargest(STATE_FINDINGS, inside, key=size)}
+        worst = {name: max(rows, key=_severity_of) for name, rows in by_contingency.items()}
+        listed = sorted(worst, key=lambda name: (_severity_of(worst[name]), str(name)), reverse=True)[:STATE_CONTINGENCIES]
+        rows = {id(row): row for row in heapq.nlargest(STATE_FINDINGS, inside, key=_severity_of)}
         for name in listed:
-            rows.update((id(row), row) for row in heapq.nlargest(PER_CONTINGENCY, by_contingency[name], key=size))
+            rows.update((id(row), row) for row in heapq.nlargest(PER_CONTINGENCY, by_contingency[name], key=_severity_of))
         found['{}|{}'.format(state.get('case_order'), state.get('row_order'))] = {
             'total': len(inside), 'contingencies': len(by_contingency),
             'by_contingency': [[name, len(by_contingency[name])] for name in listed],
-            'rows': [place(row) for row in sorted(rows.values(), key=size, reverse=True)]}
+            'rows': [place(row) for row in sorted(rows.values(), key=_severity_of, reverse=True)]}
     return found, further
-
-
-def _severity_of(row):
-    """Loadings before voltages, then the size beyond the limit."""
-    return str(row.get('criterion')).lower() == 'loading', row.get('excess') or 0.0
 
 
 def bottlenecks(events, episodes, states):
@@ -434,21 +442,19 @@ def bottlenecks(events, episodes, states):
     study times of the state at which the same element is affected after the same contingency. A state with neither
     has no entry.
     """
-    caused, stretches = {}, {}
-    for row in events:
-        if row.get('level') == "(n-1)'" and row.get('status') in ('NEW', 'WORSENED'):
-            caused.setdefault(row.get('case_name'), []).append(row)
+    stretches = {}
     for row in episodes:
         if row.get('row_kind') == 'episode' and row.get('status') in ('NEW', 'WORSENED'):
             stretches.setdefault(row.get('case_order'), []).append(row)
-    for rows in caused.values():
-        rows.sort(key=lambda row: str(row.get('time_label')))
-    times = {case: [str(row.get('time_label')) for row in rows] for case, rows in caused.items()}
     element = lambda row: row.get('element_path') or row.get('element_name')
-    size = lambda row: (str(row.get('criterion')).lower() == 'loading', abs(_value(row.get('delta_text')) or 0.0))
-    found = {}
+
+    def size(row):      # an episode carries no excess: its peak loading, for a voltage its change
+        loading = str(row.get('criterion')).lower() == 'loading'
+        return loading, abs(_value(row.get('peak_text' if loading else 'delta_text')) or 0.0)
+
+    within, found = _caused_within(events), {}
     for state in states:
-        case, start, end = state.get('case_name'), str(state.get('start_text')), str(state.get('end_text'))
+        start, end = str(state.get('start_text')), str(state.get('end_text'))
         entry = {}
         here = [row for row in stretches.get(state.get('case_order'), ())
                 if str(row.get('start_text')) < end and str(row.get('end_text')) > start]
@@ -456,8 +462,8 @@ def bottlenecks(events, episodes, states):
             worst = max(here, key=size)
             entry['n0'] = {name: worst.get(name) for name in (
                 'element_name', 'criterion', 'status', 'start_text', 'end_text', 'duration_text', 'peak_text',
-                'peak_time', 'reference_text')}
-        inside = caused.get(case, [])[bisect_left(times.get(case, []), start):bisect_left(times.get(case, []), end)]
+                'peak_time', 'reference_text', 'delta_text')}
+        inside = within(state)
         if inside:
             worst = max(inside, key=_severity_of)
             entry['n1'] = {name: worst.get(name) for name in (

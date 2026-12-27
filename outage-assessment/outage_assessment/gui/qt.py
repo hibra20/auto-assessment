@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import importlib
+import platform
+import sys
+
 from ..runtime.errors import OutageAssessmentError
 from ..runtime import environment
 from .widgets import _build_qt_toolkit
@@ -27,23 +31,17 @@ def load_qt():
     if qt is None and QT_BINDING != 'PyQt5' and environment.install_qt():
         qt = find_qt()
     if qt is None:
-        with environment.site_packages(qt_only=True):
-            qt = find_qt()
-    if qt is None and environment.wait_for_qt():
+        environment.wait_for_qt()
         with environment.site_packages(qt_only=True):
             qt = find_qt()
     if qt is not None:
         return qt
-    import platform
-    import sys
     raise CaseManagerUnavailable('Neither PyQt6 nor PyQt5 is installed in the Python environment of PowerFactory '
                                  '(Python {}, {}).'.format(platform.python_version(), sys.prefix))
 
 
 def find_qt():
     """Try the Qt bindings already available to this interpreter, preserving any binding already loaded."""
-    import importlib
-    import sys
     if QT_BINDING not in ('auto',) + QT_BINDINGS:
         raise CaseManagerUnavailable("QT_BINDING must be 'auto', 'PyQt6' or 'PyQt5', not {!r}.".format(QT_BINDING))
     loaded = {name for name in QT_BINDINGS + ('PySide6', 'PySide2')

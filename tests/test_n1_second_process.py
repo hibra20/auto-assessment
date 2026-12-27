@@ -51,7 +51,7 @@ def test_the_second_process_returns_what_the_calculation_here_returns(monkeypatc
     monkeypatch.setattr(n1_worker, "n1_worker_program", lambda: sys.executable)
     messages = []
 
-    there, seconds = n1_worker.run_n1_calculations(job(with_outages), messages.append)
+    there, seconds = n1_worker.N1Calculation(job(with_outages), messages.append).result()
 
     assert messages == [] and there == here
     assert n1_worker.N1_HANDOVER in seconds, "the second process did the work"
@@ -67,7 +67,7 @@ def test_a_second_process_that_fails_is_reported_and_the_results_are_calculated_
     monkeypatch.setattr(n1_worker, "n1_worker_program", lambda: str(tmp_path / "no-python.exe"))
     messages = []
 
-    found, seconds = n1_worker.run_n1_calculations(job(), messages.append)
+    found, seconds = n1_worker.N1Calculation(job(), messages.append).result()
 
     assert found == n1_worker.n1_calculations(job())[0] and n1_worker.N1_HANDOVER not in seconds
     assert len(messages) == 1 and messages[0].startswith("WARNING: the second Python process")

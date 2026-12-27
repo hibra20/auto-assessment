@@ -33,7 +33,6 @@
 "qds.evaluate.evaluate_runs": ["die Läufe mit ihren Ergebnisobjekten", "je Fall Zeitreihen, Statistik und Vergleich mit der Referenz", ""],
 "n1.run.evaluate_n1": ["die n-1-Einträge der Fälle", "kein Rückgabewert; das Ergebnis steht in results als n1", ""],
 "n1.evaluate.evaluate_n1_case": ["n-1-Eintrag eines Falls", "Vergleich (n-1)′ gegen n-1 und Statistik", ""],
-"n1.worker.run_n1_calculations": ["gelesene n-1-Ergebnisse eines Falls", "Vergleich, Statistik und Laufzeiten", "startet einen zweiten Python-Prozess; Daten über stdin und stdout"],
 "core.comparison_n1.compare_n1": ["Werte von n-1 und (n-1)′", "je Element das schlechteste Ergebnis und die Anzahl je Status", ""],
 "core.cases.apply_reference": ["Ergebnisse aller Fälle", "dieselben Ergebnisse mit Differenz zur Referenz", ""],
 "core.judgement.judge_cases": ["Ergebnisse aller Fälle", "dieselben Ergebnisse mit Urteil je Fall", ""],

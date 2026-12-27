@@ -692,10 +692,6 @@
       .scroll {
         overflow-x: auto;
       }
-      .tall {
-        max-height: 420px;
-        overflow: auto;
-      }
       table.sum {
         border-collapse: collapse;
         width: 100%;
@@ -722,9 +718,6 @@
         display: block;
         color: var(--mut);
         font-weight: 400;
-      }
-      table.sum tr.pickable {
-        cursor: pointer;
       }
       i.share {
         display: inline-block;
@@ -5068,7 +5061,7 @@
             ['Click', 'A state opens its analysis.'],
           ]),
           S('svg', { class: 'network-state-matrix', viewBox: '-3 -2 1206 254', role: 'img', 'aria-label': 'n-0, (n-0) prime, n-1 and (n-1) prime of this case' }, ...drawing),
-          $('p', { class: 'hint same-time' },
+          $('p', { class: 'hint' },
             'Against the reference at the same time: ' +
               [[CASE_N0, n0], [CASE_N1, after]]
                 .filter(([, r]) => /^\d/.test(r?.new_text))
@@ -5445,7 +5438,7 @@
         const list = planned().filter((c) => chosen === '' || String(c.case_order) === chosen).map((c) => [c, depthOf(c)]);
         const depth = ([, r]) => (r ? `${!!r.screened_out_cells} ${(r.times_calculated / r.times_requested).toFixed(3)}` : 'none');
         if (!hasNminus() || new Set(list.map(depth)).size < 2) return null;
-        return $('p', { class: 'hint caution depth' },
+        return $('p', { class: 'hint caution' },
           `${CASE_N1} was not calculated to the same depth: ${list.map(([c, r]) => `${c.case_name} ${depthText(r)}`).join(', ')}. ` +
             'Counts and extremes after a contingency cannot be compared directly.');
       }
@@ -5499,7 +5492,7 @@
       // loadings before voltages, then the size; only findings of one level are ranked against each other
       const severityOf = (level, f) => [
         String(f.criterion).toLowerCase() === 'loading' ? 1 : 0,
-        Math.abs(parseFloat(level === 'n1' ? f.violation_text : String(f.criterion).toLowerCase() === 'loading' ? f.peak_text : f.delta_text ?? f.peak_text)) || 0,
+        Math.abs(parseFloat(level === 'n1' ? f.violation_text : String(f.criterion).toLowerCase() === 'loading' ? f.peak_text : f.delta_text)) || 0,
       ];
       const worse = (level, a, b) => {
         const [x, y] = [severityOf(level, a), severityOf(level, b)];
@@ -5526,7 +5519,7 @@
       const bottleneckTable = (first, body) =>
         figures([first, 'Bottleneck', 'Further outage', 'When and how long', 'Value with and without the outages', 'Gaps in this state'], body);
       const BOTTLENECK_TERMS = [
-        ['Bottleneck', 'Of what the planned outages add or enlarge in the state: loadings before voltages, then the largest size. For ' + CASE_N0 + ' the peak of a violation period, for ' + CASE_N1 + ' the largest excess over the limit after one contingency.'],
+        ['Bottleneck', 'Of what the planned outages add or enlarge in the state: loadings before voltages, then the largest size. For ' + CASE_N0 + ' the peak of a violation period (a voltage: the largest change), for ' + CASE_N1 + ' the largest excess over the limit after one contingency.'],
         ['Further outage', 'The contingency after which it occurs. ' + CASE_N0 + ' needs none: it happens with the planned outages alone.'],
         ['Without the outages', 'The value of the same element in the reference at that time, after the same contingency.'],
         ['How long', CASE_N0 + ': the violation period of the time series, which may begin before or end after the state. ' + CASE_N1 + ': study times are moments; their number is no duration.'],
