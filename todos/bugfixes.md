@@ -14,6 +14,14 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 
 ## Offene Fehler
 
+- [ ] **B33** HTML-Bericht: `html_report/launch.py` schreibt die Übergabedatei mit `json.dump` in PowerFactory, das
+      nutzt den reinen Python-Encoder. Im Benchmark brauchte dieser Weg für 135 MB 83 s, der Aufbau direkt in
+      PowerFactory 5,1 s; wie viel davon das Schreiben ist, ist ungemessen. `json.dumps` und dann schreiben, vorher und
+      nachher messen. (27.12.)
+- [ ] **B32** n-1-Vergleich: Ob der Vergleich eines Falls in den Arbeitsspeicher passt, wird nirgends vorab geprüft
+      (`check_run_size` schätzt nur die QDS, `n1/run.py` nur das Lesen eines weiteren Falls daneben). Im Benchmark
+      brauchte der eigene Prozess für 30,2 Mio. Wertepaare 7,8 GB, zusammen mit PowerFactory bis 18,3 GB statt 9,4 GB.
+      Den Bedarf im Werkzeug selbst messen, der Benchmark hat eigenen Vergleichscode. (27.12.)
 - [ ] **B31** Cancel im Fallmanager: PowerFactory erzeugt den Bericht trotzdem, obwohl das Skript mit `SystemExit(1)`
       endet (gemeldet 27.12.). Mit `powerfactory_tests/probe_report_cancel.py` messen, welches Ende die Erzeugung
       stoppt; danach den Abbruch so bauen. Dokumentiert ist es nirgends Öffentliches. (27.12.)
