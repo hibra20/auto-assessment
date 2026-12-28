@@ -8,6 +8,7 @@ from .classification import (
     CLASSIFICATION_CODES, COMPARISON_IDENTITY, N1_SEVERITY, STATE_FAILED, STATE_MISSING, STATE_NOT_APPLICABLE,
     STATE_NOT_RECORDED, STATE_OK, _proves_within, _recording_sides, classification_parameters, classify_comparison,
     n1_limit, violation_size)
+from .sweep_values import plain_values
 
 
 def classify_n1(reference, scenario, parameters=None, recording=None):
@@ -166,7 +167,8 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
     # The first contingency without a row to compare, by status: it concerns every monitored element.
     everywhere = {}
     for moment, ref_values in sorted(reference['times'].items()):
-        case_values = scenario['times'].get(moment)
+        case_values = plain_values(scenario['times'].get(moment))
+        ref_values = case_values if scenario is reference else plain_values(ref_values)
         ref_absent = reference.get('absent', {}).get(moment) or set()
         case_absent = scenario.get('absent', {}).get(moment) or set()
         present = scenario.get('present', {}).get(moment)

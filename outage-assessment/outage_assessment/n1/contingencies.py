@@ -12,6 +12,7 @@ from ..settings import current_setting
 from ..pf.objects import (
     _contents, _set_scalar_attribute, class_name, delete_object, element_grid_name, object_key, object_name, safe_attr)
 from ..core.operation import switched_off_at
+from ..core.sweep_values import contingencies_with_values, values_of_contingencies
 from ..pf.restore import study_time_at
 from .results import N1_COMMAND_CLASS
 
@@ -254,13 +255,13 @@ def drop_contingencies(data, keys):
     keys = set(keys)
     if not keys:
         return data, []
-    present = {key[0] for values in data['times'].values() for key in values}
+    present = set().union(*map(contingencies_with_values, data['times'].values()))
     present.update(key for found in (data.get('present') or {}).values() for key in found)
     present.update(key[0] for found in (data.get('absent') or {}).values() for key in found)
     dropped = sorted(data['contingencies'].get(key, key) for key in present & keys)
     if not dropped:
         return data, []
-    times = {moment: {key: value for key, value in values.items() if key[0] not in keys}
+    times = {moment: values_of_contingencies(values, contingencies_with_values(values) - keys)
              for moment, values in data['times'].items()}
     present = {moment: set(found) - keys for moment, found in (data.get('present') or {}).items()}
     absent = {moment: {key for key in found if key[0] not in keys}

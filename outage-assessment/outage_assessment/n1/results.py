@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import math
+import sys
+from array import array
+
 from .. import state as run_state
 from ..pf import columns as pf_columns
 from ..config import CLASS_CATEGORIES, N1_NONCONVERGED_VARIABLE
@@ -11,6 +15,7 @@ from ..settings import voltages_assessed
 from ..pf.objects import (
     _contents, class_name, element_grid_name, element_in_scope, object_key, object_name, safe_attr)
 from ..pf.columns import _is_sequence, _status_pair
+from ..core.sweep_values import UNREADABLE, UNRECORDED, SweepValues, recorded_values
 
 
 # ---------------------------------------------------------------------------
@@ -51,9 +56,10 @@ def _recording_limits(command):
 
 
 def read_n1_results(source, in_scope=element_in_scope, recording_limits=None):
-    """{study time: {(contingency key, element key, quantity): value or None}} plus the element and contingency names.
+    """{study time: SweepValues} plus the element and contingency names.
 
-    None marks code 3, a value inside the recording limits. Only the
+    The values read like {(contingency key, element key, quantity): value or None}; None marks code 3, a value inside
+    the recording limits. Only the
     variables of N1_VARIABLES of elements in scope are read; `outside_scope` says that there are others. Cells that are
     neither written nor marked code 3 go into `absent` by study time; they
     remain distinguishable from unrecorded values (no artificial zero).
@@ -71,20 +77,17 @@ def read_n1_results(source, in_scope=element_in_scope, recording_limits=None):
     from_command = class_name(source) == N1_COMMAND_CLASS
     result = safe_attr(source, N1_RESULT_ATTRIBUTE) if from_command else source
     subs = [item for item in (_contents(result, '*.ElmRes') if result is not None else []) if class_name(item) == 'ElmRes']
-    wanted = n1_wanted_variables()
+    wanted, layouts = n1_wanted_variables(), {}
     for sub in subs:
         moment = finite_number(safe_attr(sub, 'cnttime'))
         if moment is None or moment in found['times']:
             raise OutageAssessmentError('The n-1 result contains an invalid or duplicate study time.')
-        present, values, absent = _read_n1_sub(sub, wanted, in_scope, found, keep_unrecorded=True)
+        present, values, absent = _read_n1_sub(sub, wanted, in_scope, found, layouts)
         found['times'][moment] = values
         found['present'][moment] = present
         found['absent'][moment] = absent
     found['recording_limits'] = _recording_limits(source) if from_command else (recording_limits or {})
     return found
-
-
-_ABSENT = object()
 
 
 def n1_wanted_variables():
@@ -93,102 +96,137 @@ def n1_wanted_variables():
             if quantity != 'voltage' or voltages_assessed() for variable in variables}
 
 
-def _read_n1_sub(sub, wanted, in_scope, meta, keep_unrecorded=False):
-    """One sub-result (one study time): (contingencies with a row, values, unreadable cells).
+class _Layout:
+    """Which columns of a sub-result hold the assessed values and the convergence flag.
 
-    `values` maps (contingency, element, quantity) to the value; with
-    `keep_unrecorded` a value inside the recording limits (code 3) is kept as
-    None, otherwise it is left out and stands for itself (the streaming path
-    counts such cells without storing them). Cells that could not be read at
-    all are returned as unreadable keys, never as values. Element and
-    contingency names, categories, nominal voltages and grids go into `meta`
-    the first time an object is seen.
+    `columns` = [(column, key, quantity)] in scope, `variables` = {column: (variable, object key)} of every wanted column,
+    also of those outside the scope.
     """
-    values, present, absent = {}, set(), set()
+
+    def __init__(self, columns, variables, flag):
+        self.columns, self.variables, self.flag = columns, variables, flag
+        self.names = tuple((key, quantity) for _column, key, quantity in columns)
+
+    def fits(self, sub):
+        """Whether `sub` holds the same variables of the same objects in these columns."""
+        if str(sub.GetVariable(self.flag)) != N1_NONCONVERGED_VARIABLE:
+            return False
+        for column, (variable, key) in self.variables.items():
+            if str(sub.GetVariable(column)) != variable:
+                return False
+            obj = sub.GetObject(column)
+            if obj is None or object_key(obj) != key:
+                return False
+        return True
+
+
+def _layout_of(sub, wanted, in_scope, meta, layouts):
+    """The layout of a sub-result: one of `layouts` ({number of columns: [_Layout]}) that fits, else searched for.
+
+    The sub-results of one sweep are built alike, with hundreds of columns of which a few are read; asking for the object
+    of every column at every study time takes longer than reading the values. A layout without the convergence flag is
+    not reused: a flag that appears later must not be missed.
+    """
+    count = int(sub.GetNumberOfColumns())
+    known = layouts.setdefault(count, [])
+    for layout in known:
+        if layout.fits(sub):
+            return layout
+    columns, variables, flag = [], {}, None
+    for column in range(count):
+        variable = str(sub.GetVariable(column))
+        if flag is None and variable == N1_NONCONVERGED_VARIABLE:
+            flag = column
+        quantity = wanted.get(variable)
+        obj = sub.GetObject(column) if quantity is not None else None
+        if obj is None:
+            continue
+        key = object_key(obj)
+        variables[column] = variable, key
+        if not in_scope(obj):
+            meta['outside_scope'] = True
+            continue
+        if key not in meta['elements']:
+            meta['elements'][key] = object_name(obj)
+            meta['categories'][key] = 'voltage' if quantity == 'voltage' else (
+                CLASS_CATEGORIES.get(class_name(obj)) or ('line',))[0]
+            meta.setdefault('grids', {})[key] = element_grid_name(obj)
+            if quantity == 'voltage':
+                meta['nominal_kv'][key] = finite_number(safe_attr(obj, 'uknom'))
+        columns.append((column, key, quantity))
+    layout = _Layout(columns, variables, flag)
+    if flag is not None:
+        known.append(layout)
+    return layout
+
+
+def _read_n1_sub(sub, wanted, in_scope, meta, layouts):
+    """One sub-result (one study time): (contingencies with a row, SweepValues, unreadable cells).
+
+    Cells that could not be read at all are returned as unreadable keys, never as values. Element and
+    contingency names, categories, nominal voltages and grids go into `meta`
+    the first time an object is seen. `layouts` is shared by the sub-results of one sweep (_layout_of).
+    """
+    present, absent = set(), set()
     try:
         sub.Load()
-        columns = []
-        for column in range(int(sub.GetNumberOfColumns())):
-            obj = sub.GetObject(column)
-            quantity = wanted.get(str(sub.GetVariable(column)))
-            if obj is None or quantity is None:
-                continue
-            if not in_scope(obj):
-                meta['outside_scope'] = True
-                continue
-            key = object_key(obj)
-            if key not in meta['elements']:
-                meta['elements'][key] = object_name(obj)
-                meta['categories'][key] = 'voltage' if quantity == 'voltage' else (
-                    CLASS_CATEGORIES.get(class_name(obj)) or ('line',))[0]
-                meta.setdefault('grids', {})[key] = element_grid_name(obj)
-                if quantity == 'voltage':
-                    meta['nominal_kv'][key] = finite_number(safe_attr(obj, 'uknom'))
-            columns.append((column, key, quantity))
+        layout = _layout_of(sub, wanted, in_scope, meta, layouts)
         rows = int(sub.GetNumberOfRows())
-        contingencies = []
+
         def outage_of(row):
             code, outage = _status_pair(sub.GetObjectValue(row))
             return code, outage, object_key(outage) if code == 0 and outage is not None else None
-
-        def adds_nothing(row):
-            """True when no cell of `row` holds a value that the row before it does not hold."""
-            for column, _key, _quantity in columns:
-                code, value = _status_pair(sub.GetValue(row, column))
-                if code == 0 and _status_pair(sub.GetValue(row - 1, column)) != (0, value):
-                    return False
-            return True
 
         # PowerFactory 2026 puts the base case (no outage) into row 0 and repeats the last contingency in a
         # trailing row. Both can be empty like any row whose values lie inside the recording limits.
         code, outage, _key = outage_of(0) if rows > 1 else (None, None, None)
         has_base = code == 0 and outage is None
-        for row in range(rows):
-            if has_base and row == 0:
-                contingencies.append(None)
-                continue
+        first = 1 if has_base else 0
+        # The base case is not read; only a trailing row directly behind it is compared with it.
+        begin = first if rows > 2 else 0
+        cells = [_n1_column(sub, column, rows, begin) for column, _key, _quantity in layout.columns]
+
+        def adds_nothing():
+            """True when no cell of the last row holds a value that the row before it does not hold."""
+            return all(column[-1] in (UNRECORDED, UNREADABLE) or (len(column) > 1 and column[-1] == column[-2])
+                       for column in cells)
+
+        contingencies = []
+        for row in range(first, rows):
             code, outage, contingency = outage_of(row)
             # Without any contingency (a screening that found nothing) the trailing row repeats none.
-            if has_base and row == rows - 1 and contingency is None and adds_nothing(row):
-                contingencies.append(None)
-                continue
-            if has_base and row == rows - 1 and row > 1 and contingency in present and (
-                    contingency == contingencies[-1]) and adds_nothing(row):
-                contingencies.append(None)
-                continue
+            if has_base and row == rows - 1 and (
+                    contingency is None or contingencies and contingency == contingencies[-1]) and adds_nothing():
+                break
             if contingency is None or contingency in present:
                 raise OutageAssessmentError(
                     'The n-1 result contains an unreadable or duplicate contingency row (row {} of {}, code {}, '
                     'object {}).'.format(row, rows, code, object_name(outage) if outage is not None else 'none'))
+            contingency = sys.intern(contingency)       # one text for all study times, here and when handed over
             meta['contingencies'].setdefault(contingency, object_name(outage))
             present.add(contingency)
             contingencies.append(contingency)
+        cells = [column[first - begin:first - begin + len(contingencies)] for column in cells]
         # PowerFactory leaves every cell of a contingency that did not converge unrecorded, which alone reads like
         # "inside the recording limits". Only its flag tells them apart; an unreadable flag counts as not converged.
-        flag = next((column for column in range(int(sub.GetNumberOfColumns()))
-                     if str(sub.GetVariable(column)) == N1_NONCONVERGED_VARIABLE), None)
-        failed = set()
-        if flag is not None:
-            for row, contingency in enumerate(contingencies):
-                if contingency is not None and _status_pair(sub.GetValue(row, flag)) != (0, 0):
-                    failed.add(contingency)
+        failed = [] if layout.flag is None else [
+            place for place in range(len(contingencies))
+            if _status_pair(sub.GetValue(first + place, layout.flag)) != (0, 0)]
         if failed:
-            meta.setdefault('nonconverged', {})[finite_number(safe_attr(sub, 'cnttime'))] = failed
-        for column, key, quantity in columns:
-            for row, value in enumerate(_n1_column(sub, column, rows)):
-                contingency = contingencies[row]
-                if contingency is None:
-                    continue
-                if value is _ABSENT or contingency in failed:
-                    absent.add((contingency, key, quantity))
-                elif value is not None or keep_unrecorded:
-                    values[(contingency, key, quantity)] = value
+            meta.setdefault('nonconverged', {})[finite_number(safe_attr(sub, 'cnttime'))] = {
+                contingencies[place] for place in failed}
+        for (key, quantity), column in zip(layout.names, cells):
+            for place in failed:
+                column[place] = UNREADABLE
+            if UNREADABLE in column:
+                absent.update((contingencies[place], key, quantity)
+                              for place, value in enumerate(column) if value == UNREADABLE)
     finally:
         try:
             sub.Release()
         except Exception:
             pass
-    return present, values, absent
+    return present, SweepValues(tuple(contingencies), layout.names, cells), absent
 
 
 class LoadedSweep:
@@ -210,11 +248,11 @@ class LoadedSweep:
         if present is None:
             present = {key[0] for key in values}
         absent = set(self._data.get('absent', {}).get(moment) or ())
-        return set(present), {key: value for key, value in values.items() if value is not None}, absent
+        return set(present), recorded_values(values), absent
 
 
-def _n1_column(sub, column, rows):
-    """One column of an n-1 sub-result: a value, None for code 3 (inside the recording limits) or _ABSENT.
+def _n1_column(sub, column, rows, first=0):
+    """The cells of one column from row `first` on as array('d'): a value, UNRECORDED (code 3) or UNREADABLE.
 
     The whole column comes in one GetColumnValues call. A positive entry below
     N1_NO_VALUE is a value. Every other entry can be a measured zero, an
@@ -222,7 +260,7 @@ def _n1_column(sub, column, rows):
     there), so only those cells are read one by one for their native codes.
     Without a usable bulk read every cell is read.
     """
-    found, doubtful = [None] * rows, range(rows)
+    found, doubtful = None, range(rows - first)
     vector = pf_columns.COLUMN_BUFFER
     if vector is not None:
         try:
@@ -231,14 +269,24 @@ def _n1_column(sub, column, rows):
         except Exception:
             code, bulk = None, None
         if code == 0.0 and _is_sequence(bulk) and len(bulk) == rows:
-            found = [finite_number(value) for value in bulk]
-            doubtful = [row for row, number in enumerate(found)
-                        if number is None or not 0.0 < number < N1_NO_VALUE]
+            bulk = bulk[first:]
+            if set(map(type, bulk)) <= {float}:
+                found = array('d', bulk)
+            else:
+                numbers = map(finite_number, bulk)
+                found = array('d', (UNREADABLE if number is None else number for number in numbers))
+            # Built-in functions over the whole column: own loops are slow inside PowerFactory. NaN shows in the sum.
+            if found and 0.0 < min(found) and max(found) < N1_NO_VALUE and not math.isnan(sum(found)):
+                doubtful = ()
+            else:
+                doubtful = [row for row, number in enumerate(found) if not 0.0 < number < N1_NO_VALUE]
             run_state.RUN_STATS.count('columns_bulk')
+    if found is None:
+        found = array('d', bytes(8 * (rows - first)))
     if doubtful:
         run_state.RUN_STATS.count('values_cellwise', len(doubtful))
     for row in doubtful:
-        code, value = _status_pair(sub.GetValue(row, column))
-        found[row] = (finite_number(value) if code == 0 and finite_number(value) is not None
-                      else None if code == CODE_NOT_RECORDED else _ABSENT)
+        code, value = _status_pair(sub.GetValue(first + row, column))
+        number = finite_number(value) if code == 0 else None
+        found[row] = number if number is not None else UNRECORDED if code == CODE_NOT_RECORDED else UNREADABLE
     return found

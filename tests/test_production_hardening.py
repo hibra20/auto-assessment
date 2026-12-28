@@ -12,6 +12,7 @@ from outage_assessment.app import kept_runs as app_kept_runs
 from outage_assessment.app import run as app_run
 from outage_assessment.core import comparison_n1 as core_comparison_n1
 from outage_assessment.core import statistics as core_statistics
+from outage_assessment.core import sweep_values
 from outage_assessment.n1 import contingencies as n1_contingencies
 from outage_assessment.n1 import results as n1_results
 from outage_assessment.n1 import sweep as n1_sweep
@@ -55,7 +56,7 @@ def test_a_zero_from_a_sparse_bulk_read_is_not_a_measured_loading(monkeypatch):
     monkeypatch.setattr(pf_columns, 'COLUMN_BUFFER', native.Vector())
     result = native.BulkSub(native.START, [native.C1, native.C2], native.COLUMNS,
                             {(0, 0): (0, 0.0), (1, 0): (3, 0.0)})
-    assert n1_results._n1_column(result, 0, 2) == [0.0, None]
+    assert list(n1_results._n1_column(result, 0, 2)) == [0.0, sweep_values.UNRECORDED]
 
 
 @pytest.mark.parametrize('outages', [[None], [native.C1, native.C1]])

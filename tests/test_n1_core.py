@@ -20,6 +20,7 @@ from outage_assessment.core import cases as core_cases
 from outage_assessment.core import comparison_n1 as core_comparison_n1
 from outage_assessment.core import operation as core_operation
 from outage_assessment.core import statistics as core_statistics
+from outage_assessment.core import sweep_values
 from outage_assessment.n1 import calculate as n1_calculate
 from outage_assessment.n1 import contingencies as n1_contingencies
 from outage_assessment.n1 import describe as n1_describe
@@ -578,19 +579,19 @@ def test_n1_columns_keep_sparse_zeros_apart_from_measured_values(monkeypatch):
     monkeypatch.setattr(pf_columns, "COLUMN_BUFFER", Vector())
     oa_state.RUN_STATS = runtime_stats.RunStats()
     loading = BulkSub(START, [C1, C2], COLUMNS, {(0, 0): (0, 95.0), (1, 0): (3, 0.0)})
-    assert n1_results._n1_column(loading, 0, 2) == [95.0, None], "code 3 is not a measured 0 %"
+    assert list(n1_results._n1_column(loading, 0, 2)) == [95.0, sweep_values.UNRECORDED], "code 3 is not a measured 0 %"
     assert oa_state.RUN_STATS.counts == {"columns_bulk": 1, "values_cellwise": 1}
 
     dense = BulkSub(START, [C1, C2], COLUMNS, {(0, 0): (0, 95.0), (1, 0): (0, 92.0)})
-    assert n1_results._n1_column(dense, 0, 2) == [95.0, 92.0]
+    assert list(n1_results._n1_column(dense, 0, 2)) == [95.0, 92.0]
     assert oa_state.RUN_STATS.counts['columns_bulk'] == 2
 
     voltage = BulkSub(START, [C1, C2], COLUMNS, {(0, 2): (0, 0.99), (1, 2): (3, 0.0)})
-    assert n1_results._n1_column(voltage, 2, 2) == [0.99, None], "code 3 is read cell by cell, never a 0 p.u. value"
+    assert list(n1_results._n1_column(voltage, 2, 2)) == [0.99, sweep_values.UNRECORDED], "code 3 is read cell by cell, never a 0 p.u. value"
     assert oa_state.RUN_STATS.counts["values_cellwise"] == 2, "only the doubtful cells"
 
     unwritten = BulkSub(START, [C1, C2], COLUMNS, {(0, 0): (0, 95.0), (1, 0): (3, 1e35)})
-    assert n1_results._n1_column(unwritten, 0, 2) == [95.0, None], "1e35 marks a cell without a value"
+    assert list(n1_results._n1_column(unwritten, 0, 2)) == [95.0, sweep_values.UNRECORDED], "1e35 marks a cell without a value"
     assert oa_state.RUN_STATS.counts["values_cellwise"] == 3
 
 
@@ -878,8 +879,7 @@ def test_a_contingency_that_did_not_converge_is_not_read_as_inside_the_limits():
             return (3, 0.0) if column == 0 else (0, self.flags[row])
 
     meta = {"elements": {}, "contingencies": {}, "categories": {}, "nominal_kv": {}, "grids": {}}
-    _present, values, absent = n1_results._read_n1_sub(Sub(), {"c:loading": "loading"}, lambda obj: True, meta,
-                                               keep_unrecorded=True)
+    _present, values, absent = n1_results._read_n1_sub(Sub(), {"c:loading": "loading"}, lambda obj: True, meta, {})
 
     assert values == {("C ok", "L1", "loading"): None}
     assert absent == {("C failed", "L1", "loading")}

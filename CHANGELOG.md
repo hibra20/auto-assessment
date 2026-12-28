@@ -5,6 +5,10 @@ contract versions are named where they change.
 
 ## Unreleased
 
+- n-1 results: PowerFactory hands the values to the second Python process as whole columns instead of one by one. The
+  results are the same; reading is faster and both programs need far less memory. The columns of a sweep are searched
+  once and checked at every study time instead of searched again.
+
 ## 9.3.17
 
 - Case manager: the check box of a selected planned outage ticks or unticks all selected ones and keeps the

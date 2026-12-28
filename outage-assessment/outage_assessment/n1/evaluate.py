@@ -10,6 +10,7 @@ from ..values import clip_text
 from ..pf.objects import grid_scope_text, object_description, object_key, object_name
 from ..core.operation import analysed_contingencies, n1_hour_states, n1_not_in_operation, outage_windows
 from ..core.comparison_n1 import n1_summary
+from ..core.sweep_values import values_of_contingencies
 from .contingencies import cut_off_by_state, drop_contingencies, n1_filter_text
 from .describe import (
     N1_ONLY_DETAIL, N1_ONLY_MARK, N1_ONLY_TEXT, _n1_reference_text, n1_data_text, n1_method_of, raised_screening_text,
@@ -25,7 +26,7 @@ def _matched_rows(data, other):
     rows = {moment: _rows_of(other, moment) for moment in data['times']}
     return dict(
         data,
-        times={moment: {key: value for key, value in values.items() if key[0] in rows[moment]}
+        times={moment: values_of_contingencies(values, rows[moment])
                for moment, values in data['times'].items()},
         present={moment: _rows_of(data, moment) & rows[moment] for moment in data['times']},
         absent={moment: {key for key in found if key[0] in rows.get(moment, ())}
@@ -240,7 +241,8 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
 
 # While one case is compared and the next is read: the values of the next here, and both in their second processes.
 CASES_IN_MEMORY = 3
-# Bytes of the values in memory per byte handed over (measured: 6.3).
+# Bytes in memory per byte handed over, at most: 6.3 were measured for values and unreadable cells kept one by one.
+# Whole columns take about as much memory as they are handed over with.
 VALUES_PER_PICKLED_BYTE = 8
 
 

@@ -12,6 +12,7 @@ from ..state import RUN_CONTEXT, timed
 from ..settings import setting_value
 from ..pf.objects import object_description, object_name
 from ..qds.period import outage_span
+from ..core.sweep_values import contingencies_with_values, unrecorded_count
 
 
 def n1_only_grid(plans, hours=None):
@@ -133,11 +134,12 @@ def n1_data_text(kind, found, data, qds_steps=None, reference=None):
         if length > 302:  # the joined text is clipped at 300 characters
             break
         values = data['times'][moment]
+        values = list(values)
         per_time.append("{} {} x {}".format(_format_pf_time(moment), len(set(map(first_of, values))),
                                             len(set(map(second_of, values)))))
         length += len(per_time[-1]) + 2
     cells = sum(map(len, data['times'].values()))
-    in_limits = sum(list(values.values()).count(None) for values in data['times'].values())
+    in_limits = sum(map(unrecorded_count, data['times'].values()))
     text = ("{} result '{}': {} study time(s) assessed ({} calculated{}); contingencies x equipment with a value per "
             "study time: {}; {} value(s), {} inside the recording limits (code 3).".format(
                 kind, (object_name(kept) if kept is not None else 'read at once')
@@ -155,7 +157,7 @@ def n1_data_text(kind, found, data, qds_steps=None, reference=None):
             len(failed), clip_text(", ".join(names), 600))
     if reference is not None:
         # A contingency that did not converge has a row but no value; it is not a missing one.
-        mine, theirs = (set().union(*(map(first_of, values) for values in found['times'].values()),
+        mine, theirs = (set().union(*map(contingencies_with_values, found['times'].values()),
                                     *(found.get('present') or {}).values()) for found in (data, reference))
         missing = sorted(reference['contingencies'].get(key, key) for key in theirs - mine)
         text += " Contingencies of n-1 missing here: {}.".format(

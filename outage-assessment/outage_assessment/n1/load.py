@@ -8,6 +8,7 @@ from .. import state as run_state
 from ..values import times_text
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError
+from ..core.sweep_values import contingencies_with_values, plain_values, values_of_contingencies
 from .results import read_n1_results
 from .sweep import _at_time, _missing_times
 
@@ -30,7 +31,7 @@ def merge_retry(data, again):
             continue
         retried[moment] = solved
         values = {key: value for key, value in merged['times'][moment].items() if key[0] not in solved}
-        values.update({key: value for key, value in again['times'][other].items() if key[0] in solved})
+        values.update(values_of_contingencies(again['times'][other], solved).items())
         merged['times'][moment] = values
         absent = {key for key in merged['absent'].get(moment) or () if key[0] not in solved}
         absent.update(key for key in (again.get('absent') or {}).get(other) or () if key[0] in solved)
@@ -55,7 +56,7 @@ def _joined_n1(parts):
             for key, found in (part.get(name) or {}).items():
                 if key in values and name in ('times', 'present', 'absent', 'nonconverged'):
                     # One study time in two parts: each holds other contingencies.
-                    found = {**values[key], **found} if name == 'times' else set(values[key]) | set(found)
+                    found = {**plain_values(values[key]), **plain_values(found)} if name == 'times' else set(values[key]) | set(found)
                 values[key] = found
     joined['outside_scope'] = any(part.get('outside_scope') for part in parts)
     joined['recording_limits'] = parts[0].get('recording_limits') or {}
@@ -97,7 +98,7 @@ def load_n1(found):
     if found.get('retry'):
         data = merge_retry(data, load_n1(found['retry']))
     run_state.RUN_STATS.count("n1_times", len(data['times']))
-    run_state.RUN_STATS.count("n1_loadflows", len({(moment, key[0]) for moment, values in data['times'].items() for key in values}))
+    run_state.RUN_STATS.count("n1_loadflows", sum(map(len, map(contingencies_with_values, data['times'].values()))))
     return data
 
 
@@ -163,8 +164,8 @@ def merge_added(data, more, selected):
         if not new:
             continue
         merged['present'][moment] = mine | new
-        values = dict(merged['times'][moment])
-        values.update({key: value for key, value in more['times'][other].items() if key[0] in new})
+        values = dict(plain_values(merged['times'][moment]))
+        values.update(values_of_contingencies(more['times'][other], new).items())
         merged['times'][moment] = values
         merged['absent'][moment] = set(merged['absent'].get(moment) or ()) | {
             key for key in (more.get('absent') or {}).get(other) or () if key[0] in new}

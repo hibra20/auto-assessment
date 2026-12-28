@@ -155,10 +155,11 @@ def _sweep_rows(found):
             continue
         if 'rows' not in part:
             meta = {name: {} for name in ('elements', 'contingencies', 'categories', 'nominal_kv', 'grids')}
-            result, rows = part.get('kept'), {}
+            result, rows, layouts = part.get('kept'), {}, {}
             for sub in _contents(result, '*.ElmRes') if result is not None else []:
                 if class_name(sub) == 'ElmRes':
-                    rows[finite_number(safe_attr(sub, 'cnttime'))] = _read_n1_sub(sub, {}, element_in_scope, meta)[0]
+                    rows[finite_number(safe_attr(sub, 'cnttime'))] = _read_n1_sub(
+                        sub, {}, element_in_scope, meta, layouts)[0]
             part['rows'] = rows, meta.get('nonconverged') or {}
         add(present, part['rows'][0])
         add(failed, part['rows'][1])
