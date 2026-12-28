@@ -8,7 +8,7 @@ from .. import state as run_state
 from ..values import times_text
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError
-from ..core.sweep_values import contingencies_with_values, plain_values, values_of_contingencies
+from ..core.sweep_values import contingencies_with_values, plain_values, with_contingencies
 from .results import read_n1_results
 from .sweep import _at_time, _missing_times
 
@@ -30,9 +30,7 @@ def merge_retry(data, again):
         if not solved:
             continue
         retried[moment] = solved
-        values = {key: value for key, value in merged['times'][moment].items() if key[0] not in solved}
-        values.update(values_of_contingencies(again['times'][other], solved).items())
-        merged['times'][moment] = values
+        merged['times'][moment] = with_contingencies(merged['times'][moment], again['times'][other], solved)
         absent = {key for key in merged['absent'].get(moment) or () if key[0] not in solved}
         absent.update(key for key in (again.get('absent') or {}).get(other) or () if key[0] in solved)
         merged['absent'][moment] = absent
@@ -164,9 +162,7 @@ def merge_added(data, more, selected):
         if not new:
             continue
         merged['present'][moment] = mine | new
-        values = dict(plain_values(merged['times'][moment]))
-        values.update(values_of_contingencies(more['times'][other], new).items())
-        merged['times'][moment] = values
+        merged['times'][moment] = with_contingencies(merged['times'][moment], more['times'][other], new)
         merged['absent'][moment] = set(merged['absent'].get(moment) or ()) | {
             key for key in (more.get('absent') or {}).get(other) or () if key[0] in new}
         for name in ('nonconverged', 'retried'):

@@ -8,6 +8,7 @@ inside PowerFactory; as columns they pass through it untouched. SweepValues read
 from __future__ import annotations
 
 import itertools
+import operator
 from array import array
 from collections.abc import Mapping
 
@@ -98,9 +99,29 @@ def unrecorded_count(values):
 
 def contingencies_with_values(values):
     """The contingencies with at least one cell that is a value or inside the recording limits."""
-    if isinstance(values, SweepValues) and values.cells and any(UNREADABLE not in cells for cells in values.cells):
-        return set(values.contingencies)
-    return {key[0] for key in values}
+    if not isinstance(values, SweepValues):
+        return set(map(operator.itemgetter(0), values))
+    empty = range(len(values.contingencies))    # the rows without a readable cell so far: soon only a few
+    for cells in values.cells:
+        if not empty:
+            break
+        empty = [row for row in empty if cells[row] == UNREADABLE] if UNREADABLE in cells else ()
+    return set(values.contingencies).difference(values.contingencies[row] for row in empty)
+
+
+def with_contingencies(values, other, wanted):
+    """`values` with the contingencies in `wanted` as `other` has them, whatever `values` holds for them."""
+    if not (isinstance(values, SweepValues) and isinstance(other, SweepValues)):
+        found = {key: value for key, value in values.items() if key[0] not in wanted}
+        found.update(values_of_contingencies(other, wanted).items())
+        return found
+    values = values.of_contingencies(set(values.contingencies) - set(wanted))
+    other = other.of_contingencies(wanted)
+    columns = tuple(dict.fromkeys(values.columns + other.columns))
+    parts = [(dict(zip(side.columns, side.cells)), array('d', [UNREADABLE]) * len(side.contingencies))
+             for side in (values, other)]       # a column only the other side has: no value here
+    return SweepValues(values.contingencies + other.contingencies, columns,
+                       [parts[0][0].get(column, parts[0][1]) + parts[1][0].get(column, parts[1][1]) for column in columns])
 
 
 def values_of_contingencies(values, wanted):
