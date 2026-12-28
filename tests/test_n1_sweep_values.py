@@ -78,6 +78,25 @@ def test_every_helper_gives_the_same_for_columns_and_for_a_dict():
     assert sweep_values.contingencies_with_values(unreadable) == {"C1"}
 
 
+def test_a_repeated_contingency_replaces_its_row_and_the_values_stay_columns():
+    """C2 is taken from the repetition, which has L2 in another place, L3 in addition and no L1."""
+    again = SweepValues(("C2", "C3"), (("L3", "loading"), ("L2", "loading")),
+                        [array("d", [UNRECORDED, 1.0]), array("d", [88.0, 2.0])])
+    expected = {("C1", "L1", "loading"): 95.0, ("C1", "L2", "loading"): 0.0, ("C2", "L2", "loading"): 88.0,
+                ("C2", "L3", "loading"): None}
+    found = sweep_values.with_contingencies(compact(), again, {"C2"})
+    assert isinstance(found, SweepValues) and found == expected
+    assert sweep_values.with_contingencies(VALUES, dict(again.items()), {"C2"}) == expected
+    assert compact() == VALUES and sweep_values.contingencies_with_values(found) == {"C1", "C2"}
+
+
+def test_a_contingency_without_convergence_is_found_without_going_through_every_value(monkeypatch):
+    failed = SweepValues(("C1", "C2"), (("L1", "loading"), ("L2", "loading")),
+                         [array("d", [95.0, UNREADABLE]), array("d", [UNREADABLE, UNREADABLE])])
+    monkeypatch.setattr(SweepValues, "as_dict", lambda *_a, **_k: pytest.fail("every value was looked at"))
+    assert sweep_values.contingencies_with_values(failed) == {"C1"}
+
+
 def test_the_columns_are_searched_once_per_sweep():
     found = read([sub(moment, {(0, 0): 90.0 + index, (1, 3): 0.9}, kind=Counting) for index, moment in enumerate(T)])
     assert [found["times"][moment][C1, A, "loading"] for moment in T] == [90.0, 91.0, 92.0, 93.0]

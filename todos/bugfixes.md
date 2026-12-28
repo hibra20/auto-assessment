@@ -14,11 +14,18 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 
 ## Offene Fehler
 
-- [ ] **B34** n-1-Lesen, in PowerFactory ungeprüft: Das Package merkt sich die Spalten eines Laufs und reicht die Werte
-      spaltenweise an den eigenen Prozess weiter. Einen Fall mit `run_main_qt_inside.py` und denselben mit dem Package
-      rechnen und Statuszahlen, Befunde und Laufzeit vergleichen. Zellen ohne Wert werden weiter einzeln mit `GetValue`
-      abgefragt; im Laufprotokoll
-      zeigt „Result values read one at a time (slow)“, wie viele das sind. (28.12.)
+- [ ] **B35** n-1 ohne Ergebnis galt als gelungen: PowerFactory meldet „The contingency analysis failed for the following
+      study time“, liefert aber keinen Fehlercode; mit DC screening und paralleler Rechnung fehlten alle Werte, ohne sie
+      zweimal beim (n-1)' von C2 und C3. Korrigiert, in PowerFactory ungeprüft: Das Package liest die Fehler aus dem
+      Ausgabefenster und sucht Zeitpunkte ohne Ergebnis, wiederholt ein DC screening mit höherer Grenze oder in Full AC
+      und beendet den Lauf mit INCOMPLETE, wenn etwas fehlt. Zu prüfen: ob `GetOutputWindow().GetContent()` in
+      PowerFactory 2026 die Fehler liefert (dann steht der Text der Meldung in der Warnung) und welcher Grund bei C2 und
+      C3 dahintersteckt. (28.12.)
+- [ ] **B34** n-1-Lesen über ganze Spalten: Am IEEE39 mit Full AC (144 Zeitpunkte, 874 800 Vergleiche) gleiche Zahlen wie
+      8.15.0 ganz in PowerFactory, bis auf FAILED (B1). Lesen 61 statt 93 s. Zusammenfügen (18 statt 11 s) und Beschreiben
+      (4,8 statt 0,1 s) waren langsamer, weil ein nicht konvergierter Ausfall die Spalten wieder in Einzelwerte
+      auflöste; korrigiert, in PowerFactory ungeprüft. 1,8 Mio. Zellen ohne Wert werden weiter einzeln mit
+      `GetValue` abgefragt. (28.12.)
 - [ ] **B33** HTML-Bericht: `html_report/launch.py` schreibt die Übergabedatei mit `json.dump` in PowerFactory, das
       nutzt den reinen Python-Encoder. Im Benchmark brauchte dieser Weg für 135 MB 83 s, der Aufbau direkt in
       PowerFactory 5,1 s; wie viel davon das Schreiben ist, ist ungemessen. `json.dumps` und dann schreiben, vorher und
@@ -145,6 +152,9 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 - [ ] **B1** Ein Zeitschritt nach dem Freischaltfenster weicht von REF ab. Am IEEE39 bei jeder Freischaltung genau
       der Schritt zur Endzeit: PowerFactory schaltet dort noch ab und erst einen Schritt später zu. Zu entscheiden:
       Fensterende als eingeschlossen werten oder nur die Warnung verständlicher formulieren. (24.12.)
+      Trifft auch n-1: Endet eine Freischaltung, während eine andere noch läuft, hat ihre eigene Kontingenz zur Endzeit
+      keine Ergebniszeile, das Package erwartet dort aber eine und meldet FAILED. Am IEEE39 81 Werte in Fall 1 (ein
+      Zeitpunkt) und 162 in Fall 2 (zwei); 8.15.0 zählt sie als NOT_APPLICABLE. (28.12.)
 - [ ] **B3** Ohne n-0-Referenz erkennt n-1 ein Betriebsmittel, das zu einem Zeitpunkt nicht in Betrieb ist, nicht: Es
       erscheint als NOT_EVALUATED statt ohne Befund. (24.12.)
 - [ ] **B6** (`probe_convergence.py`, 25.12., IEEE39: allein `iopt_init = 0` lässt alle 46 Ausfälle konvergieren, mit

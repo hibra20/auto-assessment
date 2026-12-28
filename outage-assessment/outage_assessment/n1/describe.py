@@ -77,6 +77,20 @@ def screening_limits_text(limits):
     return '; screening limit {:g}, absolute {:g}'.format(limits['limit'], limits['absolute'])
 
 
+def reported_mark(message):
+    """The error PowerFactory reported for a kept result, for its description; '' without one."""
+    return '; PowerFactory error: ' + message.replace(';', ',') if message else ''
+
+
+def reported_error(part):
+    """The error PowerFactory reported while calculating the sweep `part`; '' without one."""
+    if part.get('reported'):
+        return part['reported']
+    match = re.search(r'; PowerFactory error: ([^;]*)',
+                      object_description(part['kept']) if part.get('kept') is not None else '')
+    return match.group(1) if match else ''
+
+
 # In the description of a result of the flow estimate that holds only the worst study times.
 N1_WORST_TIME_MARK = '; worst study time'
 

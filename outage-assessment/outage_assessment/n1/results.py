@@ -62,7 +62,8 @@ def read_n1_results(source, in_scope=element_in_scope, recording_limits=None):
     the recording limits. Only the
     variables of N1_VARIABLES of elements in scope are read; `outside_scope` says that there are others. Cells that are
     neither written nor marked code 3 go into `absent` by study time; they
-    remain distinguishable from unrecorded values (no artificial zero).
+    remain distinguishable from unrecorded values (no artificial zero). `uncalculated` holds the study times
+    PowerFactory failed at.
     """
     found = {
         'times': {},
@@ -73,6 +74,7 @@ def read_n1_results(source, in_scope=element_in_scope, recording_limits=None):
         'grids': {},
         'present': {},
         'absent': {},
+        'uncalculated': {},
     }
     from_command = class_name(source) == N1_COMMAND_CLASS
     result = safe_attr(source, N1_RESULT_ATTRIBUTE) if from_command else source
@@ -213,6 +215,11 @@ def _read_n1_sub(sub, wanted, in_scope, meta, layouts):
         failed = [] if layout.flag is None else [
             place for place in range(len(contingencies))
             if _status_pair(sub.GetValue(first + place, layout.flag)) != (0, 0)]
+        # A study time PowerFactory failed at has a sub-result all the same: an empty one, or one whose base case did
+        # not converge. A screening that found nothing critical has a converged base case.
+        if len(failed) == len(contingencies) and (not rows or has_base and layout.flag is not None and _status_pair(
+                sub.GetValue(0, layout.flag)) != (0, 0)):
+            meta.setdefault('uncalculated', {})[finite_number(safe_attr(sub, 'cnttime'))] = True
         if failed:
             meta.setdefault('nonconverged', {})[finite_number(safe_attr(sub, 'cnttime'))] = {
                 contingencies[place] for place in failed}

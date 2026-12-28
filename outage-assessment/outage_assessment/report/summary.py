@@ -63,7 +63,8 @@ def _n1_hint(entry, requested):
     if open_elements:
         parts.append('{} not assessable'.format(open_elements))
     if entry.get('incomplete'):
-        parts.append('incomplete, screened for a higher or unknown limit')
+        parts.append('incomplete, PowerFactory failed at study times' if entry.get('uncalculated') else
+                     'incomplete, screened for a higher or unknown limit')
     colour = 1 if counts['NEW'] or counts['WORSENED'] else 2 if parts else 0
     label = {N1_PRIME: 'n-1', N1_PRIME_ALONE: "(n-1)' without n-1"}.get(entry['kind'], 'n-1 reference only')
     return '{}: {}'.format(label, ', '.join(parts) or 'no violation found'), colour

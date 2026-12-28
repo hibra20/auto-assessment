@@ -22,6 +22,7 @@ from ..runtime.logger import LOG_COMPACT, LOG_DETAILED, LOG_STANDARD, RunLogger,
 from ..pf.objects import (
     _format_setting_value, _read_setting, _set_scalar_attribute, class_name, grid_scope_text, object_key, object_name, safe_attr)
 from ..pf.columns import COLUMN_BUFFER_NAME, close_column_buffer, open_column_buffer
+from ..pf.messages import watched
 from ..pf.restore import (
     RESTORE_OPTION, RESTORE_PERIOD, RESTORE_STUDY_TIME, RESTORE_VARIABLES, StateGuard, _capture_study_time,
     _format_study_time, _log_kept_results, _log_results_binding, restore_run)
@@ -82,6 +83,15 @@ def write_html_report(payload, request, project, logger, results=()):
         return
     logger.write("REPORT", "A separate program is writing the interactive HTML report: {} (if it is missing after a minute, "
                  "the .log file in {} says why).".format(path, work_folder()), 7, verbosity=LOG_COMPACT)
+
+
+def run_outcome(results):
+    """(stage, first sentence) of the closing message: INCOMPLETE when PowerFactory failed at n-1 study times."""
+    cases = [result['id'] for result in results if (result.get('n1') or {}).get('uncalculated')]
+    if not cases:
+        return "COMPLETE", ""
+    return "INCOMPLETE", ("PowerFactory did not calculate every n-1/(n-1)' study time of case(s) {}: their n-1 results are "
+                          "not complete, see the warnings above. ".format(", ".join(cases)))
 
 
 def execute_outage_assessment(app):
@@ -252,8 +262,9 @@ def execute_outage_assessment(app):
             elif not ready:
                 logger.write("CALCULATION", "n-1/(n-1)' is not calculated: no planning case can be calculated.", 4, "WARNING")
             else:
-                n1_runs = calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state,
-                                       result_objects, grid=n1_grid)
+                with watched(app):
+                    n1_runs = calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state,
+                                           result_objects, grid=n1_grid)
         else:
             ensure_default_variables(run_guard, original_result, logger)
             enable_parallel_computation(run_guard, qds, logger)
@@ -303,8 +314,9 @@ def execute_outage_assessment(app):
             elif not ready:
                 logger.write("CALCULATION", "n-1/(n-1)' is not calculated: no planning case can be calculated.", 4, "WARNING")
             else:
-                n1_runs = calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state,
-                                       result_objects)
+                with watched(app):
+                    n1_runs = calculate_n1(app, study_case, qds, request, records, ready, logger, study_time_state,
+                                           result_objects)
     except BaseException:
         # The restore step follows; the failure report names where the run was when it failed.
         RUN_CONTEXT['failed_at'] = (RUN_CONTEXT.get('step'), RUN_CONTEXT.get('case'))
@@ -391,13 +403,14 @@ def execute_outage_assessment(app):
             _log_results(logger, results, request)
         _log_findings(logger, payload)
         logger.check_list()
+    outcome, lacking = run_outcome(results)
     if report is None:
         counts = {name: len(payload.get(name) or []) for name, _ in TABLES}
         show_result()
         logger.write(
-            "COMPLETE",
-            "Standalone run finished: {} report table(s) built, none published; {} planning case(s), {} calculated "
-            "case(s).".format(len(counts), len(request["cases"]), len(results)), 7, verbosity=LOG_COMPACT)
+            outcome,
+            lacking + "Standalone run finished: {} report table(s) built, none published; {} planning case(s), {} "
+            "calculated case(s).".format(len(counts), len(request["cases"]), len(results)), 7, verbosity=LOG_COMPACT)
         write_html_report(payload, request, object_name(project) if project else "", logger, results)
         logger.table(("Table", "Rows (built, not published)"), [(name, count) for name, count in counts.items() if count], verbosity=LOG_DETAILED)
         log_run_summary(logger)
@@ -413,8 +426,8 @@ def execute_outage_assessment(app):
         raise
     show_result()
     logger.write(
-        "COMPLETE",
-        "Report published successfully: {} table(s), {} planning case(s), "
+        outcome,
+        lacking + "Report published successfully: {} table(s), {} planning case(s), "
         "{} calculated case(s). Generate the report now from the IntReport "
         "'{}' that contains this script.".format(
             len(counts), len(request["cases"]), len(results), object_name(report)), 7, verbosity=LOG_COMPACT)

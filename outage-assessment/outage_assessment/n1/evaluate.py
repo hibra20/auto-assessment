@@ -6,7 +6,7 @@ import time
 
 from .. import state as run_state
 from ..config import N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE
-from ..values import clip_text
+from ..values import clip_text, times_text
 from ..pf.objects import grid_scope_text, object_description, object_key, object_name
 from ..core.operation import analysed_contingencies, n1_hour_states, n1_not_in_operation, outage_windows
 from ..core.comparison_n1 import n1_summary
@@ -14,7 +14,7 @@ from ..core.sweep_values import values_of_contingencies
 from .contingencies import cut_off_by_state, drop_contingencies, n1_filter_text
 from .describe import (
     N1_ONLY_DETAIL, N1_ONLY_MARK, N1_ONLY_TEXT, _n1_reference_text, n1_data_text, n1_method_of, raised_screening_text,
-    screening_gap_text, screening_limits_of, screening_text, sweep_parts)
+    reported_error, screening_gap_text, screening_limits_of, screening_text, sweep_parts)
 from .sweep import N1_SCREEN_STEP, _all_parts, _screening_limit, retry_text
 from .load import _rows_of, load_n1, load_sides
 from .screening import n1_targets
@@ -55,6 +55,26 @@ def _screening_notes(result, entry, first, second):
     if gap:
         result['incomplete'] = gap
         result['details'].append('WARNING: ' + gap)
+
+
+def _lost_times(data):
+    return sorted(moment for moment in data.get('uncalculated') or () if moment in data['times'])
+
+
+def _calculation_gaps(result, sides):
+    """Mark the case as incomplete where PowerFactory failed at study times; `sides` = [(level, sweep, data)]."""
+    gaps = []
+    for level, sweep, data in sides:
+        lost = _lost_times(data)
+        if lost:
+            gaps.append('PowerFactory calculated nothing for {} at {} of {} study times ({})'.format(
+                level, len(lost), len(data['times']), clip_text(times_text(lost), 300)))
+        for message in dict.fromkeys(filter(None, map(reported_error, _all_parts(sweep)))):
+            gaps.append('PowerFactory reported an error for {}: {}'.format(level, message))
+    if gaps:
+        result['uncalculated'] = True
+        result['details'] += ['WARNING: ' + gap for gap in gaps]
+        result['incomplete'] = '; '.join(filter(None, [result.get('incomplete')] + gaps))
 
 
 def _kept_definition(entry, contingencies, times):
@@ -114,6 +134,11 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
             reference.get('outside_scope') or _method(entry, sweep) == N1_METHOD_FULL):
         return {'status': 'NOT EVALUATED', 'times': 0, 'kind': entry['kind'],
                 'reason': 'the n-1 result holds no value of an assessed element; assessed equipment: ' + grid_scope_text()}
+    for level, data in ((side, reference), (N1_PRIME, scenario)):
+        if data is not None and len(_lost_times(data)) == len(data['times']):
+            return {'status': 'NOT EVALUATED', 'times': 0, 'kind': entry['kind'], 'uncalculated': True,
+                    'reason': 'PowerFactory calculated no study time of {}; its messages are in the output window'.format(
+                        level)}
     reference, dropped = drop_contingencies(reference, entry.get('filtered_out') or {})
     notes = []
     if entry.get('calculated_with'):
@@ -146,6 +171,8 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
         result['details'].insert(0, N1_ONLY_DETAIL)
     if screened and not chosen_times:     # calculated study times hold every contingency: no limit to answer for
         _screening_notes(result, entry, [] if partial else [(side, sweep)], [(N1_PRIME, entry['scenario'])] if compared else [])
+    _calculation_gaps(result, [(side, sweep, reference)] + (
+        [(N1_PRIME, entry['scenario'], scenario)] if scenario is not None else []))
     if entry.get('analyses'):
         entry = dict(entry, **_kept_definition(entry, set(reference['contingencies']) | set(
             (scenario or {}).get('contingencies') or ()), sorted(set(reference['times']) | set((scenario or {}).get('times') or ()))))

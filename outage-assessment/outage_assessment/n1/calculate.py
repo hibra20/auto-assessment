@@ -13,7 +13,7 @@ from ..pf.restore import StateRestoreError
 from ..core.operation import outage_windows
 from .contingencies import contingency_equipment, cut_off_by_state, n1_filter_text
 from .describe import (
-    N1_ONLY_MARK, N1_ONLY_TEXT, N1_WORST_TIME_MARK, n1_steps_label, n1_study_times, sweep_parts)
+    N1_ONLY_MARK, N1_ONLY_TEXT, N1_WORST_TIME_MARK, n1_steps_label, n1_study_times, reported_mark, sweep_parts)
 from .sweep import (
     N1_ADDED_SUFFIX, N1_RETRY_SUFFIX, N1_SCREEN_SHARE_P, N1_SCREEN_STEP, _limits_text, joined_sweeps, keep_copy,
     retry_nonconverged, run_n1_blocks, screening_start, still_failed)
@@ -194,7 +194,7 @@ def _copy_reference(reference, study_case, name, mark):
     for number, part in enumerate(sweep_parts(reference), 1):
         if part.get('kept') is not None:
             copied = keep_copy(study_case, part['kept'], name if number == 1 else '{}_{}'.format(name, number),
-                               mark + _limits_text(part.get('recording_limits') or {}, part.get('screening')) + '; '
+                               mark + reported_mark(part.get('reported')) + _limits_text(part.get('recording_limits') or {}, part.get('screening')) + '; '
                                + n1_filter_text())
             part = dict(part, kept=copied) if copied is not None else part
         parts.append(part)

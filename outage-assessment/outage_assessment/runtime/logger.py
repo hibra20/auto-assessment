@@ -126,7 +126,7 @@ class RunLogger:
     CLOCK = 17
     TEXT_WIDTH = 104
     # Stages that end a run; they are marked like a warning so the outcome is found at a glance.
-    OUTCOMES = ('COMPLETE', 'CANCELLED', 'FAILED', 'ABORTED')
+    OUTCOMES = ('COMPLETE', 'INCOMPLETE', 'CANCELLED', 'FAILED', 'ABORTED')
     # Stages marked like a warning: the outcome of the run, and diagnostic lines that only the diagnostic level shows.
     MARKED_STAGES = OUTCOMES + ('DIAGNOSTIC',)
 

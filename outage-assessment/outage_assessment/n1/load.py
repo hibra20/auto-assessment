@@ -48,7 +48,7 @@ def _read_kept_n1(found):
 def _joined_n1(parts):
     """The data of several sweeps as one; a study time can lie in two parts, each with other contingencies."""
     joined = {name: {} for name in ('times', 'elements', 'contingencies', 'categories', 'nominal_kv', 'grids',
-                                    'present', 'absent', 'nonconverged')}
+                                    'present', 'absent', 'nonconverged', 'uncalculated')}
     for part in parts:
         for name, values in joined.items():
             for key, found in (part.get(name) or {}).items():
@@ -112,7 +112,7 @@ def _at_study_times(data, wanted):
         if near:
             named[moment] = min(near, key=lambda other: abs(moment - other))
     return dict(data, **{name: {named[moment]: found for moment, found in data[name].items() if moment in named}
-                         for name in ('times', 'present', 'absent', 'nonconverged') if data.get(name)})
+                         for name in ('times', 'present', 'absent', 'nonconverged', 'uncalculated') if data.get(name)})
 
 
 def load_sides(reference, scenario):
@@ -151,13 +151,15 @@ def merge_added(data, more, selected):
     `selected` = {study time: contingencies the other side has a row for}.
     """
     merged = {name: dict(data.get(name) or {}) for name in (
-        'times', 'present', 'absent', 'nonconverged', 'retried', 'elements', 'contingencies', 'categories', 'nominal_kv',
-        'grids')}
+        'times', 'present', 'absent', 'nonconverged', 'uncalculated', 'retried', 'elements', 'contingencies', 'categories',
+        'nominal_kv', 'grids')}
     for moment in list(merged['times']):
         other = next((item for item in more['times'] if abs(moment - item) <= 1.0), None)
         if other is None:
             continue
         mine = set(merged['present'].get(moment) or ())
+        if other in (more.get('uncalculated') or {}) and _at_time(selected, moment) - mine:
+            merged['uncalculated'][moment] = True
         new = (set((more.get('present') or {}).get(other) or ()) & _at_time(selected, moment)) - mine
         if not new:
             continue

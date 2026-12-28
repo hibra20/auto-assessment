@@ -264,11 +264,12 @@ class Analysis(Obj):
             self.screen_seen.append((self.screeningMeth, self.maxLoad, self.maxLoadAbs, self.stepLoad))
         if self._fail or (screening and self.screening_broken):
             return 1
-        if screening and self.dc_base >= self.maxLoadAbs:
+        if screening:
             columns = [(line, "c:loading") for line in self._lines]
             cells = {(0, column): (0, self.dc_base) for column in range(len(columns))}
             self.p_rescntDC = Folder([Sub(times[0], [None, None], columns, cells)])
-            return 1
+            if self.dc_base >= self.maxLoadAbs:
+                return 1
         subs = []
         for moment in times:
             active = [fs for fs in self._planned if self.isPlannedOutages and fs.outserv == 0

@@ -14,6 +14,7 @@ from ..settings import current_setting
 from ..pf.objects import (
     _contents, _format_setting_value, _read_setting, class_name, element_in_scope, object_key,
     object_name, safe_attr)
+from ..pf import messages as pf_messages
 from ..pf.columns import _status_pair
 from ..pf.restore import StateGuard, StateRestoreError
 from ..core.classification import n1_limit
@@ -23,7 +24,7 @@ from .results import (
     N1_IGNORE_ATTRIBUTE, N1_NO_VALUE, N1_PERIOD_ATTRIBUTE, N1_PERIOD_MODE, N1_PLANNED_OPTION, N1_RESULT_ATTRIBUTE,
     N1_TIMES_ATTRIBUTE, _read_n1_sub, _recording_limits, read_n1_results)
 from .contingencies import N1_PARALLEL_SWEEP_OPTION, n1_filter_text
-from .describe import n1_steps_label, recording_text, screening_limits_text, sweep_parts
+from .describe import n1_steps_label, recording_text, reported_mark, screening_limits_text, sweep_parts
 
 N1_SWEEP_ATTRIBUTES = ('iEnableTS', 'calcPeriod', 'startTime', 'endTime', 'stepSize', 'stepUnit', 'stepNumber',
                        N1_TIMES_ATTRIBUTE, N1_IGNORE_ATTRIBUTE, N1_PLANNED_OPTION)
@@ -154,16 +155,21 @@ def _sweep_rows(found):
             add(failed, part.get('nonconverged') or {})
             continue
         if 'rows' not in part:
-            meta = {name: {} for name in ('elements', 'contingencies', 'categories', 'nominal_kv', 'grids')}
-            result, rows, layouts = part.get('kept'), {}, {}
-            for sub in _contents(result, '*.ElmRes') if result is not None else []:
-                if class_name(sub) == 'ElmRes':
-                    rows[finite_number(safe_attr(sub, 'cnttime'))] = _read_n1_sub(
-                        sub, {}, element_in_scope, meta, layouts)[0]
-            part['rows'] = rows, meta.get('nonconverged') or {}
+            part['rows'] = _result_rows(part.get('kept'))
         add(present, part['rows'][0])
         add(failed, part['rows'][1])
     return present, failed
+
+
+@timed("n-1: look for non-convergence")
+def _result_rows(result):
+    """({study time: contingencies with a row}, {study time: not converged ones}, study times without a result)."""
+    meta = {name: {} for name in ('elements', 'contingencies', 'categories', 'nominal_kv', 'grids')}
+    rows, layouts = {}, {}
+    for sub in _contents(result, '*.ElmRes') if result is not None else []:
+        if class_name(sub) == 'ElmRes':
+            rows[finite_number(safe_attr(sub, 'cnttime'))] = _read_n1_sub(sub, {}, element_in_scope, meta, layouts)[0]
+    return rows, meta.get('nonconverged') or {}, sorted(meta.get('uncalculated') or ())
 
 
 
@@ -319,6 +325,10 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
     holds the limits used. A screening it refuses is calculated in full AC.
     A failed calculation raises OutageAssessmentError. 'notes' are lines for
     the log.
+
+    PowerFactory can fail at single study times and return no error code. Errors in its output window and study times
+    without a result count as a failure too: a screening is then repeated like after an error code, and what remains
+    is named under 'reported' (messages) and in the notes.
     """
     with StateGuard() as guard:
         if not guard.set(command, N1_PLANNED_OPTION, 1 if active_keys else 0,
@@ -360,19 +370,46 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
         period = _write_sweep_period(guard, command, times, step, label)
         applied = applied_text(command, records, N1_PLANNED_OPTION)
         settings = sweep_settings_text(command)
+        reported, rows = [], None
+
         def execute():
+            nonlocal reported, rows
+            before = pf_messages.errors()
             started = time.monotonic()
             try:
-                return command.Execute()
+                returned = command.Execute()
             except Exception as exc:
                 raise OutageAssessmentError("The contingency analysis for {} stopped: {}. {}".format(
                     label, _friendly_exception(exc), REFUSED_HINT.split(' The result object')[0])) from None
             finally:
                 run_state.RUN_STATS.add("n-1 contingency analysis (PowerFactory)", time.monotonic() - started)
+            reported = pf_messages.errors_since(before)
+            # The rows of a repetition are not needed: what it did not solve stays not converged.
+            rows = _result_rows(safe_attr(command, N1_RESULT_ATTRIBUTE)) if finite_number(returned) == 0 and not retry \
+                else None
+            return returned
+
+        def lost_times():
+            return [moment for moment in times if rows and any(abs(moment - other) <= 1.0 for other in rows[2])]
+
+        def screening_problem():
+            """Why the screening does not count as calculated; '' when it does."""
+            if finite_number(code) != 0:
+                return 'error code {}'.format(code)
+            if reported:
+                return 'PowerFactory reported: {}'.format(_joined_messages(reported))
+            if lost_times():
+                return 'no result at {} of {} study time(s)'.format(len(lost_times()), len(times))
+            if not any(rows[0].values()) and pf_messages.errors() is None:
+                # Nothing critical, or nothing calculated? Without the output window only the DC base case tells.
+                base, absolute = _screen_base_loading(command), finite_number(safe_attr(command, N1_SCREEN_ABSOLUTE))
+                if base is None or absolute is None or base >= absolute:
+                    return 'no contingency has a result'
+            return ''
 
         code = execute()
         # The screening fails while the DC base case already reaches its absolute limit.
-        while native and finite_number(code) != 0:
+        while native and screening_problem():
             base = _screen_base_loading(command)
             current = finite_number(safe_attr(command, N1_SCREEN_ABSOLUTE))
             if base is None or current is None or base < current:
@@ -385,16 +422,17 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
                          'calculated in AC (the PowerFactory error above is expected); below that only one that also '
                          'changes by {:g} against the base case.'.format(base, raised, N1_SCREEN_STEP))
             code = execute()
-        if native and finite_number(code) != 0:
-            notes.append('WARNING: the screening of {} failed (error code {}), this run is calculated in full AC.'.format(
-                label, code))
+        if native and screening_problem():
+            notes.append('WARNING: the screening of {} failed ({}), this run is calculated in full AC.'.format(
+                label, screening_problem()))
             full_ac()
             screening = NOTHING_SCREENED
             code = execute()
         run_state.RUN_STATS.count("n1_sweeps")
         if finite_number(code) != 0:
             raise OutageAssessmentError("The contingency analysis for {} ended with error code {}.".format(label, code),
-                                details=["Settings before the run: " + settings, applied],
+                                details=["PowerFactory reported: " + message for message in reported]
+                                + ["Settings before the run: " + settings, applied],
                                 hint="Read the PowerFactory messages of the contingency analysis just above.")
         calculated = calculated_times(command)
         missing = _missing_times(times, calculated)
@@ -411,21 +449,36 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
                          "Time-sweep settings now: " + sweep_settings_text(command)],
                 hint="Compare the lists: the time sweep of '{}' follows another time definition than calcPeriod {} "
                      "(startTime to endTime). Send this report.".format(object_name(command), N1_PERIOD_MODE))
+        if reported:
+            notes.append('WARNING: PowerFactory returned no error code for {}, but reported: {}. Results of single study '
+                         'times can be missing.'.format(label, _joined_messages(reported)))
+        if lost_times():
+            notes.append('WARNING: PowerFactory calculated nothing for {} at {} of {} study time(s): {}.'.format(
+                label, len(lost_times()), len(times), times_text(lost_times())))
         limits = _recording_limits(command)
         kept = None
         if keep is not None:
             study_case, name, mark = keep
             kept = keep_copy(study_case, safe_attr(command, N1_RESULT_ATTRIBUTE), name,
-                             mark + _limits_text(limits, screening) + '; ' + n1_filter_text())
+                             mark + reported_mark(_joined_messages(reported)) + _limits_text(limits, screening) + '; ' + n1_filter_text())
         if kept is not None:
             found = {'kept': kept, 'recording_limits': limits}
+            if rows is not None:
+                found['rows'] = rows
         else:
             with run_state.RUN_STATS.measure("read n-1 results"):
                 found = read_n1_results(command)
     if screening:
         found['screening'] = screening
+    if reported:
+        found['reported'] = _joined_messages(reported)
     return dict(found, written_times=period, window_times=list(times), applied=applied, settings=settings,
                 calculated_times=calculated, notes=notes)
+
+
+def _joined_messages(messages):
+    """Each different message once, as one text."""
+    return clip_text(' / '.join(dict.fromkeys(messages)), 300)
 
 
 def _limits_text(recording, screening):

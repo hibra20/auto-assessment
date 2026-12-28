@@ -5,6 +5,13 @@ contract versions are named where they change.
 
 ## Unreleased
 
+- n-1: a contingency analysis that fails at single study times is no longer taken for a complete one. PowerFactory can
+  report such a failure only in its output window, without an error code. A DC screening is then repeated with a higher
+  absolute limit or in full AC. What still has no result is named in the log and the report, the case counts as
+  incomplete, and the run ends with INCOMPLETE instead of COMPLETE. A side without any result is not evaluated.
+- New `powerfactory_tests/compare_versions.py`: calculates the saved cases with `main_qt.py` and the package in turn, with
+  the same settings, and reports whether results and run times differ.
+
 ## 9.3.19
 
 ## 9.3.18

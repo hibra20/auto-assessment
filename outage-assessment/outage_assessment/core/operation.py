@@ -133,7 +133,7 @@ def n1_hour_states(level, data, defined, screened, gone=None):
         missing = None
         if defined is not None:
             missing = set(defined) - present - set((gone or {}).get(moment) or ())
-        if failed or (missing and not screened):
+        if failed or (missing and not screened) or moment in (data.get('uncalculated') or {}):
             state = 'open'
         elif screened and (missing is None or missing):
             state = 'part'
