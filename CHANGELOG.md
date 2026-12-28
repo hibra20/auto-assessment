@@ -5,6 +5,8 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.19
+
 ## 9.3.18
 
 - n-1 results: PowerFactory hands the values to the second Python process as whole columns instead of one by one. The

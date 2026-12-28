@@ -129,8 +129,9 @@ def _layout_of(sub, wanted, in_scope, meta, layouts):
     """
     count = int(sub.GetNumberOfColumns())
     known = layouts.setdefault(count, [])
-    for layout in known:
+    for place, layout in enumerate(known):
         if layout.fits(sub):
+            known.insert(0, known.pop(place))       # the next study time is most likely built the same
             return layout
     columns, variables, flag = [], {}, None
     for column in range(count):
@@ -156,7 +157,7 @@ def _layout_of(sub, wanted, in_scope, meta, layouts):
         columns.append((column, key, quantity))
     layout = _Layout(columns, variables, flag)
     if flag is not None:
-        known.append(layout)
+        known.insert(0, layout)
     return layout
 
 

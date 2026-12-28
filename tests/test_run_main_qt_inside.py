@@ -68,3 +68,15 @@ def test_a_wrong_path_or_another_file_is_no_reference_run(monkeypatch, tmp_path,
     (tmp_path / "main_qt.py").write_text("PUBLISHER_VERSION = '9'\n", encoding="utf-8")
     with pytest.raises(RuntimeError, match="n1_worker_program"):
         script.start()
+
+
+def test_the_qt_application_of_an_earlier_run_survives_the_next_one(tmp_path):
+    path = tmp_path / "main_qt.py"
+    path.write_text("_QT_APPLICATION = None\ndef n1_worker_program(): return 1\n", encoding="utf-8")
+    first = script.load_inside(str(path))
+    first._QT_APPLICATION = window = object()
+    path.write_text("raise ValueError('damaged')\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        script.load_inside(str(path))
+    path.write_text("_QT_APPLICATION = None  # again\ndef n1_worker_program(): return 1\n", encoding="utf-8")
+    assert script.load_inside(str(path))._QT_APPLICATION is window

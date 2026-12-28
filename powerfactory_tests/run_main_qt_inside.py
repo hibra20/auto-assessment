@@ -42,13 +42,18 @@ def load_inside(path):
     kept, sys.dont_write_bytecode = sys.dont_write_bytecode, True
     try:
         spec.loader.exec_module(module)
+    except BaseException:
+        sys.modules.pop(MODULE)
+        if previous is not None:
+            sys.modules[MODULE] = previous
+        raise
     finally:
         sys.dont_write_bytecode = kept
+    # Die QApplication eines früheren Laufs lebt nur, solange jemand auf sie verweist.
+    module._QT_APPLICATION = getattr(previous, '_QT_APPLICATION', None)
     if not callable(getattr(module, 'n1_worker_program', None)):
         raise RuntimeError('{} hat keine Funktion n1_worker_program: Der Lauf wäre keine Referenz.'.format(path))
     module.n1_worker_program = lambda: None
-    # Die QApplication eines früheren Laufs lebt nur, solange jemand auf sie verweist.
-    module._QT_APPLICATION = getattr(previous, '_QT_APPLICATION', None)
     return module
 
 
