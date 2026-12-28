@@ -17,13 +17,14 @@ einziger Prozess die Blöcke nacheinander an und hält nur den Zwischenstand. Au
 außerdem in PowerFactory und im eigenen Prozess eine HTML-Datei geschrieben. Das Lesen bleibt in jedem Fall in
 PowerFactory und wird getrennt gemessen.
 
-Für n-1 läuft davor der durchgehende Blockweg: Block lesen, übergeben, freigeben, nächster Block. Gemessen wird die
-Gesamtzeit samt Lesen, je Lauf in zwei Fassungen: Entweder gehen die Spalten roh mit ihren Namenslisten hinüber und erst
-der eigene Prozess ordnet sie nach Ausfall und Betriebsmittel, oder PowerFactory ordnet sie schon beim Lesen. Die rohe
-Fassung läuft zuerst, ein warmer Zwischenspeicher hilft also höchstens der anderen. Nur hier zeigt der Arbeitsspeicher
-von PowerFactory, was der Blockweg spart; in den Stufen liegen alle Werte ohnehin schon dort. Verglichen wird später mit
-dem ungeteilten Weg, die Zeilen stehen deshalb erst nach den Stufen in der CSV-Datei. Beim späteren Lesen am Stück ist
-der Zwischenspeicher schon warm.
+Davor läuft der durchgehende Blockweg: lesen, übergeben, freigeben. Gemessen wird die Gesamtzeit samt Lesen. Die Spalten
+gehen dabei roh mit ihren Namen hinüber, erst der eigene Prozess ordnet sie zu. Bei n-1 wird ein Block von Zeitpunkten
+nach dem anderen gelesen, je Lauf in zwei Fassungen: Entweder merkt sich das Skript, in welchen Spalten die Auslastungen
+stehen, und prüft je Teilergebnis nur diese, oder es sucht sie jedes Mal unter allen Spalten. Die gemerkte Fassung läuft
+zuerst, ein warmer Zwischenspeicher hilft also höchstens der anderen. Bei der QDS liest PowerFactory ganze Spalten über
+alle Zeitschritte, übergeben werden sie in Blöcken. Nur hier zeigt der Arbeitsspeicher von PowerFactory, was der
+Blockweg spart; in den Stufen liegen alle Werte ohnehin schon dort. Verglichen wird später mit dem ungeteilten Weg, die Zeilen
+stehen deshalb erst nach den Stufen in der CSV-Datei. Beim späteren Lesen am Stück ist der Zwischenspeicher schon warm.
 
 Wiederholbarkeit: jede Messung läuft RUNS-mal. Angegeben werden Median, kleinster und größter Wert,
 Standardabweichung, der erste Lauf für sich (kalter Zwischenspeicher, die späteren sind warm), CPU-Zeit, genutzte
@@ -100,7 +101,7 @@ INSIDE_WAY = 'PowerFactory'         # Namen der Wege in Tabelle und CSV-Datei
 OWN_WAY = 'eigener Prozess'
 BLOCK_WAY = 'eigener Prozess in Blöcken'
 RAW_WAY = 'durchgehend, rohe Spalten'
-DIRECT_WAY = 'durchgehend, fertige Werte'
+KNOWN_WAY = 'durchgehend, Spalten gemerkt'
 
 
 # ---------------------------------------------------------------- Lesen aus PowerFactory
@@ -121,6 +122,33 @@ def loading_columns(result):
         if variable == LOADING[0] or path not in found:
             found[path] = column
     return found
+
+
+class KnownColumns:
+    """Wie loading_columns(), merkt sich aber die Fundstellen. Ein Ergebnis mit gleich vielen Spalten gilt als gleich
+    aufgebaut, wenn an allen gemerkten Stellen noch dieselbe Variable desselben Betriebsmittels steht; sonst wird neu
+    gesucht. Eine zusätzliche Auslastung an anderer Stelle fiele bei gleicher Spaltenzahl nicht auf, das zeigt erst der
+    Ergebnisvergleich mit dem ungeteilten Weg."""
+
+    def __init__(self):
+        self.known, self.searches = {}, 0
+
+    def __call__(self, result):
+        layouts = self.known.setdefault(result.GetNumberOfColumns(), [])
+        for columns, variables in layouts:
+            if all(result.GetVariable(column) == variables[path] and self.path(result, column) == path
+                   for path, column in columns.items()):
+                return columns
+        self.searches += 1
+        columns = loading_columns(result)
+        if columns:     # nothing to check later without a column
+            layouts.append((columns, {path: result.GetVariable(column) for path, column in columns.items()}))
+        return columns
+
+    @staticmethod
+    def path(result, column):
+        element = result.GetObject(column)
+        return None if element is None else element.GetFullName()
 
 
 def raw_values(result, column, rows, vector):
@@ -154,7 +182,31 @@ def read_series(result, vector, limit, progress=None, what=''):
     return dict(enumerate(steps))
 
 
-def read_part(part, vector):
+def read_raw_series(result, vector, progress=None):
+    """QDS-Ergebnis roh: {Betriebsmittel: ganze Spalte}"""
+    result.Load()
+    try:
+        rows, found = result.GetNumberOfRows(), {}
+        for path, column in loading_columns(result).items():
+            found[path] = raw_values(result, column, rows, vector)
+            if progress:
+                progress()
+        return found
+    finally:
+        result.Release()
+
+
+def arranged_series(raw):
+    """(erster Schritt, Anzahl, {Betriebsmittel: Spaltenstück}) -> was read_series() für diese Schritte liefert"""
+    first, count, columns = raw
+    steps = [{} for _ in range(count)]
+    for path, column in columns.items():
+        for step, value in zip(steps, column):
+            step[('n-0', path)] = usable(value)
+    return dict(enumerate(steps, first))
+
+
+def read_part(part, vector, find=loading_columns):
     """Ein n-1-Teilergebnis roh: (Zeitpunkt, {Ausfall: Zeile}, {Betriebsmittel: ganze Spalte})"""
     part.Load()
     try:
@@ -165,7 +217,7 @@ def read_part(part, vector):
             if returned[0] == 0 and returned[1] is not None:
                 outages.setdefault(returned[1].GetFullName(), row)
         return part.cnttime, outages, {path: raw_values(part, column, rows, vector)
-                                       for path, column in loading_columns(part).items()}
+                                       for path, column in find(part).items()}
     finally:
         part.Release()
 
@@ -461,12 +513,16 @@ def child_compare_raw():
     child_compare_blocks(lambda block: [{raw[0]: arranged(raw) for raw in side} for side in block])
 
 
+def child_compare_raw_series():
+    child_compare_blocks(lambda block: [arranged_series(raw) for raw in block])
+
+
 def child_parse(*paths):
     sys.stdout.write(str(sum(len(parse_export(path)) for path in paths)))
 
 
 CHILDREN = {'--compare': child_compare, '--compare-blocks': child_compare_blocks, '--compare-raw': child_compare_raw,
-            '--html': write_html, '--parse': child_parse}
+            '--compare-raw-series': child_compare_raw_series, '--html': write_html, '--parse': child_parse}
 
 
 # ---------------------------------------------------------------- Messung
@@ -495,12 +551,13 @@ class Progress:
     """Höchstens alle PROGRESS_SECONDS eine Zeile je Schritt: wie weit, wie lange schon, wie lange noch etwa."""
 
     def __init__(self):
-        self.what, self.began, self.said = None, 0.0, 0.0
+        self.what, self.done, self.began, self.said = None, 0, 0.0, 0.0
 
     def __call__(self, what, done, total):
         now = time.perf_counter()
-        if what != self.what:
+        if what != self.what or done <= self.done:      # both sides may have the same name
             self.what, self.began, self.said = what, now, now
+        self.done = done
         if now - self.said < PROGRESS_SECONDS:
             return
         self.said = now
@@ -1115,13 +1172,13 @@ def profile_access(script, study_case, sweeps, series, vector):
     emit('=== Datenzugriff: Aufrufe und Umwandlungskosten an einer Stichprobe')
     emit('"davon in API" = Anteil der Zeit in PowerFactory-Aufrufen, der Rest ist Python (Umwandeln, Ablegen).')
     if sweeps:
-        parts = sweeps[pick(sweeps, N1_PAIR, lambda name: len(sweeps[name][1]), sweep_partner)[1]][1][:PROFILE_PARTS]
+        parts = sweeps[sweep_pair(sweeps)[1]][1][:PROFILE_PARTS]
         emit('')
         emit('  n-1, Stichprobe {} Zeitpunkte'.format(len(parts)))
         profile_ways(script, study_case, 'n-1', parts,
                      lambda results, buffer: read_sweep(results, buffer, len(results)), vector)
     if series:
-        name = pick(series, QDS_PAIR, lambda name: series[name][1] * series[name][2], series_partner)[1]
+        name = series_pair(series)[1]
         emit('')
         emit('  Zeitreihe, Stichprobe {} Spalten mit je {} Zeilen'.format(
             min(PROFILE_COLUMNS, series[name][2]), series[name][1]))
@@ -1130,94 +1187,152 @@ def profile_access(script, study_case, sweeps, series, vector):
 
 
 class Direct:
-    """n-1 durchgehend in Blöcken: lesen, übergeben, freigeben. Die Ergebnisse warten in Dateien auf den Vergleich mit
-    dem ungeteilten Weg, sonst zählten sie bei dessen Arbeitsspeicher mit."""
+    """Durchgehend in Blöcken: lesen, übergeben, freigeben. Die Ergebnisse warten in Dateien auf den Vergleich mit dem
+    ungeteilten Weg, sonst zählten sie bei dessen Arbeitsspeicher mit. Abgeleitete Klassen setzen `steps` (Schritte der
+    Vergleichsseite) und liefern in read() die rohen Blöcke."""
 
-    WAYS = (RAW_WAY, '--compare-raw'), (DIRECT_WAY, '--compare-blocks')
-
-    def __init__(self, script, parts, limit, vector, folder):
-        self.script, self.vector, self.folder = script, vector, folder
-        # the same selection as reading in one go: the last of equal times, only times the reference has
-        self.sides = [{part.cnttime: part for part in side[:limit]} for side in parts]
-        self.moments = sorted(self.sides[0])
-        self.comparable = any(moment in self.sides[1] for moment in self.moments)
-        self.runs = {way: [] for way, _child in self.WAYS}
-        self.cells = self.counted = 0
-        self.reading = 0.0
-
-    def read_block(self, way, moments, progress):
-        """Roh: je Seite [read_part()]; sonst je Seite, was read_sweep() liefert."""
-        began, block = time.perf_counter(), []
-        with no_collection():
-            for side in self.sides:
-                parts = [side[moment] for moment in moments if moment in side]
-                if way == RAW_WAY:
-                    block.append([])
-                    for part in parts:
-                        block[-1].append(read_part(part, self.vector))
-                        progress()
-                else:
-                    block.append(read_sweep(parts, self.vector, len(parts), progress))
-        self.reading += time.perf_counter() - began
-        self.counted += (sum(len(outages) * len(columns) for _moment, outages, columns in block[0]) if way == RAW_WAY
-                         else sum(len(values) for values in block[0].values()))
-        return block
+    def __init__(self, script, part, child, ways, folder):
+        self.script, self.part, self.child, self.folder = script, part, child, folder
+        self.runs = {way: [] for way in ways}
+        self.steps = self.cells = self.counted = 0
+        self.reading, self.note = 0.0, ''
 
     def read(self, way):
-        """Die Blöcke, jeder erst gelesen, wenn er gebraucht wird."""
-        said, done = Progress(), [0, len(self.moments) + sum(moment in self.sides[1] for moment in self.moments)]
+        raise NotImplementedError
 
-        def progress(*_block):
-            done[0] += 1
-            said('Blockweise lesen und auswerten, Teilergebnisse', *done)
-
-        self.counted, self.reading = 0, 0.0
-        for moments in chunks(self.moments):
-            yield self.read_block(way, moments, progress)       # not kept here, or it would outlive the hand-over
-
-    def path(self, child, number):
-        return os.path.join(self.folder, '{}{}.pickle'.format(child, number))
+    def path(self, way, run):
+        return os.path.join(self.folder, '{}_{}.pickle'.format(list(self.runs).index(way), run))
 
     def measure(self):
-        emit('  Durchgehend in Blöcken zu {} Zeitpunkten: lesen, übergeben, freigeben. PowerFactory belegt vorher {}.'
+        emit('  Durchgehend in Blöcken zu {} Zeitschritten: lesen, übergeben, freigeben. PowerFactory belegt vorher {}.'
              .format(BLOCK_STEPS, shown(memory()[0])))
         for run in range(1, RUNS + 1):
-            for way, child in self.WAYS:
+            for way in self.runs:
                 emit('    Lauf {} von {}, {} ...'.format(run, RUNS, way))
-                result, spent = timed_own(compare_blocks, self.script, self.read(way), child)
-                with open(self.path(child, run), 'wb') as stream:
+                self.counted, self.reading, self.note = 0, 0.0, ''
+                result, spent = timed_own(compare_blocks, self.script, self.read(way), self.child)
+                with open(self.path(way, run), 'wb') as stream:
                     pickle.dump(result, stream, pickle.HIGHEST_PROTOCOL)
                 result = None
                 self.runs[way].append(spent)
                 self.cells = self.counted
-                emit('    fertig nach {:.1f} s, davon {:.1f} s Lesen in PowerFactory; RAM PowerFactory {}, eigener '
-                     'Prozess {}'.format(spent['seconds'], self.reading, shown(spent['ram']), shown(spent['child'])))
+                emit('    fertig nach {:.1f} s, davon {:.1f} s Lesen in PowerFactory{}; RAM PowerFactory {}, eigener '
+                     'Prozess {}'.format(spent['seconds'], self.reading, self.note, shown(spent['ram']),
+                                         shown(spent['child'])))
 
     def report(self, whole):
         """Läufe festhalten und zeigen; `whole` = was measure() liefert, None ohne ungeteiltes Ergebnis."""
         ways = []
-        for way, child in self.WAYS:
+        for way, runs in self.runs.items():
             checks = []
-            for run, spent in enumerate(self.runs[way], 1):
+            for run, spent in enumerate(runs, 1):
                 if whole:
-                    with open(self.path(child, run), 'rb') as stream:       # written by measure() above
+                    with open(self.path(way, run), 'rb') as stream:     # written by measure() above
                         checks.append(check(whole[0], pickle.load(stream)))
-                record('n-1 Lesen und Auswerten', len(self.moments), self.cells, way, run, spent,
+                record(self.part + ' Lesen und Auswerten', self.steps, self.cells, way, run, spent,
                        yes(checks[-1]) if whole else '')
-            if self.runs[way]:
-                ways.append((way, self.runs[way], verdict_of(checks, OWN_WAY)))
+            if runs:
+                ways.append((way, runs, verdict_of(checks, OWN_WAY)))
         if not ways:
             return
         emit('')
-        emit('  n-1 durchgehend in Blöcken zu {} Zeitpunkten, Zeiten samt Lesen'.format(BLOCK_STEPS))
-        table('Schritte', 'Werte/Seite', [(len(self.moments), self.cells, ways, None)])
+        emit('  {} durchgehend in Blöcken zu {} Zeitschritten, Zeiten samt Lesen'.format(self.part, BLOCK_STEPS))
+        table('Schritte', 'Werte/Seite', [(self.steps, self.cells, ways, None)])
         if whole:
             emit('{:>24}zum Vergleich am Stück: Lesen und eigener Prozess zusammen {:.1f} s (Mediane)'.format(
                 '', whole[1]))
 
 
-def run_n1(script, sweeps, vector):
-    pair = pick(sweeps, N1_PAIR, lambda name: len(sweeps[name][1]), sweep_partner)
+class DirectSweep(Direct):
+    """n-1: ein Block von Zeitpunkten nach dem anderen."""
+
+    def __init__(self, script, parts, limit, vector, folder):
+        super().__init__(script, 'n-1', '--compare-raw', (KNOWN_WAY, RAW_WAY), folder)
+        self.vector = vector
+        # the same selection as reading in one go: the last of equal times, only times the reference has
+        self.sides = [{part.cnttime: part for part in side[:limit]} for side in parts]
+        self.moments = sorted(self.sides[0])
+        self.steps = len(self.moments)
+        self.comparable = any(moment in self.sides[1] for moment in self.moments)
+
+    def read_block(self, moments, find, progress):
+        """Je Seite [read_part()]"""
+        began, block = time.perf_counter(), ([], [])
+        with no_collection():
+            for side, raws in zip(self.sides, block):
+                for moment in moments:
+                    if moment in side:
+                        raws.append(read_part(side[moment], self.vector, find))
+                        progress()
+        self.reading += time.perf_counter() - began
+        self.counted += sum(len(outages) * len(columns) for _moment, outages, columns in block[0])
+        return block
+
+    def read(self, way):
+        said, done = Progress(), [0, len(self.moments) + sum(moment in self.sides[1] for moment in self.moments)]
+        find = KnownColumns() if way == KNOWN_WAY else loading_columns
+
+        def progress():
+            done[0] += 1
+            said('Blockweise lesen und auswerten, Teilergebnisse', *done)
+
+        for moments in chunks(self.moments):
+            yield self.read_block(moments, find, progress)      # not kept here, or it would outlive the hand-over
+        if way == KNOWN_WAY:
+            self.note = ' (Spalten in {} von {} Teilergebnissen gesucht)'.format(find.searches, done[1])
+
+
+class DirectSeries(Direct):
+    """QDS: ganze Spalten lesen, in Blöcken von Zeitschritten übergeben."""
+
+    comparable = True       # both start with step 0
+
+    def __init__(self, script, sides, limit, vector, folder):
+        """`sides` = [(Ergebnis, Zeitschritte, Spalten)]"""
+        super().__init__(script, 'QDS', '--compare-raw-series', (RAW_WAY,), folder)
+        self.sides, self.vector = sides, vector
+        self.steps = min(sides[0][1], limit)
+
+    def read(self, way):
+        said, done = Progress(), [0, sum(columns for _result, _rows, columns in self.sides)]
+
+        def progress():
+            done[0] += 1
+            said('Rohe Spalten lesen', *done)
+
+        began = time.perf_counter()
+        with no_collection():
+            sides = [read_raw_series(result, self.vector, progress) for result, _rows, _columns in self.sides]
+        self.reading = time.perf_counter() - began
+        self.counted = self.steps * len(sides[0])
+        for moments in chunks(range(self.steps)):       # steps only the scenario has are left out, as in one go
+            ends = [max(moments.start, min(moments.stop, rows)) for _result, rows, _columns in self.sides]
+            yield [(moments.start, end - moments.start,
+                    {path: column[moments.start:end] for path, column in side.items()})
+                   for side, end in zip(sides, ends)]
+
+
+def measure_pair(script, direct, pair, read):
+    """Erst durchgehend in Blöcken, solange PowerFactory noch nicht alle Werte hält, dann am Stück und in Stufen."""
+    whole = None
+    try:
+        if direct.comparable:
+            direct.measure()
+        whole = measure(script, direct.part, pair, read, 'nach dem Blockweg')
+    finally:
+        direct.report(whole)
+
+
+def sweep_pair(sweeps):
+    return pick(sweeps, N1_PAIR, lambda name: len(sweeps[name][1]), sweep_partner)
+
+
+def series_pair(series):
+    return pick(series, QDS_PAIR, lambda name: series[name][1] * series[name][2], series_partner)
+
+
+def run_n1(script, sweeps, vector, folder):
+    pair = sweep_pair(sweeps)
     parts = [sweeps[name][1] for name in pair]
     first = parts[1][0]
     first.Load()
@@ -1228,35 +1343,57 @@ def run_n1(script, sweeps, vector):
     total, limit = len(parts[1]), fitting_steps(cells)
     progress = Progress()
     announce('n-1-Ergebnisse', pair, min(limit, total), total)
-    folder, whole = tempfile.mkdtemp(prefix='oa_benchmark_'), None
-    direct = Direct(script, parts, limit, vector, folder)
-    try:
-        if direct.comparable:       # first: later PowerFactory holds all values anyway
-            direct.measure()
-        whole = measure(script, 'n-1', pair,
-                        lambda: [read_sweep(side, vector, limit, progress, 'Lesen {}'.format(name))
-                                 for name, side in zip(pair, parts)], 'nach dem Blockweg')
-    finally:
-        try:
-            direct.report(whole)
-        finally:
-            shutil.rmtree(folder, ignore_errors=True)
+    measure_pair(script, DirectSweep(script, parts, limit, vector, folder), pair,
+                 lambda: [read_sweep(side, vector, limit, progress, 'Lesen {}'.format(name))
+                          for name, side in zip(pair, parts)])
 
 
-def run_qds(script, series, vector):
-    pair = pick(series, QDS_PAIR, lambda name: series[name][1] * series[name][2], series_partner)
+def run_qds(script, series, vector, folder):
+    pair = series_pair(series)
     _result, total, columns = series[pair[1]]
     limit = fitting_steps(columns)
     progress = Progress()
     announce('QDS-Zeitreihen', pair, min(limit, total), total)
-    measure(script, 'QDS', pair,
-            lambda: [read_series(series[name][0], vector, limit, progress, 'Lesen {}'.format(name)) for name in pair])
+    measure_pair(script, DirectSeries(script, [series[name] for name in pair], limit, vector, folder), pair,
+                 lambda: [read_series(series[name][0], vector, limit, progress, 'Lesen {}'.format(name))
+                          for name in pair])
+
+
+def wrong_settings():
+    """Was an den Einstellungen oben nicht stimmt, je ein Satz."""
+    def number(value, whole=False):
+        return isinstance(value, int if whole else (int, float)) and not isinstance(value, bool)
+
+    found = []
+    if not isinstance(STAGES, (tuple, list)) or not all(number(stage, True) and stage > 0 for stage in STAGES):
+        found.append('STAGES = {!r}: ganze Zahlen über 0 in Klammern, eine einzelne mit Komma: (24,)'.format(STAGES))
+    for name in ('BLOCK_STEPS', 'RUNS', 'PROFILE_PARTS', 'PROFILE_COLUMNS', 'MAX_FINDINGS'):
+        value = globals()[name]
+        if not number(value, True) or value < 1:
+            found.append('{} = {!r}: eine ganze Zahl ab 1'.format(name, value))
+    for name in ('INSIDE_LIMIT_S', 'COMPARE_TOLERANCE', 'EXPORT_TOLERANCE'):
+        value = globals()[name]
+        if not number(value) or not value >= 0:
+            found.append('{} = {!r}: eine Zahl ab 0'.format(name, value))
+    if not number(PROGRESS_SECONDS) or not PROGRESS_SECONDS > 0:
+        found.append('PROGRESS_SECONDS = {!r}: eine Zahl über 0'.format(PROGRESS_SECONDS))
+    for name in ('N1_PAIR', 'QDS_PAIR'):
+        value = globals()[name]
+        if not isinstance(value, (tuple, list)) or len(value) != 2 or not all(isinstance(one, str) for one in value):
+            found.append("{} = {!r}: zwei Namen in Klammern, leer: ('', '')".format(name, value))
+    return found
 
 
 def run():
     global APP, LOG_PATH, RUNS_PATH
     import powerfactory
     APP = powerfactory.GetApplication()
+    wrong = wrong_settings()
+    if wrong:
+        emit('Einstellungen oben im Skript korrigieren, es wurde nichts gemessen:')
+        for sentence in wrong:
+            emit('  ' + sentence)
+        return
     script = SCRIPT or globals().get('__file__')
     if not script or not os.path.isfile(script):
         emit('Der Pfad dieser Datei ist unbekannt: oben bei SCRIPT eintragen.')
@@ -1274,7 +1411,7 @@ def run():
     emit('BENCHMARK eigener Prozess, Python {}, {} Prozessoren'.format(sys.version.split()[0], os.cpu_count()))
     emit('{} Läufe je Messung; Vergleich der Wege: bitgleich erwartet, Zahlen höchstens {:g} verschieden. Für '
          'einen echten Kaltstart PowerFactory vorher neu starten.'.format(RUNS, COMPARE_TOLERANCE))
-    emit('Ablauf: Ergebnisse suchen, n-1 durchgehend in Blöcken lesen und auswerten, dann alle Auslastungen lesen, in '
+    emit('Ablauf: Ergebnisse suchen, durchgehend in Blöcken lesen und auswerten, dann alle Auslastungen lesen, in '
          'Stufen auf drei Wegen auswerten (eigener Prozess am Stück, PowerFactory, eigener Prozess in Blöcken), aus '
          'den Überlasten zweimal eine HTML-Datei schreiben. Gerechnet wird nichts neu am Netz.')
     emit('Ausgewertet wird je Wert: Überlast über {:.0f} % neu, verschlechtert, schon vorhanden oder behoben; je '
@@ -1288,15 +1425,24 @@ def run():
     if not sweeps and not series:
         emit('Keine Ergebnisse mit Auslastungen: erst die Ausfallanalyse oder die QDS rechnen.')
         return
-    vector = study_case.CreateObject('IntVec', BUFFER_NAME)
+    if sweeps:      # a wrong name ends the script here, not after the first measurements
+        sweep_pair(sweeps)
+    if series:
+        series_pair(series)
+    folder = tempfile.mkdtemp(prefix='oa_benchmark_')
+    vector = None
     try:
+        vector = study_case.CreateObject('IntVec', BUFFER_NAME)
         if sweeps:
-            run_n1(script, sweeps, vector)
+            os.mkdir(os.path.join(folder, 'n1'))
+            run_n1(script, sweeps, vector, os.path.join(folder, 'n1'))
         if series:
-            run_qds(script, series, vector)
+            os.mkdir(os.path.join(folder, 'qds'))
+            run_qds(script, series, vector, os.path.join(folder, 'qds'))
         if PROFILE:     # last: it would warm the cache for the measurements
             profile_access(script, study_case, sweeps, series, vector)
     finally:
+        shutil.rmtree(folder, ignore_errors=True)
         if vector is not None:
             vector.Delete()
     emit('')

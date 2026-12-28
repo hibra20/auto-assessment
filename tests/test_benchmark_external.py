@@ -142,8 +142,8 @@ def test_the_kept_results_are_read_and_evaluated_both_ways(powerfactory):
     # n-1: 3 times x 2 outages x 3 branches on both sides; QDS: 200 steps x 3 branches
     assert "36 Werte" in text and "1200 Werte" in text
     assert "Einordnung aller Werte: NEW 9, WORSENED 9\n" in text, "O1 goes over 100 % only with the outage, O2 is over without"
-    # 1 + 3 stages with two comparisons each, 2 HTML files, n-1 read in blocks in two ways
-    assert text.count("Ergebnis gleich") == 12 and "VERSCHIEDEN" not in text
+    # 1 + 3 stages with two comparisons each, 2 HTML files, n-1 read in blocks in two ways, QDS in one
+    assert text.count("Ergebnis gleich") == 13 and "VERSCHIEDEN" not in text
     assert not study.vectors, "the temporary IntVec is deleted"
     assert all(result.loaded == 0 for result in study.GetContents("*.ElmRes", 1))
 
@@ -172,7 +172,7 @@ def test_every_step_is_announced_and_a_long_one_says_how_far_it_is(powerfactory,
     assert "Vergleich mit und ohne Freischaltung: " in said and "noch etwa" in said
     assert "der eigene Prozess arbeitet seit" in said, "the wait for the own process is visible"
     assert "Blockweise lesen und auswerten, Teilergebnisse: " in said
-    assert said.count("Ergebnis gleich") == 12 and "VERSCHIEDEN" not in said
+    assert said.count("Ergebnis gleich") == 13 and "VERSCHIEDEN" not in said
 
 
 def runs_of(home):
@@ -405,12 +405,12 @@ def test_n1_in_blocks_equals_reading_in_one_go(powerfactory, tmp_path, monkeypat
     said = "\n".join(printed)
     direct = [run for run in runs_of(tmp_path) if run["teil"] == "n-1 Lesen und Auswerten"]
     assert [(run["weg"], run["lauf"], run["gleich"], run["schritte"], run["werte_je_seite"]) for run in direct] == [
-        (way, number, "ja", "3", "18") for way in ("durchgehend, rohe Spalten", "durchgehend, fertige Werte")
+        (way, number, "ja", "3", "18") for way in ("durchgehend, Spalten gemerkt", "durchgehend, rohe Spalten")
         for number in ("1", "2")]
     assert all(run["sekunden"] and run["cpu_sekunden"] and run["ram_powerfactory_mb"] and run["ram_eigener_prozess_mb"]
                for run in direct)
     assert "durchgehend, rohe Spalten: Ergebnis gleich (2 von 2 Läufen" in said
-    assert "durchgehend, fertige Werte: Ergebnis gleich (2 von 2 Läufen" in said and "VERSCHIEDEN" not in said
+    assert "durchgehend, Spalten gemerkt: Ergebnis gleich (2 von 2 Läufen" in said and "VERSCHIEDEN" not in said
     assert said.index("Durchgehend in Blöcken") < said.index("Lese die Auslastungen aus PowerFactory")
     if size == 1:       # both sides of a time before the next time, not one side after the other
         first = order.index(reference.parts[0])
@@ -431,7 +431,7 @@ def test_a_deviation_of_the_blocks_is_reported(powerfactory, tmp_path):
     assert "eigener Prozess in Blöcken: Faktor" in said and "ERGEBNIS VERSCHIEDEN (0 von 1 Läufen" in said
     assert {run["weg"]: run["gleich"] for run in runs_of(tmp_path) if run["teil"] in ("n-1", "n-1 Lesen und Auswerten")} == {
         "PowerFactory": "ja", "eigener Prozess": "ja", "eigener Prozess in Blöcken": "nein",
-        "durchgehend, rohe Spalten": "nein", "durchgehend, fertige Werte": "nein"}
+        "durchgehend, rohe Spalten": "nein", "durchgehend, Spalten gemerkt": "nein"}
 
 
 def test_a_read_error_later_on_keeps_the_finished_runs(powerfactory, tmp_path, monkeypatch, started):
@@ -450,7 +450,7 @@ def test_a_read_error_later_on_keeps_the_finished_runs(powerfactory, tmp_path, m
         runpy.run_path(edited(tmp_path, BLOCK_STEPS=1, RUNS=2))
 
     run, = runs_of(tmp_path)
-    assert (run["weg"], run["lauf"], run["gleich"], run["werte_je_seite"]) == ("durchgehend, rohe Spalten", "1", "", "18")
+    assert (run["weg"], run["lauf"], run["gleich"], run["werte_je_seite"]) == ("durchgehend, Spalten gemerkt", "1", "", "18")
     assert len(started) == 2 and all(process.returncode is not None for process in started)
     assert not study.vectors
 
@@ -507,3 +507,86 @@ def test_the_export_is_rated_by_the_values_that_are_needed(powerfactory, tmp_pat
 
     said = "\n".join(printed)
     assert "Gebraucht werden davon 18 Werte." in said and "Gebraucht werden davon 600 Werte." in said
+
+
+def counting(result):
+    """How often GetVariable is called on a result from here on."""
+    calls, read = [], result.GetVariable
+    result.GetVariable = lambda column: (calls.append(column), read(column))[1]
+    return calls
+
+
+def test_known_columns_are_only_checked_and_a_changed_layout_is_searched(script):
+    def part(columns):
+        return Result("part", [(element, variable, [1.0]) for element, variable in columns])
+
+    others = [(Thing("N{}".format(number), "ElmTerm"), "m:u") for number in range(20)]
+    first = part(others + [(LINES[0], "c:loading"), (LINES[1], "c:loading")])
+    moved = part([(LINES[1], "c:loading")] + others + [(LINES[0], "c:loading")])
+    renamed = part(others + [(LINES[0], "c:loading"), (LINES[1], "m:P")])
+    l1, l2 = LINES[0].GetFullName(), LINES[1].GetFullName()
+    find = script.KnownColumns()
+
+    assert find(first) == {l1: 20, l2: 21} and find.searches == 1
+    calls = counting(first)
+    assert find(first) == {l1: 20, l2: 21} and find.searches == 1 and calls == [20, 21]
+    assert find(moved) == {l1: 21, l2: 0} and find(renamed) == {l1: 20} and find.searches == 3
+    assert find(moved) == {l1: 21, l2: 0} and find(first) == {l1: 20, l2: 21} and find.searches == 3, "all stay known"
+    assert find(part(others)) == {} and find(part([])) == {}
+
+
+@pytest.mark.parametrize("size", [1, 7, 100, 1000])
+@pytest.mark.parametrize("lengths", [(200, 200), (200, 150), (150, 200)])
+def test_raw_series_equal_reading_in_one_go(powerfactory, tmp_path, size, lengths):
+    study, printed = powerfactory
+    study.results = [result for result in study.results if not result.parts]
+    for result, length in zip(study.results, lengths):
+        result.columns = [(element, variable, values[:length]) for element, variable, values in result.columns]
+    study.results[1].columns[0][2][3] = NOT_A_VALUE
+
+    runpy.run_path(edited(tmp_path, BLOCK_STEPS=size, RUNS=1, PROFILE=False, STAGES="()"))
+
+    said = "\n".join(printed)
+    run, = [run for run in runs_of(tmp_path) if run["teil"] == "QDS Lesen und Auswerten"]
+    assert (run["weg"], run["gleich"], run["schritte"], run["werte_je_seite"]) == (
+        "durchgehend, rohe Spalten", "ja", str(lengths[0]), str(3 * lengths[0]))
+    assert "VERSCHIEDEN" not in said and said.index("Durchgehend in Blöcken") < said.index("Lese die Auslastungen")
+    assert all(result.loaded == 0 for result in study.results)
+
+
+def test_a_raw_series_block_is_arranged_as_worked_out_by_hand(script):
+    assert script.arranged_series((730, 2, {"L1": [95.0, 1e35], "L2": [float("nan"), 101.0]})) == {
+        730: {("n-0", "L1"): 95.0, ("n-0", "L2"): None}, 731: {("n-0", "L1"): None, ("n-0", "L2"): 101.0}}
+
+
+@pytest.mark.parametrize("name, value", [
+    ("STAGES", "(24)"), ("STAGES", "(24, 0)"), ("STAGES", "(24, '168')"), ("RUNS", "0"), ("BLOCK_STEPS", "730.0"),
+    ("INSIDE_LIMIT_S", "'60'"), ("PROGRESS_SECONDS", "0"), ("N1_PAIR", "('a')"), ("QDS_PAIR", "('a',)")])
+def test_a_wrong_setting_is_named_before_anything_is_read(powerfactory, tmp_path, name, value):
+    study, printed = powerfactory
+
+    runpy.run_path(edited(tmp_path, **{name: value}))
+
+    assert len(printed) == 2 and "nichts gemessen" in printed[0] and printed[1].startswith("  {} = ".format(name))
+    assert not study.vectors and not (tmp_path / "OutageAssessment").exists()
+
+
+def test_a_wrong_qds_name_ends_the_script_before_the_n1_measurement(powerfactory, tmp_path):
+    study, printed = powerfactory
+
+    with pytest.raises(RuntimeError, match="Kein Ergebnis mit dem Namen gibt es nicht"):
+        runpy.run_path(edited(tmp_path, QDS_PAIR="('gibt es nicht', '')"))
+    assert not any(line.startswith("===") for line in printed) and not study.vectors
+
+
+def test_the_remaining_time_starts_again_for_a_second_side_of_the_same_name(script, monkeypatch):
+    said, now = [], [0.0]
+    script.use(emit=said.append, PROGRESS_SECONDS=5.0)
+    monkeypatch.setattr(script.time, "perf_counter", lambda: now[0])
+    progress = script.Progress()
+    for _side in range(2):
+        for done in range(1, 101):
+            progress("Lesen X", done, 100)
+            now[0] += 1.0
+
+    assert len(said) == 2 * 19 and said[0] == said[19] and "seit 5 s, noch etwa" in said[19]
