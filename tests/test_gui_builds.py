@@ -54,6 +54,27 @@ def test_the_method_window_draws_every_method_and_opens_on_the_chosen_one(tmp_pa
         dialog.window.close()
 
 
+def test_the_network_variations_are_shown_in_their_folders(tmp_path, monkeypatch):
+    pytest.importorskip("PyQt6")
+    monkeypatch.setitem(os.environ, "QT_QPA_PLATFORM", "offscreen")
+    qt = gui_qt.qt_toolkit()
+    gui_qt.qt_application(qt)
+    variations = [{"key": name, "name": name, "folders": path, "folder": "/".join(path), "active": name != "Old"}
+                  for path, name in (([], "Direct"), (["Extension"], "Old"), (["Extension", "2027/28"], "New line"))]
+    editor = gui_editor.CaseEditor([], planning_case_config.empty_case_config("Test project"), (0.0, 3600.0), "", None, [],
+                           gui_texts.CONTINGENCIES_NOT_READ, (), (), (), variations)
+    dialog = gui_dialog.CaseManagerDialog(qt, editor, str(tmp_path / "cases.json"), "")
+
+    def shown(parent):
+        return {parent.child(number).text(0): shown(parent.child(number)) for number in range(parent.childCount())}
+    try:
+        dialog.build()
+        assert shown(dialog.variation_tree.invisibleRootItem()) == {
+            "Direct": {}, "Extension": {"Old (not active in the study case)": {}, "2027/28": {"New line": {}}}}
+    finally:
+        dialog.window.close()
+
+
 def test_the_window_is_built_and_the_voltage_check_box_follows_the_setting(tmp_path, monkeypatch):
     pytest.importorskip("PyQt6")
     monkeypatch.setitem(os.environ, "QT_QPA_PLATFORM", "offscreen")

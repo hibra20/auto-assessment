@@ -6,7 +6,7 @@ import math
 
 from ..values import _format_pf_time, finite_number
 from ..core.network_states import stage_label
-from ..pf.objects import class_name, object_key, object_name, objects_in_folders, safe_attr
+from ..pf.objects import PROJECT_FOLDERS, class_name, object_key, object_name, objects_in_folders, safe_attr
 
 
 # ---------------------------------------------------------------------------
@@ -17,39 +17,56 @@ from ..pf.objects import class_name, object_key, object_name, objects_in_folders
 TOPOLOGY_ALL = 'All planned outages'
 
 
-def _folder_path(variation):
-    """The subfolders of the project's variation folder that hold `variation`, 'A/B'; '' when it lies directly in it."""
+def _folder_names(variation):
+    """The names of the subfolders of the project's variation folder that hold `variation`; () directly in it."""
     names = []
     try:
         parent = variation.GetParent()
-        while parent is not None and class_name(parent) == 'IntPrjfolder':
+        while parent is not None and class_name(parent) in PROJECT_FOLDERS:
             names.append(object_name(parent))
             parent = parent.GetParent()
     except Exception:
-        return ''
+        return ()
     # The two outermost folders are the network model and its variation folder.
-    return '/'.join(reversed(names[:-2]))
+    return tuple(reversed(names[:-2]))
 
 
 def _variations(app):
-    """The network variations (IntScheme) of the project, from its variation folder."""
+    """[(variation, (names of the folders it lies in, below the variation folder))] of the project.
+
+    Every kind of folder counts. The variations themselves are not searched.
+    """
     try:
-        folder = app.GetProjectFolder('scheme')
+        top = app.GetProjectFolder('scheme', 0)  # 0: not created when it is missing
     except Exception:
-        folder = None
-    return objects_in_folders(folder or app.GetActiveProject(), 'IntScheme')
+        top = None
+    if top is None:
+        return [(item, _folder_names(item)) for item in objects_in_folders(app.GetActiveProject(), 'IntScheme')]
+    found, waiting, seen = [], [(top, ())], set()
+    while waiting:
+        folder, path = waiting.pop()
+        if object_key(folder) in seen:
+            continue
+        seen.add(object_key(folder))
+        for item in folder.GetContents('*') or []:
+            if class_name(item) == 'IntScheme':
+                found.append((item, path))
+            else:
+                waiting.append((item, path + (object_name(item),)))
+    return found
 
 
 def read_variations(app):
-    """[{key, name, folder, active}] of the network variations of the project, sorted by folder and name; read only."""
+    """[{key, name, folders, folder, active}] of the network variations of the project, sorted by folder and name; read
+    only. `folders` holds the names of the nested folders, `folder` is the same as one text."""
     try:
         found = _variations(app)
         active = {object_key(item) for item in app.GetActiveNetworkVariations() or []}
     except Exception:
         return []
-    rows = [{'key': object_key(item), 'name': object_name(item), 'folder': _folder_path(item),
-             'active': object_key(item) in active} for item in found]
-    return sorted(rows, key=lambda row: (row['folder'].casefold(), row['name'].casefold()))
+    rows = [{'key': object_key(item), 'name': object_name(item), 'folders': list(path), 'folder': '/'.join(path),
+             'active': object_key(item) in active} for item, path in found]
+    return sorted(rows, key=lambda row: ([name.casefold() for name in row['folders']], row['name'].casefold()))
 
 
 def set_aside_stages(stages, ignored):
@@ -64,7 +81,7 @@ def read_topology_stages(app):
     `active` says whether the variation of the stage is active in the study case; None when that is not readable.
     """
     try:
-        found = [stage for variation in _variations(app) for stage in variation.GetContents('*.IntSstage') or []]
+        found = [stage for variation, _path in _variations(app) for stage in variation.GetContents('*.IntSstage') or []]
     except Exception:
         return []
     try:

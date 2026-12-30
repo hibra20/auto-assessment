@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+import re
+
 from ..config import SNAPSHOT_PREFIX, VARIABLES
 from ..values import clip_text, finite_number
 from ..state import timed
@@ -47,6 +50,68 @@ DEFAULT_MONITOR_PREFIX = SNAPSHOT_PREFIX + 'default_'
 # ComStatsim option 'Parallel computation' (attribute iEnableParal); off by default. Outage
 # Assessment switches it on for the run and puts it back with the other QDS settings in step 5.
 PARALLEL_OPTION = 'iEnableParal'
+
+
+# Labels of the two settings below 'Parallel computation' in ComStatsim; their attribute names are not documented.
+PACKAGE_SIZE_LABEL = re.compile(r'package|paket', re.IGNORECASE)
+MINIMUM_POINTS_LABEL = re.compile(r'min.*(points? in time|time points?|zeitpunkt)', re.IGNORECASE)
+
+
+def _whole_settings(app, qds):
+    """[(attribute, label, value)] of the input settings of ComStatsim that hold a whole number above 0."""
+    found = []
+    try:
+        listed = json.loads(app.GetAvailableAttributesAsJson('ComStatsim', '', 1, 'e', 'description')).get('attributes')
+    except Exception:
+        return found
+    for entry in listed or ():
+        name = str(entry.get('name') or '').rpartition(':')[2]
+        label = next((str(item['description']) for item in entry.get('instances') or () if item.get('description')), '')
+        if name and label:
+            value = finite_number(_read_setting(qds, name)[1])
+            if value is not None and value >= 1 and value == int(value):
+                found.append((name, label, int(value)))
+    return found
+
+
+@timed("set up the QDS")
+def divide_parallel_work(app, guard, qds, grid, logger):
+    """Set how the parallel QDS divides its time steps, so that every process has work; the log names each value.
+
+    PowerFactory chooses the number of processes itself. It hands them the time steps in packages: 159 steps in
+    packages of 100 keep two processes busy, however many there are. A run that does not exceed the minimum number of
+    points in time is calculated in one process. A value too large for the run is lowered through `guard`, no value is
+    raised. `grid`: (start, end, step) or None.
+    """
+    try:
+        processes = int(app.GetUserSettings().GetNumProcesses())
+    except Exception:
+        processes = 0
+    known = grid is not None and None not in grid[:2] and grid[2]
+    steps = int((grid[1] - grid[0]) // grid[2]) + 1 if known else 0
+    logger.write("CALCULATION", "Parallel computation: PowerFactory reports {} process(es), {} time steps per run.".format(
+        processes or "an unknown number of", steps or "an unknown number of"), 4)
+    divisible = steps > 1 and processes > 1
+    missing = ["package size", "minimum points in time"]
+    for name, label, value in _whole_settings(app, qds):
+        if PACKAGE_SIZE_LABEL.search(label):
+            kind, fitting = "package size", -(-steps // processes) if divisible else value
+        elif MINIMUM_POINTS_LABEL.search(label):
+            kind, fitting = "minimum points in time", steps - 1 if divisible else value
+        else:
+            continue
+        if kind in missing:
+            missing.remove(kind)
+        setting = "{} [{}]".format(label, name)
+        if fitting >= value:
+            logger.write("CALCULATION", "{} stays at {}.".format(setting, value), 4)
+        elif guard.set(qds, name, fitting, setting):
+            logger.write("CALCULATION", "{} set to {} for this run (it was {}); put back afterwards.".format(
+                setting, fitting, value), 4)
+        else:
+            logger.write("CALCULATION", "{} could not be set to {} (it was {}).".format(setting, fitting, value), 4, "WARNING")
+    if missing:
+        logger.write("CALCULATION", "Not found in ComStatsim and left as set: {}.".format(", ".join(missing)), 4, "WARNING")
 
 
 @timed("set up the QDS")

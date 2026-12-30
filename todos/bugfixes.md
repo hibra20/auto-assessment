@@ -19,6 +19,13 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       Netzdaten. Geändert, in PowerFactory ungeprüft: Es sucht nur noch in den Ordnern und nennt jeden Schritt vorher im
       Log („Reading ...“). Hängt es weiter, zeigt die letzte Zeile die Stelle.
       `main_qt.py` hing laut Meldung ebenso und ist ab 8.15.1 gleich geändert. (30.12.)
+- [ ] **B38** Die parallele QDS nutzte nur 2 statt 7 Prozesse. Vermutete Ursache: Package size in `ComStatsim` zu groß für den
+      Zeitraum. Geändert, in PowerFactory ungeprüft: Das Skript senkt für den Lauf Package size (Zeitschritte/Prozesse) und
+      Minimum points in time (unter die Zeitschritte), wenn sie zu groß sind, und stellt sie zurück; die Prozesszahl wählt
+      PowerFactory. Die Attribute sucht es über ihre Beschriftung. Zu prüfen: Nach „Parallel computation: PowerFactory
+      reports ...“ steht für beide „set to ... (it was ...)“ oder „stays at ...“, nicht „Not found“. (30.12.)
+- [ ] **B39** Case-Manager zeigte Variationen ohne ihre Ordner: Nur `IntPrjfolder` zählte. Geändert: jede Ordnerart
+      unter dem Variationsordner. In PowerFactory ansehen. (30.12.)
 - [ ] **B37** Seit 30.12. läuft alles in PowerFactory (`EXTERNAL_PROCESSES = False`, auch `main_qt.py` 8.15.2), dort ungeprüft: einen Lauf mit n-1
       und HTML-Bericht rechnen, Laufzeit mit `True` vergleichen. (30.12.)
 - [ ] **B35** n-1 ohne Ergebnis galt als gelungen: PowerFactory meldet „The contingency analysis failed for the following

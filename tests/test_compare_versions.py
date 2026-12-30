@@ -71,7 +71,7 @@ def test_both_versions_calculate_the_saved_cases_and_agree(tmp_path):
     report = next((tmp_path / "OutageAssessment" / "version_comparisons").glob("*/report.txt")).read_text(encoding="utf-8")
     assert "main_qt / package: GLEICH\n" in report, report
     assert "main_qt, Durchgang 1 / 2: GLEICH\n" in report and "package, Durchgang 1 / 2: GLEICH\n" in report
-    assert "NEW " in report and "main_qt    " in report and "8.15.2" in report
+    assert "NEW " in report and "main_qt    " in report and "8.15.4" in report
     runs = json.loads(next((tmp_path / "OutageAssessment" / "version_comparisons").glob("*/runs.json")).read_text(encoding="utf-8"))
     config = json.loads(runs[0]["config"])
     assert config["assessments"] == ["n-0", "n-1", "(n-1)'"]

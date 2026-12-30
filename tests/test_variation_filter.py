@@ -80,7 +80,7 @@ class Folder(Node):
     def GetContents(self, pattern, recursive=0):
         assert not recursive, "no search through the whole model"
         assert self.kind not in ("ElmNet", "IntCase"), "grids and study cases are not searched"
-        return [child for child in self.children if pattern == "*." + child.kind]
+        return [child for child in self.children if pattern in ("*", "*." + child.kind)]
 
 
 @pytest.mark.parametrize("known", [True, False])
@@ -98,7 +98,8 @@ def test_variations_and_stages_are_found_without_searching_the_whole_model(known
         def GetActiveProject(self):
             return project
 
-        def GetProjectFolder(self, key):
+        def GetProjectFolder(self, key, create=1):
+            assert not create, "reading creates no folder"
             return top if known and key == "scheme" else None
 
         def GetActiveNetworkVariations(self):
@@ -107,6 +108,22 @@ def test_variations_and_stages_are_found_without_searching_the_whole_model(known
         ("", "Old", False), ("2027", "New", True)]
     assert [(row["variation"], row["name"], row["active"]) for row in planning_topology.read_topology_stages(Project())] == [
         ("Old", "S1", False), ("New", "S2", True)]
+
+
+@pytest.mark.parametrize("kind", ["IntPrjfolder", "IntFolder", "IntAnyOtherFolder"])
+def test_variations_keep_their_folders_whatever_class_the_folders_have(kind):
+    top = Folder("Variations", "IntPrjfolder")
+    north = Folder("2027/28", kind, Folder("Extension", kind, top))
+    direct, nested = Folder("Direct", "IntScheme", top), Folder("New line", "IntScheme", north)
+
+    class Project:
+        def GetProjectFolder(self, _key, _create=1):
+            return top
+
+        def GetActiveNetworkVariations(self):
+            return [nested, direct]
+    assert [(row["folders"], row["name"]) for row in planning_topology.read_variations(Project())] == [
+        ([], "Direct"), (["Extension", "2027/28"], "New line")]
 
 
 def test_outages_outside_their_folder_are_found_without_searching_the_whole_model():

@@ -126,7 +126,7 @@ class CalculationPage:
         folders, ignored = {(): tree.invisibleRootItem()}, self.editor.ignored_variations()
         for row in self.editor.variations:
             path = ()
-            for name in filter(None, row['folder'].split('/')):
+            for name in row['folders']:
                 parent, path = folders[path], path + (name,)
                 if path not in folders:
                     folder = widgets.QTreeWidgetItem(parent, [name])

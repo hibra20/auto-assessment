@@ -38,7 +38,7 @@ from ..qds.period import (
     follow_outage_statuses, qds_period, qds_period_source, qds_period_text, qds_time_info, set_qds_span, set_qds_step,
     span_grid)
 from ..qds.store import ResultStore, kept_studies
-from ..qds.recording import enable_parallel_computation, ensure_default_variables
+from ..qds.recording import divide_parallel_work, enable_parallel_computation, ensure_default_variables
 from ..qds.run_size import check_run_size
 from ..qds.run import _calculate_case, _calculate_reference, _case_info, _log_qds_settings
 from ..qds.effects import release_values
@@ -284,11 +284,13 @@ def execute_outage_assessment(app):
                                            result_objects, grid=n1_grid)
         else:
             ensure_default_variables(run_guard, original_result, logger)
-            enable_parallel_computation(run_guard, qds, logger)
+            parallel = enable_parallel_computation(run_guard, qds, logger)
             period_as_set = "{} [{}]".format(qds_period_text(qds_period(qds)), qds_period_source(qds))
             set_qds_step(run_guard, qds, logger)
             check_run_size(app, span_grid(qds, ready), len({plan["fingerprint"] for plan in ready}), logger)
             span = set_qds_span(run_guard, qds, ready, logger, period_as_set)
+            if parallel:
+                divide_parallel_work(app, run_guard, qds, span_grid(qds, ready), logger)
             request["qds_run_period"] = (
                 "QDS period {}, set for the run from the first planned outage of the calculated cases to one QDS "
                 "step after the last (as set in ComStatsim: {}).".format(qds_period_text(span["span"]), span["before"])

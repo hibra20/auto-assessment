@@ -75,7 +75,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.15.2'
+PUBLISHER_VERSION = '8.15.4'
 
 
 def timed(service):
@@ -9525,12 +9525,25 @@ TOPOLOGY_ALL = 'All planned outages'
 
 
 def _variations(app):
-    """The network variations (IntScheme) of the project, from its variation folder."""
+    """The network variations (IntScheme) of the project, in every kind of folder below its variation folder."""
     try:
-        folder = app.GetProjectFolder('scheme')
+        top = app.GetProjectFolder('scheme', 0)  # 0: not created when it is missing
     except Exception:
-        folder = None
-    return objects_in_folders(folder or app.GetActiveProject(), 'IntScheme')
+        top = None
+    if top is None:
+        return objects_in_folders(app.GetActiveProject(), 'IntScheme')
+    found, waiting, seen = [], [top], set()
+    while waiting:
+        folder = waiting.pop()
+        if object_key(folder) in seen:
+            continue
+        seen.add(object_key(folder))
+        for item in folder.GetContents('*') or []:
+            if class_name(item) == 'IntScheme':
+                found.append(item)
+            else:
+                waiting.append(item)
+    return found
 
 
 def read_topology_stages(app):
@@ -12874,6 +12887,68 @@ DEFAULT_MONITOR_PREFIX = SNAPSHOT_PREFIX + 'default_'
 # ComStatsim option 'Parallel computation' (attribute iEnableParal); off by default. Outage
 # Assessment switches it on for the run and puts it back with the other QDS settings in step 5.
 PARALLEL_OPTION = 'iEnableParal'
+
+
+# Labels of the two settings below 'Parallel computation' in ComStatsim; their attribute names are not documented.
+PACKAGE_SIZE_LABEL = re.compile(r'package|paket', re.IGNORECASE)
+MINIMUM_POINTS_LABEL = re.compile(r'min.*(points? in time|time points?|zeitpunkt)', re.IGNORECASE)
+
+
+def _whole_settings(app, qds):
+    """[(attribute, label, value)] of the input settings of ComStatsim that hold a whole number above 0."""
+    found = []
+    try:
+        listed = json.loads(app.GetAvailableAttributesAsJson('ComStatsim', '', 1, 'e', 'description')).get('attributes')
+    except Exception:
+        return found
+    for entry in listed or ():
+        name = str(entry.get('name') or '').rpartition(':')[2]
+        label = next((str(item['description']) for item in entry.get('instances') or () if item.get('description')), '')
+        if name and label:
+            value = finite_number(_read_setting(qds, name)[1])
+            if value is not None and value >= 1 and value == int(value):
+                found.append((name, label, int(value)))
+    return found
+
+
+@timed("set up the QDS")
+def divide_parallel_work(app, guard, qds, grid, logger):
+    """Set how the parallel QDS divides its time steps, so that every process has work; the log names each value.
+
+    PowerFactory chooses the number of processes itself. It hands them the time steps in packages: 159 steps in
+    packages of 100 keep two processes busy, however many there are. A run that does not exceed the minimum number of
+    points in time is calculated in one process. A value too large for the run is lowered through `guard`, no value is
+    raised. `grid`: (start, end, step) or None.
+    """
+    try:
+        processes = int(app.GetUserSettings().GetNumProcesses())
+    except Exception:
+        processes = 0
+    known = grid is not None and None not in grid[:2] and grid[2]
+    steps = int((grid[1] - grid[0]) // grid[2]) + 1 if known else 0
+    logger.write("CALCULATION", "Parallel computation: PowerFactory reports {} process(es), {} time steps per run.".format(
+        processes or "an unknown number of", steps or "an unknown number of"), 4)
+    divisible = steps > 1 and processes > 1
+    missing = ["package size", "minimum points in time"]
+    for name, label, value in _whole_settings(app, qds):
+        if PACKAGE_SIZE_LABEL.search(label):
+            kind, fitting = "package size", -(-steps // processes) if divisible else value
+        elif MINIMUM_POINTS_LABEL.search(label):
+            kind, fitting = "minimum points in time", steps - 1 if divisible else value
+        else:
+            continue
+        if kind in missing:
+            missing.remove(kind)
+        setting = "{} [{}]".format(label, name)
+        if fitting >= value:
+            logger.write("CALCULATION", "{} stays at {}.".format(setting, value), 4)
+        elif guard.set(qds, name, fitting, setting):
+            logger.write("CALCULATION", "{} set to {} for this run (it was {}); put back afterwards.".format(
+                setting, fitting, value), 4)
+        else:
+            logger.write("CALCULATION", "{} could not be set to {} (it was {}).".format(setting, fitting, value), 4, "WARNING")
+    if missing:
+        logger.write("CALCULATION", "Not found in ComStatsim and left as set: {}.".format(", ".join(missing)), 4, "WARNING")
 
 
 @timed("set up the QDS")
@@ -16512,11 +16587,13 @@ def execute_outage_assessment(app):
                                        result_objects, grid=n1_grid)
         else:
             default_monitors = ensure_default_variables(original_result, logger)
-            enable_parallel_computation(qds_guard, qds, logger)
+            parallel = enable_parallel_computation(qds_guard, qds, logger)
             period_as_set = "{} [{}]".format(qds_period_text(qds_period(qds)), qds_period_source(qds))
             set_qds_step(qds_guard, qds, logger)
             check_run_size(app, span_grid(qds, ready), len({plan["fingerprint"] for plan in ready}), logger)
             span = set_qds_span(qds_guard, qds, ready, logger, period_as_set)
+            if parallel:
+                divide_parallel_work(app, qds_guard, qds, span_grid(qds, ready), logger)
             request["qds_run_period"] = (
                 "QDS period {}, set for the run from the first planned outage of the calculated cases to one QDS "
                 "step after the last (as set in ComStatsim: {}).".format(qds_period_text(span["span"]), span["before"])
