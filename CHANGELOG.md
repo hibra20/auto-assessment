@@ -11,6 +11,8 @@ contract versions are named where they change.
   faster that way.
 - Before the case manager opens, network variations, grids and planned outages are looked up in the project folders only. The search
   through the whole project could block PowerFactory for a long time. The log names each step before it starts.
+- `main_qt.py` 8.15.2 has the same search and log lines, and its own `EXTERNAL_PROCESSES` switch: the n-1 comparison runs
+  inside PowerFactory by default. The results are unchanged.
 - n-1: a contingency analysis that fails at single study times is no longer taken for a complete one. PowerFactory can
   report such a failure only in its output window, without an error code. A DC screening is then repeated with a higher
   absolute limit or in full AC. What still has no result is named in the log and the report, the case counts as

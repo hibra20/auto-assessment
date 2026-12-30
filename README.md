@@ -14,7 +14,7 @@ n-1-Sicherheit, Versorgungssicherheit, Schutzkoordination oder sichere elektrisc
 |---|---|
 | Startskript für PowerFactory | [outage-assessment/start_outage_assessment.py](outage-assessment/start_outage_assessment.py) |
 | Programm (Package 9.1.2, Datenvertrag 7.5) | [outage-assessment/outage_assessment/](outage-assessment/outage_assessment) |
-| Archiv: letzter Stand als ein Skript (8.15.0), wird nicht mehr geändert | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
+| Archiv: letzter Stand als ein Skript (8.15.2), wird nicht weiterentwickelt; rechnet ganz in PowerFactory, solange darin `EXTERNAL_PROCESSES = False` steht | [outage-assessment/main_qt.py](outage-assessment/main_qt.py) |
 | Bericht, nur Tabellen | [designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES](designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES), Quelle: [designer-pages/EXPORT/ex.pg](designer-pages/EXPORT/ex.pg) |
 | Tests | [tests/](tests) |
 | Proben für PowerFactory | [powerfactory_tests/](powerfactory_tests) |

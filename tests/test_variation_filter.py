@@ -5,6 +5,7 @@ Synthetic data only; no PowerFactory.
 
 from __future__ import annotations
 
+import importlib.util
 import re
 from pathlib import Path
 
@@ -166,3 +167,34 @@ def test_an_ignored_variation_needs_no_other_study_time():
     assert network_states.moments_to_read([stage], BEGIN, BEGIN, BEGIN + 4 * HOUR) == (BEGIN, BEGIN + HOUR)
     ignored = planning_topology.set_aside_stages([stage], ["kv"])
     assert network_states.moments_to_read(ignored, BEGIN, BEGIN, BEGIN + 4 * HOUR) == ()
+
+
+def test_main_qt_reads_the_project_without_searching_the_whole_model():
+    path = Path(planning_topology.__file__).parents[2] / "main_qt.py"
+    spec = importlib.util.spec_from_file_location("main_qt_search", path)
+    main_qt = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(main_qt)
+    project = Folder("P", "IntPrj")
+    model = Folder("Network Model", "IntPrjfolder", project)
+    Folder("Study", "IntCase", project)
+    Folder("Grid", "ElmNet", Folder("Network Data", "IntPrjfolder", model))
+    variation = Folder("New", "IntScheme", Folder("Variations", "IntPrjfolder", model))
+    Folder("S1", "IntSstage", variation).tAcTime = BEGIN
+    outage = Folder("FS 1", "IntPlannedout", Folder("Outages", "IntPrjfolder", project))
+
+    class Project:
+        def GetActiveProject(self):
+            return project
+
+        def GetProjectFolder(self, _key):
+            return None
+
+        def GetCalcRelevantObjects(self, _pattern):
+            return []
+
+        def GetActiveNetworkVariations(self):
+            return [variation]
+    assert main_qt.project_grids(Project()) == [("Grid", False)]
+    assert [(row["variation"], row["name"], row["active"]) for row in main_qt.read_topology_stages(Project())] == [
+        ("New", "S1", True)]
+    assert main_qt._find_project_outages(Project()) == [outage]

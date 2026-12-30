@@ -46,6 +46,11 @@ from datetime import datetime
 # Runtime configuration and report data contract
 # ---------------------------------------------------------------------------
 
+# Where the n-1 comparison and its statistics run; everything else is always calculated inside PowerFactory.
+#   False  inside PowerFactory, without a Python process of its own
+#   True   in a Python process beside PowerFactory: much faster for large n-1 studies, but needs more memory
+EXTERNAL_PROCESSES = False
+
 HOST_TABLE_PREFIX = 'Scripted'
 # Defaults of the Settings tab (SETTINGS); a run uses the active settings
 # through loading_limit(), voltage_band(), setting_value() and the other
@@ -70,7 +75,7 @@ N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_E = 'full', 'P', 'E'
 # The names shown to the user; 'P' and 'E' are the values kept in saved configurations and result objects.
 N1_METHOD_NAMES = {N1_METHOD_P: 'DC screening', N1_METHOD_E: 'Flow estimate'}
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
-PUBLISHER_VERSION = '8.15.0'
+PUBLISHER_VERSION = '8.15.2'
 
 
 def timed(service):
@@ -2437,6 +2442,28 @@ def _n1_column(sub, column, rows, quantity='loading'):
         code, value = _status_pair(sub.GetValue(row, column))
         found[row] = (finite_number(value) if code == 0 and finite_number(value) is not None
                       else None if code == CODE_NOT_RECORDED else _ABSENT)
+    return found
+
+
+PROJECT_FOLDERS = ('IntPrjfolder', 'IntFolder')
+
+
+def objects_in_folders(root, kind):
+    """Every object of class `kind` in `root` and the folders below it.
+
+    Unlike GetContents(..., 1) it does not look into the grids, study cases and results themselves: that loads the whole
+    model and can block PowerFactory for a long time in a large project.
+    """
+    found, waiting, seen = [], [root], set()
+    while waiting:
+        folder = waiting.pop()
+        key = object_key(folder)
+        if key in seen:
+            continue
+        seen.add(key)
+        found += [item for item in folder.GetContents('*.' + kind) or [] if class_name(item) == kind]
+        for name in PROJECT_FOLDERS:
+            waiting += [item for item in folder.GetContents('*.' + name) or [] if class_name(item) == name]
     return found
 
 
@@ -7712,8 +7739,8 @@ def _outage_details(outage, parts=None):
 def _find_project_outages(app, own=None):
     """Return unique planned outages from the operational-library folder.
 
-    The whole active project is searched only when the outage folder yields
-    none, because a recursive search of a large project is expensive.
+    When the outage folder yields none, the other folders of the project are
+    looked through, never its grids, study cases and results.
     """
     folders = []
     getter = getattr(app, "GetProjectFolder", None)
@@ -7729,8 +7756,13 @@ def _find_project_outages(app, own=None):
             project = _as_objects(app.GetActiveProject())
         except Exception:
             project = []
-        more, more_queries = _outages_below(project)
-        found, queries = found + more, queries + more_queries
+        for root in project:
+            for outage_class in OUTAGE_CLASSES:
+                try:
+                    found += objects_in_folders(root, outage_class)
+                    queries += 1
+                except Exception:
+                    pass
     if queries == 0:
         raise OutageAssessmentError(
             "Planned-outage discovery could not query the operational library "
@@ -9492,14 +9524,22 @@ _QT_APPLICATION = None
 TOPOLOGY_ALL = 'All planned outages'
 
 
+def _variations(app):
+    """The network variations (IntScheme) of the project, from its variation folder."""
+    try:
+        folder = app.GetProjectFolder('scheme')
+    except Exception:
+        folder = None
+    return objects_in_folders(folder or app.GetActiveProject(), 'IntScheme')
+
+
 def read_topology_stages(app):
     """[{name, variation, time, active}] of the expansion stages of the project; read only.
 
     `active` says whether the variation of the stage is active in the study case; None when that is not readable.
     """
     try:
-        project = app.GetActiveProject()
-        found = list(project.GetContents('*.IntSstage', 1) or [])
+        found = [stage for variation in _variations(app) for stage in variation.GetContents('*.IntSstage') or []]
     except Exception:
         return []
     try:
@@ -15327,7 +15367,10 @@ def n1_calculations(job):
 
 
 def n1_worker_program():
-    """python.exe for the calculations, or None to calculate here: only the Python inside PowerFactory is slow."""
+    """python.exe for the calculations, or None to calculate here: without EXTERNAL_PROCESSES, and outside PowerFactory,
+    whose Python alone is slow."""
+    if not EXTERNAL_PROCESSES:
+        return None
     if not os.path.basename(sys.executable or '').lower().startswith('powerfactory'):
         return None
     return os.path.join(sys.base_prefix, 'python.exe')
@@ -15346,7 +15389,7 @@ def n1_worker_main():
 
 
 def run_n1_calculations(job, notify=None):
-    """n1_calculations(job), in a process of its own where that is faster; here when that process fails."""
+    """n1_calculations(job), with EXTERNAL_PROCESSES in a process of its own; here when that process fails."""
     program = n1_worker_program()
     if program:
         began = time.monotonic()
@@ -15513,8 +15556,8 @@ def project_grids(app):
         pass
     try:
         folder = app.GetProjectFolder('netdat') or app.GetActiveProject()
-        for grid in folder.GetContents('*.ElmNet', 1) or []:
-            if class_name(grid) == 'ElmNet' and object_name(grid) and not is_summary_grid(grid):
+        for grid in objects_in_folders(folder, 'ElmNet'):
+            if object_name(grid) and not is_summary_grid(grid):
                 found.setdefault(object_name(grid), False)
     except Exception:
         pass
@@ -16320,6 +16363,8 @@ def execute_outage_assessment(app):
     logger.step(1, "Startup and context")
     logger.write(
         "STARTUP", "Outage Assessment publisher {} started.".format(VERSION_TEXT), 1, verbosity=LOG_COMPACT)
+    logger.write("STARTUP", "The n-1 comparison runs {}.".format(
+        "in a Python process beside PowerFactory" if EXTERNAL_PROCESSES else "inside PowerFactory, without another process"), 1)
     script = app.GetCurrentScript()
     study_case = app.GetActiveStudyCase()
     if script is None:
@@ -16379,14 +16424,26 @@ def execute_outage_assessment(app):
     assign_definitions(records)
     outages_read = time.monotonic()
 
+    def log_reading(what):
+        """Said before it is read: when PowerFactory takes long, the last line names the reason."""
+        logger.write("CASES", "Reading {} ...".format(what), 3)
+        try:
+            app.GetOutputWindow().Flush()
+        except Exception:
+            pass
+
     def read_contingency_preview():
+        log_reading("the equipment for the n-1 contingencies")
         with RUN_STATS.measure("read grids and contingencies"):
             return defined_contingencies(app)
     # Read only, for the network scope of the case manager.
     with RUN_STATS.measure("read grids and contingencies"):
+        log_reading("the grids")
         grids = project_grids(app)
         elements = []
+        log_reading("the earlier runs kept in the study case")
         kept = kept_stamps(study_case)
+        log_reading("the network variations")
         stages = read_topology_stages(app)
     logger.write("CASES", "Read {} planned outage(s) in {:.1f}s and {} grid(s) in {:.1f}s.".format(
         len(records), outages_read - started, len(grids), time.monotonic() - outages_read), 3)

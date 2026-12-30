@@ -35,8 +35,11 @@ def test_inside_powerfactory_no_second_process_is_started_and_the_file_stays_as_
     original = importlib.util.spec_from_file_location("main_qt_original", MAIN_QT)
     untouched = importlib.util.module_from_spec(original)
     original.loader.exec_module(untouched)
-    assert untouched.n1_worker_program(), "the original would start a process here"
+    assert untouched.EXTERNAL_PROCESSES is False and untouched.n1_worker_program() is None, "inside is the default"
+    untouched.EXTERNAL_PROCESSES = True
+    assert untouched.n1_worker_program(), "switched on, the original would start a process here"
 
+    module.EXTERNAL_PROCESSES = True      # the reference run stays inside whatever the file says
     monkeypatch.setattr(module, "n1_calculations", lambda job: ("calculated here", job))
     monkeypatch.setattr(subprocess, "run", lambda *_a, **_k: pytest.fail("a process was started"))
     assert module.run_n1_calculations("job", pytest.fail) == ("calculated here", "job")

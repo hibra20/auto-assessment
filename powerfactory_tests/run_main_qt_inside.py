@@ -1,7 +1,7 @@
 """Standalone ComPython: main_qt.py mit allen Berechnungen in PowerFactory, als Referenz für das Package.
 
-main_qt.py gibt den Vergleich von (n-1)' mit n-1 sonst an einen eigenen Python-Prozess ab. Dieses Skript schaltet das
-für einen Lauf ab. Die Datei main_qt.py bleibt dabei unverändert, geändert wird nur die geladene Kopie im Speicher.
+Mit EXTERNAL_PROCESSES = True gibt main_qt.py den Vergleich von (n-1)' mit n-1 an einen eigenen Python-Prozess ab, die
+Vorgabe ist False. Dieses Skript schaltet das für einen Lauf in jedem Fall ab. Die Datei main_qt.py bleibt dabei unverändert, geändert wird nur die geladene Kopie im Speicher.
 
 Anleitung
 1. Diese Datei als Skriptdatei des ComPython eintragen, das sonst main_qt.py ausführt. Unter einem IntReport werden die
