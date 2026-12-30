@@ -106,8 +106,8 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
     'reference_statistics' (level_statistics of the n-1 reference), both over
     the study times inside the case's outage windows.
 
-    With wait=False a case whose results are read comes back as a PendingCase: its comparison runs in a second process
-    while the next case is read.
+    With EXTERNAL_PROCESSES and wait=False a case whose results are read comes back as a PendingCase: its comparison runs
+    in a second process while the next case is read.
     """
     if entry.get('status') != 'CALCULATED':
         return entry

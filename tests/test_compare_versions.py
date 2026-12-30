@@ -31,7 +31,25 @@ app.script.parent = app.study if sys.argv[2] == "study" else app.report
 if sys.argv[3] == "saved":
     report._save_cases([{"id": "A", "name": "Case A", "outages": [report._key(outage)]}], assessments=["n-1"],
                        settings={"n1_parallel_sweep": True}, html_report=True)
-sys.modules["powerfactory"] = types.SimpleNamespace(GetApplication=lambda: app)
+
+
+class Application:
+    """As in PowerFactory: when one Application object goes, every other one is deleted with it."""
+    alive = []
+
+    def __init__(self):
+        self.alive.append(id(self))
+
+    def __getattr__(self, name):
+        if id(self) not in self.alive:
+            raise RuntimeError("app is already deleted")
+        return getattr(app, name)
+
+    def __del__(self):
+        self.alive.clear()
+
+
+sys.modules["powerfactory"] = types.SimpleNamespace(GetApplication=Application)
 runs = runpy.run_path(sys.argv[1], run_name="compare")["main"]()
 print("RUNS", [run["kind"] for run in runs], "TABLES", len(app.report.tables))
 print("\\n".join(app.messages))
@@ -143,7 +161,7 @@ def test_faster_is_said_only_when_the_runs_do_not_overlap():
     assert "LANGSAMER" in text(_run(), _run("package", 120.0))
     assert "Nur ein Durchgang" in text(_run(), _run("package", 60.0))
     assert "unterschiedlich belastet" in text(_run(), _run("package", 60.0, 20.0))
-    assert "kein eigener Python-Prozess" in text(_run(), _run("package", worker=""))
+    assert "Kein eigener Python-Prozess" in text(_run(), _run("package", worker=""))
     assert "NICHT VERGLEICHBAR" in text(_run(), _run("package", cases=None))
 
 

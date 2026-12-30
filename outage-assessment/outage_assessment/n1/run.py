@@ -224,7 +224,7 @@ def _log_evaluation(entry, evaluated, logger):
 def evaluate_n1(entries, request, ready, results, logger):
     """Phase 2 of n-1: read every kept n-1 result and classify; the entry goes to result['n1'].
 
-    A second process compares one case while PowerFactory reads the next, if the memory holds both.
+    With EXTERNAL_PROCESSES a second process compares one case while PowerFactory reads the next, if the memory holds both.
     """
     by_id = {result['id']: result for result in results}
     done, waiting = {}, None

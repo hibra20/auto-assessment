@@ -14,6 +14,7 @@ from _paths import PACKAGE
 
 from outage_assessment import config as oa_config
 from outage_assessment.app import run as app_run
+from outage_assessment import config as oa_config
 from outage_assessment.html_report import launch, make_report
 from outage_assessment.runtime import folders
 
@@ -100,7 +101,35 @@ def home(tmp_path, monkeypatch):
     return tmp_path
 
 
-def test_the_run_starts_the_program_and_does_not_wait(home):
+@pytest.fixture
+def beside(monkeypatch):
+    """EXTERNAL_PROCESSES switched on."""
+    monkeypatch.setattr(oa_config, "EXTERNAL_PROCESSES", True)
+
+
+def test_inside_powerfactory_the_report_is_complete_when_the_call_returns(home, monkeypatch):
+    def no_process(*_args, **_options):
+        raise AssertionError("no process may be started")
+    monkeypatch.setattr(launch.subprocess, "Popen", no_process)
+    opened = []
+    monkeypatch.setattr(make_report.webbrowser, "open", opened.append)
+    report = home / "reports" / "Grid_1.html"
+    payload = {"ScriptedCaseSummary": [dict(ROWS[0], max=float("nan"))]}
+    assert launch.start_html_report(payload, "Grid", "1", open_when_finished=True) == str(report)
+    assert _data(report)["ScriptedCaseSummary"]["rows"] == [[1, ROWS[0]["case_name"], None]]
+    assert not report.with_suffix(".json").exists() and opened == [report.as_uri()]
+
+
+def test_a_report_that_cannot_be_written_inside_powerfactory_names_the_log(home, monkeypatch):
+    def fails(*_paths):
+        raise OSError("disk full")
+    monkeypatch.setattr(make_report, "write_report", fails)
+    with pytest.raises(RuntimeError, match=r"Grid_1\.log"):
+        launch.start_html_report({}, "Grid", "1")
+    assert "disk full" in (home / "reports" / "Grid_1.log").read_text(encoding="utf-8")
+
+
+def test_the_run_starts_the_program_and_does_not_wait(home, beside):
     payload = {"ScriptedCaseSummary": [dict(ROWS[0], max=float("nan"))]}
     report = home / "reports" / "Grid_North_20261225.html"
     assert launch.start_html_report(payload, "Grid / North", "20261225") == str(report)
@@ -111,7 +140,7 @@ def test_the_run_starts_the_program_and_does_not_wait(home):
     assert _data(report)["ScriptedCaseSummary"]["rows"] == [[1, ROWS[0]["case_name"], None]]
 
 
-def test_an_earlier_report_is_never_overwritten(home, monkeypatch):
+def test_an_earlier_report_is_never_overwritten(home, beside, monkeypatch):
     started = []
     monkeypatch.setattr(launch.subprocess, "Popen", lambda command, **options: started.append(command))
     first = launch.start_html_report({}, "Grid", "1")
@@ -120,7 +149,7 @@ def test_an_earlier_report_is_never_overwritten(home, monkeypatch):
     assert "--open" not in started[0] and started[1][-1] == "--open"
 
 
-def test_inside_powerfactory_the_installed_python_is_started(home, monkeypatch):
+def test_beside_powerfactory_the_installed_python_is_started(home, beside, monkeypatch):
     started = []
     monkeypatch.setattr(launch.subprocess, "Popen", lambda command, **options: started.append(command))
     monkeypatch.setattr(sys, "executable", "/DIgSILENT/PowerFactory.exe")
@@ -138,7 +167,7 @@ def test_the_csv_export_treats_only_a_whole_number_as_harmless(value, is_number)
     assert bool(re.search(number, value, re.IGNORECASE)) is is_number
 
 
-def test_the_report_uses_the_managed_environment_when_the_starter_has_set_it_up(home, monkeypatch):
+def test_the_report_uses_the_managed_environment_when_the_starter_has_set_it_up(home, beside, monkeypatch):
     started = []
     program = make_report.environment_python(home / "runtime")
     monkeypatch.setattr(launch, "worker_program", lambda: str(program))
@@ -181,7 +210,7 @@ def test_the_run_starts_the_report_only_when_asked_and_survives_a_failure(monkey
     assert log.lines[-1][0] == "WARNING" and "python.exe" in log.lines[-1][1]
 
 
-def test_the_report_goes_to_the_chosen_folder_and_carries_the_study_name(home, monkeypatch):
+def test_the_report_goes_to_the_chosen_folder_and_carries_the_study_name(home, beside, monkeypatch):
     log, started = Log(), []
     monkeypatch.setattr(launch.subprocess, "Popen", lambda command, **options: started.append(command))
     monkeypatch.setattr(launch, "desktop_folder", lambda: str(home / "Desktop"))

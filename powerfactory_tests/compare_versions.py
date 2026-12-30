@@ -34,6 +34,7 @@ METHOD = 'full'
 # Ab hier gelten zwei Zahlen als verschieden (absolut in % oder p.u.).
 TOLERANCE = 1e-6
 
+import contextlib
 import gc
 import importlib
 import importlib.util
@@ -64,6 +65,22 @@ def say(text):
         powerfactory.GetApplication().PrintPlain(text)
     except Exception:
         print(text, flush=True)
+
+
+@contextlib.contextmanager
+def one_application():
+    """Im Block bekommen dieses Skript und beide Versionen dasselbe Application-Objekt.
+
+    Jeder Aufruf von GetApplication() liefert sonst ein neues. Wird eines davon frei, etwa nach einer Ausgabezeile oder
+    am Ende eines Laufs, gelten in PowerFactory auch die anderen als gelöscht ("app is already deleted").
+    """
+    import powerfactory
+    get, app = powerfactory.GetApplication, powerfactory.GetApplication()
+    powerfactory.GetApplication = lambda: app
+    try:
+        yield app
+    finally:
+        powerfactory.GetApplication = get
 
 
 # --------------------------------------------- die Versionen laden ---------------------------------------------
@@ -365,7 +382,7 @@ def run_lines(runs):
                 if entry['incomplete']:
                     lines.append('         unvollständig: ' + entry['incomplete'])
         if run['worker'] == '':
-            lines.append('       ACHTUNG: kein eigener Python-Prozess gefunden, auch das Package verglich in PowerFactory.')
+            lines.append('       Kein eigener Python-Prozess: Auch das Package verglich in PowerFactory (EXTERNAL_PROCESSES in config.py).')
         if run['kind'] == REFERENCE and run['ignored_variations']:
             lines.append('       ACHTUNG: Im Case-Manager sind Variationen ausgenommen; main_qt.py kennt das nicht.')
     return lines
@@ -395,8 +412,11 @@ def planned():
 
 
 def main():
-    import powerfactory
-    app = powerfactory.GetApplication()
+    with one_application() as app:
+        return compare(app)
+
+
+def compare(app):
     say('[Vergleich] BEGINN')
     runs, folder = [], None
     try:

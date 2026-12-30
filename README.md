@@ -39,14 +39,17 @@ weitgehend, Versionsangaben und einzelne Regeln nicht.
    als Skriptdatei des `ComPython` unter dem zugehörigen `IntReport` eintragen und ausführen. Alternativ den Inhalt direkt
    in dieses `ComPython` einfügen. Beim ersten Start holt das Skript den Code mit Git nach
    `C:\LocalData\Outage-Assessments\source`. Es legt unter `C:\LocalData\Outage-Assessments\runtime` eine venv für die
-   Python-Version und Architektur von PowerFactory an. Die Einrichtung läuft in einem Hintergrundprozess. Der Fallmanager
-   öffnet sich mit dem PyQt im Python von PowerFactory; fehlt es, installiert das Skript PyQt6 dort und wartet darauf. NumPy und SciPy werden parallel weiter
-   installiert. Folgeläufe verwenden die lokale Installation wieder und holen vorher den neuesten Stand. Ist der Server nicht
+   Python-Version und Architektur von PowerFactory an, sobald ein gewähltes Verfahren NumPy oder SciPy braucht und sie im
+   Python von PowerFactory fehlen. Der Fallmanager
+   öffnet sich mit dem PyQt im Python von PowerFactory; fehlt es, installiert das Skript PyQt6 dort und wartet darauf. Folgeläufe verwenden die lokale Installation wieder und holen vorher den neuesten Stand. Ist der Server nicht
    erreichbar, startet der vorhandene. Geänderte Dateien in `source` überschreibt das Skript nicht.
    Danach einmal als Skriptdatei des `ComPython`
    `C:\LocalData\Outage-Assessments\source\outage-assessment\start_outage_assessment.py` eintragen: Dann
    aktualisiert sich auch das Startskript, und im `ComPython` ist nichts mehr zu kopieren. Eine neue Fassung des
    Startskripts selbst wirkt ab dem Start nach dem, der sie geholt hat.
+   Das Werkzeug rechnet vollständig in PowerFactory. Mit `EXTERNAL_PROCESSES = True` in
+   [config.py](outage-assessment/outage_assessment/config.py) laufen n-1-Vergleich, HTML-Bericht und Einrichtung in eigenen
+   Python-Prozessen daneben. Das ist bei großen n-1-Studien deutlich schneller, braucht aber mehr Arbeitsspeicher.
 3. Im Fallmanager Planungsfälle, Referenz, Berechnungsarten und Netzfilter prüfen und starten.
 4. Vorlage laden. Am schnellsten als eine Datei: `.venv/bin/python ui/pack_report.py` packt Dictionary und alle Seiten
    nach `output/report/MASTER_OUTAGE_ASSESSMENT_TABLES.mrt`; im Stimulsoft-Designer diese Datei öffnen. Das ersetzt die

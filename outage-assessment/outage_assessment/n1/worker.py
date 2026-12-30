@@ -1,4 +1,4 @@
-"""Comparison and statistics of the n-1 results, where possible in a second Python process."""
+"""Comparison and statistics of the n-1 results, here or in a second Python process (EXTERNAL_PROCESSES)."""
 
 from __future__ import annotations
 
@@ -14,15 +14,15 @@ from ..core import operation as core_operation
 from ..config import N1_PRIME_ALONE, N1_REFERENCE
 from ..core.comparison_n1 import compare_n1
 from ..core.statistics import compare_scenario, level_statistics, sweep_balance
-from ..runtime.environment import in_powerfactory, worker_program
+from ..runtime.environment import external_processes, in_powerfactory, worker_program
 from .results import LoadedSweep
 
 
 # ---------------------------------------------------------------------------
-# The n-1 calculations in a Python process of their own. The Python inside PowerFactory runs plain Python code far
+# The n-1 calculations, with EXTERNAL_PROCESSES in a Python process of their own. The Python inside PowerFactory runs plain Python code far
 # slower than the same interpreter on its own (measured on PowerFactory 2026 SP3: a matrix product 42 s there, 0.3 s
 # in its own process). PowerFactory still reads every result; comparing and summarising are plain Python on those
-# values, so they go through a pipe to python.exe on this computer and come back. No file, no network.
+# values, so they can go through a pipe to python.exe on this computer and come back. No file, no network.
 # ---------------------------------------------------------------------------
 N1_HANDOVER = 'hand the n-1 results to a second Python process'
 N1_WORKER_TIMEOUT_S = 3600
@@ -79,7 +79,10 @@ def n1_calculations(job):
 
 
 def n1_worker_program():
-    """python.exe for the calculations, or None to calculate here: only the Python inside PowerFactory is slow."""
+    """python.exe for the calculations, or None to calculate here: without EXTERNAL_PROCESSES, and outside PowerFactory,
+    whose Python alone is slow."""
+    if not external_processes():
+        return None
     managed = worker_program()
     if managed:
         return managed

@@ -31,7 +31,7 @@ PROCESSES = {
         'f': 'runtime.environment.install_runtime', 'name': 'venv einrichten', 'by': STARTED_BY,
         'python': 'python.exe der Installation (sys.base_prefix oder PYTHON_EXECUTABLE)',
         'short': 'Installations-Python',
-        'when': 'beim Start, solange die venv fehlt; läuft neben Fallmanager und Berechnung',
+        'when': 'nur wenn Pakete fehlen; mit EXTERNAL_PROCESSES schon beim Start, neben Fallmanager und Berechnung',
         'data': 'Zielordner und Python-Kennung als Argumente; Ausgabe in runtime\\setup-*.log; pip läuft darin mit dem '
                 'python.exe der venv',
         'wait': 'load_qt wartet auf PyQt6, Flow estimate auf NumPy und SciPy, beides nur wenn es sonst fehlt'},
@@ -39,14 +39,14 @@ PROCESSES = {
         'f': 'n1.worker.n1_worker_main', 'name': 'n-1 vergleichen', 'by': STARTED_BY,
         'python': 'python.exe der venv; solange sie nicht fertig ist, das der Installation',
         'short': 'venv-Python',
-        'when': 'je Planungsfall; PowerFactory liest währenddessen den nächsten Fall',
+        'when': 'nur mit EXTERNAL_PROCESSES, je Planungsfall; PowerFactory liest währenddessen den nächsten Fall',
         'data': 'Auftrag und Ergebnis als pickle über stdin und stdout',
         'wait': 'PendingCase.result() holt das Ergebnis; scheitert der Prozess, rechnet PowerFactory selbst'},
     ('html_report.launch.start_html_report', 'subprocess.Popen'): {
         'f': 'html_report.make_report.main', 'name': 'HTML-Bericht schreiben', 'by': STARTED_BY,
         'python': 'python.exe der venv; solange sie nicht fertig ist, das der Installation',
         'short': 'venv-Python',
-        'when': 'nach dem Veröffentlichen, wenn im Fallmanager angekreuzt',
+        'when': 'nur mit EXTERNAL_PROCESSES, nach dem Veröffentlichen, wenn im Fallmanager angekreuzt',
         'data': 'Tabellen als JSON unter OutageAssessment\\reports im Benutzerordner',
         'wait': 'niemand; der Prozess läuft auch nach dem Ende des Laufs weiter'},
 }

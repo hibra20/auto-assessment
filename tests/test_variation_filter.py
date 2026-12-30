@@ -5,10 +5,14 @@ Synthetic data only; no PowerFactory.
 
 from __future__ import annotations
 
+import re
+from pathlib import Path
+
 import pytest
 
 from outage_assessment.core import network_states
 from outage_assessment.gui.editor import CaseEditor
+from outage_assessment.pf import outages as pf_outages
 from outage_assessment.planning import case_config, topology as planning_topology
 
 HOUR = 3600.0
@@ -61,6 +65,68 @@ def test_variations_are_read_with_their_folder_below_the_variation_folder():
     found = planning_topology.read_variations(App(Scheme("New line", sub), Scheme("Old", top, active=False)))
     assert [(row["folder"], row["name"], row["active"]) for row in found] == [
         ("", "Old", False), ("Extension/2027", "New line", True)]
+
+
+class Folder(Node):
+    """Finds only what lies directly in it; a recursive search of the project blocked PowerFactory."""
+
+    def __init__(self, name, kind, parent=None):
+        super().__init__(name, kind, parent)
+        self.children = []
+        if parent is not None:
+            parent.children.append(self)
+
+    def GetContents(self, pattern, recursive=0):
+        assert not recursive, "no search through the whole model"
+        assert self.kind not in ("ElmNet", "IntCase"), "grids and study cases are not searched"
+        return [child for child in self.children if pattern == "*." + child.kind]
+
+
+@pytest.mark.parametrize("known", [True, False])
+def test_variations_and_stages_are_found_without_searching_the_whole_model(known):
+    project = Folder("P", "IntPrj")
+    model = Folder("Network Model", "IntPrjfolder", project)
+    Folder("Study", "IntCase", project)
+    Folder("Grid", "ElmNet", Folder("Network Data", "IntPrjfolder", model))
+    top = Folder("Variations", "IntPrjfolder", model)
+    old, new = Folder("Old", "IntScheme", top), Folder("New", "IntScheme", Folder("2027", "IntPrjfolder", top))
+    Folder("S1", "IntSstage", old).tAcTime = BEGIN
+    Folder("S2", "IntSstage", new).tAcTime = BEGIN + HOUR
+
+    class Project:
+        def GetActiveProject(self):
+            return project
+
+        def GetProjectFolder(self, key):
+            return top if known and key == "scheme" else None
+
+        def GetActiveNetworkVariations(self):
+            return [new]
+    assert [(row["folder"], row["name"], row["active"]) for row in planning_topology.read_variations(Project())] == [
+        ("", "Old", False), ("2027", "New", True)]
+    assert [(row["variation"], row["name"], row["active"]) for row in planning_topology.read_topology_stages(Project())] == [
+        ("Old", "S1", False), ("New", "S2", True)]
+
+
+def test_outages_outside_their_folder_are_found_without_searching_the_whole_model():
+    project = Folder("P", "IntPrj")
+    Folder("Study", "IntCase", project)
+    Folder("Grid", "ElmNet", project)
+    outage = Folder("FS 1", "IntPlannedout", Folder("Elsewhere", "IntPrjfolder", Folder("Library", "IntPrjfolder", project)))
+
+    class Project:
+        def GetActiveProject(self):
+            return project
+
+        def GetProjectFolder(self, _key):
+            return None
+    assert pf_outages._find_project_outages(Project()) == [outage]
+
+
+def test_no_module_searches_the_whole_project():
+    for path in Path(planning_topology.__file__).parents[1].rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"(GetActiveProject\(\)|\bproject)\.GetContents\([^)]*,\s*1\)", text), path.name
 
 
 def editor(**config):

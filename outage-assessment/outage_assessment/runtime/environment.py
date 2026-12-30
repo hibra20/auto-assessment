@@ -26,6 +26,12 @@ class RuntimeSetupError(RuntimeError):
     """The background process did not provide the requested dependencies."""
 
 
+def external_processes():
+    """Whether work may go to Python processes beside PowerFactory. Imported here: this file also runs on its own."""
+    from .. import config
+    return config.EXTERNAL_PROCESSES
+
+
 def python_signature():
     abi = 't' if sysconfig.get_config_var('Py_GIL_DISABLED') else ''
     return sys.implementation.cache_tag + abi + '-' + sysconfig.get_platform()
@@ -127,6 +133,7 @@ class RuntimeSetup:
         self.program, self.packages = runtime_paths(self.folder)
         self.process = self.log = None
         self.problem = ''
+        self.notify = print
 
     def start(self, notify):
         if self.ready():
@@ -171,7 +178,10 @@ class RuntimeSetup:
         return runtime_ready(self.program, self.packages, qt_only=qt_only)
 
     def wait(self, *, qt_only=False):
-        """Used only when the caller reaches the first dependency it cannot use yet."""
+        """Used only when the caller reaches the first dependency it cannot use yet. Without a setup in the background
+        (EXTERNAL_PROCESSES) the installation starts here, once."""
+        if self.process is None and not self.problem and not self.ready(qt_only=qt_only):
+            self.start(self.notify)
         while not self.ready(qt_only=qt_only):
             if self.process is None or self.process.poll() is not None:
                 if self.ready(qt_only=qt_only):
@@ -183,13 +193,15 @@ class RuntimeSetup:
 
 @contextlib.contextmanager
 def active_runtime(home, python, notify):
-    """Launch setup, then yield immediately so PowerFactory can load and display the case manager."""
+    """Launch setup if it may run beside PowerFactory, then yield immediately so that the case manager can open."""
     global _ACTIVE
     previous = _ACTIVE
     runtime = RuntimeSetup(home, python)
     _ACTIVE = runtime
     try:
-        runtime.start(notify)
+        runtime.notify = notify
+        if external_processes():
+            runtime.start(notify)
         yield
     finally:
         _ACTIVE = previous
@@ -276,8 +288,8 @@ def wait_for_numerical_packages():
 
 
 def worker_program():
-    """A standard-library worker can use the base Python while setup is running."""
-    if _ACTIVE is not None:
+    """The Python for work beside PowerFactory, None without one. The base Python will do while setup is running."""
+    if _ACTIVE is not None and external_processes():
         if _ACTIVE.ready():
             return str(_ACTIVE.program)
         if _ACTIVE.base and os.path.isfile(_ACTIVE.base):

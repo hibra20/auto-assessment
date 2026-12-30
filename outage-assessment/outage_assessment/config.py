@@ -2,6 +2,13 @@
 
 from __future__ import annotations
 
+# Where the tool itself works; PowerFactory calculates in both cases.
+#   False  everything inside PowerFactory: no Python process of its own for the n-1 comparison, the HTML report or the
+#          setup. Only what is missing is still installed once with pip.
+#   True   the n-1 comparison, the HTML report and the setup run in Python processes beside PowerFactory. Large n-1
+#          studies are evaluated much faster this way, but need more memory.
+EXTERNAL_PROCESSES = False
+
 HOST_TABLE_PREFIX = 'Scripted'
 # Defaults of the settings (SETTINGS); a run uses the active settings
 # through loading_limit(), voltage_band(), setting_value() and the other

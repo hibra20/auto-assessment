@@ -160,6 +160,28 @@ def _contents(obj, pattern):
         return []
 
 
+PROJECT_FOLDERS = ('IntPrjfolder', 'IntFolder')
+
+
+def objects_in_folders(root, kind):
+    """Every object of class `kind` in `root` and the folders below it.
+
+    Unlike GetContents(..., 1) it does not look into the grids, study cases and results themselves: that loads the whole
+    model and can block PowerFactory for a long time in a large project.
+    """
+    found, waiting, seen = [], [root], set()
+    while waiting:
+        folder = waiting.pop()
+        key = object_key(folder)
+        if key in seen:
+            continue
+        seen.add(key)
+        found += [item for item in folder.GetContents('*.' + kind) or [] if class_name(item) == kind]
+        for name in PROJECT_FOLDERS:
+            waiting += [item for item in folder.GetContents('*.' + name) or [] if class_name(item) == name]
+    return found
+
+
 def _call_without_or_with_zero(method):
     try:
         return method()

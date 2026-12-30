@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import time
 
 from .. import config as script_config
@@ -16,7 +17,7 @@ from ..values import _format_pf_time
 from ..runtime.stats import RunStats
 from ..state import RUN_CONTEXT, reset_run_context
 from ..runtime.errors import OutageAssessmentError
-from ..runtime.environment import wait_for_numerical_packages
+from ..runtime.environment import external_processes, wait_for_numerical_packages
 from ..settings import SETTINGS_VERSION, activate_settings, current_setting, overrides_text, setting_value
 from ..runtime.logger import LOG_COMPACT, LOG_DETAILED, LOG_STANDARD, RunLogger, log_run_summary, set_log_level
 from ..pf.objects import (
@@ -58,7 +59,7 @@ from .kept_runs import kept_runs
 
 
 def write_html_report(payload, request, project, logger, results=()):
-    """Start the program that writes the HTML report, if it was asked for. The run does not depend on it."""
+    """Write the HTML report or start the program that does, if it was asked for. The run does not depend on it."""
     if not request.get("html_report"):
         return
     try:
@@ -78,11 +79,21 @@ def write_html_report(payload, request, project, logger, results=()):
                                                     for result in results
                                                     if (result.get("n1") or {}).get("dc_series")]})
     except Exception as exc:
-        logger.write("REPORT", "The HTML report could not be started ({}: {}). The calculation and the PowerFactory report "
+        logger.write("REPORT", "The HTML report could not be written ({}: {}). The calculation and the PowerFactory report "
                      "are not affected.".format(type(exc).__name__, exc), 7, "WARNING")
+        return
+    if not external_processes():
+        logger.write("REPORT", "Interactive HTML report: {}.".format(path), 7, verbosity=LOG_COMPACT)
         return
     logger.write("REPORT", "A separate program is writing the interactive HTML report: {} (if it is missing after a minute, "
                  "the .log file in {} says why).".format(path, work_folder()), 7, verbosity=LOG_COMPACT)
+
+
+def log_reading(app, logger, what):
+    """Say what is read next, before it is read: when PowerFactory takes long, the last line names the reason."""
+    logger.write("CASES", "Reading {} ...".format(what), 3)
+    with contextlib.suppress(Exception):
+        app.GetOutputWindow().Flush()
 
 
 def run_outcome(results):
@@ -109,6 +120,8 @@ def execute_outage_assessment(app):
     logger.step(1, "Setup")
     logger.write(
         "STARTUP", "Outage Assessment publisher {} started.".format(VERSION_TEXT), 1, verbosity=LOG_COMPACT)
+    logger.write("STARTUP", "Outage Assessment evaluates {}.".format(
+        "in Python processes beside PowerFactory" if external_processes() else "inside PowerFactory, without other processes"), 1)
     script = app.GetCurrentScript()
     study_case = app.GetActiveStudyCase()
     if script is None:
@@ -165,13 +178,17 @@ def execute_outage_assessment(app):
     outages_read = time.monotonic()
 
     def read_contingency_preview():
+        log_reading(app, logger, "the equipment for the n-1 contingencies")
         with run_state.RUN_STATS.measure("read grids and contingencies"):
             return defined_contingencies(app)
     # Read only, for the network scope of the case manager.
     with run_state.RUN_STATS.measure("read grids and contingencies"):
+        log_reading(app, logger, "the grids")
         grids = project_grids(app)
         elements = []
+        log_reading(app, logger, "the earlier runs kept in the study case")
         kept = kept_studies(study_case)
+        log_reading(app, logger, "the network variations")
         stages = read_topology_stages(app)
         variations = read_variations(app)
     logger.write("CASES", "Read {} planned outage(s) in {:.1f}s and {} grid(s) in {:.1f}s.".format(

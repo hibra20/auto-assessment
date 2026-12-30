@@ -253,6 +253,7 @@ assert release.exists()
     (package / "runtime").mkdir()
     (package / "runtime" / "__init__.py").touch()
     shutil.copy(DELIVERED / PACKAGE / "runtime" / "environment.py", package / "runtime")
+    (package / "config.py").write_text("EXTERNAL_PROCESSES = True\n", encoding="utf-8")
     main = package / "app" / "main.py"
     main.write_text(MAIN.replace("    return figures", """    from pathlib import Path
     from ..runtime import environment

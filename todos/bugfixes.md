@@ -14,6 +14,12 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 
 ## Offene Fehler
 
+- [ ] **B36** Start hängt nach „Found 4 planned outage object(s).“, CPU bei 26 %, kein Fenster. Vermutete Ursache: Das
+      Skript durchsuchte für Variationen und Ausbaustufen zweimal rekursiv das ganze Projekt, für Netze die ganzen
+      Netzdaten. Geändert, in PowerFactory ungeprüft: Es sucht nur noch in den Ordnern und nennt jeden Schritt vorher im
+      Log („Reading ...“). Hängt es weiter, zeigt die letzte Zeile die Stelle. (30.12.)
+- [ ] **B37** Seit 30.12. läuft alles in PowerFactory (`EXTERNAL_PROCESSES = False`), dort ungeprüft: einen Lauf mit n-1
+      und HTML-Bericht rechnen, Laufzeit mit `True` vergleichen. (30.12.)
 - [ ] **B35** n-1 ohne Ergebnis galt als gelungen: PowerFactory meldet „The contingency analysis failed for the following
       study time“, liefert aber keinen Fehlercode; mit DC screening und paralleler Rechnung fehlten alle Werte, ohne sie
       zweimal beim (n-1)' von C2 und C3. Korrigiert, in PowerFactory ungeprüft: Das Package liest die Fehler aus dem
@@ -28,8 +34,8 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       `GetValue` abgefragt. (28.12.)
 - [ ] **B33** HTML-Bericht: `html_report/launch.py` schreibt die Übergabedatei mit `json.dump` in PowerFactory, das
       nutzt den reinen Python-Encoder. Im Benchmark brauchte dieser Weg für 135 MB 83 s, der Aufbau direkt in
-      PowerFactory 5,1 s; wie viel davon das Schreiben ist, ist ungemessen. `json.dumps` und dann schreiben, vorher und
-      nachher messen. (27.12.)
+      PowerFactory 5,1 s; wie viel davon das Schreiben ist, ist ungemessen. Seit 30.12. schreibt es mit `json.dumps`;
+      in PowerFactory nachmessen. (27.12.)
 - [ ] **B32** n-1-Vergleich: Ob der Vergleich eines Falls in den Arbeitsspeicher passt, wird nirgends vorab geprüft
       (`check_run_size` schätzt nur die QDS, `n1/run.py` nur das Lesen eines weiteren Falls daneben). Im Benchmark
       brauchte der eigene Prozess für 30,2 Mio. Wertepaare 7,8 GB, zusammen mit PowerFactory bis 18,3 GB statt 9,4 GB.

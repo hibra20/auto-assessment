@@ -1,7 +1,7 @@
-"""Hands the report tables to a program of its own, which writes the interactive HTML report.
+"""Writes the interactive HTML report from the report tables, here or in a program of its own (EXTERNAL_PROCESSES).
 
-The run only saves the tables and starts that program. It does not wait for it, and nothing that goes wrong here
-changes the calculation or the PowerFactory report.
+For that program the run only saves the tables and starts it, without waiting. Nothing that goes wrong here changes the
+calculation or the PowerFactory report.
 """
 
 from __future__ import annotations
@@ -14,8 +14,9 @@ import subprocess
 import sys
 
 from ..n1 import worker
-from ..runtime.environment import worker_program
+from ..runtime.environment import external_processes, worker_program
 from ..runtime.folders import desktop_folder, file_part, folder_problem, study_report_folder
+from . import make_report
 
 PACKAGE_FOLDER = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROGRAM = os.path.join(PACKAGE_FOLDER, 'html_report', 'make_report.py')
@@ -71,7 +72,7 @@ def process_options(windows):
 
 
 def start_html_report(payload, name, stamp, open_when_finished=False, folder='', extras=None):
-    """Save the tables and start the program. Returns the path the report will have; raises when it cannot start.
+    """Write the report, or start the program that does. Returns the path of the report; raises when that fails.
 
     `extras` is what only this report shows: the study name and the distributions and time courses of the equipment.
     """
@@ -84,8 +85,14 @@ def start_html_report(payload, name, stamp, open_when_finished=False, folder='',
         name = '{}_{}'.format(base, number)
     tables, report = os.path.join(work, name + '.json'), os.path.join(folder or work, name + '.html')
     with open(tables, 'w', encoding='utf-8') as stream:
-        json.dump(dict(extras or {}, tables={table: _json_rows(rows) for table, rows in payload.items()}),
-                  stream, ensure_ascii=False, default=str)
+        # dumps and not dump: only dumps uses the fast encoder.
+        stream.write(json.dumps(dict(extras or {}, tables={table: _json_rows(rows) for table, rows in payload.items()}),
+                                ensure_ascii=False, default=str))
+    if not external_processes():
+        arguments = [tables, report, ENVIRONMENT, '--inside'] + (['--open'] if open_when_finished else [])
+        if make_report.main(arguments):
+            raise RuntimeError('see {}'.format(os.path.join(work, name + '.log')))
+        return report
     managed = worker_program()
     program = managed or worker.n1_worker_program() or sys.executable
     command = [program, '-I', '-B', '-X', 'utf8', PROGRAM, tables, report, ENVIRONMENT]

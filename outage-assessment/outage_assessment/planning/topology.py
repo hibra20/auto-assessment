@@ -6,7 +6,7 @@ import math
 
 from ..values import _format_pf_time, finite_number
 from ..core.network_states import stage_label
-from ..pf.objects import class_name, object_key, object_name, safe_attr
+from ..pf.objects import class_name, object_key, object_name, objects_in_folders, safe_attr
 
 
 # ---------------------------------------------------------------------------
@@ -31,10 +31,19 @@ def _folder_path(variation):
     return '/'.join(reversed(names[:-2]))
 
 
+def _variations(app):
+    """The network variations (IntScheme) of the project, from its variation folder."""
+    try:
+        folder = app.GetProjectFolder('scheme')
+    except Exception:
+        folder = None
+    return objects_in_folders(folder or app.GetActiveProject(), 'IntScheme')
+
+
 def read_variations(app):
     """[{key, name, folder, active}] of the network variations of the project, sorted by folder and name; read only."""
     try:
-        found = list(app.GetActiveProject().GetContents('*.IntScheme', 1) or [])
+        found = _variations(app)
         active = {object_key(item) for item in app.GetActiveNetworkVariations() or []}
     except Exception:
         return []
@@ -55,8 +64,7 @@ def read_topology_stages(app):
     `active` says whether the variation of the stage is active in the study case; None when that is not readable.
     """
     try:
-        project = app.GetActiveProject()
-        found = list(project.GetContents('*.IntSstage', 1) or [])
+        found = [stage for variation in _variations(app) for stage in variation.GetContents('*.IntSstage') or []]
     except Exception:
         return []
     try:

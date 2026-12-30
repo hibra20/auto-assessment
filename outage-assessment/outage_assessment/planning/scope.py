@@ -5,7 +5,7 @@ from __future__ import annotations
 import itertools
 
 from ..config import DEFINED_CONTINGENCIES
-from ..pf.objects import class_name, element_grid_name, object_key, object_name, safe_attr
+from ..pf.objects import class_name, element_grid_name, object_key, object_name, objects_in_folders, safe_attr
 
 
 def project_grids(app):
@@ -25,8 +25,8 @@ def project_grids(app):
         pass
     try:
         folder = app.GetProjectFolder('netdat') or app.GetActiveProject()
-        for grid in folder.GetContents('*.ElmNet', 1) or []:
-            if class_name(grid) == 'ElmNet' and object_name(grid) and not is_summary_grid(grid):
+        for grid in objects_in_folders(folder, 'ElmNet'):
+            if object_name(grid) and not is_summary_grid(grid):
                 found.setdefault(object_name(grid), False)
     except Exception:
         pass

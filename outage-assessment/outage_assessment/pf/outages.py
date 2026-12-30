@@ -10,7 +10,7 @@ from ..runtime.errors import OutageAssessmentError
 from ..runtime.logger import LOG_DETAILED, LOG_DIAGNOSTIC, WarningGroup
 from .objects import (
     _as_objects, _set_scalar_attribute, class_name, describe_object_api, object_description, object_key, object_name,
-    safe_attr)
+    objects_in_folders, safe_attr)
 
 
 def _first_attribute(obj, names):
@@ -64,8 +64,9 @@ def _outage_details(outage, parts=None):
 def _find_project_outages(app, own=None):
     """Return unique planned outages from the operational-library folder.
 
-    The whole active project is searched only when the outage folder yields
-    none, because a recursive search of a large project is expensive.
+    When the outage folder yields none, the other folders of the project are
+    looked through, never its grids, study cases and results: loading the
+    whole model can block PowerFactory for a long time.
     """
     folders = []
     getter = getattr(app, "GetProjectFolder", None)
@@ -81,8 +82,13 @@ def _find_project_outages(app, own=None):
             project = _as_objects(app.GetActiveProject())
         except Exception:
             project = []
-        more, more_queries = _outages_below(project)
-        found, queries = found + more, queries + more_queries
+        for root in project:
+            for outage_class in OUTAGE_CLASSES:
+                try:
+                    found += objects_in_folders(root, outage_class)
+                    queries += 1
+                except Exception:
+                    pass
     if queries == 0:
         raise OutageAssessmentError(
             "Planned-outage discovery could not query the operational library "

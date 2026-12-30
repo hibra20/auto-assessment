@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-from outage_assessment import settings
+from outage_assessment import config, settings
 from outage_assessment.core import operation as core_operation
 from outage_assessment.n1 import evaluate as n1_evaluate
 from outage_assessment.n1 import run as n1_run
@@ -73,10 +73,14 @@ def test_a_second_process_that_fails_is_reported_and_the_results_are_calculated_
     assert len(messages) == 1 and messages[0].startswith("WARNING: the second Python process")
 
 
-def test_only_the_python_inside_powerfactory_hands_the_work_over(monkeypatch):
+def test_only_the_python_inside_powerfactory_hands_the_work_over_and_only_when_chosen(monkeypatch):
+    monkeypatch.setattr(config, "EXTERNAL_PROCESSES", True)
     assert n1_worker.n1_worker_program() is None
     monkeypatch.setattr(sys, "executable", r"C:/Program Files/DIgSILENT/PowerFactory 2026 SP3/PowerFactory.exe")
     monkeypatch.setattr(sys, "base_prefix", "C:/Python312")
+    monkeypatch.setattr(config, "EXTERNAL_PROCESSES", False)
+    assert n1_worker.n1_worker_program() is None and not n1_worker.N1Calculation(job()).running()
+    monkeypatch.setattr(config, "EXTERNAL_PROCESSES", True)
     assert n1_worker.n1_worker_program().replace("\\", "/") == "C:/Python312/python.exe"
 
 

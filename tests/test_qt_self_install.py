@@ -6,6 +6,9 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
+from outage_assessment import config
 from outage_assessment.gui import qt as gui_qt
 from outage_assessment.runtime import environment
 
@@ -69,3 +72,34 @@ def test_a_running_setup_is_stopped_with_the_programs_it_started(tmp_path):
 def test_the_code_is_installed_beside_the_html_reports():
     starter = Path(__file__).parent.parent / "outage-assessment" / "start_outage_assessment.py"
     assert "INSTALL_FOLDER = r'C:\\LocalData\\Outage-Assessments'" in starter.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("external", [False, True])
+def test_the_setup_runs_in_the_background_only_with_external_processes(monkeypatch, tmp_path, external):
+    monkeypatch.setattr(config, "EXTERNAL_PROCESSES", external)
+    started = []
+    monkeypatch.setattr(environment.RuntimeSetup, "start", lambda self, _notify: started.append(self))
+    assert config.EXTERNAL_PROCESSES is external
+    with environment.active_runtime(tmp_path, sys.executable, print):
+        assert bool(started) is external
+        assert environment.worker_program() == (sys.executable if external else None)
+
+
+def test_missing_packages_are_installed_when_they_are_needed(monkeypatch, tmp_path):
+    ready, started = [], []
+    monkeypatch.setattr(environment, "own_numerical_packages", lambda: False)
+    monkeypatch.setattr(environment.RuntimeSetup, "ready", lambda self, qt_only=False: bool(ready))
+
+    def start(_self, notify):
+        started.append(notify)
+        ready.append(True)
+    monkeypatch.setattr(environment.RuntimeSetup, "start", start)
+    with environment.active_runtime(tmp_path, sys.executable, print):
+        assert not started
+        environment.wait_for_numerical_packages()
+        environment.wait_for_numerical_packages()
+        assert started == [print]
+
+
+def test_everything_runs_inside_powerfactory_by_default():
+    assert config.EXTERNAL_PROCESSES is False

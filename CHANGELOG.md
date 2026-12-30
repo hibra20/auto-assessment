@@ -5,6 +5,12 @@ contract versions are named where they change.
 
 ## Unreleased
 
+- Everything runs inside PowerFactory by default: the n-1 comparison and the HTML report start no Python process of their
+  own, and no setup runs in the background. Missing packages are still installed once with pip. `EXTERNAL_PROCESSES = True`
+  in `outage_assessment/config.py` brings the processes beside PowerFactory back; large n-1 studies are evaluated much
+  faster that way.
+- Before the case manager opens, network variations, grids and planned outages are looked up in the project folders only. The search
+  through the whole project could block PowerFactory for a long time. The log names each step before it starts.
 - n-1: a contingency analysis that fails at single study times is no longer taken for a complete one. PowerFactory can
   report such a failure only in its output window, without an error code. A DC screening is then repeated with a higher
   absolute limit or in full AC. What still has no result is named in the log and the report, the case counts as
