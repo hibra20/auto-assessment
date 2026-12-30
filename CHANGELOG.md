@@ -5,6 +5,8 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.21
+
 ## 9.3.20
 
 - Everything runs inside PowerFactory by default: the n-1 comparison and the HTML report start no Python process of their
