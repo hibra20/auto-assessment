@@ -121,6 +121,76 @@ def test_the_axis_names_few_round_dates_inside_its_range(days, first_label):
     assert [moment for moment, _ in ticks] == sorted({moment for moment, _ in ticks})
 
 
+def test_the_variations_open_in_a_window_whose_time_axis_can_be_scaled_and_moved(tmp_path, monkeypatch):
+    pytest.importorskip("PyQt6")
+    monkeypatch.setitem(os.environ, "QT_QPA_PLATFORM", "offscreen")
+    qt = gui_qt.qt_toolkit()
+    gui_qt.qt_application(qt)
+    day, start = 86400.0, 20454 * 86400.0
+    variations = [{"key": name, "name": name, "folders": ["F"], "folder": "F", "active": True} for name in ("A", "B")]
+    stages = [{"name": "Stage " + name, "time": start + day, "variation": name, "variation_key": name, "active": True}
+              for name in ("A", "B")]
+    editor = gui_editor.CaseEditor([], planning_case_config.empty_case_config("Test project"), (0.0, 3600.0), "", None, [],
+                           gui_texts.CONTINGENCIES_NOT_READ, (), (), stages, variations)
+    monkeypatch.setattr(editor, "outage_windows", lambda: [(start, start + 100 * day)])
+    dialog = gui_dialog.CaseManagerDialog(qt, editor, str(tmp_path / "cases.json"), "")
+    on, off = qt.enum("CheckState.Checked"), qt.enum("CheckState.Unchecked")
+    try:
+        dialog.build()
+        dialog.open_variations()
+        page, tree = dialog.variation_trees
+        assert not tree.grab().isNull() and tree.stage_names
+        first, last = tree.whole
+        kept = start + 20 * day
+        share = (kept - tree.first) / (tree.last - tree.first)
+        tree.zoom_time(0.5, kept)
+        assert tree.last - tree.first == pytest.approx((last - first) / 2)
+        assert (kept - tree.first) / (tree.last - tree.first) == pytest.approx(share), "what is under the mouse stays there"
+        assert page.last - page.first == pytest.approx(last - first), "the page keeps its own axis"
+        bar = dialog.variation_window.findChild(qt.QtWidgets.QScrollBar, "", qt.enum("FindChildOption.FindDirectChildrenOnly"))
+        bar.setValue(bar.maximum())
+        assert tree.last == pytest.approx(last, abs=day)
+        for _ in range(60):
+            tree.zoom_time(0.5)
+        assert tree.last - tree.first == pytest.approx(tree.SHORTEST)
+        tree.zoom_time(1e9)
+        assert (tree.first, tree.last) == (first, last)
+        tree.topLevelItem(0).child(1).setCheckState(0, off)
+        assert editor.ignored_variations() == {"B"} and page.topLevelItem(0).child(1).checkState(0) == off
+        page.topLevelItem(0).setCheckState(0, on)
+        assert editor.ignored_variations() == set() and tree.topLevelItem(0).child(1).checkState(0) == on
+        dialog.open_variations()
+        assert len(dialog.variation_trees) == 2, "a second click shows the same window"
+        dialog.variation_window.close()
+        assert dialog.variation_trees == [page] and dialog.variation_window is None
+    finally:
+        dialog.window.close()
+
+
+def test_the_contingencies_are_counted_only_on_request(tmp_path, monkeypatch):
+    pytest.importorskip("PyQt6")
+    monkeypatch.setitem(os.environ, "QT_QPA_PLATFORM", "offscreen")
+    qt = gui_qt.qt_toolkit()
+    gui_qt.qt_application(qt)
+    read = []
+
+    def contingencies():
+        read.append(1)
+        return {"command": "x", "defined": True, "contingencies": [
+            {"name": "L1", "number": None, "analysed": True, "elements": ["L1"], "element_items": [], "grids": ["G"]}]}
+    config = dict(planning_case_config.empty_case_config("Test project"), assessments=["n-0", "n-1"])
+    editor = gui_editor.CaseEditor([], config, (0.0, 3600.0), "", None, [("G", True)], contingencies, (), (), ())
+    dialog = gui_dialog.CaseManagerDialog(qt, editor, str(tmp_path / "cases.json"), "")
+    try:
+        dialog.build()
+        assert not read and "counted when the run starts" in dialog.contingency_note.text()
+        dialog.count_button.click()
+        assert read == [1] and dialog.contingency_note.text().startswith("1 contingencies in scope")
+        assert dialog.count_button.isHidden()
+    finally:
+        dialog.window.close()
+
+
 def test_the_window_is_built_and_the_voltage_check_box_follows_the_setting(tmp_path, monkeypatch):
     pytest.importorskip("PyQt6")
     monkeypatch.setitem(os.environ, "QT_QPA_PLATFORM", "offscreen")

@@ -6,7 +6,8 @@ import math
 
 from ..values import _format_pf_time, finite_number
 from ..core.network_states import stage_label
-from ..pf.objects import PROJECT_FOLDERS, class_name, object_key, object_name, objects_in_folders, safe_attr
+from ..pf.objects import (
+    PROJECT_FOLDERS, _contents, class_name, object_key, object_name, objects_in_folders, safe_attr)
 
 
 # ---------------------------------------------------------------------------
@@ -42,66 +43,51 @@ def _variations(app):
         top = None
     if top is None:
         return [(item, _folder_names(item)) for item in objects_in_folders(app.GetActiveProject(), 'IntScheme')]
-    found, waiting, seen = [], [(top, ())], set()
+    found, waiting = [], [(top, ())]
     while waiting:
         folder, path = waiting.pop()
-        if object_key(folder) in seen:
-            continue
-        seen.add(object_key(folder))
         for item in folder.GetContents('*') or []:
-            if class_name(item) == 'IntScheme':
+            kind = class_name(item)
+            if kind == 'IntScheme':
                 found.append((item, path))
-            else:
+            elif kind.startswith('Int'):  # a folder of any kind; never equipment or a grid
                 waiting.append((item, path + (object_name(item),)))
     return found
 
 
-def read_variations(app):
-    """[{key, name, folders, folder, active}] of the network variations of the project, sorted by folder and name; read
-    only. `folders` holds the names of the nested folders, `folder` is the same as one text."""
+def read_network_variations(app):
+    """(variations, stages) of the project, read only and in one pass.
+
+    Variations: [{key, name, folders, folder, active}], sorted by folder and name; `folders` holds the names of the
+    nested folders, `folder` is the same as one text. Stages: [{name, variation, variation_key, time, active}], the
+    earliest first; `active` says whether the variation is active in the study case, None when that is not readable.
+    """
     try:
         found = _variations(app)
+    except Exception:
+        return [], []
+    try:
         active = {object_key(item) for item in app.GetActiveNetworkVariations() or []}
     except Exception:
-        return []
-    rows = [{'key': object_key(item), 'name': object_name(item), 'folders': list(path), 'folder': '/'.join(path),
-             'active': object_key(item) in active} for item, path in found]
-    return sorted(rows, key=lambda row: ([name.casefold() for name in row['folders']], row['name'].casefold()))
+        active = None
+    variations, stages = [], []
+    for item, path in found:
+        key, name = object_key(item), object_name(item)
+        in_use = None if active is None else key in active
+        variations.append({'key': key, 'name': name, 'folders': list(path), 'folder': '/'.join(path), 'active': bool(in_use)})
+        for stage in _contents(item, '*.IntSstage'):
+            moment = finite_number(safe_attr(stage, 'tAcTime'))
+            if moment is not None:
+                stages.append({'name': object_name(stage), 'time': moment, 'variation': name, 'variation_key': key,
+                               'active': in_use})
+    variations.sort(key=lambda row: ([name.casefold() for name in row['folders']], row['name'].casefold()))
+    return variations, sorted(stages, key=lambda item: (item['time'], item['name']))
 
 
 def set_aside_stages(stages, ignored):
     """The stages, those of an ignored variation counted as not active."""
     ignored = set(ignored or ())
     return [dict(stage, active=False) if stage.get('variation_key') in ignored else stage for stage in stages or ()]
-
-
-def read_topology_stages(app):
-    """[{name, variation, variation_key, time, active}] of the expansion stages of the project; read only.
-
-    `active` says whether the variation of the stage is active in the study case; None when that is not readable.
-    """
-    try:
-        found = [stage for variation, _path in _variations(app) for stage in variation.GetContents('*.IntSstage') or []]
-    except Exception:
-        return []
-    try:
-        active = {object_key(item) for item in app.GetActiveNetworkVariations() or []}
-    except Exception:
-        active = None
-    stages = []
-    for stage in found:
-        moment = finite_number(safe_attr(stage, 'tAcTime'))
-        if moment is None:
-            continue
-        try:
-            variation = stage.GetParent()
-        except Exception:
-            variation = None
-        stages.append({'name': object_name(stage), 'time': moment,
-                       'variation': object_name(variation) if variation is not None else '',
-                       'variation_key': object_key(variation) if variation is not None else '',
-                       'active': None if active is None or variation is None else object_key(variation) in active})
-    return sorted(stages, key=lambda item: (item['time'], item['name']))
 
 
 def topology_timeline(records, stages=()):

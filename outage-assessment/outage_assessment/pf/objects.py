@@ -163,13 +163,13 @@ def _contents(obj, pattern):
 PROJECT_FOLDERS = ('IntPrjfolder', 'IntFolder')
 
 
-def objects_in_folders(root, kind):
+def objects_in_folders(root, kind, leave_out=()):
     """Every object of class `kind` in `root` and the folders below it.
 
     Unlike GetContents(..., 1) it does not look into the grids, study cases and results themselves: that loads the whole
-    model and can block PowerFactory for a long time in a large project.
+    model and can block PowerFactory for a long time in a large project. `leave_out`: folders that hold none.
     """
-    found, waiting, seen = [], [root], set()
+    found, waiting, seen = [], [root], {object_key(folder) for folder in leave_out}
     while waiting:
         folder = waiting.pop()
         key = object_key(folder)

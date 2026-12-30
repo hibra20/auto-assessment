@@ -30,7 +30,7 @@ from ..pf.restore import (
 from ..pf.outages import classify_planned_outages
 from ..core.cases import apply_reference, n0_skipped_case
 from ..core.judgement import judge_cases
-from ..planning.topology import read_topology_stages, read_variations, set_aside_stages
+from ..planning.topology import read_network_variations, set_aside_stages
 from ..planning.scope import contingency_scope_text, project_grids
 from ..planning.case_config import assessments_text
 from ..planning.requests import assign_definitions
@@ -175,7 +175,7 @@ def execute_outage_assessment(app):
     with run_state.RUN_STATS.measure("read planned outages"):
         records, candidates = classify_planned_outages(app, logger, period)
     assign_definitions(records)
-    outages_read = time.monotonic()
+    marks = [time.monotonic()]
 
     def read_contingency_preview():
         log_reading(app, logger, "the equipment for the n-1 contingencies")
@@ -185,14 +185,18 @@ def execute_outage_assessment(app):
     with run_state.RUN_STATS.measure("read grids and contingencies"):
         log_reading(app, logger, "the grids")
         grids = project_grids(app)
+        marks.append(time.monotonic())
         elements = []
         log_reading(app, logger, "the earlier runs kept in the study case")
         kept = kept_studies(study_case)
+        marks.append(time.monotonic())
         log_reading(app, logger, "the network variations")
-        stages = read_topology_stages(app)
-        variations = read_variations(app)
-    logger.write("CASES", "Read {} planned outage(s) in {:.1f}s and {} grid(s) in {:.1f}s.".format(
-        len(records), outages_read - started, len(grids), time.monotonic() - outages_read), 3, verbosity=LOG_DETAILED)
+        variations, stages = read_network_variations(app)
+        marks.append(time.monotonic())
+    seconds = ["{:.1f} s".format(end - begin) for begin, end in zip([started, *marks], marks)]
+    logger.write("CASES", "Read {} planned outage(s) in {}, {} grid(s) in {}, the kept runs in {} and {} network variation(s) "
+                 "with {} stage(s) in {}.".format(len(records), seconds[0], len(grids), seconds[1], seconds[2],
+                                                  len(variations), len(stages), seconds[3]), 3)
     # n-1 always defines its own contingencies from the n-1 filter (_n1_command); the preview shows those.
     contingencies = read_once(read_contingency_preview)
     request = app_request.obtain_case_request(app, records, candidates, period, logger, qds_time_info(qds, period), grids,

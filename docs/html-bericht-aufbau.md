@@ -62,6 +62,10 @@ Die Leiste unter den Reitern hat drei Gruppen: „Filter“ (gilt für die ganze
 Namen des Abschnitts) und „Came from, not filtered“. Was wo filtert, steht an einer Stelle: `applied()` in der Vorlage.
 Ein Zeitpunkt filtert nie, er wird in den Zeitverläufen markiert.
 
+Jede Tabelle, deren Zeilen zu Betriebsmitteln gehören, hat neben der Suche eine Auswahl „Every grid“. Sie vergleicht genau:
+„Xy“ bringt „Xys“ nicht mit. Eine Zeile gehört zum Grid ihres Elements, sonst zu denen ihrer Kontingenz oder Freischaltung
+(`gridsOf()` in der Vorlage, `grid_index()` in `make_report.py`). Im Suchfeld findet „=Xy“ genau diesen Text.
+
 ## Was wohin gewandert ist
 
 | Vorher | Jetzt |

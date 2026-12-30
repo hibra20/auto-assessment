@@ -630,6 +630,7 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
             super().__init__()
             self.dialog = dialog
             self.first, self.last, self.windows, self.rows = 0.0, 1.0, [], []
+            self.whole, self.on_view, self.drag, self.row_extra, self.stage_names = (0.0, 1.0), None, None, 0, False
             self.setColumnCount(2)
             self.axis = VariationAxis(self)
             self.setHeader(self.axis)
@@ -656,20 +657,23 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
         def is_folder(self, item):
             return self.rows[item.data(self.TIME, roles['UserRole'])][1] is None
 
+        def tickable(self, item=None):
+            """The variations with a tick box under `item`, else in the whole tree."""
+            return [row for row in self.below(item or self.invisibleRootItem()) if row.data(self.NAME, roles['UserRole'])]
+
         def follow(self, changed=None):
             """Hand the tick of a `changed` folder down to its variations, then let every folder show the ticks in it.
 
             Qt's own automatic ticks give a folder no box once it holds a variation without one.
             """
             on, off, part = (enum('CheckState.' + name) for name in ('Checked', 'Unchecked', 'PartiallyChecked'))
-            tickable = lambda item: [row for row in self.below(item) if row.data(self.NAME, roles['UserRole'])]
             self.blockSignals(True)
             try:
                 if changed is not None and self.is_folder(changed):
-                    for row in tickable(changed):
+                    for row in self.tickable(changed):
                         row.setCheckState(self.NAME, changed.checkState(self.NAME))
                 for folder in filter(self.is_folder, self.below(self.invisibleRootItem())):
-                    states = [row.checkState(self.NAME) for row in tickable(folder)]
+                    states = [row.checkState(self.NAME) for row in self.tickable(folder)]
                     if states:
                         folder.setCheckState(self.NAME, part if on in states and off in states else states[0])
             finally:
@@ -678,7 +682,73 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
 
         def set_axis(self, first, last, windows):
             """Show `first` to `last`, with the planned outages of `windows` shaded."""
-            self.first, self.last, self.windows = first, last, windows
+            self.whole, self.windows = (first, last), windows
+            self.view_time(first, last)
+
+        # --- the part of the axis in view ---
+        SHORTEST = 6 * 3600.0
+
+        def view_time(self, first, last):
+            """Show `first` to `last`, held inside the whole axis."""
+            begin, end = self.whole
+            span = min(max(last - first, self.SHORTEST), end - begin)
+            self.first = min(max(first, begin), end - span)
+            self.last = self.first + span
+            self.redraw()
+            if self.on_view is not None:
+                self.on_view()
+
+        def zoom_time(self, factor, moment=None):
+            """Show a stretch `factor` times as long; `moment` (else the middle) keeps its place."""
+            moment = (self.first + self.last) / 2.0 if moment is None else moment
+            span = min(max((self.last - self.first) * factor, self.SHORTEST), self.whole[1] - self.whole[0])
+            first = moment - (moment - self.first) / (self.last - self.first) * span
+            self.view_time(first, first + span)
+
+        def moment_at(self, x):
+            """The time at the x of the viewport, None left of the axis."""
+            left = self.columnViewportPosition(self.TIME) + self.PAD
+            width = max(self.columnWidth(self.TIME) - 2 * self.PAD, 1)
+            return None if x < left - self.PAD else self.first + (x - left) / width * (self.last - self.first)
+
+        def wheelEvent(self, event):
+            point = event.position() if hasattr(event, 'position') else event.posF()
+            moment, turn = self.moment_at(point.x()), event.angleDelta().y()
+            if moment is None or not turn or not event.modifiers() & enum('KeyboardModifier.ControlModifier'):
+                super().wheelEvent(event)
+                return
+            self.zoom_time(0.8 if turn > 0 else 1.25, moment)
+            event.accept()
+
+        def mousePressEvent(self, event):
+            moment = self.moment_at(event.pos().x())
+            if moment is not None and _enum_int(event.button()) == left_button:
+                self.drag = (event.pos().x(), self.first, self.last)
+                return
+            super().mousePressEvent(event)
+
+        def mouseMoveEvent(self, event):
+            if self.drag is None:
+                super().mouseMoveEvent(event)
+                return
+            start, first, last = self.drag
+            moved = (event.pos().x() - start) / max(self.columnWidth(self.TIME) - 2 * self.PAD, 1) * (last - first)
+            self.view_time(first - moved, last - moved)
+
+        def mouseReleaseEvent(self, event):
+            self.drag = None
+            super().mouseReleaseEvent(event)
+
+        def mouseDoubleClickEvent(self, event):
+            if self.moment_at(event.pos().x()) is None:
+                super().mouseDoubleClickEvent(event)
+            else:
+                self.view_time(*self.whole)
+
+        def set_row_extra(self, pixels):
+            """Rows higher by `pixels`."""
+            self.row_extra = pixels
+            self.scheduleDelayedItemsLayout()
             self.redraw()
 
         def redraw(self):
@@ -733,6 +803,10 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
             super().__init__(tree)
             self.tree = tree
 
+        def sizeHint(self, option, index):
+            hint = super().sizeHint(option, index)
+            return QtCore.QSize(hint.width(), hint.height() + self.tree.row_extra)
+
         def paint(self, painter, option, index):
             tree, rect = self.tree, option.rect
             number = index.data(roles['UserRole'])
@@ -777,6 +851,14 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
                 painter.setPen(QtGui.QPen(shade, 3))
                 for moment in shown:
                     painter.drawLine(QtCore.QPointF(x(moment), bar.top() - 2), QtCore.QPointF(x(moment), bar.bottom() + 2))
+                if tree.stage_names:
+                    painter.setPen(colour(Theme.TEXT if active else Theme.MUTED))
+                    ends = [moment for moment, _name in stages[1:]] + [tree.last]
+                    for (moment, name), end in zip(stages, ends):
+                        left, right = x(max(moment, tree.first)) + 6, x(min(end, tree.last)) - 4
+                        if right - left > 24 and moment <= tree.last and end >= tree.first:
+                            painter.drawText(QtCore.QRectF(left, rect.top(), right - left, rect.height()), align_left,
+                                             metrics.elidedText(name, enum('TextElideMode.ElideRight'), int(right - left)))
             painter.restore()
 
     class TopologyStrip(QtWidgets.QWidget):

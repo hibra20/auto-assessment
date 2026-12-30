@@ -5,13 +5,12 @@ from __future__ import annotations
 import getpass
 import json
 import os
-import time
 
 from .. import config as script_config
 from .. import state as run_state
 from ..planning import requests as planning_requests
 from ..gui import window as gui_window
-from ..config import PLAN_READY, n1_wanted
+from ..config import PLAN_READY
 from ..state import timed
 from ..runtime.errors import OutageAssessmentCancelled, OutageAssessmentError
 from ..runtime.logger import normalized_log_level
@@ -111,14 +110,6 @@ def obtain_case_request(app, records, candidates, period, logger, qds_info=None,
     else:
         logger.write("CASES", "{} The case manager opens without cases; the file stays as it is until you save.".format(
             damage), 3, "WARNING")
-    if callable(contingencies):
-        # Reading every element takes long in a large model and only the n-1 preview shows it.
-        wanted = n1_wanted((saved or {}).get("assessments"))
-        started = time.monotonic()
-        contingencies = contingencies() if wanted else CONTINGENCIES_NOT_READ
-        if wanted:
-            logger.write("CASES", "Read the n-1/(n-1)' contingencies for the preview in {:.1f}s.".format(
-                time.monotonic() - started), 3)
     logger.write("CASES", "Opening the case manager. PowerFactory waits until it is closed; nothing has been "
                  "changed or calculated yet.", 3)
     try:

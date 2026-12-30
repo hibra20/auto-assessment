@@ -1,6 +1,6 @@
 """Network variations: which expansion stages are in force at a study time.
 
-A stage is {name, variation, time, active} (planning.topology.read_topology_stages). A stage of a variation that is
+A stage is {name, variation, time, active} (planning.topology.read_network_variations). A stage of a variation that is
 not active changes nothing. An active stage is in force from its activation time on.
 """
 

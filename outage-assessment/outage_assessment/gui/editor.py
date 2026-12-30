@@ -39,13 +39,14 @@ class CaseEditor:
         self.records = list(records)
         self.stages = list(stages or ())
         self.variations = list(variations or ())
+        self._stages_by_variation = None
         # Stamps of earlier runs whose result objects are kept in the study case (kept_stamps), newest first,
         # and the one chosen for a re-evaluation without calculation (None: calculate now).
         self.kept_stamps = list(kept or ())
         self.kept_studies = dict(kept) if isinstance(kept, dict) else {}
         self.evaluate_stamp = None
         # Names of the active grids (None: not read) and the contingencies of the study case
-        # (read_contingencies; None: there is no ComSimoutage), both read before the window opened.
+        # (read_contingencies; None: there is no ComSimoutage; a function that reads them, for count_contingencies).
         # A grid is a name or (name, active); a bare name counts as active.
         pairs = None if grids is None else [(grid, True) if isinstance(grid, str) else (grid[0], bool(grid[1])) for grid in grids]
         self.grids = None if pairs is None else [name for name, _ in pairs]
@@ -253,7 +254,11 @@ class CaseEditor:
 
     def stages_of(self, key):
         """[(time, name)] of the expansion stages of the variation `key`, the earliest first."""
-        return sorted((stage['time'], stage['name']) for stage in self.stages if stage.get('variation_key') == key)
+        if self._stages_by_variation is None:
+            self._stages_by_variation = {}
+            for stage in self.stages:
+                self._stages_by_variation.setdefault(stage.get('variation_key'), []).append((stage['time'], stage['name']))
+        return sorted(self._stages_by_variation.get(key, ()))
 
     def outage_windows(self):
         """The periods in which at least one planned outage of the project is planned."""
@@ -455,8 +460,13 @@ class CaseEditor:
                                                   'its equipment is not calculated'.format(name, what)))
         return rows
 
+    def count_contingencies(self):
+        """Read the contingencies from PowerFactory now; takes long in a large model, so only on request."""
+        if callable(self.contingencies):
+            self.contingencies = self.contingencies()
+
     def contingency_preview(self):
-        if self.contingencies == CONTINGENCIES_NOT_READ:
+        if self.contingencies == CONTINGENCIES_NOT_READ or callable(self.contingencies):
             return 'The contingencies are counted when the run starts.'
         text = contingency_scope_text(self.contingencies, self.selected_grids('contingency_grids'),
                                       self.selected_grids('monitoring_grids'))

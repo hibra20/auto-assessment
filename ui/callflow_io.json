@@ -10,7 +10,7 @@
 "app.run.execute_outage_assessment": ["PowerFactory-Anwendung mit aktivem Studienfall", "Zeilenzahl je Berichtstabelle", "rechnet, stellt PowerFactory zurück und veröffentlicht die Tabellen"],
 "pf.outages.classify_planned_outages": ["Freischaltungen des Projekts, Zeitraum der Simulation", "alle Freischaltungen und die im Zeitraum", ""],
 "planning.scope.project_grids": ["Projekt", "Liste der Netze: Name, aktiv", ""],
-"planning.topology.read_topology_stages": ["Projekt", "Ausbaustufen: Name, Variante, Zeitpunkt, aktiv", ""],
+"planning.topology.read_network_variations": ["Projekt", "Variationen mit Ordner und ihre Ausbaustufen: Name, Variante, Zeitpunkt, aktiv", "liest nur, in einem Durchgang"],
 "app.request.obtain_case_request": ["Freischaltungen, Netze, frühere Läufe, gespeicherte Konfiguration (JSON)", "Auftrag: geprüfte Fälle, Rechnungen, Einstellungen", "öffnet den Fallmanager; Cancel beendet den Lauf"],
 "gui.window.run_case_manager": ["Freischaltungen, gespeicherte Konfiguration, Netze", "bearbeitete Konfiguration, bei Cancel None", "speichert die Konfiguration, wenn der Anwender speichert"],
 "planning.requests.resolve_request": ["Konfiguration, Freischaltungen, Zeitraum", "Auftrag; jeder Fall ist READY oder NOT EVALUATED mit Grund", ""],

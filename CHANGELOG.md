@@ -5,6 +5,18 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.23
+
+- HTML report: every table whose rows belong to equipment has a grid filter that compares exactly, so "Xy" no longer brings
+  "Xys" along; the contingency matrix has it too. A row belongs to the grid of its element, else to the grids of its
+  contingency or planned outage. Lists that show only their first rows are searched completely once a grid is chosen.
+- HTML report: "=Xy" in a search field or text filter finds exactly Xy; without "=" the text is contained as before.
+- The case manager opens without reading the contingencies; "Count now" in step 2 reads them on request. Folders, variations
+  and expansion stages are read in one pass instead of two, and grids are no longer looked for in the folders of the
+  variations and diagrams. The log gives the seconds of each reading step.
+- The network variations open in a window of their own: a time axis that can be scaled and moved, adjustable row height, and
+  the names of the expansion stages.
+
 ## 9.3.22
 
 - The case manager draws a time axis beside the network variations: when each one is in force, its expansion stages and the

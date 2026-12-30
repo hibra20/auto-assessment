@@ -1041,6 +1041,11 @@
       .bar {
         margin: 4px 0 12px;
       }
+      .bar select.gridpick {
+        padding: 6px 10px;
+        line-height: 1.5;
+        height: auto;
+      }
       .bar input {
         min-width: 280px;
         padding: 6px 12px;
@@ -1290,6 +1295,7 @@
       let chosen = '';
       const PATH = Symbol('path'); // the element of a row built here, for linking
       const KEYS = Symbol('keys'); // the elements of a row that stands for several, one per line
+      const EXACT_HINT = 'Text that is contained; "=Xy" finds exactly Xy, not Xys';
       // counted by the program that wrote this page, from every row of the run, also those the page leaves out
       const AGG = RAW.aggregates || { overloads: {}, flow: {}, worst: {}, left_out: {} };
       const scope = () => (chosen === '' ? '' : names.get(+chosen));
@@ -1397,15 +1403,62 @@
         });
         return element;
       }
+      // ---- the grids of a row, for the grid filter of every table ----
+      const NET = AGG.grids || { names: [], elements: {}, by_name: {}, contingencies: {}, outages: {} },
+        NO_GRID = '(no grid known)',
+        gridsKnown = new WeakMap();
+      const placesOf = (places) => [...new Set((places || []).filter((p) => p != null))].map((p) => NET.names[p]);
+      // A row belongs to the grid of its element; without one to the grids of its contingency, else of its planned outage.
+      function gridsOf(r) {
+        let found = gridsKnown.get(r);
+        if (found) return found;
+        const named = (source, ...fields) => placesOf(fields.flatMap((f) => source[String(r[f] ?? '').split('\n')[0]] || [])),
+          given = [r.Grid, r.grid_name, r[ID] == null ? null : ELEMENTS[r[ID]].grid].find((g) => g && g !== '-'),
+          path = r[PATH] ?? r.element_path,
+          keys = String(r[KEYS] || r.element_keys || r[ROW]?.element_keys || '');
+        const ways = [
+          () => (given ? [given] : []),
+          () => (path == null ? [] : placesOf([NET.elements[path]])),
+          () => [r.Location, r.location_text].filter((l) => l && l !== '-').map((l) => l.split(' / ')[0]),
+          () => named(NET.by_name, 'Element', 'element_name', 'Line or transformer'),
+          () => placesOf(keys.split('\n').map((k) => NET.elements[k])),
+          () => named(NET.contingencies, 'Contingency', 'contingency_name', 'After the contingency', 'After outage', 'Outage'),
+          () => named(NET.outages, 'Planned outage', 'outage_name'),
+        ];
+        found = [];
+        for (const way of ways) if (!found.length) found = way();
+        gridsKnown.set(r, found);
+        return found;
+      }
+      // "=Xy" is Xy itself, also as one part of "Xy / Station" or of a list; without "=" the text is contained
+      function textMatches(value, wanted) {
+        const exact = wanted.match(/^\s*=\s*(.*?)\s*$/),
+          low = value.toLowerCase();
+        if (!exact) return low.includes(wanted.trim().toLowerCase());
+        const name = exact[1].toLowerCase();
+        return !name || low === name || low.split(/ \/ |, |\n/).includes(name);
+      }
       function table(data, cols, o = {}) {
         // sortable, searchable; only visible rows are in the page, every row is in the table
+        // `o.all`: the complete list where `data` is only its first rows; a chosen grid is looked for in all of them
+        const complete = () => (typeof o.all === 'function' ? o.all() : o.all) || data,
+          gridNames = o.plain || data.length < 2 || NET.names.length < 2 ? [] : [...new Set(complete().flatMap(gridsOf))].sort((a, b) => a.localeCompare(b, 'en', { numeric: true })),
+          gridPick = gridNames.length
+            ? $(
+                'select',
+                { 'aria-label': 'Grid', class: 'gridpick', title: 'Exactly this grid. A row belongs to the grid of its element; without one to the grids of its contingency or planned outage.', onchange: () => update() },
+                $('option', { value: '' }, 'Every grid'),
+                [...gridNames, ...(complete().some((r) => !gridsOf(r).length) ? [NO_GRID] : [])].map((g) => $('option', { value: g }, g)),
+              )
+            : null,
+          inGrid = (r) => (gridPick.value === NO_GRID ? !gridsOf(r).length : gridsOf(r).includes(gridPick.value));
         if (!cols) cols = RAW.tables[o.name].fields.filter((f) => data.some((r) => r[f] != null && r[f] !== ''));
         cols = cols.filter((f) => f !== 'element_path' && (data.length === 0 || data.some((r) => r[f] != null && r[f] !== '')));
         const H = 36,
           box = $('div', { class: 'tbl', tabindex: 0, role: 'table', 'aria-label': o.title || o.name }),
           body = $('div', { class: 'body' }),
           count = $('span', { class: 'n' }),
-          find = $('input', { type: 'search', placeholder: 'Search every column', 'aria-label': 'Search' });
+          find = $('input', { type: 'search', placeholder: 'Search every column', 'aria-label': 'Search', title: EXACT_HINT });
         const width = cols.map((f) =>
           Math.max(
             80,
@@ -1454,6 +1507,7 @@
           );
         head.style.gridTemplateColumns = tpl;
         head.append(...heads);
+        let gridTwin = null;
         const filters = new Map(),
           clear = $(
             'button',
@@ -1462,6 +1516,7 @@
               hidden: true,
               onclick: () => {
                 find.value = '';
+                if (gridPick) gridPick.value = '';
                 for (const e of filters.values()) e.value = '';
                 update();
               },
@@ -1486,6 +1541,14 @@
             for (let i = 0; i < data.length && values.size <= 30; i++) values.add(text(data[i], f));
             const numbers = [...values].every((v) => v === '-' || /^[+-]?\d+(\.\d+)?( ?(%|h|pp|p\.u\.))?$/.test(v));
             let e = null;
+            if (gridPick && (f === 'Grid' || f === 'grid_name')) {
+              // the same choice as beside the search field
+              e = gridPick.cloneNode(true);
+              e.addEventListener('change', () => ((gridPick.value = e.value), update()));
+              gridTwin = e;
+              line.append($('div', {}, e));
+              continue;
+            }
             if (values.size > 1 && values.size <= 30 && !numbers)
               e = $(
                 'select',
@@ -1494,7 +1557,7 @@
                 [...values].sort().map((v) => $('option', { value: v }, v.replace(/_/g, ' '))),
               );
             else if (values.size > 1)
-              e = $('input', { type: 'search', 'aria-label': 'Filter ' + nice(f), placeholder: numbers ? '> 100' : 'contains' });
+              e = $('input', { type: 'search', 'aria-label': 'Filter ' + nice(f), placeholder: numbers ? '> 100' : 'contains', title: numbers ? null : EXACT_HINT });
             if (e) {
               filters.set(f, e);
               e.addEventListener(e.tagName === 'SELECT' ? 'change' : 'input', update);
@@ -1507,9 +1570,9 @@
         function matches(value, wanted, exact) {
           if (exact) return value === wanted;
           const m = wanted.match(/^\s*(<=|>=|<|>|=)\s*([+-]?\d+(?:[.,]\d+)?)\s*$/);
-          if (!m) return value.toLowerCase().includes(wanted.trim().toLowerCase());
-          const x = num(value),
-            y = +m[2].replace(',', '.');
+          const x = num(value);
+          if (!m || (m[1] === '=' && x == null)) return textMatches(value, wanted);
+          const y = +m[2].replace(',', '.');
           if (x == null) return false;
           return { '<': x < y, '<=': x <= y, '>': x > y, '>=': x >= y, '=': x === y }[m[1]];
         }
@@ -1523,18 +1586,17 @@
           update();
         }
         function update() {
-          const q = find.value.trim().toLowerCase(),
+          const q = find.value.trim(),
+            grid = gridPick ? gridPick.value : '',
+            pool = grid ? complete() : data,
             set = [...filters].filter(([, e]) => e.value);
-          clear.hidden = !q && !set.length;
-          view = data.filter(
+          if (gridTwin) gridTwin.value = grid;
+          clear.hidden = !q && !grid && !set.length;
+          view = pool.filter(
             (r) =>
               set.every(([f, e]) => matches(text(r, f), e.value, e.tagName === 'SELECT')) &&
-              (!q ||
-                cols.some((f) =>
-                  String(r[f] ?? '')
-                    .toLowerCase()
-                    .includes(q),
-                )),
+              (!grid || inGrid(r)) &&
+              (!q || cols.some((f) => textMatches(String(r[f] ?? ''), q))),
           );
           if (sort)
             view = view.slice().sort((a, b) => {
@@ -1548,9 +1610,9 @@
               return down ? -c : c;
             });
           count.textContent =
-            (view.length === data.length ? '' : view.length.toLocaleString('en') + ' of ') +
-            data.length.toLocaleString('en') +
-            (data.length === 1 ? ' row' : ' rows');
+            (view.length === pool.length ? '' : view.length.toLocaleString('en') + ' of ') +
+            pool.length.toLocaleString('en') +
+            (pool.length === 1 ? ' row' : ' rows');
           body.style.height = o.wrap ? 'auto' : Math.max(view.length * H, view.length ? 0 : 64) + 'px';
           box.scrollTop = 0;
           draw();
@@ -1629,7 +1691,7 @@
           'div',
           {},
           shortened ? $('p', { class: 'hint caution' }, shortened) : null,
-          o.plain ? null : $('div', { class: 'bar' }, find, clear, csv, count),
+          o.plain ? null : $('div', { class: 'bar' }, find, gridPick, clear, csv, count),
           box,
         );
         if (!o.wrap) box.style.height = Math.min(560, (data.length || 2) * H + (filtered ? 2 : 1) * H + 18) + 'px';
@@ -4215,7 +4277,7 @@
           }),
         );
       }
-      function maxima() {
+      function maxima(all) {
         const flags = new Map(beyondRows().map((r) => [r.Case + '\n' + r[PATH], r.status]));
         return RUNS.filter((r) => r.reference || chosen === '' || String(r.order) === String(chosen))
           .flatMap((run) => {
@@ -4258,7 +4320,7 @@
               .sort((a, b) => b[SIZE] - a[SIZE]);
             // those above the warning threshold, at least the 10 and at most the 50 highest of the case
             const high = found.filter((r) => !r['Against limit'].startsWith('within limit')).length;
-            return found.slice(0, Math.min(50, Math.max(10, high)));
+            return all ? found : found.slice(0, Math.min(50, Math.max(10, high)));
           })
           .sort((a, b) => b[SIZE] - a[SIZE]);
       }
@@ -4336,10 +4398,11 @@
         const title = 'Most loaded lines and transformers';
         if (!RUNS.length) return card(title, null, noProfile());
         const list = maxima();
+        let complete = null; // every element, for a chosen grid
         return card(
           title,
           terms([
-            ['Which', 'Per case the lines and transformers above the warning threshold, at least the 10 and at most the 50 highest. A click shows the course over time.'],
+            ['Which', 'Per case the lines and transformers above the warning threshold, at least the 10 and at most the 50 highest. With a grid chosen: every element of that grid that the page knows. A click shows the course over time.'],
             ['Highest loading', 'The highest value over all time steps with a converged result. Difference: highest of the case minus highest of the reference, which may belong to different times.'],
             ['Time and share beyond limit', 'Time steps above the limit added up, divided by the duration of all time steps with a value.'],
             ['Share at or above warning', 'Time steps at or above the warning threshold of all time steps, from classes of 1 %.'],
@@ -4347,6 +4410,7 @@
           ]),
           table(list, list.length ? Object.keys(list[0]) : [], {
             name: 'n0_highest',
+            all: () => (complete ??= maxima(true)),
             empty: 'No line or transformer in this run.',
             click: (r) => openElement(r[ID], eventOf(r)),
           }),
@@ -4420,7 +4484,7 @@
         'Critical study times': (c) => String(c.times),
       };
       const TOPO = AGG.topologies || [], // per block of the study times: counts and its own matrix
-        matrixPick = { group: 0, metric: 'Highest value', find: '', topology: null, case: null };
+        matrixPick = { group: 0, metric: 'Highest value', find: '', grid: '', topology: null, case: null };
       let matrixShow = () => {}; // set by the matrix card: show the matrix of one topology
       // every case and level with a finding, and every one with study times
       function matrixGroups() {
@@ -4585,9 +4649,16 @@
             has = (text) => String(text).toLowerCase().includes(needle),
             exact = g.rows.filter((r) => String(r.name).toLowerCase() === needle),
             rowHit = exact.length ? exact : g.rows.filter((r) => has(r.name)),
-            rows = needle && rowHit.length ? rowHit : g.rows,
-            columns = g.elements.map((e, i) => i).filter((i) => !needle || rowHit.length || has(g.elements[i]));
+            wanted = needle && rowHit.length ? rowHit : g.rows,
+            named = (e) => placesOf(NET.by_name[e]),
+            sameName = g.elements.some((e) => String(e).toLowerCase() === needle),
+            columns = g.elements
+              .map((e, i) => i)
+              .filter((i) => !needle || rowHit.length || (sameName ? String(g.elements[i]).toLowerCase() === needle : has(g.elements[i])))
+              .filter((i) => !matrixPick.grid || named(g.elements[i]).includes(matrixPick.grid));
           // never the whole matrix under a filter that matches none of it
+          if (matrixPick.grid && !columns.length) return place.replaceChildren(none(`No element of the grid ${matrixPick.grid} among those shown here.`));
+          const rows = matrixPick.grid ? wanted.filter((r) => columns.some((i) => r.cells[i])) : wanted;
           if (needle && !columns.length)
             return place.replaceChildren(none(`"${matrixPick.find}" is not among the ${g.rows.length} contingencies and ${g.elements.length} elements shown here. The contingency register has every contingency.`));
           const unproven = (T.ScriptedQualityRegister || []).some(
@@ -4639,6 +4710,7 @@
           const shown = [
             `${Math.min(g.findings, g.rows.length)} of ${g.findings} contingencies with a finding`,
             `${g.elements.length} of ${g.element_count} elements`,
+            matrixPick.grid ? `of the grid ${matrixPick.grid}: ${rows.length} contingencies, ${columns.length} elements` : '',
             g.incomplete ? `${g.incomplete} incomplete without a finding` : '',
             g.not_applicable ? `${g.not_applicable} not applicable (not shown)` : '',
             g.screened_only ? `${g.screened_only} not selected by the screening (not shown, not proven uncritical)` : '',
@@ -4689,6 +4761,12 @@
             { 'aria-label': 'Value shown', onchange: (e) => ((matrixPick.metric = e.target.value), draw()) },
             Object.keys(MATRIX_METRICS).map((m) => $('option', { value: m, ...(m === matrixPick.metric ? { selected: true } : {}) }, m)),
           ),
+          grid = $(
+            'select',
+            { 'aria-label': 'Grid of the elements', hidden: NET.names.length < 2, title: 'Only the elements of this grid, and the contingencies with a finding there.', onchange: (e) => ((matrixPick.grid = e.target.value), draw()) },
+            $('option', { value: '' }, 'Every grid'),
+            NET.names.map((g) => $('option', { value: g, ...(g === matrixPick.grid ? { selected: true } : {}) }, g)),
+          ),
           find = $('input', {
             type: 'search',
             placeholder: 'Filter contingency or element',
@@ -4712,7 +4790,7 @@
             ['Topology', "All study times of the case, or only those of one topology. n-1 of a compared case shows the values without the outages of the case, the reference of (n-1)'."],
             ['Size', 'The contingencies and elements with the largest excess. The contingency register has every contingency.'],
           ]),
-          $('div', { class: 'matrixpick' }, group, topology, metric, find),
+          $('div', { class: 'matrixpick' }, group, topology, metric, grid, find),
           hours,
           place,
         );
@@ -5700,6 +5778,7 @@
             $('span', { class: 'n' }, `${shown.length} of ${list.length} ${reserve ? 'reserve rows' : 'new or worsened elements'}`),
           ),
           table(shown, columns, {
+            all: list,
             name: reserve ? 'critical_reserves' : 'critical',
             source: reserve ? 'ScriptedReserves' : ['ScriptedNminusElement', 'ScriptedChangeLine'],
             partly: true,
@@ -6035,6 +6114,7 @@
           ]),
           table(list.slice(0, FINDINGS_SHOWN), Object.keys(list[0] || {}), {
             name: 'case_contingencies',
+            all: list,
             empty: hasNminus() ? 'No contingency with a finding beyond a limit where calculated.' : 'n-1 was not calculated.',
             click: (r) => go(N1_TAB, { case: c.case_order, contingency: r.Contingency, state: null, element: null, time: null }),
           }),
@@ -6046,7 +6126,7 @@
           const list = tightest(c.case_name, null, voltage);
           return [
             $('h3', {}, voltage ? 'Voltage, p.u.' : 'Loading, percentage points'),
-            table(list.slice(0, FINDINGS_SHOWN), Object.keys(list[0] || {}), { name: voltage ? 'case_reserves_voltage' : 'case_reserves', source: 'ScriptedReserves', partly: true, what: 'reserve rows', empty: voltage ? 'No voltage reserve for this case.' : 'No thermal reserve for this case.' }),
+            table(list.slice(0, FINDINGS_SHOWN), Object.keys(list[0] || {}), { all: list, name: voltage ? 'case_reserves_voltage' : 'case_reserves', source: 'ScriptedReserves', partly: true, what: 'reserve rows', empty: voltage ? 'No voltage reserve for this case.' : 'No thermal reserve for this case.' }),
           ];
         };
         return card(

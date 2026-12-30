@@ -80,7 +80,10 @@ class CalculationPage:
         self.grid_filter(body, 'contingency_grids', 'Selected grids')
         self.contingency_note = self.label('', 'muted', wrap=True)
         self.tip(self.contingency_note, SETTING_HELP['contingency_preview'])
+        self.count_button = self.button('Count now', self.count_contingencies, 'ghost', HELP_TEXTS['count_contingencies'])
+        self.count_button.setVisible(callable(self.editor.contingencies))
         body.addWidget(self.contingency_note)
+        body.addLayout(self.row(self.count_button))
         card.addWidget(self.contingency_body)
         card.addStretch(1)
         return frame
@@ -116,18 +119,34 @@ class CalculationPage:
         """The network variations of the project as a tree of their folders, each with a tick box and its time axis."""
         frame, card = self.card()
         self.variation_note = self.label('', 'muted')
-        holder, self.variation_ranges = self.segments(('Outage period', 'All stages'), self.show_variation_range,
-                                                      (HELP_TEXTS['variation_period'], HELP_TEXTS['variation_all']))
+        self.variation_trees, self.variation_window = [], None
+        self.variation_tree = tree = self.new_variation_tree()
+        holder, self.variation_ranges = self.segments(
+            ('Outage period', 'All stages'), lambda index: self.show_variation_range(index, tree),
+            (HELP_TEXTS['variation_period'], HELP_TEXTS['variation_all']))
         trailing = self.qt.QtWidgets.QWidget()
-        trailing.setLayout(self.row(self.variation_note, holder, stretch=False, spacing=12))
+        trailing.setLayout(self.row(self.variation_note, holder,
+                                    self.button('Open in a window', self.open_variations, tip=HELP_TEXTS['variation_window']),
+                                    stretch=False, spacing=12))
         self.card_title(card, 'Network variations', HELP_TEXTS['variations'], trailing)
+        self.size_variations()
+        self.show_variation_range(0, tree)
+        card.addWidget(tree, 1)
+        card.addLayout(self.legend(self.VARIATION_COLOURS))
+        self.variation_note.setText(self.editor.variation_summary())
+        return frame
+
+    VARIATION_COLOURS = ((Theme.VARIATION, 'In force from its first stage on'),
+                         (Theme.FAINT, 'Ignored in the topology, or not active (dashed)'), (Theme.OVERLAP, 'Planned outages'))
+
+    def new_variation_tree(self):
+        """A tree with every folder and variation; all of them show the ticks of the configuration."""
         tree = self.qt.VariationTree(self)
         self.tip(tree, HELP_TEXTS['variations'])
         flag = lambda name: self.qt.enum('ItemFlag.' + name)
         enabled, checkable = flag('ItemIsEnabled'), flag('ItemIsUserCheckable')
         role = self.qt.enum('ItemDataRole.UserRole')
-        folders, ignored = {(): tree.invisibleRootItem()}, self.editor.ignored_variations()
-        below = {}
+        folders, below = {(): tree.invisibleRootItem()}, {}
         for row in self.editor.variations:
             for depth in range(1, len(row['folders']) + 1):
                 below.setdefault(tuple(row['folders'][:depth]), []).extend(self.editor.stages_of(row['key']))
@@ -145,21 +164,78 @@ class CalculationPage:
             if row['active']:
                 item.setFlags(enabled | checkable)
                 item.setData(0, role, row['key'])
-                item.setCheckState(0, self.qt.enum('CheckState.Unchecked' if row['key'] in ignored else 'CheckState.Checked'))
             else:
                 item.setDisabled(True)
         tree.expandAll()
-        self.variation_tree = tree
-        self.size_variations()
-        self.show_variation_range(0)
-        tree.follow()
-        tree.itemChanged.connect(lambda item, _column: self.safe(lambda: self.apply_variations(item))())
-        card.addWidget(tree, 1)
-        card.addLayout(self.legend((
-            (Theme.VARIATION, 'In force from its first stage on'), (Theme.FAINT, 'Ignored in the topology, or not active (dashed)'),
-            (Theme.OVERLAP, 'Planned outages'))))
-        self.variation_note.setText(self.editor.variation_summary())
-        return frame
+        self.tick_variations(tree)
+        tree.itemChanged.connect(lambda item, _column: self.safe(lambda: self.apply_variations(tree, item))())
+        self.variation_trees.append(tree)
+        return tree
+
+    def open_variations(self):
+        """The same tree in a window of its own, with room for the time axis and controls to scale it."""
+        if self.variation_window is not None:
+            self.variation_window.raise_()
+            self.variation_window.activateWindow()
+            return
+        widgets, qt = self.qt.QtWidgets, self.qt
+        window = widgets.QDialog(self.window)
+        window.setWindowTitle('Network variations')
+        window.setWindowFlag(qt.enum('WindowType.WindowMaximizeButtonHint'), True)
+        window.setStyleSheet('QDialog {{ background: {}; }}'.format(Theme.BACKGROUND))
+        room = self.window.screen().availableGeometry() if hasattr(self.window, 'screen') else self.window.geometry()
+        window.resize(round(room.width() * 0.9), round(room.height() * 0.85))
+        layout = widgets.QVBoxLayout(window)
+        tree = self.new_variation_tree()
+        tree.stage_names = True
+        tree.set_row_extra(6)
+        holder, _buttons = self.segments(('Outage period', 'All stages'), lambda index: self.show_variation_range(index, tree),
+                                         (HELP_TEXTS['variation_period'], HELP_TEXTS['variation_all']))
+        height = widgets.QSlider(qt.enum('Orientation.Horizontal'))
+        height.setRange(0, 40)
+        height.setValue(tree.row_extra)
+        height.setFixedWidth(120)
+        height.valueChanged.connect(lambda value: tree.set_row_extra(value))
+        layout.addLayout(self.row(
+            holder, self.button('Zoom in', lambda: tree.zoom_time(0.6)), self.button('Zoom out', lambda: tree.zoom_time(1 / 0.6)),
+            self.button('Whole axis', lambda: tree.view_time(*tree.whole)), self.label('Row height', 'muted'), height,
+            self.button('Expand all', tree.expandAll), self.button('Collapse all', tree.collapseAll), spacing=10))
+        layout.addWidget(tree, 1)
+        bar = widgets.QScrollBar(qt.enum('Orientation.Horizontal'))
+        layout.addWidget(bar)
+
+        def show_place():
+            # The bar in steps of 1/1000 of the whole axis; it only follows here and moves nothing.
+            begin, end = tree.whole
+            scale = 1000.0 / (end - begin)
+            page = max(1, round((tree.last - tree.first) * scale))
+            bar.blockSignals(True)
+            bar.setRange(0, max(0, 1000 - page))
+            bar.setPageStep(page)
+            bar.setSingleStep(max(1, page // 10))
+            bar.setValue(round((tree.first - begin) * scale))
+            bar.blockSignals(False)
+
+        def move(value):
+            begin, end = tree.whole
+            first = begin + value / 1000.0 * (end - begin)
+            tree.view_time(first, first + tree.last - tree.first)
+        tree.on_view = show_place
+        bar.valueChanged.connect(move)
+        legend = self.legend(self.VARIATION_COLOURS)
+        legend.addWidget(self.button('Close', window.close))
+        layout.addLayout(legend)
+        layout.addWidget(self.label(HELP_TEXTS['variation_scale'], 'hint', wrap=True))
+        tree.fit()
+        self.show_variation_range(0, tree)
+
+        def closed(*_args):
+            self.variation_trees.remove(tree)
+            self.variation_window = None
+            window.deleteLater()
+        window.finished.connect(closed)
+        self.variation_window = window
+        window.show()
 
     def tip_variation(self, item, row, stages):
         lines = [row['name'], '' if row['active'] else 'Not active in the study case: PowerFactory does not apply it.']
@@ -168,11 +244,11 @@ class CalculationPage:
         for column in (0, 1):
             item.setToolTip(column, tooltip_html('\n'.join(filter(None, lines))))
 
-    def show_variation_range(self, index):
+    def show_variation_range(self, index, tree):
         """0: the time axis covers the planned outages, 1: also every expansion stage."""
         windows = self.editor.outage_windows()
         stages = [stage['time'] for stage in self.editor.stages]
-        self.variation_tree.set_axis(*variation_axis(windows, stages if index or not windows else ()), windows)
+        tree.set_axis(*variation_axis(windows, stages if index or not windows else ()), windows)
 
     def size_variations(self):
         """High enough for the first rows at this zoom; the rest scrolls."""
@@ -182,40 +258,41 @@ class CalculationPage:
             line = self.variation_tree.fontMetrics().height() + 10
             self.variation_tree.setMinimumHeight(line * (rows + 1) + 8)
 
-    def variation_items(self):
-        """(item, key) of every variation that can be ticked."""
-        role, found = self.qt.enum('ItemDataRole.UserRole'), []
+    def tick_variations(self, tree):
+        """Show the ticks of the configuration in `tree`."""
+        ignored = self.editor.ignored_variations()
+        tree.blockSignals(True)
+        for item in tree.tickable():
+            used = item.data(0, self.qt.enum('ItemDataRole.UserRole')) not in ignored
+            item.setCheckState(0, self.qt.enum('CheckState.Checked' if used else 'CheckState.Unchecked'))
+        tree.blockSignals(False)
+        tree.follow()
 
-        def visit(parent):
-            for index in range(parent.childCount()):
-                child = parent.child(index)
-                if child.data(0, role):
-                    found.append((child, child.data(0, role)))
-                visit(child)
-        visit(self.variation_tree.invisibleRootItem())
-        return found
-
-    def apply_variations(self, changed=None):
-        self.variation_tree.follow(changed)
+    def apply_variations(self, tree, changed):
+        """Take over the ticks of `tree` after `changed` was clicked, also into the other tree."""
+        tree.follow(changed)
         unchecked = self.qt.enum('CheckState.Unchecked')
-        items = self.variation_items()
+        ticks = [(item.data(0, self.qt.enum('ItemDataRole.UserRole')), item.checkState(0) != unchecked) for item in tree.tickable()]
         for used in (True, False):
-            self.editor.set_variation_used([key for item, key in items if (item.checkState(0) != unchecked) == used], used)
+            self.editor.set_variation_used([key for key, ticked in ticks if ticked == used], used)
+        for other in self.variation_trees:
+            if other is not tree:
+                self.tick_variations(other)
         self.variation_note.setText(self.editor.variation_summary())
         self.timeline.set_items(*self.editor.timeline(self.selected))
         self.refresh_overview()
 
     def fill_variations(self):
         """Show the ticks of the configuration, e.g. after the saved one was loaded."""
-        if not self.editor.variations:
-            return
-        ignored = self.editor.ignored_variations()
-        self.variation_tree.blockSignals(True)
-        for item, key in self.variation_items():
-            item.setCheckState(0, self.qt.enum('CheckState.Unchecked' if key in ignored else 'CheckState.Checked'))
-        self.variation_tree.blockSignals(False)
-        self.variation_tree.follow()
-        self.variation_note.setText(self.editor.variation_summary())
+        if self.editor.variations:
+            for tree in self.variation_trees:
+                self.tick_variations(tree)
+            self.variation_note.setText(self.editor.variation_summary())
+
+    def count_contingencies(self):
+        self.editor.count_contingencies()
+        self.count_button.setVisible(False)
+        self.refresh_scope()
 
     def refresh_calculation(self):
         for check, frame in self.choice_frames:

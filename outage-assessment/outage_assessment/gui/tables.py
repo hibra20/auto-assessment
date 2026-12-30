@@ -66,11 +66,13 @@ def variation_axis(windows, stages):
 
 
 def axis_ticks(first, last, most):
-    """[(moment, label)] of at most `most` round dates between `first` and `last`: years, months or days."""
+    """[(moment, label)] of at most `most` round dates between `first` and `last`: years, months, days or hours."""
     def ticks(unit, step):
         begin = datetime.fromtimestamp(first)
         year, month, day = begin.year, begin.month, begin.replace(hour=0, minute=0, second=0, microsecond=0)
-        if unit == 'day':
+        if unit == 'hour':
+            date = day + timedelta(hours=begin.hour // step * step)
+        elif unit == 'day':
             date = day
         elif unit == 'month':
             date = datetime(year, (month - 1) // step * step + 1, 1)
@@ -82,14 +84,14 @@ def axis_ticks(first, last, most):
             if moment > last:
                 break
             if moment >= first:
-                found.append((moment, date.strftime({'day': '%Y-%m-%d', 'month': '%Y-%m', 'year': '%Y'}[unit])))
-            if unit == 'day':
-                date += timedelta(days=step)
+                found.append((moment, date.strftime({'hour': '%m-%d %H:%M', 'day': '%Y-%m-%d', 'month': '%Y-%m', 'year': '%Y'}[unit])))
+            if unit in ('hour', 'day'):
+                date += timedelta(**{unit + 's': step})
             else:
                 months = date.year * 12 + date.month - 1 + step * (12 if unit == 'year' else 1)
                 date = datetime(months // 12, months % 12 + 1, 1)
         return found
-    for unit, step in (('day', 1), ('day', 2), ('day', 7), ('day', 14), ('month', 1), ('month', 2), ('month', 3), ('month', 6),
+    for unit, step in (('hour', 1), ('hour', 3), ('hour', 6), ('hour', 12), ('day', 1), ('day', 2), ('day', 7), ('day', 14), ('month', 1), ('month', 2), ('month', 3), ('month', 6),
                        ('year', 1), ('year', 2), ('year', 5), ('year', 10), ('year', 20), ('year', 50)):
         found = ticks(unit, step)
         if len(found) <= most:

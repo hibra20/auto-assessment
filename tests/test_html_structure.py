@@ -594,3 +594,68 @@ def test_a_cell_the_recording_limits_do_not_prove_is_not_shown_as_ok(tmp_path):
     titles = _run(page, "go(N1_TAB, {case: 1}), $$('td').map((td) => td.title || td.getAttribute('title') || '')")
     assert any("NOT PROVEN" in title for title in titles), titles
     assert not [title for title in titles if "OK: no finding" in title]
+
+
+# ---- the grid filter ----
+def _grid_report(folder):
+    """Elements of the grids Xy and Xys; the two "TR1" share a name."""
+    tables = _tables()
+    paths = {name: "\\\\P\\\\Network Data\\\\{}.ElmNet\\\\{}.ElmLne".format(grid, name.split("@")[0]) for name, grid in (
+        ("L1", "Xy"), ("L2", "Xys"), ("TR1@Xy", "Xy"), ("TR1@Xys", "Xys"))}
+    events = [_event("Critical works", 1, contingency, 10 + number, "2027-02-02 0{}:00".format(number),
+                     element=name.split("@")[0], path=paths[name])
+              for number, (name, contingency) in enumerate((("L1", "K2"), ("L2", "K1"), ("TR1@Xy", "K1"), ("TR1@Xys", "K2")))]
+    tables["ScriptedContingencyEvents"] = events
+    tables["ScriptedNminusElement"] = [_element(event) for event in events]
+    tables["ScriptedContingencyRegister"] = [
+        {"case_order": 1, "case_name": "Critical works", "level": "(n-1)'", "contingency_name": name, "equipment_name": of,
+         "equipment_keys": paths[of], "status_text": "CRITICAL", "affected_elements": 1, "critical_times": 1}
+        for name, of in (("K1", "L1"), ("K2", "L2"))]
+    source, target = folder / "in.json", folder / "report.html"
+    source.write_text(json.dumps({"study": "S", "tables": tables}), encoding="utf-8")
+    make_report.write_report(source, target)
+    return target
+
+
+FILTERED = """(() => {
+  const choose = (list, cols, grid, search) => {
+    const box = table(list, cols, { name: 'x' }), pick = box.querySelector('select.gridpick'), find = box.querySelector('input');
+    if (grid) { pick.value = grid; pick.emit('change'); }
+    if (search) { find.value = search; find.emit('input'); }
+    return [box.querySelector('.body').querySelectorAll('.row').map((r) => r.childNodes[0].textContent), pick && pick.querySelectorAll('option').map((o) => o.textContent)];
+  };
+  return %s;
+})()"""
+
+
+@pytest.mark.parametrize("wanted, expected", [("Xy", ["L1", "TR1"]), ("Xys", ["L2", "TR1"])])
+def test_a_table_of_elements_shows_exactly_the_chosen_grid(tmp_path, wanted, expected):
+    report = _grid_report(tmp_path)
+    found, options = _run(report, FILTERED % "choose(rows('ScriptedContingencyEvents'), ['element_name', 'status'], '{}')".format(wanted))
+    assert sorted(found) == expected and options == ["Every grid", "Xy", "Xys"]
+
+
+def test_a_contingency_belongs_to_the_grid_of_its_equipment_and_a_row_without_one_is_offered_apart(tmp_path):
+    report = _grid_report(tmp_path)
+    assert _run(report, FILTERED % "choose(rows('ScriptedContingencyRegister'), ['contingency_name'], 'Xys')")[0] == ["K2"]
+    lists = "[{Element: 'L1'}, {Element: 'unknown'}, {Element: 'TR1'}]"
+    assert _run(report, FILTERED % "choose({}, ['Element'], '(no grid known)')".format(lists))[0] == ["unknown"]
+    assert _run(report, FILTERED % "choose({}, ['Element'], 'Xys')".format(lists))[0] == ["TR1"], "a name in both grids counts for both"
+    assert _run(report, FILTERED % "choose([{a: 1}, {a: 2}], ['a'])")[1] is None, "nothing to choose without equipment"
+
+
+def test_a_chosen_grid_is_looked_for_beyond_the_first_rows_of_a_shortened_list(tmp_path):
+    expression = """(() => {
+      const all = [{Element: 'L1'}, {Element: 'L1'}, {Element: 'L2'}], box = table(all.slice(0, 2), ['Element'], { name: 'x', all });
+      const pick = box.querySelector('select.gridpick'), before = box.querySelector('.body').querySelectorAll('.row').length;
+      pick.value = 'Xys'; pick.emit('change');
+      return [before, box.querySelector('.body').querySelectorAll('.row').map((r) => r.childNodes[0].textContent)];
+    })()"""
+    assert _run(_grid_report(tmp_path), expression) == [2, ["L2"]]
+
+
+def test_an_equals_sign_in_a_search_finds_the_name_itself(tmp_path):
+    lists = "[{Location: 'Xy / S'}, {Location: 'Xys / S'}, {Location: 'Xy'}]"
+    report = _grid_report(tmp_path)
+    assert len(_run(report, FILTERED % "choose({}, ['Location'], '', 'xy')".format(lists))[0]) == 3
+    assert _run(report, FILTERED % "choose({}, ['Location'], '', '=Xy')".format(lists))[0] == ["Xy / S", "Xy"]

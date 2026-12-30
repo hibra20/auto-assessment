@@ -25,12 +25,23 @@ def project_grids(app):
         pass
     try:
         folder = app.GetProjectFolder('netdat') or app.GetActiveProject()
-        for grid in objects_in_folders(folder, 'ElmNet'):
+        for grid in objects_in_folders(folder, 'ElmNet', _folders_without_grids(app)):
             if object_name(grid) and not is_summary_grid(grid):
                 found.setdefault(object_name(grid), False)
     except Exception:
         pass
     return sorted(found.items(), key=lambda item: item[0].casefold())
+
+
+def _folders_without_grids(app):
+    """The folders of the network data that never hold a grid but may hold many folders: variations and diagrams."""
+    found = []
+    for kind in ('scheme', 'dia'):
+        try:
+            found.append(app.GetProjectFolder(kind, 0))  # 0: not created when it is missing
+        except Exception:
+            continue
+    return [folder for folder in found if folder is not None]
 
 
 def is_summary_grid(grid):

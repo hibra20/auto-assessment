@@ -14,7 +14,7 @@ import pytest
 from outage_assessment.core import network_states
 from outage_assessment.gui.editor import CaseEditor
 from outage_assessment.pf import outages as pf_outages
-from outage_assessment.planning import case_config, topology as planning_topology
+from outage_assessment.planning import case_config, scope as planning_scope, topology as planning_topology
 
 HOUR = 3600.0
 BEGIN = 1_800_000_000.0
@@ -63,7 +63,7 @@ def folders():
 
 def test_variations_are_read_with_their_folder_below_the_variation_folder():
     top, sub = folders()
-    found = planning_topology.read_variations(App(Scheme("New line", sub), Scheme("Old", top, active=False)))
+    found = planning_topology.read_network_variations(App(Scheme("New line", sub), Scheme("Old", top, active=False)))[0]
     assert [(row["folder"], row["name"], row["active"]) for row in found] == [
         ("", "Old", False), ("Extension/2027", "New line", True)]
 
@@ -104,9 +104,9 @@ def test_variations_and_stages_are_found_without_searching_the_whole_model(known
 
         def GetActiveNetworkVariations(self):
             return [new]
-    assert [(row["folder"], row["name"], row["active"]) for row in planning_topology.read_variations(Project())] == [
+    assert [(row["folder"], row["name"], row["active"]) for row in planning_topology.read_network_variations(Project())[0]] == [
         ("", "Old", False), ("2027", "New", True)]
-    assert [(row["variation"], row["name"], row["active"]) for row in planning_topology.read_topology_stages(Project())] == [
+    assert [(row["variation"], row["name"], row["active"]) for row in planning_topology.read_network_variations(Project())[1]] == [
         ("Old", "S1", False), ("New", "S2", True)]
 
 
@@ -122,8 +122,52 @@ def test_variations_keep_their_folders_whatever_class_the_folders_have(kind):
 
         def GetActiveNetworkVariations(self):
             return [nested, direct]
-    assert [(row["folders"], row["name"]) for row in planning_topology.read_variations(Project())] == [
+    assert [(row["folders"], row["name"]) for row in planning_topology.read_network_variations(Project())[0]] == [
         ([], "Direct"), (["Extension", "2027/28"], "New line")]
+
+
+def test_every_folder_and_variation_is_asked_only_once():
+    asked = []
+
+    class Counted(Folder):
+        def GetContents(self, pattern, recursive=0):
+            asked.append((self.loc_name, pattern))
+            return super().GetContents(pattern, recursive)
+    top = Counted("Variations", "IntPrjfolder")
+    for number in range(3):
+        folder = Counted("F{}".format(number), "IntPrjfolder", top)
+        for name in "AB":
+            Counted("S", "IntSstage", Counted(name + str(number), "IntScheme", folder)).tAcTime = BEGIN
+    calls = []
+
+    class Project:
+        def GetProjectFolder(self, _key, _create=1):
+            return top
+
+        def GetActiveNetworkVariations(self):
+            calls.append(1)
+            return []
+    variations, stages = planning_topology.read_network_variations(Project())
+    assert (len(variations), len(stages), len(calls)) == (6, 6, 1)
+    assert len(asked) == len(set(asked)) == 1 + 3 + 6, "the variation folder, its folders, the stages of each variation"
+
+
+def test_the_grids_are_looked_for_outside_the_variations_and_diagrams():
+    data = Folder("Network Data", "IntPrjfolder")
+    Folder("Old grid", "ElmNet", Folder("Region", "IntPrjfolder", data))
+
+    class Closed(Folder):
+        def GetContents(self, pattern, recursive=0):
+            raise AssertionError("holds no grid")
+    shut = {"scheme": Closed("Variations", "IntPrjfolder", data), "dia": Closed("Diagrams", "IntPrjfolder", data)}
+
+    class Project:
+        def GetCalcRelevantObjects(self, _pattern):
+            return []
+
+        def GetProjectFolder(self, key, _create=1):
+            return shut.get(key, data)
+    assert planning_scope.project_grids(Project()) == [("Old grid", False)]
 
 
 def test_outages_outside_their_folder_are_found_without_searching_the_whole_model():

@@ -73,6 +73,12 @@ HELP_TEXTS = {
                   "is activated or deactivated. A folder ticks or unticks everything in it.\n"
                   "On the right: when each variation is in force. The bar starts at its first expansion stage, every line "
                   "in it is a stage; yellow: planned outages.",
+    'variation_window': "The same variations in a window of their own: more room, a time axis that can be scaled and moved, higher "
+                        "rows, and the names of the expansion stages. Ticks count here and there.",
+    'variation_scale': "Time axis: Ctrl and mouse wheel over it scales it around the mouse, dragging moves it, a double-click shows "
+                       "all of it again. The stages carry their names where there is room.",
+    'count_contingencies': "Reads every calculated element from PowerFactory now. This can take long in a large model, so the "
+                           "window opens without it. The run counts them in any case.",
     'variation_period': "The time axis covers the planned outages of the project. A variation that takes effect later shows "
                         "its date, one that took effect before has a bar over the whole width.",
     'variation_all': "The time axis covers the planned outages and every dated expansion stage.",

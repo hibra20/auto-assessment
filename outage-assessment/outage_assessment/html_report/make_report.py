@@ -512,6 +512,64 @@ def numbered(tables, profiles, numbers=None):
     return tables, profiles
 
 
+def _grid_of_path(path):
+    """The grid folder in the path of an element; None for an element that lies in an expansion stage."""
+    return next((part[:-len('.ElmNet')] for part in reversed((path or '').split('\\')) if part.endswith('.ElmNet')), None)
+
+
+def grid_index(tables, shown, profiles, numbers):
+    """The grids of everything the tables of the page name, for the grid filter of each table.
+
+    {'names': [grid], 'elements': {number: place}, 'by_name': {element: [places]}, 'contingencies': {name: [places]},
+    'outages': {name: [places]}}. A name that stands in two grids has both places. `tables` is complete, `shown` is
+    what the page holds: only names that occur there are listed.
+    """
+    paths, by_name = {}, {}
+
+    def note(name, path, grid):
+        grid = grid if grid and grid != '-' else _grid_of_path(path)
+        if grid and path:
+            paths[path] = grid
+        if name and (grid or path in paths):
+            by_name.setdefault(name, set()).add(grid or paths[path])
+
+    for element in (profiles or {}).get('elements') or ():
+        note(element.get('name'), element.get('key'), element.get('grid'))
+    for name, rows in tables.items():
+        for row in rows:
+            element, below = str(row.get('element_name') or ''), ''
+            if name.startswith('ScriptedDetail'):       # 'name, new line, grid · voltage level · limit'
+                element, _, below = element.partition('\n')
+            location = str(row.get('location_text') or '').split(' / ')[0]
+            grid = row.get('grid_name') or location or (below.split(' \u00b7 ')[0] if ' \u00b7 ' in below else '')
+            if grid or row.get('element_path'):
+                note(element, row.get('element_path'), grid)
+
+    def named(text):
+        text = str(text or '')
+        return by_name.get(text) or set().union(*(by_name.get(part.strip(), ()) for part in text.split(',')))
+
+    contingencies, outages = {}, {}
+    for row in tables.get('ScriptedContingencyRegister') or ():
+        keys = [key for key in str(row.get('equipment_keys') or '').split('\n') if key]
+        found = {paths.get(key) or _grid_of_path(key) for key in keys} - {None}
+        contingencies.setdefault(row.get('contingency_name'), set()).update(found or named(row.get('equipment_name')))
+    for row in tables.get('ScriptedOutageWindows') or ():
+        outages.setdefault(row.get('outage_name'), set()).update(named(row.get('equipment_name')))
+    used = {str(value).split('\n')[0] for rows in shown.values() for row in rows for field, value in row.items()
+            if field == 'element_name' and value}
+    names = sorted(set(paths.values()).union(*by_name.values(), *contingencies.values()), key=lambda name: (name.casefold(), name))
+    place = {name: number for number, name in enumerate(names)}
+
+    def places(found, wanted=None):
+        return {name: sorted(place[grid] for grid in grids) for name, grids in found.items()
+                if name and grids and (wanted is None or name in wanted)}
+    return {'names': names,
+            'elements': {str(number): place[paths.get(path) or _grid_of_path(path)] for path, number in numbers.items()
+                         if (paths.get(path) or _grid_of_path(path)) in place},
+            'by_name': places(by_name, used), 'contingencies': places(contingencies), 'outages': places(outages)}
+
+
 def compact(tables):
     """Each table as its field names and rows of values; the names stand in the file once."""
     result = {}
@@ -547,6 +605,7 @@ def write_report(source, target):
     numbers = {}
     shown, profiles = numbered(shown, saved.get('profiles'), numbers)
     counted['state_events'] = compact({'': numbered({'': further}, None, numbers)[0]['']})['']
+    counted['grids'] = grid_index(saved['tables'], shown, saved.get('profiles'), numbers)
     counted['critical_times'] = critical_times(events)
     counted['case_elements'] = case_elements(events)
     if saved.get('study_times'):
