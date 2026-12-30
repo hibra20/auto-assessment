@@ -64,13 +64,12 @@ class ReportPage:
         card.addWidget(self.html_open_check)
         card.addSpacing(8)
         card.addWidget(self.label('Database and dashboard', 'sectionTitle'))
-        # Not connected yet: the place for the export to the Grid Analysis dashboard after a calculation.
-        self.dashboard_button = widgets.QPushButton('Export to dashboard')
-        self.dashboard_button.setEnabled(False)
-        self.tip(self.dashboard_button, HELP_TEXTS['dashboard'])
-        card.addLayout(self.row(self.dashboard_button))
-        card.addWidget(self.label('Not available yet.', 'hint', wrap=True))
+        self.dashboard_check = widgets.QCheckBox('Export to dashboard')
+        self.tip(self.dashboard_check, HELP_TEXTS['dashboard'])
+        card.addWidget(self.dashboard_check)
+        card.addWidget(self.label('Stores the results in the database of the Grid Analysis dashboard.', 'hint', wrap=True))
         self.fill_html_report()
+        self.dashboard_check.toggled.connect(lambda *_args: self.safe(self.apply_dashboard_export)())
         for check in (self.html_check, self.html_open_check):
             check.toggled.connect(lambda *_args: self.safe(self.apply_html_report)())
         side.addWidget(output)
@@ -86,6 +85,9 @@ class ReportPage:
             check.setChecked(value)
             check.blockSignals(False)
         self.html_folder_input.setText(self.editor.html_folder())
+        self.dashboard_check.blockSignals(True)
+        self.dashboard_check.setChecked(self.editor.dashboard_export())
+        self.dashboard_check.blockSignals(False)
         self.show_html_folder()
 
     def show_html_folder(self):
@@ -114,6 +116,10 @@ class ReportPage:
         if chosen:
             self.html_folder_input.setText(os.path.normpath(chosen))
             self.apply_html_folder()
+
+    def apply_dashboard_export(self):
+        self.editor.set_dashboard_export(self.dashboard_check.isChecked())
+        self.refresh_overview()
 
     def apply_html_report(self):
         self.editor.set_html_report(self.html_check.isChecked(), self.html_open_check.isChecked())

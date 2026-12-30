@@ -88,8 +88,10 @@ HELP_TEXTS = {
                   "the kept result objects: OA_<date-time>_<study>_<case>. PowerFactory keeps at most 40 characters of a "
                   "name, so a long study name is shortened there; the description of the object has it in full.\n"
                   "Empty: the HTML report is named after the project.",
-    'dashboard': "Planned: after the calculation the results are exported to a database and evaluated in the Grid Analysis "
-                 "dashboard. Not available yet.",
+    'dashboard': "After the calculation every n-0/(n-0)' and n-1/(n-1)' result is stored in the database of the Grid Analysis "
+                 "dashboard on this computer, with the active power, reactive power and current of every branch, load and "
+                 "generator, which are then recorded too.\n"
+                 "The reports do not depend on it: an export that fails is a warning in the log.",
     'html_folder': "Leave blank to save the HTML report in the default folder shown here. The folder is named after the "
                    "study or project. If the chosen folder is unavailable, the report uses the default and logs a warning.",
     'html_report': "One HTML file for the browser: overview, distributions, courses over time, violations, n-1 results, every "

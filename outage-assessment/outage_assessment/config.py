@@ -49,6 +49,9 @@ RUN_REFERENCE_CASE = True
 CASE_SOURCE = 'gui'
 # Folder of the saved case configurations; '' is ~/OutageAssessment/cases.
 CASE_CONFIG_DIR = ''
+# Folder of the Grid Analysis dashboard for 'Export to dashboard'; '' looks for grid-analysis-dashboard beside this
+# repository.
+DASHBOARD_FOLDER = r''
 # How much the output window shows; chosen per project in the case manager (Calculation -> Log), this is the
 # default. 'compact', 'standard', 'detailed' or 'diagnostic'. Warnings and errors are always shown.
 LOG_LEVEL = 'standard'

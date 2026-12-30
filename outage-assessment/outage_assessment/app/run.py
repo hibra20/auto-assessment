@@ -55,6 +55,7 @@ from ..core.study_times import report_study_times
 from ..core.network_states import report_stages
 from .request import _generated_by, read_once, saved_log_level
 from .log_results import _log_context, _log_findings, _log_plan, _log_results
+from .dashboard import export_to_dashboard, native_results
 from .kept_runs import kept_runs
 
 
@@ -105,13 +106,16 @@ def run_outcome(results):
                           "not complete, see the warnings above. ".format(", ".join(cases)))
 
 
-def execute_outage_assessment(app):
+def execute_outage_assessment(app, consumer=None):
     """Execute one assessment in the active PowerFactory study case.
 
     Resolve and validate the request before calculation. Keep native results,
     restore written settings, then evaluate and publish the report tables.
     Return table row counts; a standalone run returns the built counts without
     publication. Cancellation and runtime failures propagate to the entry point.
+
+    With a `consumer` the run ends after the calculation: once PowerFactory is restored it gets the native results
+    (native_results) and what it returns is returned. Nothing is evaluated or published then.
     """
     run_state.RUN_STATS = RunStats()
     reset_run_context()
@@ -223,6 +227,7 @@ def execute_outage_assessment(app):
                                 "calculate n-1/(n-1)' only.")
     if not n0:
         RUN_CONTEXT['n1_steps'] = 'n-1/(n-1)\' time steps'
+    RUN_CONTEXT['for_database'] = consumer is not None or bool(request.get("dashboard_export"))
     set_log_level(request.get("log_level"))
     # The settings are fixed here, after the case manager has closed, and apply to the whole run.
     request["settings_snapshot"] = activate_settings(request.get("settings"))
@@ -254,7 +259,7 @@ def execute_outage_assessment(app):
     run_guard = StateGuard(RESTORE_PERIOD)
     if qds is not None:
         run_guard.remember(qds, PLANNED_OUTAGE_OPTION, original_option,
-                           "the 'Planned Outages' option [{}]".format(PLANNED_OUTAGE_OPTION), RESTORE_OPTION)
+                           "the 'Planned Outages' option [{}]".format(PLANNED_OUTAGE_OPTION), RESTORE_OPTION, (0, 1))
     # PowerFactory itself moves the study time in every calculation.
     for attribute, value in (("cDate", study_time_state["date"]), ("cTime", study_time_state["time"])):
         run_guard.remember(study_time_state["object"], attribute, value, "SetTime." + attribute, RESTORE_STUDY_TIME)
@@ -368,6 +373,17 @@ def execute_outage_assessment(app):
             "verify the study case manually before continuing.".format(
                 "; ".join(state_errors)))
     logger.write("RESTORE", "Original PowerFactory state restored and verified.", 5, verbosity=LOG_COMPACT)
+    if consumer is not None or request.get("dashboard_export"):
+        RUN_CONTEXT['case'] = ''     # a warning of the export belongs to no case
+        native = native_results(app, study_case, qds, request, runs, n1_runs, logger, n0, n1_grid)
+        if consumer is not None:
+            logger.write("RESULTS", "This run only calculates: its results go to the dashboard, without a PowerFactory or "
+                         "HTML report.", 6)
+            try:
+                return consumer(native)
+            finally:
+                logger.check_list()
+        export_to_dashboard(native, logger)
     logger.step(3, "Evaluation")
     if open_column_buffer(app) is None:
         logger.write("EXTRACTION", "No IntVec could be created in the study case or in this ComPython, so results are "

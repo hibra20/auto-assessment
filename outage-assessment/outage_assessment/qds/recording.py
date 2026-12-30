@@ -7,7 +7,7 @@ import re
 
 from ..config import SNAPSHOT_PREFIX, VARIABLES
 from ..values import clip_text, finite_number
-from ..state import timed
+from ..state import RUN_CONTEXT, timed
 from ..runtime.errors import RecordingError
 from ..runtime.logger import LOG_DETAILED
 from ..pf.objects import (
@@ -45,6 +45,13 @@ def monitor_text(elmres, limit=6):
 # in every run and removes them again afterwards.
 DEFAULT_VARIABLES = (('ElmLne', 'c:loading'), ('ElmTr2', 'c:loading'), ('ElmTr3', 'c:loading'), ('ElmTerm', 'm:u'))
 DEFAULT_MONITOR_PREFIX = SNAPSHOT_PREFIX + 'default_'
+# Active power (MW), reactive power (Mvar) and current (kA) of every branch, load, generator and external grid, recorded
+# for the results database only and not assessed. Branches report their first side (lines bus1, transformers the
+# high-voltage side).
+POWER_CURRENT_SIDES = (('ElmLne', 'bus1'), ('ElmTr2', 'bushv'), ('ElmTr3', 'bushv'), ('ElmLod', 'bus1'),
+                       ('ElmSym', 'bus1'), ('ElmGenstat', 'bus1'), ('ElmPvsys', 'bus1'), ('ElmXnet', 'bus1'))
+POWER_CURRENT_VARIABLES = tuple((kind, 'm:{}:{}'.format(quantity, side))
+                                for kind, side in POWER_CURRENT_SIDES for quantity in ('P', 'Q', 'I'))
 
 
 # ComStatsim option 'Parallel computation' (attribute iEnableParal); off by default. Outage
@@ -137,8 +144,11 @@ def enable_parallel_computation(guard, qds, logger):
 
 
 def default_variables():
-    """DEFAULT_VARIABLES of this run: without the node voltage when voltages are not assessed."""
-    return tuple((kind, variable) for kind, variable in DEFAULT_VARIABLES if kind != 'ElmTerm' or voltages_assessed())
+    """The variables of this run: DEFAULT_VARIABLES without the node voltage when voltages are not assessed, then power
+    and current when the results go to a database. The assessed ones come first: they are in when PowerFactory refuses
+    a later one."""
+    return tuple((kind, variable) for kind, variable in DEFAULT_VARIABLES if kind != 'ElmTerm' or voltages_assessed()) + (
+        POWER_CURRENT_VARIABLES if RUN_CONTEXT.get('for_database') else ())
 
 
 def selected_variables(result):

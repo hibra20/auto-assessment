@@ -1,7 +1,7 @@
 # Aktuell: n-1 zum Laufen bringen, dann PDF, dann Umbau und Optimierung
 
 Stand 23.12.2026, `main_qt.py` 8.3.15 (nicht committet). Dieses Repo ist führend: Wie gerechnet wird, wird hier
-entschieden. Das Repo `grid-analysis-dashboard` zieht die Rechnung nach (`powerfactory/TODO.md` dort).
+entschieden. Das Repo `grid-analysis-dashboard` rechnet mit einer Kopie des Packages (`scripts/sync_calculation.py` dort).
 
 ## Nächster Schritt n-1 (Stand 24.12.2026)
 
@@ -132,7 +132,6 @@ neue Version, damit ihre Wirkung messbar ist.
 - [ ] Neuer Ordner neben `outage-assessment/`, kein eigener Branch.
 - [ ] Zuschnitt: Einstellungen · PowerFactory-Zugriff und Zustandswiederherstellung · QDS · Contingency Analysis ·
       Ergebnisse lesen · Bewertung n-0 · Bewertung n-1 · Berichtstabellen und Publikation · GUI · Laufzeitmessung.
-      Die Zerlegung des Dashboards (`gridlens_parts/`) kann als Vorlage dienen.
 - [ ] Ein Startskript für das ComPython-Objekt, das den Ordner in `sys.path` aufnimmt.
 - [ ] Prüfen, ob PowerFactory beim erneuten Ausführen geänderte Module neu lädt; sonst Modul-Cache leeren.
 - [ ] Die vorhandenen Tests laufen gegen beide Versionen.

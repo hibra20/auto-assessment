@@ -408,7 +408,10 @@ def test_saving_and_loading_bring_every_step_back(window):
 def test_the_html_report_is_on_by_default_and_a_saved_opt_out_is_respected(window):
     assert window.html_check.isChecked() and window.html_open_check.isEnabled()
     assert not window.html_open_check.isChecked()
-    assert not window.dashboard_button.isEnabled(), "the export to the dashboard is only announced"
+    assert not window.dashboard_check.isChecked() and window.editor.request()["dashboard_export"] is False
+    window.dashboard_check.setChecked(True)
+    assert window.editor.request()["dashboard_export"] is True and "export to the dashboard" in window.editor.report_text()
+    window.dashboard_check.setChecked(False)
     assert window.editor.request()["html_report"] is True
     window.editor.config.pop("html_report")  # Old configurations may have no preference.
     window.fill_html_report()

@@ -5,6 +5,15 @@ contract versions are named where they change.
 
 ## Unreleased
 
+- "Export to dashboard" in step 3 of the case manager works: after the calculation every n-0/(n-0)' and n-1/(n-1)' result goes
+  into the database of the Grid Analysis dashboard, together with the active power, reactive power and current of branches, loads and
+  generators, which are recorded only for this. The choice is saved with the cases. An export that fails is a warning; the
+  reports do not depend on it. `DASHBOARD_FOLDER` in `outage_assessment/config.py` names the folder of the dashboard when it
+  is not beside this repository.
+- `execute_outage_assessment(app, consumer)` ends after the calculation and hands the native results to `consumer`; the
+  dashboard starts its calculations this way.
+- Warnings raised while a consumer reads the results appear in the list of warnings at the end of the log.
+
 ## 9.3.23
 
 - HTML report: every table whose rows belong to equipment has a grid filter that compares exactly, so "Xy" no longer brings

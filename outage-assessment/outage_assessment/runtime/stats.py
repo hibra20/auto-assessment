@@ -53,6 +53,7 @@ class RunStats:
         'build report tables': ('Report', 'Build the report tables'),
         'publish report tables': ('Report', 'Hand the tables over to the report'),
         'hand over the HTML report': ('Report', 'Write the HTML report, or start its program'),
+        'export to the dashboard': ('Report', 'Store the results in the database of the dashboard'),
         'prepare the request': ('Preparation', 'Prepare the settings and planning cases (case manager not counted)'),
         'describe the run': ('Preparation', 'Read and describe the study case and QDS settings'),
         'follow outage statuses': ('Preparation', 'Follow the statuses of the planned outages'),

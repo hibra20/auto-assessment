@@ -30,6 +30,10 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       nennt die Sekunden je Schritt. (30.12.)
 - [ ] **B41** HTML-Bericht: Grid „Xy“ zeigte auch „Xys“, und nicht jede Tabelle ließ sich nach Grid filtern. Geändert, im
       Beispielbericht geprüft; an einem echten Bericht ansehen, ob „(no grid known)“ selten bleibt. (30.12.)
+- [ ] **B42** Export in das Dashboard, in PowerFactory ungeprüft. Behoben dabei: Warnungen aus dem Export fehlten bei normaler
+  Log-Stufe. Zu prüfen: Haken setzen, rechnen, am Ende steht im Log der Pfad der Datenbank; ein Fehler dort ist nur eine
+  Warnung. (30.12.)
+
 - [ ] **B39** Case-Manager zeigte Variationen ohne ihre Ordner: Nur `IntPrjfolder` zählte. Geändert: jede Ordnerart
       unter dem Variationsordner. In PowerFactory ansehen. (30.12.)
 - [ ] **B37** Seit 30.12. läuft alles in PowerFactory (`EXTERNAL_PROCESSES = False`, auch `main_qt.py` 8.15.2), dort ungeprüft: einen Lauf mit n-1

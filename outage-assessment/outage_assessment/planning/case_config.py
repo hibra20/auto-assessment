@@ -42,7 +42,8 @@ def empty_case_config(project_key=''):
     return {'schema': CASE_CONFIG_SCHEMA, 'schema_version': CASE_CONFIG_SCHEMA_VERSION, 'revision': 0,
             'project': project_key, 'saved_at': '', 'saved_by': '', 'assessments': ['n-0'], 'background': [],
             'cases': [], 'rules': [], 'settings': {}, 'log_level': normalized_log_level(script_config.LOG_LEVEL),
-            'study_name': '', 'html_report': DEFAULT_HTML_REPORT, 'html_open': False, 'html_folder': '', 'ignored_variations': []}
+            'study_name': '', 'html_report': DEFAULT_HTML_REPORT, 'html_open': False, 'html_folder': '', 'dashboard_export': False,
+            'ignored_variations': []}
 
 
 def _occurrence_window(record, plan_case):
@@ -149,7 +150,7 @@ def validate_case_config(config, max_cases=MAX_CASES):
         problems.append('assessments must name at least one of {}'.format(', '.join(ASSESSMENTS)))
     if config.get('log_level', LOG_STANDARD) not in LOG_LEVELS:
         problems.append('log_level must be one of {}'.format(', '.join(LOG_LEVELS)))
-    problems += ['{} must be true or false'.format(name) for name in ('html_report', 'html_open')
+    problems += ['{} must be true or false'.format(name) for name in ('html_report', 'html_open', 'dashboard_export')
                  if type(config.get(name, False)) is not bool]
     problems += ['{} must be text in one line'.format(name) for name in ('study_name', 'html_folder')
                  if not isinstance(config.get(name, ''), str) or len(config.get(name, '').splitlines()) > 1]

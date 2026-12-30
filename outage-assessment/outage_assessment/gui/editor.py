@@ -526,6 +526,13 @@ class CaseEditor:
             return 'The report would go to {}: {}.'.format(target, problem), True
         return 'Saved as {}_<date-time>.html'.format(self.study_name() or '<project>'), False
 
+    def set_dashboard_export(self, export):
+        """Whether the run also stores its results in the database of the dashboard."""
+        self.config['dashboard_export'] = bool(export)
+
+    def dashboard_export(self):
+        return bool(self.config.get('dashboard_export'))
+
     def set_study_name(self, name):
         self.config['study_name'] = ' '.join(str(name or '').split())
 
@@ -534,12 +541,15 @@ class CaseEditor:
 
     def report_text(self):
         write, open_it = self.html_report()
-        if not write:
-            return 'PowerFactory report (PDF)'
-        folder = self.html_folder()
-        return 'PowerFactory report (PDF) and interactive HTML report in {}{}'.format(
-            self.default_html_folder() if not folder or folder_problem(folder) else folder,
-            ', opened when finished' if open_it else '')
+        found = ['PowerFactory report (PDF)']
+        if write:
+            folder = self.html_folder()
+            found.append('interactive HTML report in {}{}'.format(
+                self.default_html_folder() if not folder or folder_problem(folder) else folder,
+                ', opened when finished' if open_it else ''))
+        if self.dashboard_export():
+            found.append('export to the dashboard')
+        return ', '.join(found[:-1]) + ' and ' + found[-1] if len(found) > 1 else found[0]
 
     def study_text(self):
         """The study name and how the result objects of this run will begin."""

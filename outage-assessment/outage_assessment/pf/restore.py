@@ -206,6 +206,9 @@ class StateGuard:
 
     # A write or deletion the user stops is repeated; after this many stops it counts as not put back.
     ATTEMPTS = 3
+    # Told of every change before it is made and once it is back: written(obj, attribute, original, values), added(owner,
+    # kind, name) and undone(change), which also says that a change stays. The dashboard keeps them on disk, in case PowerFactory dies during a run.
+    watcher = None
 
     def __init__(self, part=RESTORE_LEFT):
         self._changes = []
@@ -217,12 +220,14 @@ class StateGuard:
         known, original = _read_setting(obj, attribute)
         if not known:
             return False
-        self.remember(obj, attribute, original, label, self._part)
+        self.remember(obj, attribute, original, label, self._part, (value,))
         return _set_scalar_attribute(obj, attribute, value)
 
-    def remember(self, obj, attribute, original, label, part):
-        """Put `original` back at the end, whoever changes the attribute until then."""
+    def remember(self, obj, attribute, original, label, part, values=()):
+        """Put `original` back at the end, whoever changes the attribute until then. `values`: what the run writes there."""
         self._changes.append(_Setting(obj, attribute, original, label, part))
+        if self.watcher is not None and values:
+            self.watcher.written(obj, attribute, original, values)
 
     def create(self, owner, kind, name, label, part=None):
         """A new object in `owner`, deleted at the end; None when PowerFactory makes none."""
@@ -238,13 +243,17 @@ class StateGuard:
 
     def _add(self, change, make):
         self._changes.append(change)
+        if self.watcher is not None:
+            self.watcher.added(change.owner, change.kind, change.name)
         try:
             made = _as_objects(make())
         except Exception:
             self._changes.remove(change)
+            self._forget(change)
             raise
         if not made:
             self._changes.remove(change)
+            self._forget(change)
             return None
         change.obj = made[0]
         return change.obj
@@ -255,11 +264,18 @@ class StateGuard:
         if change.undo() is not None:
             return False
         self._changes.remove(change)
+        self._forget(change)
         return True
+
+    def _forget(self, change):
+        if self.watcher is not None:
+            self.watcher.undone(change)
 
     def keep(self):
         """Everything done so far stays."""
-        self._changes = []
+        kept, self._changes = self._changes, []
+        for change in kept:
+            self._forget(change)
 
     def restore(self, service=None):
         """Put everything back; the problems. With `service` the time of each part counts in the run summary."""
@@ -270,7 +286,7 @@ class StateGuard:
             if service:
                 run_state.RUN_STATS.part(service, self._changes[index].part, time.monotonic() - started)
             if problem is None:
-                del self._changes[index]
+                self._forget(self._changes.pop(index))
             else:
                 problems.append(problem)
         return problems

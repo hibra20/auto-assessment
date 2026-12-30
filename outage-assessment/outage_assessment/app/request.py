@@ -76,6 +76,7 @@ def _as_saved(config):
     return json.loads(json.dumps(dict(found, log_level=normalized_log_level(config.get("log_level")),
                                       html_report=bool(config.get("html_report", DEFAULT_HTML_REPORT)),
                                       html_open=bool(config.get("html_open")),
+                                      dashboard_export=bool(config.get("dashboard_export")),
                                       **{name: str(config.get(name) or "") for name in ("study_name", "html_folder")})))
 
 
