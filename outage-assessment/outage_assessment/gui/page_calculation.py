@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from ..config import N1_PRIME, N1_REFERENCE
+from ..values import _format_pf_time
+from .tables import DATED_FROM, variation_axis
 from .texts import (
     ASSESSMENT_CHOICES, FLOW_KINDS, FLOW_LEGEND, HELP_TEXTS, N1_METHODS, N1_METHODS_NOTE, N1_NOTE, SETTING_HELP,
     setting_help)
-from .theme import Theme
+from .theme import Theme, tooltip_html
 
 
 class CalculationPage:
@@ -111,41 +113,74 @@ class CalculationPage:
         return frame
 
     def _build_variations(self):
-        """The network variations of the project as a tree of their folders, each with a tick box."""
-        widgets, qt = self.qt.QtWidgets, self.qt
+        """The network variations of the project as a tree of their folders, each with a tick box and its time axis."""
         frame, card = self.card()
         self.variation_note = self.label('', 'muted')
-        self.card_title(card, 'Network variations', HELP_TEXTS['variations'], self.variation_note)
-        tree = widgets.QTreeWidget()
-        tree.setHeaderHidden(True)
-        tree.setMinimumHeight(150)
+        holder, self.variation_ranges = self.segments(('Outage period', 'All stages'), self.show_variation_range,
+                                                      (HELP_TEXTS['variation_period'], HELP_TEXTS['variation_all']))
+        trailing = self.qt.QtWidgets.QWidget()
+        trailing.setLayout(self.row(self.variation_note, holder, stretch=False, spacing=12))
+        self.card_title(card, 'Network variations', HELP_TEXTS['variations'], trailing)
+        tree = self.qt.VariationTree(self)
         self.tip(tree, HELP_TEXTS['variations'])
-        checkable, enabled = qt.enum('ItemFlag.ItemIsUserCheckable'), qt.enum('ItemFlag.ItemIsEnabled')
-        auto = qt.enum('ItemFlag.ItemIsAutoTristate')
-        role = qt.enum('ItemDataRole.UserRole')
+        flag = lambda name: self.qt.enum('ItemFlag.' + name)
+        enabled, checkable = flag('ItemIsEnabled'), flag('ItemIsUserCheckable')
+        role = self.qt.enum('ItemDataRole.UserRole')
         folders, ignored = {(): tree.invisibleRootItem()}, self.editor.ignored_variations()
+        below = {}
+        for row in self.editor.variations:
+            for depth in range(1, len(row['folders']) + 1):
+                below.setdefault(tuple(row['folders'][:depth]), []).extend(self.editor.stages_of(row['key']))
         for row in self.editor.variations:
             path = ()
             for name in row['folders']:
                 parent, path = folders[path], path + (name,)
                 if path not in folders:
-                    folder = widgets.QTreeWidgetItem(parent, [name])
-                    folder.setFlags(enabled | checkable | auto)
-                    folders[path] = folder
-            item = widgets.QTreeWidgetItem(folders[path],
-                                           [row['name'] if row['active'] else row['name'] + ' (not active in the study case)'])
+                    folders[path] = tree.add_row(parent, name, sorted(below[path]), active=None)
+                    folders[path].setFlags(enabled | checkable)
+            stages = self.editor.stages_of(row['key'])
+            item = tree.add_row(folders[path], row['name'] if row['active'] else row['name'] + ' (not active in the study case)',
+                                stages, row['active'])
+            self.tip_variation(item, row, stages)
             if row['active']:
                 item.setFlags(enabled | checkable)
                 item.setData(0, role, row['key'])
-                item.setCheckState(0, qt.enum('CheckState.Unchecked' if row['key'] in ignored else 'CheckState.Checked'))
+                item.setCheckState(0, self.qt.enum('CheckState.Unchecked' if row['key'] in ignored else 'CheckState.Checked'))
             else:
                 item.setDisabled(True)
         tree.expandAll()
         self.variation_tree = tree
-        tree.itemChanged.connect(lambda *_args: self.safe(self.apply_variations)())
-        card.addWidget(tree)
+        self.size_variations()
+        self.show_variation_range(0)
+        tree.follow()
+        tree.itemChanged.connect(lambda item, _column: self.safe(lambda: self.apply_variations(item))())
+        card.addWidget(tree, 1)
+        card.addLayout(self.legend((
+            (Theme.VARIATION, 'In force from its first stage on'), (Theme.FAINT, 'Ignored in the topology, or not active (dashed)'),
+            (Theme.OVERLAP, 'Planned outages'))))
         self.variation_note.setText(self.editor.variation_summary())
         return frame
+
+    def tip_variation(self, item, row, stages):
+        lines = [row['name'], '' if row['active'] else 'Not active in the study case: PowerFactory does not apply it.']
+        lines += ['{}  {}'.format(_format_pf_time(moment) if moment >= DATED_FROM else 'from the beginning', name)
+                  for moment, name in stages] or ['No expansion stage']
+        for column in (0, 1):
+            item.setToolTip(column, tooltip_html('\n'.join(filter(None, lines))))
+
+    def show_variation_range(self, index):
+        """0: the time axis covers the planned outages, 1: also every expansion stage."""
+        windows = self.editor.outage_windows()
+        stages = [stage['time'] for stage in self.editor.stages]
+        self.variation_tree.set_axis(*variation_axis(windows, stages if index or not windows else ()), windows)
+
+    def size_variations(self):
+        """High enough for the first rows at this zoom; the rest scrolls."""
+        if self.editor.variations:
+            self.variation_tree.fit()
+            rows = min(10, max(4, len(self.variation_tree.rows)))
+            line = self.variation_tree.fontMetrics().height() + 10
+            self.variation_tree.setMinimumHeight(line * (rows + 1) + 8)
 
     def variation_items(self):
         """(item, key) of every variation that can be ticked."""
@@ -160,7 +195,8 @@ class CalculationPage:
         visit(self.variation_tree.invisibleRootItem())
         return found
 
-    def apply_variations(self):
+    def apply_variations(self, changed=None):
+        self.variation_tree.follow(changed)
         unchecked = self.qt.enum('CheckState.Unchecked')
         items = self.variation_items()
         for used in (True, False):
@@ -178,6 +214,7 @@ class CalculationPage:
         for item, key in self.variation_items():
             item.setCheckState(0, self.qt.enum('CheckState.Unchecked' if key in ignored else 'CheckState.Checked'))
         self.variation_tree.blockSignals(False)
+        self.variation_tree.follow()
         self.variation_note.setText(self.editor.variation_summary())
 
     def refresh_calculation(self):

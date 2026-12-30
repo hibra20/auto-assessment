@@ -155,20 +155,9 @@ class CasesPage:
         area = self.scrolled(self.timeline)
         area.setMinimumHeight(56)
         column.addWidget(area, 1)
-        legend = widgets.QHBoxLayout()
-        legend.setSpacing(5)
-        for color, text in ((Theme.PRIMARY, 'Case outage'), (Theme.FIXED, 'Fixed in every case'),
-                            (Theme.OVERLAP, 'Overlap'), (Theme.BORDER_STRONG, 'Shortened gap'),
-                            (Theme.VARIATION, 'Network variation')):
-            swatch = widgets.QFrame()
-            swatch.setObjectName('legendSwatch')
-            swatch.setFixedSize(10, 10)
-            swatch.setStyleSheet('QFrame#legendSwatch {{ background: {}; }}'.format(color))
-            legend.addWidget(swatch)
-            legend.addWidget(self.label(text, 'hint'))
-            legend.addSpacing(8)
-        legend.addStretch(1)
-        column.addLayout(legend)
+        column.addLayout(self.legend((
+            (Theme.PRIMARY, 'Case outage'), (Theme.FIXED, 'Fixed in every case'), (Theme.OVERLAP, 'Overlap'),
+            (Theme.BORDER_STRONG, 'Shortened gap'), (Theme.VARIATION, 'Network variation'))))
         states = widgets.QWidget()
         column = widgets.QVBoxLayout(states)
         column.setContentsMargins(0, 0, 0, 0)

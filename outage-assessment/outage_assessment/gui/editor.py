@@ -19,6 +19,7 @@ from ..planning.case_config import (
     DEFAULT_HTML_REPORT, RULE_KINDS, _occurrence_window, assessments_text, upgrade_case_config, validate_case_config)
 from ..planning.requests import network_states
 from ..planning.topology import set_aside_stages
+from ..core.series import merge_intervals
 from ..core.network_states import stage_label
 from ..qds.period import qds_period_text, qds_time_info
 from .texts import CONTINGENCIES_NOT_READ, MARK_FIXED, MARK_FREE, MARK_IN_CASE, OUTAGE_FILTERS, RULE_LABELS
@@ -249,6 +250,14 @@ class CaseEditor:
     def stages_used(self):
         """The expansion stages, those of an ignored variation counted as not active."""
         return set_aside_stages(self.stages, self.ignored_variations())
+
+    def stages_of(self, key):
+        """[(time, name)] of the expansion stages of the variation `key`, the earliest first."""
+        return sorted((stage['time'], stage['name']) for stage in self.stages if stage.get('variation_key') == key)
+
+    def outage_windows(self):
+        """The periods in which at least one planned outage of the project is planned."""
+        return merge_intervals([record['window'] for record in self.records if None not in record['window']])
 
     def variation_summary(self):
         active = [row for row in self.variations if row['active']]

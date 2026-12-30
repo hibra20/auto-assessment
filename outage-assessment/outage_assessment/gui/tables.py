@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ..values import finite_number
 from ..core.series import merge_intervals
@@ -48,6 +48,53 @@ def timeline_scale(windows, width, gap_share=0.12):
                 return left + (moment - start) / float(end - start) * (right - left) if end > start else left
         return float(width)
     return x, breaks
+
+
+# An expansion stage dated before 1980 has no real date: PowerFactory starts at 1970.
+DATED_FROM = 315532800
+
+
+def variation_axis(windows, stages):
+    """(first, last) of the time axis for the network variations, a margin around everything dated in `windows` and
+    `stages`; the year around now when nothing is."""
+    moments = [moment for window in windows for moment in window if moment is not None]
+    moments += [moment for moment in stages if moment >= DATED_FROM]
+    if not moments:
+        return time.time() - 183 * 86400.0, time.time() + 183 * 86400.0
+    margin = max((max(moments) - min(moments)) * 0.04, 3600.0)
+    return min(moments) - margin, max(moments) + margin
+
+
+def axis_ticks(first, last, most):
+    """[(moment, label)] of at most `most` round dates between `first` and `last`: years, months or days."""
+    def ticks(unit, step):
+        begin = datetime.fromtimestamp(first)
+        year, month, day = begin.year, begin.month, begin.replace(hour=0, minute=0, second=0, microsecond=0)
+        if unit == 'day':
+            date = day
+        elif unit == 'month':
+            date = datetime(year, (month - 1) // step * step + 1, 1)
+        else:
+            date = datetime(max(1970, year // step * step), 1, 1)
+        found = []
+        while len(found) <= most:
+            moment = time.mktime(date.timetuple())
+            if moment > last:
+                break
+            if moment >= first:
+                found.append((moment, date.strftime({'day': '%Y-%m-%d', 'month': '%Y-%m', 'year': '%Y'}[unit])))
+            if unit == 'day':
+                date += timedelta(days=step)
+            else:
+                months = date.year * 12 + date.month - 1 + step * (12 if unit == 'year' else 1)
+                date = datetime(months // 12, months % 12 + 1, 1)
+        return found
+    for unit, step in (('day', 1), ('day', 2), ('day', 7), ('day', 14), ('month', 1), ('month', 2), ('month', 3), ('month', 6),
+                       ('year', 1), ('year', 2), ('year', 5), ('year', 10), ('year', 20), ('year', 50)):
+        found = ticks(unit, step)
+        if len(found) <= most:
+            return found
+    return []
 
 
 def _sort_key(value):

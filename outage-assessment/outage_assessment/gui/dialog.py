@@ -280,6 +280,7 @@ class CaseManagerDialog(DialogParts, SettingsForm, CasesPage, CalculationPage, R
             for table in self.tables():
                 table.apply_zoom()
             self.timeline.set_items(self.timeline.items, self.timeline.overlaps)
+            self.size_variations()
             self.size_steps()
         self.qt.QtCore.QTimer.singleShot(0, self.safe(resize))
 

@@ -5,6 +5,12 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.22
+
+- The case manager draws a time axis beside the network variations: when each one is in force, its expansion stages and the
+  planned outages, for the outage period or for all stages. The folders and tick boxes stay.
+- A folder of network variations keeps its tick box when it also holds a variation that is not active in the study case.
+
 ## 9.3.21
 
 ## 9.3.20

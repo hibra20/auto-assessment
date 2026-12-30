@@ -134,6 +134,9 @@ def stylesheet(zoom=1.0, family='', images=None):
                   selection-background-color: {selected}; selection-color: {text}; alternate-background-color: {row_alt}; }}
     QTableView::item {{ border-bottom: 1px solid {divider}; padding: 0 {p6}; }}
     QTableView::item:selected {{ background: {selected}; color: {text}; }}
+    QTreeView {{ background: {surface}; border: 1px solid {border}; border-radius: {r8}; outline: none; }}
+    QTreeView::item {{ padding: {p2} 0; }}
+    QTreeView::item:disabled {{ color: {faint}; }}
     QHeaderView {{ background: {subtle}; border: none; }}
     QHeaderView::section {{ background: {subtle}; color: {muted}; border: none; border-bottom: 1px solid {border};
                             padding: {p4} {p8}; font-size: {small}; font-weight: 600; }}
@@ -179,9 +182,10 @@ def _indicator_rules(images, pixels):
                             background: transparent; }}
     QComboBox::down-arrow {{ image: {chevron}; width: {p10}; height: {p10}; }}
     QComboBox::down-arrow:disabled {{ image: {chevron_disabled}; }}
-    QCheckBox::indicator, QListWidget::indicator, QRadioButton::indicator {{ width: {p16}; height: {p16}; }}
-    QCheckBox::indicator:unchecked, QListWidget::indicator:unchecked {{ image: {check_off}; }}
-    QCheckBox::indicator:checked, QListWidget::indicator:checked {{ image: {check_on}; }}
+    QCheckBox::indicator, QListWidget::indicator, QTreeView::indicator, QRadioButton::indicator {{ width: {p16}; height: {p16}; }}
+    QCheckBox::indicator:unchecked, QListWidget::indicator:unchecked, QTreeView::indicator:unchecked {{ image: {check_off}; }}
+    QCheckBox::indicator:checked, QListWidget::indicator:checked, QTreeView::indicator:checked {{ image: {check_on}; }}
+    QTreeView::indicator:indeterminate {{ image: {check_part}; }}
     QCheckBox::indicator:unchecked:disabled, QListWidget::indicator:unchecked:disabled {{ image: {check_off_disabled}; }}
     QCheckBox::indicator:checked:disabled, QListWidget::indicator:checked:disabled {{ image: {check_on_disabled}; }}
     QRadioButton::indicator:unchecked {{ image: {radio_off}; }}
@@ -225,6 +229,11 @@ def indicator_images(qt):
                 painter.drawPath(path)
         return draw
 
+    def partly(painter):
+        check(Theme.PRIMARY, None, None)(painter)
+        painter.setPen(QtGui.QPen(colour('#FFFFFF'), 3.6))
+        painter.drawLine(QtCore.QPointF(9, 16), QtCore.QPointF(23, 16))
+
     def radio(on):
         def draw(painter):
             painter.setPen(QtGui.QPen(colour(Theme.PRIMARY if on else Theme.BORDER_STRONG), 2.4))
@@ -246,7 +255,7 @@ def indicator_images(qt):
 
     drawings = {
         'check_off': check(Theme.SURFACE, Theme.BORDER_STRONG, None),
-        'check_on': check(Theme.PRIMARY, None, '#FFFFFF'),
+        'check_on': check(Theme.PRIMARY, None, '#FFFFFF'), 'check_part': partly,
         'check_off_disabled': check(Theme.NEUTRAL_SOFT, Theme.BORDER, None),
         'check_on_disabled': check(Theme.FAINT, None, '#FFFFFF'),
         'radio_off': radio(False), 'radio_on': radio(True),

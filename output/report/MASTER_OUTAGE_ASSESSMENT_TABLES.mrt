@@ -1372,7 +1372,7 @@
   </Dictionary>
   <EngineVersion>EngineV2</EngineVersion>
   <GlobalizationStrings isList="true" count="0" />
-  <Key>0745d632e5a14c1db0b4aa86db967794</Key>
+  <Key>145451d84a224f2c86df57535e8d18ac</Key>
   <MetaTags isList="true" count="0" />
   <Pages isList="true" count="13">
     <PageCover Ref="54" type="Page" isKey="true">
@@ -23686,9 +23686,9 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
     <value>Stimulsoft.Report.Dll</value>
   </ReferencedAssemblies>
   <ReportAlias>MASTER_OUTAGE_ASSESSMENT_TABLES</ReportAlias>
-  <ReportChanged>12/30/2026 1:44:36 PM</ReportChanged>
-  <ReportCreated>12/30/2026 1:44:36 PM</ReportCreated>
-  <ReportGuid>2d4938e3df54461aabe40e51665cb5f0</ReportGuid>
+  <ReportChanged>12/30/2026 2:15:55 PM</ReportChanged>
+  <ReportCreated>12/30/2026 2:15:55 PM</ReportCreated>
+  <ReportGuid>8e6098053fda47a59ce9b50ec9063346</ReportGuid>
   <ReportName>MASTER_OUTAGE_ASSESSMENT_TABLES</ReportName>
   <ReportUnit>Centimeters</ReportUnit>
   <ReportVersion>2025.3.5.0</ReportVersion>

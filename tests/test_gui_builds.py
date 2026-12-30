@@ -1,5 +1,6 @@
 """The case manager window is really built: a missing text or widget would otherwise only show in PowerFactory."""
 import os
+from datetime import datetime
 
 import pytest
 
@@ -7,6 +8,7 @@ from outage_assessment import config as oa_config
 from outage_assessment.gui import dialog as gui_dialog
 from outage_assessment.gui import editor as gui_editor
 from outage_assessment.gui import qt as gui_qt
+from outage_assessment.gui import tables as gui_tables
 from outage_assessment.gui import texts as gui_texts
 from outage_assessment.planning import case_config as planning_case_config
 from outage_assessment.runtime import folders
@@ -73,6 +75,50 @@ def test_the_network_variations_are_shown_in_their_folders(tmp_path, monkeypatch
             "Direct": {}, "Extension": {"Old (not active in the study case)": {}, "2027/28": {"New line": {}}}}
     finally:
         dialog.window.close()
+
+
+def test_the_variations_have_a_time_axis_and_folder_ticks_beside_the_tree(tmp_path, monkeypatch):
+    pytest.importorskip("PyQt6")
+    monkeypatch.setitem(os.environ, "QT_QPA_PLATFORM", "offscreen")
+    qt = gui_qt.qt_toolkit()
+    gui_qt.qt_application(qt)
+    day = 86400.0
+    start = 20454 * day
+    variations = [{"key": name, "name": name, "folders": ["North/West"], "folder": "North/West", "active": name != "Old"}
+                  for name in ("Early", "Late", "Old")]
+    stages = [{"name": "S", "time": moment, "variation": name, "variation_key": name, "active": name != "Old"}
+              for name, moment in (("Early", start + day), ("Late", start + 900 * day), ("Old", 0.0))]
+    editor = gui_editor.CaseEditor([], planning_case_config.empty_case_config("Test project"), (0.0, 3600.0), "", None, [],
+                           gui_texts.CONTINGENCIES_NOT_READ, (), (), stages, variations)
+    monkeypatch.setattr(editor, "outage_windows", lambda: [(start, start + 10 * day)])
+    dialog = gui_dialog.CaseManagerDialog(qt, editor, str(tmp_path / "cases.json"), "")
+    on, off, part = (qt.enum("CheckState." + name) for name in ("Checked", "Unchecked", "PartiallyChecked"))
+    try:
+        dialog.build()
+        tree = dialog.variation_tree
+        assert start - day < tree.first < start and start + 10 * day < tree.last < start + 11 * day
+        dialog.variation_ranges[1].click()
+        assert tree.last > start + 900 * day and tree.first > start - 100 * day, "a stage of 1970 does not stretch the axis"
+        assert not tree.grab().isNull()
+        folder = tree.topLevelItem(0)
+        assert folder.checkState(0) == on, "a variation that is not active takes the box from no folder"
+        folder.child(0).setCheckState(0, off)
+        assert folder.checkState(0) == part and editor.ignored_variations() == {"Early"}
+        folder.setCheckState(0, off)
+        assert editor.ignored_variations() == {"Early", "Late"}
+        folder.setCheckState(0, on)
+        assert editor.ignored_variations() == set() and folder.child(1).checkState(0) == on
+    finally:
+        dialog.window.close()
+
+
+@pytest.mark.parametrize("days, first_label", [(10, "2026-01-0"), (400, "2026-01"), (9000, "20")])
+def test_the_axis_names_few_round_dates_inside_its_range(days, first_label):
+    first = datetime(2026, 1, 1, 0, 0).timestamp()
+    ticks = gui_tables.axis_ticks(first, first + days * 86400.0, 7)
+    assert 2 <= len(ticks) <= 7 and ticks[0][1].startswith(first_label)
+    assert all(first <= moment <= first + days * 86400.0 for moment, _ in ticks)
+    assert [moment for moment, _ in ticks] == sorted({moment for moment, _ in ticks})
 
 
 def test_the_window_is_built_and_the_voltage_check_box_follows_the_setting(tmp_path, monkeypatch):

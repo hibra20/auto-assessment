@@ -70,7 +70,12 @@ HELP_TEXTS = {
     'variations': "Which active network variations count as a change of the topology. For an unticked one the tool does not "
                   "go to its study time to read the network and its LODF again, and shows no state of its own for it. "
                   "PowerFactory switches its active variations itself and keeps doing so in every calculation: nothing "
-                  "is activated or deactivated. A folder ticks or unticks everything in it.",
+                  "is activated or deactivated. A folder ticks or unticks everything in it.\n"
+                  "On the right: when each variation is in force. The bar starts at its first expansion stage, every line "
+                  "in it is a stage; yellow: planned outages.",
+    'variation_period': "The time axis covers the planned outages of the project. A variation that takes effect later shows "
+                        "its date, one that took effect before has a bar over the whole width.",
+    'variation_all': "The time axis covers the planned outages and every dated expansion stage.",
     'output': "The result tables are always published for the PowerFactory report. The PDF is created in PowerFactory as "
               "a separate step.",
     'study_name': "The name of this study, saved with the cases. With the date and time of the run it names the HTML report and "

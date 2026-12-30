@@ -106,6 +106,21 @@ class DialogParts:
             layout.addStretch(1)
         return layout
 
+    def legend(self, entries):
+        """A line of (colour, text) with a small square for each colour."""
+        line = self.qt.QtWidgets.QHBoxLayout()
+        line.setSpacing(5)
+        for color, text in entries:
+            swatch = self.qt.QtWidgets.QFrame()
+            swatch.setObjectName('legendSwatch')
+            swatch.setFixedSize(10, 10)
+            swatch.setStyleSheet('QFrame#legendSwatch {{ background: {}; }}'.format(color))
+            line.addWidget(swatch)
+            line.addWidget(self.label(text, 'hint'))
+            line.addSpacing(8)
+        line.addStretch(1)
+        return line
+
     def scrolled(self, widget):
         area = self.qt.QtWidgets.QScrollArea()
         area.setWidgetResizable(True)

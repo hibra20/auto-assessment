@@ -15,7 +15,8 @@ Hat das Netz noch keine Freischaltungen, legt `powerfactory_tests/create_ieee39_
 - [ ] **Startskript, Lauf mit Variationen.** n-0 und n-1 mit Freischaltungen im Zeitraum der Stufen (am IEEE39
       Januar/Februar 2026). Erwartet: violette Balken im Zeitstrahl, Log „Network variations: …“, keine Fehler für
       Betriebsmittel, die es zu einem Zeitpunkt nicht gibt. (B7)
-
+- [ ] **Case-Manager, Schritt 2, Network variations.** Ordner wie in PowerFactory; Balken beginnen am Datum der ersten
+      Ausbaustufe; „All stages“ zeigt auch die späteren Stufen. (B39)
 - [ ] **Startskript, Lauf mit einer abgewählten Variation.** n-1 mit Flow estimate. Erwartet: Log „ignored in the
       topology“, die Variation bleibt in PowerFactory aktiv. (B30)
 

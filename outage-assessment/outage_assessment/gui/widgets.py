@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from ..values import _format_pf_time
 from .texts import FLOW_COLUMNS, FLOW_KINDS, MARK_FIXED, MARK_IN_CASE
-from .tables import column_widths, filter_rows, sort_rows, timeline_scale
+from .tables import axis_ticks, column_widths, filter_rows, sort_rows, timeline_scale
 from .theme import STATUS_TONES, Theme, tooltip_html
 
 
@@ -32,7 +32,7 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
     view = QtWidgets.QAbstractItemView
     roles = {name: _enum_int(enum('ItemDataRole.' + name)) for name in
              ('DisplayRole', 'EditRole', 'ToolTipRole', 'TextAlignmentRole', 'BackgroundRole', 'ForegroundRole',
-              'UserRole')}
+              'UserRole', 'CheckStateRole')}
     align_left = enum('AlignmentFlag.AlignLeft') | enum('AlignmentFlag.AlignVCenter')
     align_centre = enum('AlignmentFlag.AlignCenter')
     keys = {name: _enum_int(enum('Key.Key_' + name)) for name in
@@ -617,6 +617,168 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
                 return True
             return super().event(event)
 
+    class VariationTree(QtWidgets.QTreeWidget):
+        """The network variations in their folders, and beside each one on a common time axis when it is in force.
+
+        Column 0 is the tree, column 1 the axis. The drawing follows the ticks: violet counts for the topology.
+        """
+
+        NAME, TIME = 0, 1
+        PAD = 10
+
+        def __init__(self, dialog):
+            super().__init__()
+            self.dialog = dialog
+            self.first, self.last, self.windows, self.rows = 0.0, 1.0, [], []
+            self.setColumnCount(2)
+            self.axis = VariationAxis(self)
+            self.setHeader(self.axis)
+            self.setHeaderLabels(['Network variation', ''])
+            self.delegate = VariationDelegate(self)
+            self.setItemDelegateForColumn(self.TIME, self.delegate)
+            self.setSelectionMode(enum('SelectionMode.NoSelection', view))
+            self.setFocusPolicy(enum('FocusPolicy.StrongFocus'))
+            self.setUniformRowHeights(True)
+
+        def add_row(self, parent, name, stages, active=True):
+            """A folder or variation below `parent` with its [(time, name)] stages; a folder has active=None."""
+            item = QtWidgets.QTreeWidgetItem(parent, [name, ''])
+            item.setData(self.TIME, roles['UserRole'], len(self.rows))
+            self.rows.append((stages, active))
+            return item
+
+        def below(self, item):
+            """Every row under `item`."""
+            for number in range(item.childCount()):
+                yield item.child(number)
+                yield from self.below(item.child(number))
+
+        def is_folder(self, item):
+            return self.rows[item.data(self.TIME, roles['UserRole'])][1] is None
+
+        def follow(self, changed=None):
+            """Hand the tick of a `changed` folder down to its variations, then let every folder show the ticks in it.
+
+            Qt's own automatic ticks give a folder no box once it holds a variation without one.
+            """
+            on, off, part = (enum('CheckState.' + name) for name in ('Checked', 'Unchecked', 'PartiallyChecked'))
+            tickable = lambda item: [row for row in self.below(item) if row.data(self.NAME, roles['UserRole'])]
+            self.blockSignals(True)
+            try:
+                if changed is not None and self.is_folder(changed):
+                    for row in tickable(changed):
+                        row.setCheckState(self.NAME, changed.checkState(self.NAME))
+                for folder in filter(self.is_folder, self.below(self.invisibleRootItem())):
+                    states = [row.checkState(self.NAME) for row in tickable(folder)]
+                    if states:
+                        folder.setCheckState(self.NAME, part if on in states and off in states else states[0])
+            finally:
+                self.blockSignals(False)
+            self.redraw()
+
+        def set_axis(self, first, last, windows):
+            """Show `first` to `last`, with the planned outages of `windows` shaded."""
+            self.first, self.last, self.windows = first, last, windows
+            self.redraw()
+
+        def redraw(self):
+            self.axis.viewport().update()
+            self.viewport().update()
+
+        def fit(self):
+            """The names as wide as they need, but at most two fifths of the tree; the axis takes the rest."""
+            self.resizeColumnToContents(self.NAME)
+            self.setColumnWidth(self.NAME, min(self.columnWidth(self.NAME) + 12, round(self.dialog.zoom * 380)))
+
+        def position(self, moment, rect):
+            """x of `moment` in the cell `rect`, held inside it."""
+            share = (moment - self.first) / (self.last - self.first)
+            return rect.left() + self.PAD + min(1.0, max(0.0, share)) * max(rect.width() - 2 * self.PAD, 1)
+
+        def ticks(self, width, metrics):
+            return axis_ticks(self.first, self.last, max(2, int(width / (metrics.horizontalAdvance('2026-12-30') + 28))))
+
+    class VariationAxis(QtWidgets.QHeaderView):
+        """The heading of the tree with the dates of the time axis over column 1."""
+
+        def __init__(self, tree):
+            super().__init__(enum('Orientation.Horizontal'), tree)
+            self.tree = tree
+            self.setStretchLastSection(True)
+            self.setDefaultAlignment(align_left)
+
+        def paintSection(self, painter, rect, logical):
+            painter.save()
+            super().paintSection(painter, rect, logical)
+            painter.restore()
+            if logical != self.tree.TIME:
+                return
+            painter.save()
+            painter.setClipRect(rect)
+            metrics = QtGui.QFontMetrics(self.font())
+            for moment, text in self.tree.ticks(rect.width(), metrics):
+                x = self.tree.position(moment, rect)
+                painter.setPen(QtGui.QPen(colour(Theme.BORDER_STRONG), 1))
+                painter.drawLine(QtCore.QPointF(x, rect.bottom() - 5), QtCore.QPointF(x, rect.bottom()))
+                wide = metrics.horizontalAdvance(text) + 4
+                left = min(max(rect.left() + 2.0, x - wide / 2.0), rect.right() - wide - 2.0)
+                painter.setPen(colour(Theme.MUTED))
+                painter.drawText(QtCore.QRectF(left, rect.top(), wide, rect.height() - 4), align_centre, text)
+            painter.restore()
+
+    class VariationDelegate(QtWidgets.QStyledItemDelegate):
+        """The time axis of one row: a bar from the first stage on, a line for every stage."""
+
+        def __init__(self, tree):
+            super().__init__(tree)
+            self.tree = tree
+
+        def paint(self, painter, option, index):
+            tree, rect = self.tree, option.rect
+            number = index.data(roles['UserRole'])
+            if number is None:
+                return
+            stages, active = tree.rows[number]
+            x = lambda moment: tree.position(moment, rect)
+            metrics = QtGui.QFontMetrics(option.font)
+            painter.save()
+            painter.setRenderHint(antialias)
+            painter.setClipRect(rect)
+            for start, end in tree.windows:
+                if end >= tree.first and start <= tree.last:
+                    painter.fillRect(QtCore.QRectF(x(start), rect.top(), max(x(end) - x(start), 2), rect.height()),
+                                     colour(Theme.OVERLAP))
+            painter.setPen(QtGui.QPen(colour(Theme.DIVIDER), 1))
+            for moment, _text in tree.ticks(rect.width(), metrics):
+                painter.drawLine(QtCore.QPointF(x(moment), rect.top()), QtCore.QPointF(x(moment), rect.bottom() + 1))
+            shown = [moment for moment, _name in stages if tree.first <= moment <= tree.last]
+            if active is None:
+                painter.setPen(QtGui.QPen(colour(Theme.FAINT), 2))
+                for moment in shown:
+                    painter.drawLine(QtCore.QPointF(x(moment), rect.center().y() - 4),
+                                     QtCore.QPointF(x(moment), rect.center().y() + 4))
+            elif not stages or stages[0][0] > tree.last:
+                painter.setPen(colour(Theme.MUTED))
+                text = 'from {} \u203a'.format(_format_pf_time(stages[0][0])) if stages else 'no expansion stage'
+                painter.drawText(QtCore.QRectF(rect).adjusted(tree.PAD, 0, -tree.PAD, 0),
+                                 enum('AlignmentFlag.AlignVCenter') | enum(
+                                     'AlignmentFlag.AlignRight' if stages else 'AlignmentFlag.AlignLeft'), text)
+            else:
+                checked = index.sibling(index.row(), tree.NAME).data(roles['CheckStateRole'])
+                counts = active and _enum_int(checked or 0) != 0
+                shade = colour(Theme.VARIATION if counts else Theme.FAINT)
+                left, height = x(max(stages[0][0], tree.first)), max(8.0, rect.height() * 0.42)
+                bar = QtCore.QRectF(left, rect.center().y() - height / 2.0 + 0.5, max(x(tree.last) - left, 3), height)
+                soft = QtGui.QColor(shade)
+                soft.setAlpha(90 if active else 0)
+                painter.setPen(QtGui.QPen(shade, 1, enum('PenStyle.SolidLine' if active else 'PenStyle.DashLine')))
+                painter.setBrush(soft)
+                painter.drawRoundedRect(bar, 3, 3)
+                painter.setPen(QtGui.QPen(shade, 3))
+                for moment in shown:
+                    painter.drawLine(QtCore.QPointF(x(moment), bar.top() - 2), QtCore.QPointF(x(moment), bar.bottom() + 2))
+            painter.restore()
+
     class TopologyStrip(QtWidgets.QWidget):
         """The planned states over the period as blocks; equal states share a colour and a letter."""
 
@@ -980,5 +1142,5 @@ def _build_qt_toolkit(binding, QtCore, QtGui, QtWidgets):
     return types.SimpleNamespace(
         GuideOverlay=GuideOverlay, binding=binding, QtCore=QtCore, QtGui=QtGui, QtWidgets=QtWidgets, Qt=Qt, enum=enum, roles=roles, keys=keys,
         QShortcut=QShortcut, KeyFilter=KeyFilter, FilterTable=FilterTable, Timeline=Timeline, Window=Window,
-        TopologyStrip=TopologyStrip, MethodDiagram=MethodDiagram,
+        TopologyStrip=TopologyStrip, VariationTree=VariationTree, MethodDiagram=MethodDiagram,
         colour=colour, align_left=align_left)
