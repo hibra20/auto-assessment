@@ -325,6 +325,7 @@ class CalculationPage:
         choices = self.editor.result_choices()
         index = self.results_box.currentIndex()
         self.editor.set_evaluate_stamp(choices[index][1] if 0 <= index < len(choices) else None)
+        self.show_dashboard()
         self.refresh_overview()
 
     def explain_methods(self):

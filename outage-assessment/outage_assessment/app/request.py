@@ -77,7 +77,8 @@ def _as_saved(config):
                                       html_report=bool(config.get("html_report", DEFAULT_HTML_REPORT)),
                                       html_open=bool(config.get("html_open")),
                                       dashboard_export=bool(config.get("dashboard_export")),
-                                      **{name: str(config.get(name) or "") for name in ("study_name", "html_folder")})))
+                                      **{name: str(config.get(name) or "") for name in (
+                                          "study_name", "html_folder", "dashboard_folder", "dashboard_database")})))
 
 
 @timed("prepare the request")

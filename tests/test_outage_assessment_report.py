@@ -431,7 +431,7 @@ def test_the_html_report_of_a_complete_run_is_written_to_the_default_folder(monk
     """From the calculation to the finished file in the study's default folder."""
     app = App((PlannedOutage("Outage A"),))
     monkeypatch.setattr(oa_config, "RUN_REFERENCE_CASE", True)
-    reports = tmp_path / "LocalData" / "Outage-Assessments"
+    reports = tmp_path / "Outage-Assessments"
     target = reports / "Winter_2027"
     work = tmp_path / "report-work"
     monkeypatch.setattr(runtime_folders, "REPORTS_FOLDER", str(reports))

@@ -30,6 +30,10 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       nennt die Sekunden je Schritt. (30.12.)
 - [ ] **B41** HTML-Bericht: Grid „Xy“ zeigte auch „Xys“, und nicht jede Tabelle ließ sich nach Grid filtern. Geändert, im
       Beispielbericht geprüft; an einem echten Bericht ansehen, ob „(no grid known)“ selten bleibt. (30.12.)
+- [ ] **B43** Fester Ordner `C:\LocalData\Outage-Assessments` in Startskript, Berichtsordner und `compare_versions.py`
+  ersetzt: angegebener Ordner, sonst die vorhandene Installation, sonst `Outage-Assessments` im Benutzerordner. Zu prüfen auf
+  dem PowerFactory-Rechner: Start aus dem vorhandenen `source`-Ordner aktualisiert dort und legt nichts Neues an; der
+  HTML-Bericht landet weiter daneben. (30.12.)
 - [ ] **B42** Export in das Dashboard, in PowerFactory ungeprüft. Behoben dabei: Warnungen aus dem Export fehlten bei normaler
   Log-Stufe. Zu prüfen: Haken setzen, rechnen, am Ende steht im Log der Pfad der Datenbank; ein Fehler dort ist nur eine
   Warnung. (30.12.)

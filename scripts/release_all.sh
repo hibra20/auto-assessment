@@ -146,7 +146,7 @@ PY
 fi
 
 # The .mrt is packed from the pages, so both belong to the same state. Without .NET the committed file is used.
-if command -v dotnet >/dev/null 2>&1 || [ -x /usr/local/share/dotnet/dotnet ]; then
+if command -v dotnet >/dev/null 2>&1 || [ -x "${DOTNET_ROOT:-}/dotnet" ]; then
   printf '\n== Vorlage packen\n'
   "$python" ui/pack_report.py || fail 'Vorlage ließ sich nicht packen. Nichts wurde committet.'
 else

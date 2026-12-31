@@ -229,16 +229,14 @@ def test_the_report_goes_to_the_chosen_folder_and_carries_the_study_name(home, b
     assert any(level == "WARNING" and "does not exist" in text for level, text in log.lines)
 
 
-def test_the_default_report_folder_is_under_local_data(tmp_path, monkeypatch):
+def test_the_default_report_folder_is_in_the_user_folder(tmp_path, monkeypatch):
     monkeypatch.setattr(folders, "REPORTS_FOLDER", DEFAULT_REPORTS_FOLDER)
-    if sys.platform == "win32":
-        assert folders.study_report_folder("Winter 2027") == r"C:\LocalData\Outage-Assessments\Winter_2027"
-    else:
-        monkeypatch.setenv("HOME", str(tmp_path))
-        expected = tmp_path / "LocalData" / "Outage-Assessments" / "Winter_2027"
-        assert folders.study_report_folder("Winter 2027") == str(expected)
-        assert launch.target_folder("", "Winter 2027") == (str(expected), "")
-        assert expected.is_dir()
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))
+    expected = tmp_path / "Outage-Assessments" / "Winter_2027"
+    assert folders.study_report_folder("Winter 2027") == str(expected)
+    assert launch.target_folder("", "Winter 2027") == (str(expected), "")
+    assert expected.is_dir()
 
 
 def test_without_a_chosen_folder_the_report_goes_into_the_folder_of_the_study(tmp_path, monkeypatch):

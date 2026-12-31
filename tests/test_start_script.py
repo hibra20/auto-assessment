@@ -490,7 +490,7 @@ def test_the_script_in_the_downloaded_code_updates_that_code(powerfactory, tmp_p
 
     def stop_after_the_update(_folder):
         raise starter["InstallationError"]("enough for this test")
-    starter.update(in_powerfactory=lambda: True, INSTALL_FOLDER=str(home), load=stop_after_the_update)
+    starter.update(in_powerfactory=lambda: True, load=stop_after_the_update)
 
     assert starter["start"]() == 1
     assert (script.parent / PACKAGE / "marker.py").read_text(encoding="utf-8") == "second"

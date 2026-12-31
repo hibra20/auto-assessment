@@ -78,10 +78,12 @@ Kein Fall erbt von einem anderen. Für eine Variante den Fall kopieren und die K
 - **Equipment in the report**: jedes Netz oder ausgewählte Netze. Ohne Wirkung auf die Rechnung.
 - **Output**: Die Ergebnistabellen werden immer für den PowerFactory-Bericht geschrieben; das PDF entsteht in PowerFactory
   als eigener Schritt. *Interactive HTML report* ist standardmäßig aktiviert und schreibt eine HTML-Datei für den Browser.
-  Mit *Save in folder* lässt sich ein eigener Ordner wählen. Bei leerem Feld oder einem nicht nutzbaren Ordner gilt unter
-  Windows `C:\LocalData\Outage-Assessments\<Studienname>` und in der macOS-Vorschau `~/LocalData/Outage-Assessments/<Studienname>`.
+  Mit *Save in folder* lässt sich ein eigener Ordner wählen. Bei leerem Feld oder einem nicht nutzbaren Ordner gilt
+  `<Studienname>` im Installationsordner des Startskripts, bei einer eigenen Codekopie `~/Outage-Assessments/<Studienname>`.
   Ohne Studiennamen wird der Projektname verwendet. Ist auch der Standardordner nicht nutzbar, landet der Bericht auf dem
   Desktop und das Log warnt. *Open when finished* öffnet den fertigen Bericht.
+  *Export to dashboard* speichert die Ergebnisse zusätzlich in der Datenbank des Dashboards; unter *Database* wählt man eine
+  vorhandene Datei oder nennt eine neue.
   Alles wird mit der Konfiguration gespeichert.
 
 ## Schritt 4: Check and start

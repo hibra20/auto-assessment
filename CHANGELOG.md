@@ -5,11 +5,20 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.24
+
 - "Export to dashboard" in step 3 of the case manager works: after the calculation every n-0/(n-0)' and n-1/(n-1)' result goes
   into the database of the Grid Analysis dashboard, together with the active power, reactive power and current of branches, loads and
   generators, which are recorded only for this. The choice is saved with the cases. An export that fails is a warning; the
-  reports do not depend on it. `DASHBOARD_FOLDER` in `outage_assessment/config.py` names the folder of the dashboard when it
-  is not beside this repository.
+  reports do not depend on it.
+- "Database" below it chooses the file: an existing one, to which the run is added as a new study, or a new one. The window
+  says which of the two it is, how many studies the file holds, and whether a kept run is already in it. Empty: the database
+  the dashboard is set up with. "Folder of the dashboard" is needed only when the dashboard is not beside this repository.
+  A place that cannot be used is reported before the calculation.
+- No folder of a particular computer is written into the programs any more. The start script and the HTML reports used
+  `C:\LocalData\Outage-Assessments`; the default is now `Outage-Assessments` in the user folder. An installation that exists
+  stays where it is, and its reports stay beside it, as long as PowerFactory starts the script from its `source` folder. A
+  new copy of the start script placed elsewhere installs into the user folder, unless `INSTALL_FOLDER` names another one.
 - `execute_outage_assessment(app, consumer)` ends after the calculation and hands the native results to `consumer`; the
   dashboard starts its calculations this way.
 - Warnings raised while a consumer reads the results appear in the list of warnings at the end of the log.

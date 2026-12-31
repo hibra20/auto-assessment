@@ -6,8 +6,20 @@ import os
 import re
 
 CSIDL_DESKTOPDIRECTORY = 0x10
+
+
+def installation_folder(code):
+    """The folder the start script downloaded the code into, seen from the folder `code` that holds this package; the
+    folder Outage-Assessments of the user for any other copy. start_outage_assessment.py has the same rule."""
+    source = os.path.dirname(code)
+    if (os.path.basename(code), os.path.basename(source)) == ('outage-assessment', 'source') \
+            and os.path.isfile(os.path.join(source, '.git', 'shallow')):
+        return os.path.dirname(source)
+    return os.path.join('~', 'Outage-Assessments')
+
+
 # The HTML reports, one folder per study.
-REPORTS_FOLDER = r'C:\LocalData\Outage-Assessments' if os.name == 'nt' else '~/LocalData/Outage-Assessments'
+REPORTS_FOLDER = installation_folder(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
 
 
 def file_part(name):

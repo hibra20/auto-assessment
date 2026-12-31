@@ -5,10 +5,11 @@ from __future__ import annotations
 import pytest
 
 from outage_assessment import config as oa_config
-from outage_assessment.app import dashboard, request as app_request, run as app_run
+from outage_assessment.app import request as app_request, run as app_run
 from outage_assessment.pf import restore as pf_restore
 from outage_assessment.planning.case_config import empty_case_config, validate_case_config
 from outage_assessment.qds import recording
+from outage_assessment.runtime import dashboard
 from test_outage_assessment_report import App, PlannedOutage, _assess_every_element  # noqa: F401  (a fixture)
 
 
@@ -18,15 +19,20 @@ def app(monkeypatch):
     return App((PlannedOutage("Outage A"),))
 
 
-def choose_export(monkeypatch, folder):
+def choose_export(monkeypatch, folder, database=""):
     ask = app_request.obtain_case_request
-    monkeypatch.setattr(app_request, "obtain_case_request", lambda *values: dict(ask(*values), dashboard_export=True))
-    monkeypatch.setattr(oa_config, "DASHBOARD_FOLDER", str(folder))
+    monkeypatch.setattr(app_request, "obtain_case_request", lambda *values: dict(
+        ask(*values), dashboard_export=True, dashboard_folder=str(folder), dashboard_database=str(database)))
 
 
-def write_exporter(folder, body):
-    (folder / "powerfactory").mkdir()
-    (folder / dashboard.EXPORTER).write_text("def export(native):\n    " + body + "\n", encoding="utf-8")
+def write_exporter(folder, body, runs=(), problem=""):
+    """A dashboard whose own database is results.sqlite3 in its folder."""
+    (folder / "powerfactory").mkdir(exist_ok=True)
+    (folder / dashboard.EXPORTER).write_text(
+        "import os\ndef default_database():\n    return {!r}\n"
+        "def describe_database(path):\n    return {!r}\n"
+        "def export(native):\n    {}\n".format(
+            str(folder / "results.sqlite3"), {"runs": list(runs), "problem": problem}, body), encoding="utf-8")
 
 
 def test_a_consumer_gets_the_restored_native_results_and_nothing_is_evaluated(app, monkeypatch):
@@ -62,10 +68,60 @@ def test_a_failed_export_is_a_warning_and_the_report_is_published(app, monkeypat
     if body:
         write_exporter(tmp_path, body)
     choose_export(monkeypatch, tmp_path)
-    if not body:
-        monkeypatch.setattr(dashboard, "EXPORTER", "missing.py")
     assert app_run.execute_outage_assessment(app)["ScriptedCases"] == 2
     assert any("WARNING" in line and ("disk full" if body else "dashboard was not found") in line for line in app.messages)
+    assert any("will not work" in line for line in app.messages) is not bool(body), "known before the calculation"
+
+
+def test_the_target_is_named_before_the_calculation(app, monkeypatch, tmp_path):
+    write_exporter(tmp_path, "return native['request']['dashboard_database']")
+    choose_export(monkeypatch, tmp_path, tmp_path / "chosen.sqlite3")
+    app_run.execute_outage_assessment(app)
+    lines = [" ".join(line.split()) for line in app.messages]
+    announced = next(number for number, line in enumerate(lines) if "will be exported to" in line)
+    exported = next(number for number, line in enumerate(lines) if "Results exported" in line)
+    calculated = next(number for number, line in enumerate(lines) if "Calculation" in line and number > announced)
+    assert announced < calculated < exported
+    assert "chosen.sqlite3" in "".join(lines[announced:announced + 4])
+
+
+def test_what_happens_to_the_chosen_database(tmp_path):
+    write_exporter(tmp_path, "pass", runs=["261225-101500", "261226-101500"])
+    folder, database = str(tmp_path), tmp_path / "results.sqlite3"
+    assert dashboard.database_target(folder, "") == (str(database), "New database, created by the first export.")
+    assert "together with its folder" in dashboard.database_target(folder, str(tmp_path / "new" / "deep" / "a.sqlite3"))[1]
+    assert not (tmp_path / "new").exists(), "looking creates nothing"
+    database.write_text("")
+    assert dashboard.database_target(folder, "")[1] == "Existing database, 2 studies. This run is added as a new one."
+    assert dashboard.database_target(folder, "", "261224-101500")[1].endswith("added as a new one.")
+    assert "2026-12-25 10:15:00 is already in it" in dashboard.database_target(folder, "", "261225-101500")[1]
+
+
+@pytest.mark.parametrize("database, reason", [
+    ("results.sqlite3", "not a complete path"), ("{}", "is a folder"), ("{}/file/a.sqlite3", "no file can be written")])
+def test_a_place_that_cannot_hold_the_database_is_refused(tmp_path, monkeypatch, database, reason):
+    write_exporter(tmp_path, "pass")
+    if "file" in database:
+        monkeypatch.setattr(dashboard.os, "access", lambda *_values: False)
+    with pytest.raises(dashboard.DashboardProblem, match=reason):
+        dashboard.database_target(str(tmp_path), database.format(tmp_path))
+
+
+def test_a_file_of_something_else_is_refused(tmp_path):
+    write_exporter(tmp_path, "pass", problem="results.sqlite3 cannot be used (file is not a database)")
+    (tmp_path / "results.sqlite3").write_text("text")
+    with pytest.raises(dashboard.DashboardProblem, match="not a database"):
+        dashboard.database_target(str(tmp_path), "")
+    with pytest.raises(dashboard.DashboardProblem, match="dashboard was not found in"):
+        dashboard.database_target(str(tmp_path / "gone"), "")
+
+
+def test_a_new_database_gets_the_usual_ending(tmp_path):
+    existing = tmp_path / "Study 1.5"
+    existing.write_text("")
+    assert dashboard.database_path(str(existing)) == str(existing)
+    assert dashboard.database_path(str(tmp_path / "Winter 1.5")) == str(tmp_path / "Winter 1.5.sqlite3")
+    assert dashboard.database_path(" a.DB ") == "a.DB" and dashboard.database_path(None) == ""
 
 
 def test_power_and_current_are_recorded_for_the_database_only():
@@ -80,7 +136,9 @@ def test_the_choice_is_checked_like_every_other_field_of_the_case_file():
     config = empty_case_config()
     assert config["dashboard_export"] is False and not validate_case_config(config)
     assert validate_case_config(dict(config, dashboard_export="yes"))
-    config.pop("dashboard_export")
+    assert validate_case_config(dict(config, dashboard_database=1)) and validate_case_config(dict(config, dashboard_folder="a\nb"))
+    for name in ("dashboard_export", "dashboard_folder", "dashboard_database"):
+        config.pop(name)
     assert not validate_case_config(config)
 
 

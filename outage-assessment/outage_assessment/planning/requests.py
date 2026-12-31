@@ -204,6 +204,8 @@ def resolve_request(config, records, period=(None, None), source='gui', source_t
         'html_open': config.get('html_open', False),
         'html_folder': config.get('html_folder', '').strip(),
         'dashboard_export': config.get('dashboard_export', False),
+        'dashboard_folder': config.get('dashboard_folder', '').strip(),
+        'dashboard_database': config.get('dashboard_database', '').strip(),
         'study_name': config.get('study_name', '').strip(),
         'ignored_variations': list(config.get('ignored_variations') or ()),
     }

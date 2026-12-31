@@ -2,6 +2,7 @@
 
 Open the file in the Stimulsoft designer of PowerFactory instead of loading the .dct and each .pg.
 """
+import os
 import pathlib
 import shutil
 import subprocess
@@ -14,7 +15,10 @@ TARGET = ROOT / 'output' / 'report' / (NAME + '.mrt')
 
 
 def dotnet():
-    return shutil.which('dotnet') or '/usr/local/share/dotnet/dotnet'
+    found = shutil.which('dotnet') or shutil.which('dotnet', path=os.environ.get('DOTNET_ROOT') or '')
+    if not found:
+        raise SystemExit('dotnet was not found. Add it to PATH or set DOTNET_ROOT to its folder.')
+    return found
 
 
 def harness(*arguments):

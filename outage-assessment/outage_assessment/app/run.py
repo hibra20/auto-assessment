@@ -55,7 +55,7 @@ from ..core.study_times import report_study_times
 from ..core.network_states import report_stages
 from .request import _generated_by, read_once, saved_log_level
 from .log_results import _log_context, _log_findings, _log_plan, _log_results
-from .dashboard import export_to_dashboard, native_results
+from ..runtime.dashboard import announce_export, export_to_dashboard, native_results
 from .kept_runs import kept_runs
 
 
@@ -119,6 +119,7 @@ def execute_outage_assessment(app, consumer=None):
     """
     run_state.RUN_STATS = RunStats()
     reset_run_context()
+    RUN_CONTEXT['consumer'] = consumer is not None
     set_log_level(saved_log_level(app))
     logger = RunLogger(app)
     logger.step(1, "Setup")
@@ -249,6 +250,8 @@ def execute_outage_assessment(app, consumer=None):
         ("Log", request.get("log_level") or script_config.LOG_LEVEL)], verbosity=LOG_DETAILED)
     if not logger.shows(LOG_DETAILED):
         logger.detail("Assessments: {}.".format(assessments_text(request.get("assessments"))))
+    if request.get("dashboard_export") and consumer is None:
+        announce_export(request, logger)
     follow_outage_statuses(records)
     _log_plan(logger, request)
     ready = [plan for plan in request["cases"] if plan["status"] == PLAN_READY]

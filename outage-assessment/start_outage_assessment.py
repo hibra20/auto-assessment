@@ -14,13 +14,13 @@ from pathlib import Path
 PACKAGE_FOLDER = r''
 # Address of the Azure DevOps repository, for the first installation and the updates. Git uses its existing sign-in; no credentials
 # in the address. Set the script file of the ComPython to
-# <INSTALL_FOLDER>\source\outage-assessment\start_outage_assessment.py once the code is downloaded: the script then
+# <installation>\source\outage-assessment\start_outage_assessment.py once the code is downloaded: the script then
 # updates itself with the code and takes the address the code was downloaded from.
 REPOSITORY_URL = '<AZURE-DEVOPS-URL>'
 REPOSITORY_REF = 'main'
 # The downloaded code (source) and its Python environment (runtime) go here, beside the folders of the HTML reports.
-# Saved cases stay in the user folder.
-INSTALL_FOLDER = r'C:\LocalData\Outage-Assessments'
+# Empty: where the downloaded code already is when this script runs from it, else Outage-Assessments in the user folder.
+INSTALL_FOLDER = r''
 # Optional path if PowerFactory's Python has no python.exe beside it.
 PYTHON_EXECUTABLE = r''
 
@@ -34,6 +34,16 @@ class InstallationError(Exception):
 
 def in_powerfactory():
     return os.path.basename(sys.executable or '').lower().startswith('powerfactory')
+
+
+def install_folder(folder):
+    """Where the code is or will be installed; `folder` holds this script. Only a download has a shallow clone."""
+    if INSTALL_FOLDER:
+        return Path(INSTALL_FOLDER).expanduser().absolute()
+    if folder and (folder.name, folder.parent.name) == ('outage-assessment', 'source') \
+            and (folder.parent / '.git' / 'shallow').is_file():
+        return folder.parent.parent
+    return Path.home() / 'Outage-Assessments'
 
 
 def run_program(arguments, step, timeout=60):
@@ -206,15 +216,15 @@ def start():
     if PACKAGE_FOLDER:
         folder = Path(PACKAGE_FOLDER).absolute()
     managed = in_powerfactory()
+    home = install_folder(folder) if managed else None
     # Run from the downloaded code itself, the script updates that code like a copy elsewhere does.
-    own = managed and folder == Path(INSTALL_FOLDER).absolute() / 'source' / 'outage-assessment'
+    own = managed and folder == home / 'source' / 'outage-assessment'
     download = managed and not PACKAGE_FOLDER and (folder is None or own or not (folder / PACKAGE).is_dir())
     if download:
         folder = None
     if not managed and folder is None:
         say('[OA] ERROR: Run this script from PowerFactory, or set PACKAGE_FOLDER to a local copy of Outage Assessment.')
         return 1
-    home = Path(INSTALL_FOLDER) if managed else None
     try:
         if managed:
             folder = prepare_source(folder, home)

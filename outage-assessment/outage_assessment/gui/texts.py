@@ -92,6 +92,11 @@ HELP_TEXTS = {
                  "dashboard on this computer, with the active power, reactive power and current of every branch, load and "
                  "generator, which are then recorded too.\n"
                  "The reports do not depend on it: an export that fails is a warning in the log.",
+    'dashboard_database': "The database file the results go into. Browse to an existing one, and this run is added as a new "
+                          "study; or enter a new name, and the file is created. Nothing in an existing database is replaced.\n"
+                          "Empty: the database the dashboard is set up with. Use a folder of this computer, not a network drive.",
+    'dashboard_folder': "Where the Grid Analysis dashboard is installed on this computer. Empty: the folder shown here, beside "
+                        "the folder of Outage Assessment.",
     'html_folder': "Leave blank to save the HTML report in the default folder shown here. The folder is named after the "
                    "study or project. If the chosen folder is unavailable, the report uses the default and logs a warning.",
     'html_report': "One HTML file for the browser: overview, distributions, courses over time, violations, n-1 results, every "

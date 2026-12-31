@@ -1,0 +1,1030 @@
+<details class="sec" id="ausprobieren" open><summary>Zeitreihe selbst bewerten</summary>
+<p>Ein Betriebsmittel über acht Stunden. Jeder Wert lässt sich ändern; ein leeres Feld heißt „kein Wert“. Darunter steht, was das Tool daraus macht: Status, Episoden, Urteil und die Zeile im PDF. Die Rechenregeln sind dieselben wie im Programm und wurden mit zufälligen Zeitreihen gegen dessen Funktionen geprüft.</p>
+<div class="tool" id="sim">
+<div class="bar"><label>Beispiel <select id="sim-preset"></select></label><label>Größe <select id="sim-kind"><option value="loading">Auslastung</option><option value="voltage">Spannung</option></select></label><label><input type="checkbox" id="sim-off"> vom Fall selbst abgeschaltet</label></div>
+<div class="tbl"><table class="num" id="sim-table"></table></div>
+<svg class="chart" id="sim-chart" viewBox="0 0 900 190" role="img" aria-label="Verlauf von Referenz und Fall mit Grenze"></svg>
+<p class="mut"><span class="lg kr"></span>n-0 <span class="lg kc"></span>(n-0)′ <span class="lg kl"></span>Grenze; blau hinterlegt: Freischaltung aktiv</p>
+<div id="sim-out"></div>
+</div>
+</details>
+
+<details class="sec" id="zustaende"><summary>Was wird womit verglichen?</summary>
+<div class="tbl"><table>
+<tr><th>Netzzustand</th><th>Was gerechnet wird</th><th>Verglichen mit</th><th>Je</th></tr>
+<tr><td><b>n-0</b> (Referenz, REF)</td><td>QDS über den Zeitraum ohne die Freischaltungen der Fälle. Fest eingestellte Freischaltungen sind auf beiden Seiten enthalten; dann steht im Bericht „Rfix“, sonst „R0“.</td><td>nur mit den Grenzwerten</td><td>Zeitschritt</td></tr>
+<tr><td><b>(n-0)′</b></td><td>QDS mit genau den Freischaltungen dieses Falls</td><td>n-0</td><td>Zeitschritt und Betriebsmittel</td></tr>
+<tr><td><b>n-1</b></td><td>Kontingenzanalyse ohne die Freischaltungen, an Zeitpunkten in den Freischaltfenstern</td><td>nur mit den Grenzwerten</td><td>Zeitpunkt, Ausfall und Betriebsmittel</td></tr>
+<tr><td><b>(n-1)′</b></td><td>dieselbe Kontingenzanalyse mit den Freischaltungen des Falls</td><td>n-1</td><td>Zeitpunkt, Ausfall und Betriebsmittel</td></tr>
+</table></div>
+<p>Verglichen wird immer zum <b>selben</b> Zeitpunkt. Höchstwerte verschiedener Zeitpunkte werden nie gegeneinander bewertet, nur zusätzlich als „Difference of the maxima“ gezeigt.</p>
+<p>Zwei Fälle mit derselben Zusammenstellung von Freischaltungen teilen sich ein QDS-Ergebnis. Fälle mit denselben Zeitpunkten teilen sich die n-1-Referenz.</p>
+<h3>Wenn ein Zustand fehlt</h3>
+<div class="tbl"><table>
+<tr><th>Gerechnet</th><th>Was dann möglich ist</th></tr>
+<tr><td>Fall ohne n-0</td><td>Verletzungen heißen EXCEEDED. Ob sie neu sind, ist nicht bekannt. Die Gesamtaussage ist „incomplete“.</td></tr>
+<tr><td>(n-1)′ ohne n-1</td><td>ebenfalls EXCEEDED, Urteil „VIOLATIONS, NOT COMPARED“. In den Spalten New und Worsened steht „-“.</td></tr>
+<tr><td>nur n-1</td><td>Verletzungen heißen PRE-EXISTING. Es gibt nichts, was der Fall verändert haben könnte.</td></tr>
+<tr><td>nur n-1-Ebene, keine QDS</td><td>n-0 steht als NOT SIMULATED (Tabelle) und NOT CALCULATED (Gesamtaussage).</td></tr>
+</table></div>
+</details>
+
+<details class="sec" id="grenzen"><summary>Grenzwerte und Toleranzen</summary>
+<p>Alle Werte sind Vorgaben und im Fallmanager änderbar. Beim Start werden sie für den Lauf eingefroren. Die Seite „Settings and Limits“ druckt, was tatsächlich galt.</p>
+<div class="tbl"><table>
+<tr><th>Größe</th><th>Vorgabe</th><th>Wirkung</th></tr>
+<tr><td>Grenze Auslastung, Leitung und Trafo getrennt</td><td>100 %</td><td>Verletzt ist nur, was <b>darüber</b> liegt. Genau 100 % ist keine Verletzung.</td></tr>
+<tr><td>Warnschwelle Auslastung</td><td>80 %</td><td>Färbt Reserven gelb. Eine Warnung ist keine Verletzung und ändert kein Urteil.</td></tr>
+<tr><td>Spannungsband</td><td>0,9 bis 1,1 p.u.</td><td>Verletzt ist nur, was außerhalb liegt. Es gilt für alle Spannungsebenen, solange keine Ebene ein eigenes Band hat.</td></tr>
+<tr><td>Warnabstand Spannung</td><td>0,01 p.u.</td><td>Knoten so nah am Band stehen als Warnung in den Reserven.</td></tr>
+<tr><td>Unterspannungsgrenze „spannungslos“</td><td>0,1 p.u.</td><td>Darunter gilt der Knoten als spannungslos, nicht als Unterspannung.</td></tr>
+<tr><td>Toleranz n-0</td><td>0,1 pp / 0,001 p.u.</td><td>Unterschiede bis zu diesem Wert gelten als gleich: PRE-EXISTING statt WORSENED oder IMPROVED.</td></tr>
+<tr><td>n-1: Grenze Auslastung</td><td>100 % der Bemessung, die PowerFactory verwendet</td><td>Alternativ ein eigener Wert für alle Betriebsmittel. Ob das die Bemessung nach einem Fehler ist, liest das Tool nicht aus.</td></tr>
+<tr><td>n-1: Toleranz an der Grenze</td><td>0 / 0</td><td>So weit darf ein Wert über der Grenze liegen, bevor er als verletzt zählt.</td></tr>
+<tr><td>n-1: Toleranz „verschärft“ und „verbessert“</td><td>je 0,1 pp / 0,001 p.u.</td><td>Trennt WORSENED, PRE-EXISTING und IMPROVED.</td></tr>
+<tr><td>n-1: Rechentoleranz</td><td>1e-9</td><td>Fängt Rundungsfehler beim Vergleich ab.</td></tr>
+<tr><td>n-1: Hinweis auf kleinere Reserve</td><td>ab 80 %</td><td>Ein OK-Wert bekommt den Zusatz MARGIN_REDUCED, wenn seine Reserve um mehr als die Toleranz schrumpft. Das ist ein Hinweis, kein Status.</td></tr>
+</table></div>
+<p class="note">Ist die Spannungsbewertung abgewählt, steht auf jeder Seite mit Spannungen „not assessed“. Eine leere Liste wäre sonst als „alles im Band“ zu lesen.</p>
+</details>
+
+<details class="sec" id="lesen"><summary>Werte lesen: was zählt und was fehlt</summary>
+<div class="flow">
+<div class="n start"><b>Ergebnisobjekt eines QDS-Laufs</b><small>ElmRes, eine Zeile je Zeitschritt</small></div><div class="a"></div>
+<div class="n dec"><b>Zeitspalte brauchbar?</b><small>Einheit s, min, h oder d und streng steigend</small></div><div class="a"></div>
+<div class="split"><div class="branch"><div class="lbl">nein</div><div class="n err"><b>Lesen bricht ab</b><small>der Fall wird NOT EVALUATED, die anderen laufen weiter</small></div></div>
+<div class="branch"><div class="lbl">ja</div><div class="n"><b>Spalten wählen</b><small>nur Betriebsmittel im Grid-Filter; je Element die erste vorhandene Variable</small></div><div class="a"></div><div class="n dec"><b>Flag b:noconv je Zeitschritt</b><small>0 = konvergiert, sonst nicht; ohne Wert = unbekannt</small></div><div class="a"></div>
+<div class="n"><b>Nur konvergierte Schritte liefern Werte</b><small>alle anderen bleiben leer und zählen als Lücke</small></div></div></div>
+</div>
+<div class="tbl"><table>
+<tr><th>Im Ergebnis steht</th><th>Das Tool macht daraus</th><th>Im Bericht</th></tr>
+<tr><td>Zeitschritt nicht konvergiert</td><td>kein Wert für irgendein Betriebsmittel</td><td>„Time steps without a usable result“, Urteil höchstens INCOMPLETE COVERAGE, falls sonst nichts gefunden wurde</td></tr>
+<tr><td>Flag fehlt</td><td>genauso: Konvergenz unbekannt</td><td>„convergence not recorded“</td></tr>
+<tr><td>konvergiert, aber keine einzige Leitung hat einen Wert</td><td>Schritt wird verglichen, wo Werte da sind, gilt aber als unvollständig</td><td>„converged without any branch value“</td></tr>
+<tr><td>Leitung oder Trafo ohne Wert (NaN)</td><td>kein Wert, <b>nie 0 %</b></td><td>hat n-0 dort einen Wert: DE-ENERGISED</td></tr>
+<tr><td>Knoten unter 0,1 p.u. oder ohne Wert</td><td>spannungslos, kein Spannungswert</td><td>hat n-0 dort Spannung: DE-ENERGISED</td></tr>
+<tr><td>DC-Knoten, interner Stationsknoten</td><td>wird nicht gelesen</td><td>nur gezählt, Prüfung „Voltage data“</td></tr>
+<tr><td>kein einziger Schritt konvergiert</td><td>Abbruch für diesen Lauf</td><td>NOT EVALUATED mit Meldung</td></tr>
+</table></div>
+<p>Vor dem Lesen prüft das Skript den freien Arbeitsspeicher. Je Zeitreihe rechnet es mit 8 Byte je Zeitschritt und 2 KB Grundlast; mehr als 80 % des freien Speichers wird nicht belegt.</p>
+<h3>Nach einem Ausfall gelten andere Regeln</h3>
+<p>Die Kontingenzanalyse speichert je Zeitpunkt nur Werte <b>jenseits der Aufzeichnungsgrenzen</b>. Liegt ein Wert innerhalb, steht im Bericht „inside recording limits“. Das Tool wertet ihn nur dann als OK, wenn die Aufzeichnungsgrenze das beweist. Beispiel: Bei Aufzeichnung ab 100 % und Grenze 100 % ist ein nicht gespeicherter Wert sicher keine Verletzung. Liegt die Aufzeichnungsgrenze über dem Grenzwert, wird der Befund NOT_EVALUATED.</p>
+</details>
+
+<details class="sec" id="zeit"><summary>Wie aus Zeitschritten Stunden werden</summary>
+<ul>
+<li>Die <b>Schrittweite</b> ist der häufigste Abstand zweier Zeilen, wenn mindestens die Hälfte der Abstände ihn hat.</li>
+<li>Jede Zeile gilt bis zur nächsten Zeile. Die letzte Zeile gilt eine Schrittweite lang.</li>
+<li>Ab dem 1,5-Fachen der Schrittweite ist es eine <b>Lücke</b>. Die Zeile davor gilt dann nur für ihre eigene Schrittweite. Kein Wert wird über eine Lücke hinweg fortgeschrieben.</li>
+<li>Ein Freischaltfenster enthält seinen Beginn, aber nicht sein Ende: 02:00 bis 05:00 sind bei Stundenschritten die Werte um 02:00, 03:00 und 04:00.</li>
+</ul>
+<div class="tbl"><table>
+<tr><th>Zahl im Bericht</th><th>So gerechnet</th></tr>
+<tr><td>Hours over limit</td><td>Summe der Schrittdauern, in denen <b>dieses</b> Betriebsmittel verletzt ist, über den ganzen gerechneten Zeitraum</td></tr>
+<tr><td>Caused violation time</td><td>Summe der Schritte, in denen <b>mindestens ein</b> Betriebsmittel NEW oder WORSENED ist. Zwei gleichzeitig zählen einmal.</td></tr>
+<tr><td>Time with a violation</td><td>dasselbe für jede Verletzung im Fall, auch schon vorhandene</td></tr>
+<tr><td>Element hours</td><td>jedes Betriebsmittel für sich gezählt: zwei gleichzeitig in einer Stunde sind 2 h</td></tr>
+<tr><td>Outage time covered</td><td>Anteil der Fensterzeit, für den Ergebniszeilen vorliegen. Überlappende Fenster zählen einmal. „100 %“ erscheint ab 99,9 %.</td></tr>
+</table></div>
+<p class="note">Zeitpunkte nach einem Ausfall sind Momente. Ihre Anzahl ist keine Dauer, deshalb stehen dort nie Stunden.</p>
+</details>
+
+<details class="sec" id="schritte"><summary>Welche Zeitschritte bewertet werden</summary>
+<div class="flow">
+<div class="n start"><b>Alle Zeitschritte des Falls</b></div><div class="a"></div>
+<div class="n dec"><b>Gleiche Zeitachse wie n-0?</b></div><div class="a"></div>
+<div class="split"><div class="branch"><div class="lbl">nein</div><div class="n err"><b>NOT EVALUATED</b><small>„Time axis differs from REF; the case was not compared.“</small></div></div>
+<div class="branch"><div class="lbl">ja</div><div class="n"><b>Schritte in den Freischaltfenstern</b></div><div class="a"></div>
+<div class="n"><b>+ Schritte außerhalb, wenn dort etwas anders ist</b><small>Abweichung über der Toleranz, Wert nur auf einer Seite, oder Verletzung eines Betriebsmittels, das n-0 nie verletzt</small></div><div class="a"></div>
+<div class="n"><b>− Schritte ohne verwendbares Ergebnis</b><small>im Fall oder in n-0; sie werden gezählt und machen das Ergebnis unvollständig</small></div><div class="a"></div>
+<div class="n ok"><b>Bewertete Zeitschritte</b></div></div></div>
+</div>
+<p><b>Warum auch außerhalb der Fenster?</b> Der Fall unterscheidet sich von n-0 nur durch seine Freischaltungen. Weicht er außerhalb ab, hat PowerFactory die Freischaltung verschoben angewendet oder ein Schaltzustand wirkt nach. Das wird mitbewertet und als Prüfung „Effect outside the outage windows“ gemeldet.</p>
+<p>Lassen sich die Fenster nicht auf die Zeitachse legen, wird der ganze Zeitraum bewertet. Auch das steht im Text des Urteils.</p>
+<h3>Wirkt die Freischaltung überhaupt?</h3>
+<p>Bevor verglichen wird, prüft das Skript jede Freischaltung an den Ergebnissen.</p>
+<div class="tbl"><table>
+<tr><th>Ergebnis</th><th>Bedeutung</th></tr>
+<tr><td>APPLIED</td><td>Das Betriebsmittel ist im Fall durchgehend lastlos (höchstens 0,5 %), in n-0 trägt es Last.</td></tr>
+<tr><td>EFFECT SEEN</td><td>Das Betriebsmittel selbst ist nicht sichtbar, das Netz reagiert aber.</td></tr>
+<tr><td>NO EFFECT</td><td>Kein Unterschied zu n-0. Warnung: Das Ergebnis des Falls beruht auf einer Freischaltung ohne Wirkung.</td></tr>
+<tr><td>NOT CHECKABLE</td><td>Keine vergleichbaren Zeitschritte. Ebenfalls Warnung.</td></tr>
+</table></div>
+</details>
+
+<details class="sec" id="stufe"><summary>Status je Zeitschritt: (n-0)′ gegen n-0</summary>
+<p>Entscheidend ist nicht der Wert selbst, sondern wie weit er <b>über der Grenze</b> liegt: Auslastung minus Grenze, bei Spannung der Abstand zum Band. Innerhalb der Grenze ist die Überschreitung 0.</p>
+<div class="flow">
+<div class="n start"><b>Überschreitung in n-0 und im Fall</b></div><div class="a"></div>
+<div class="n dec"><b>Hat der Fall einen Wert?</b></div><div class="a"></div>
+<div class="split"><div class="branch"><div class="lbl">nein</div><div class="n err"><b>DE-ENERGISED</b><small>wenn n-0 einen Wert hat; fehlt er auf beiden Seiten, gibt es keinen Status</small></div></div>
+<div class="branch"><div class="lbl">ja, aber n-0 nicht</div><div class="n dec"><b>Fall verletzt?</b><small>ja: NOT COMPARABLE · nein: OK</small></div></div>
+<div class="branch"><div class="lbl">beide haben einen</div><div class="n dec"><b>Fall über der Grenze?</b></div><div class="a"></div><div class="n"><b>nein</b><small>n-0 verletzt: RESOLVED · sonst: OK</small></div><div class="n err"><b>ja, n-0 nicht: NEW</b><small>auch bei Unter- statt Überspannung und umgekehrt</small></div><div class="n"><b>ja, n-0 auch</b><small>mehr als n-0 + Toleranz: WORSENED<br>weniger als n-0 − Toleranz: IMPROVED<br>dazwischen: PRE-EXISTING</small></div></div></div>
+</div>
+<div class="tbl"><table>
+<tr><th>n-0</th><th>Fall</th><th>Überschreitung</th><th>Status</th><th>Grund</th></tr>
+<tr><td>99,0 %</td><td>100,0 %</td><td>0 / 0</td><td><span class="st s0">OK</span></td><td>genau auf der Grenze ist nicht darüber</td></tr>
+<tr><td>99,0 %</td><td>100,1 %</td><td>0 / 0,1</td><td><span class="st s1">NEW</span></td><td>die Toleranz gilt nicht an der Grenze, nur beim Vergleich zweier Verletzungen</td></tr>
+<tr><td>104,00 %</td><td>104,05 %</td><td>4 / 4,05</td><td><span class="st s2">PRE-EXISTING</span></td><td>Unterschied kleiner als 0,1 pp</td></tr>
+<tr><td>104,0 %</td><td>106,0 %</td><td>4 / 6</td><td><span class="st s1">WORSENED</span></td><td></td></tr>
+<tr><td>104,0 %</td><td>102,0 %</td><td>4 / 2</td><td><span class="st s2">IMPROVED</span></td><td>besser, aber weiter verletzt</td></tr>
+<tr><td>104,0 %</td><td>97,0 %</td><td>4 / 0</td><td><span class="st s0">RESOLVED</span></td><td></td></tr>
+<tr><td>0,88 p.u.</td><td>1,12 p.u.</td><td>0,02 / 0,02</td><td><span class="st s1">NEW</span></td><td>gleich weit, aber am anderen Ende des Bands</td></tr>
+</table></div>
+</details>
+
+<details class="sec" id="zeitraum"><summary>Status je Betriebsmittel über den Zeitraum</summary>
+<p>Der schwerste Status aller bewerteten Zeitschritte gilt, in dieser Reihenfolge:</p>
+<p><span class="st s1">NEW</span> <span class="st s1">WORSENED</span> <span class="st s1">EXCEEDED</span> <span class="st s2">DE-ENERGISED</span> <span class="st s2">NOT COMPARABLE</span> <span class="st s2">PRE-EXISTING</span> <span class="st s2">IMPROVED</span> <span class="st s0">RESOLVED</span> <span class="st s0">OUT OF SERVICE</span> <span class="st s0">OK</span></p>
+<p>Danach folgt ein Abgleich mit dem <b>ganzen</b> Zeitraum, damit die Zählung aufgeht: verletzte Elemente in n-0, ohne die aufgelösten, plus die neuen, ergeben die verletzten Elemente im Fall.</p>
+<div class="tbl"><table>
+<tr><th>Schwerster Schritt</th><th>Im ganzen Zeitraum</th><th>Endgültiger Status</th></tr>
+<tr><td>NEW</td><td>n-0 verletzt das Element zu irgendeiner anderen Zeit</td><td><b>WORSENED</b>. Ausnahme: Die Spannung verletzt ein Ende des Bands, das n-0 nie verletzt; dann bleibt es NEW.</td></tr>
+<tr><td>egal</td><td>n-0 verletzt, der Fall nirgends</td><td><b>RESOLVED</b></td></tr>
+<tr><td>RESOLVED</td><td>beide verletzen</td><td><b>IMPROVED</b></td></tr>
+<tr><td>OK</td><td>beide verletzen, aber außerhalb der bewerteten Schritte</td><td><b>PRE-EXISTING</b></td></tr>
+<tr><td>RESOLVED</td><td>n-0 verletzt an einem Schritt, an dem der Fall kein Ergebnis hat</td><td><b>NOT COMPARABLE</b></td></tr>
+<tr><td>OK</td><td>der Fall verletzt an einem Schritt, an dem n-0 kein Ergebnis hat</td><td><b>NOT COMPARABLE</b></td></tr>
+</table></div>
+<p>Schaltet der Fall das Betriebsmittel selbst ab, steht immer <b>OUT OF SERVICE</b> (im PDF „switched off“). Es ist dann kein Befund und zählt in keiner Stundenzahl.</p>
+<p class="note warn"><b>Das gilt für den ganzen Fall, auch für Zeiten, in denen das Betriebsmittel wieder in Betrieb ist.</b> Beispiel: Ein Fall schaltet zuerst L1 frei (00:00 bis 02:00) und danach L2 (03:00 bis 05:00). Steigt L1 während der zweiten Freischaltung auf 130 %, bleibt L1 „switched off“, steht nicht auf Seite 04, und das Urteil kann NO LIMIT EXCEEDED lauten. Nach einem Ausfall gilt dasselbe: L1 wird in (n-1)′ zu keinem Zeitpunkt überwacht. Bei mehreren zeitversetzten Freischaltungen in einem Fall diese Betriebsmittel selbst prüfen oder die Freischaltungen auf eigene Fälle verteilen.</p>
+</details>
+
+<details class="sec" id="episoden"><summary>Episoden, größte Änderung und Spitzenwerte</summary>
+<h3>Episode (Seite Violation Episodes)</h3>
+<ul>
+<li>Aufeinanderfolgende bewertete Zeitschritte mit demselben Kriterium: loading, voltage low, voltage high oder de-energised.</li>
+<li>Sie endet bei einem Schritt ohne Verletzung, ohne Wert, außerhalb der Bewertung oder vor einer Lücke im Zeitraster.</li>
+<li><b>Peak</b>: höchster Wert, bei Unterspannung der niedrigste. <b>Reference at the peak</b>: n-0 zum selben Zeitpunkt.</li>
+<li><b>End</b> ist das Ende des letzten Schritts, nicht sein Beginn. Zwei Stundenschritte ab 02:00 enden um 04:00.</li>
+<li>Status: der schwerste Schritt der Episode. Episoden der Referenz heißen EXCEEDED und haben keinen Vergleich.</li>
+</ul>
+<h3>Drei Zahlen, die oft verwechselt werden</h3>
+<div class="tbl"><table>
+<tr><th>Zahl</th><th>Rechnung</th><th>Im Beispiel</th></tr>
+<tr><td><b>Change at the same time</b><br>Largest coincident increase</td><td>größtes „Fall minus n-0“ zum selben Zeitpunkt. Bei Spannung die betragsmäßig größte Änderung, bei RESOLVED und IMPROVED die größte Abnahme.</td><td>112 − 98 = +14,0 pp</td></tr>
+<tr><td><b>Change at that time</b></td><td>am Zeitpunkt des Höchstwerts des Falls</td><td>112 − 98 = +14,0 pp</td></tr>
+<tr><td><b>Difference of the maxima</b></td><td>Höchstwert des Falls minus Höchstwert von n-0, auch zu verschiedenen Zeiten</td><td>112 − 104 = +8,0 pp</td></tr>
+</table></div>
+<p>Änderungen innerhalb der Toleranz stehen als „-“. Fehlt der Wert der anderen Seite, steht „no value“; es wird nie ein Wert von einem anderen Zeitpunkt eingesetzt.</p>
+</details>
+
+<details class="sec" id="n1ablauf"><summary>n-1 rechnen: Schritt für Schritt</summary>
+<p>PowerFactory rechnet die Lastflüsse. Das Skript bestimmt, welche, stellt alles dafür ein, prüft das Ergebnis und stellt die Einstellungen danach zurück. Für jeden Planungsfall läuft dieser Weg:</p>
+<div class="flow">
+<div class="n start"><b>1. Studienzeitpunkte bestimmen</b><small>alle QDS-Schritte, die in mindestens einem Freischaltfenster des Falls liegen; Beginn zählt mit, Ende nicht<br>ohne n-0: eigenes Raster, Vorgabe 1 h, ab Mitternacht des ersten Beginns</small></div><div class="a"></div>
+<div class="n dec"><b>Liegt ein Zeitpunkt im Fenster?</b><small>nein: n-1 des Falls wird NOT EVALUATED mit Grund</small></div><div class="a"></div>
+<div class="n"><b>2. Ausfallliste</b><small>eigene Kontingenzanalyse OA_…_N1, ein Ausfall je Betriebsmittel<br>eine frühere mit genau denselben Ausfällen wird wiederverwendet</small></div><div class="a"></div>
+<div class="n"><b>3. Was ist durch Freischaltungen schon weg?</b><small>Betriebsmittel, die abgeschaltet oder nur noch mit Abgeschaltetem verbunden sind, je Zeitpunkt</small></div><div class="a"></div>
+<div class="n"><b>4. Zeitpunkte zu Blöcken zusammenfassen</b><small>bis 4 Schritte Abstand bleiben in einem Block; die Schritte dazwischen werden gerechnet, aber nicht bewertet</small></div><div class="a"></div>
+<div class="n system"><b>5. n-1 rechnen</b><small>ein Time Sweep je Block, nur feste Freischaltungen aktiv</small></div><div class="a"></div>
+<div class="n"><b>6. Prüfen und nicht konvergierte wiederholen</b></div><div class="a"></div>
+<div class="n system"><b>7. (n-1)′ rechnen</b><small>dieselben Zeitpunkte und Ausfälle, zusätzlich die Freischaltungen des Falls; ebenfalls prüfen und wiederholen</small></div><div class="a"></div>
+<div class="n dec"><b>8. DC screening: Hat nur eine Seite einen Ausfall ausgewählt?</b><small>ja: Er wird auf der anderen Seite in AC nachgerechnet, damit beide vergleichbar sind</small></div><div class="a"></div>
+<div class="n ok"><b>9. Kopien der Ergebnisse, Einstellungen zurück</b><small>gelesen und bewertet wird erst nach der Rechnung aller Fälle</small></div>
+</div>
+<ul>
+<li>Fälle mit denselben Freischaltungen und Zeiten teilen sich beide Rechnungen. Fälle mit denselben Zeitpunkten teilen sich n-1.</li>
+<li>Scheitert ein Fall, laufen die anderen weiter. Nur wenn sich eine Einstellung nicht zurückstellen lässt, stoppt der Lauf.</li>
+</ul>
+<h3>Welche Ausfälle es gibt</h3>
+<p>Je ein Ausfall für Leitung, Zweig, Zwei-, Drei- und Vierwicklungstrafo, allgemeine Impedanz, Serien- und Parallelkompensation, SVC, Umrichter, Synchron- und Asynchronmaschine, statischen Generator, PV-System und Last. Keine Sammelschienen, keine Doppelausfälle. Eine Leitung innerhalb eines Zweigs fällt nur mit dem Zweig aus.</p>
+<p>Die Auswahl der n-1-Netze bestimmt, <b>was ausfällt</b>. Der Grid-Filter des Berichts bestimmt, <b>was überwacht wird</b>. Beide sind unabhängig. Lehnt PowerFactory ein Betriebsmittel ab, gibt es dafür keinen Ausfall, und das Log nennt es.</p>
+<h3>Was das Skript in PowerFactory einstellt</h3>
+<div class="tbl"><table>
+<tr><th>Einstellung</th><th>Wert für den Lauf</th><th>Wozu</th></tr>
+<tr><td><code>iEnableTS</code></td><td>1</td><td>viele Zeitpunkte in einem Lauf (Time Sweep)</td></tr>
+<tr><td><code>calcPeriod</code>, <code>startTime</code>, <code>endTime</code>, <code>stepSize</code>, <code>stepUnit</code></td><td>4; erster Zeitpunkt; letzter plus ein Schritt; Schrittweite</td><td>der Zeitraum des Blocks, Ende nicht eingeschlossen</td></tr>
+<tr><td><code>isPlannedOutages</code></td><td>1, ohne aktive Freischaltung 0</td><td>PowerFactory schaltet je Zeitpunkt ab, was dann freigeschaltet ist</td></tr>
+<tr><td>„Ignored“ jeder anderen Freischaltung</td><td>gesetzt</td><td>nur die gewünschten wirken</td></tr>
+<tr><td>„Not analysed“</td><td>für ausgelassene Ausfälle</td><td>Netzauswahl oder Vorauswahl</td></tr>
+<tr><td><code>iopt_Linear</code></td><td>DC screening: 3. Flow estimate und Nachrechnung: 0 (AC). Full AC: wird nicht geschrieben</td><td>Rechenart. Full AC verlässt sich darauf, dass die selbst angelegte Analyse auf AC steht.</td></tr>
+<tr><td><code>iEnableParalTS</code></td><td>nach Einstellung, Vorgabe aus</td><td>paralleler Time Sweep</td></tr>
+</table></div>
+<p>Nicht eingestellt und nicht ausgelesen werden Regelung, Stufensteller, Blindleistungsgrenzen, Lastabwurf und Inselverhalten. Es gilt, was in PowerFactory eingestellt ist.</p>
+<h3>Prüfung nach jedem Lauf</h3>
+<div class="tbl"><table>
+<tr><th>Was fehlt</th><th>Folge</th></tr>
+<tr><td>Fehlercode von PowerFactory</td><td>n-1 des Falls: NOT EVALUATED. DC screening versucht vorher Full AC.</td></tr>
+<tr><td>Für einen Zeitpunkt gibt es kein Teilergebnis</td><td>n-1 des Falls: NOT EVALUATED, weil sich die Ergebnisse den Fenstern nicht zuordnen lassen</td></tr>
+<tr><td>Ein Teilergebnis ist da, aber leer, oder sein Grundfall ist nicht konvergiert</td><td>Der Zeitpunkt gilt als nicht gerechnet, der Fall als INCOMPLETE. Trifft es alle Zeitpunkte: NOT EVALUATED</td></tr>
+<tr><td>kein Fehlercode, aber Fehler im Ausgabefenster</td><td>Warnung im Log, der Fall ist INCOMPLETE</td></tr>
+<tr><td>einzelne Ausfälle nicht konvergiert (<code>b:inoconv</code>)</td><td>genau diese einmal wiederholen</td></tr>
+</table></div>
+<div class="flow">
+<div class="n start"><b>Ausfall nicht konvergiert</b></div><div class="a"></div>
+<div class="n system"><b>Einmal wiederholen</b><small><code>forceStd = 1</code>, <code>iopt_init = 0</code>: Standardverfahren, jeder Ausfall startet wie ein eigener Lastfluss statt vom Grundfall</small></div><div class="a"></div>
+<div class="n dec"><b>jetzt konvergiert?</b></div><div class="a"></div>
+<div class="split"><div class="branch"><div class="lbl">ja</div><div class="n ok"><b>Werte der Wiederholung gelten</b><small>das Log nennt die Ausfälle</small></div></div>
+<div class="branch"><div class="lbl">nein</div><div class="n err"><b>kein Wert für alle Betriebsmittel</b><small>Status NOT_EVALUATED, Ausfall „incomplete“, Aussage INCOMPLETE</small></div></div></div>
+</div>
+<h3>Namen der Ergebniskopien</h3>
+<div class="tbl"><table>
+<tr><th>Endung</th><th>Inhalt</th></tr>
+<tr><td><code>_N1</code>, <code>_N1P</code></td><td>n-1 und (n-1)′ eines Falls</td></tr>
+<tr><td><code>_2</code>, <code>_3</code>, …</td><td>weitere Blöcke</td></tr>
+<tr><td><code>R</code></td><td>Wiederholung nicht konvergierter Ausfälle</td></tr>
+<tr><td><code>A</code></td><td>Nachrechnung für die andere Seite beim DC screening</td></tr>
+</table></div>
+<h3>Was in PowerFactory noch offen ist</h3>
+<div class="tbl"><table>
+<tr><th>Punkt</th><th>Stand</th></tr>
+<tr><td>Genauigkeit der n-1-Lastflüsse</td><td>Im Testnetz wichen konvergierte Ausfälle um bis zu 5,2 Punkte vom einzelnen Lastfluss ab, vier Ausfälle mit den Einstellungen der Wiederholung um bis zu 37,2 Punkte. Welche Lösung stimmt, ist offen. Am IEEE39 stimmten die Werte mit <code>iopt_init = 0</code> überein.</td></tr>
+<tr><td>DC screening</td><td>Am IEEE39 über eine Woche alle 4872 Verletzungen gefunden, aber langsamer als Full AC (13,3 s statt 10,4 s). Für andere Netze nicht belegt.</td></tr>
+<tr><td>„n-1 only where critical“ und (n-1)′ ohne n-1</td><td>in PowerFactory ungeprüft</td></tr>
+<tr><td>leere Teilergebnisse erkennen und wiederholen</td><td>in PowerFactory ungeprüft</td></tr>
+<tr><td>Grenzwerte nach einem Ausfall</td><td>Eigene Spannungsgrenzen für die Zeit nach einem Ausfall werden nicht gelesen. Ob sich 100 % Auslastung auf die Bemessung nach einem Ausfall beziehen, ist ungeprüft.</td></tr>
+<tr><td>Leitung, an deren einem Ende nur noch Verbraucher hängen</td><td>Sie gilt als abgeschnitten, ihr Ausfall als nicht anwendbar. Dass die Verbraucher dabei ihre Versorgung verlieren, steht nirgends im Bericht. Entscheidung offen.</td></tr>
+<tr><td>n-1 ohne n-0-Referenz</td><td>Ein Betriebsmittel, das nicht in Betrieb ist, wird nicht erkannt und erscheint als NOT_EVALUATED.</td></tr>
+</table></div>
+</details>
+
+<details class="sec" id="n1wahl"><summary>Die vier n-1-Verfahren: was in AC gerechnet wird</summary>
+<div class="tbl"><table>
+<tr><th>Verfahren</th><th>In AC gerechnet</th><th>Was ohne Ergebnis bleibt</th><th>Nimm es, wenn</th></tr>
+<tr><td><b>Full AC</b></td><td>jeder Ausfall an jedem Zeitpunkt</td><td>nur, was nicht konvergiert oder ausfällt</td><td>Spannungen, Dauer oder ein vollständiges Bild zählen</td></tr>
+<tr><td><b>DC screening</b> (Vorgabe)</td><td>Ausfälle, die PowerFactory in einem DC-Lastfluss auffällig findet</td><td>ausgelassene Ausfälle, auch ihre Spannungen</td><td>nur Überlasten gesucht werden</td></tr>
+<tr><td><b>Flow estimate</b></td><td>je Topologie der voraussichtlich schlimmste Zeitpunkt, dort alle Ausfälle</td><td>alle übrigen Zeitpunkte, damit auch die Dauer</td><td>der Höchstwert über einen langen Zeitraum zählt</td></tr>
+<tr><td><b>DC time series</b></td><td>nichts</td><td>alles; es gibt Schätzwerte im Log und im HTML, im PDF NOT EVALUATED</td><td>ein schneller Überblick reicht</td></tr>
+</table></div>
+
+<h3>DC screening</h3>
+<p>PowerFactory rechnet jeden Ausfall zuerst in DC. In AC kommt er, wenn danach irgendein Betriebsmittel eine der beiden Bedingungen erfüllt. L ist die niedrigste n-1-Grenze, normalerweise 100 %.</p>
+<ul><li>Auslastung mindestens L (<code>maxLoadAbs</code>), <b>oder</b></li><li>Auslastung mindestens 80 % von L (<code>maxLoad</code>) <b>und</b> Änderung gegen den Grundfall mindestens 5 (<code>stepLoad</code>).</li></ul>
+<div class="tool"><h3>Wird dieser Ausfall in AC gerechnet?</h3>
+<div class="bar"><label>Grenze L % <input type="number" id="dc-limit" value="100" step="any"></label><label>höchste Auslastung im DC-Grundfall % <input type="number" id="dc-base" value="92" step="any"></label></div>
+<div class="bar"><label>Betriebsmittel vor dem Ausfall % <input type="number" id="dc-before" value="70" step="any"></label><label>danach % <input type="number" id="dc-after" value="84" step="any"></label></div>
+<div id="dc-out" aria-live="polite"></div></div>
+<p>Ist schon der Grundfall an der Grenze, scheitert das Screening in PowerFactory. Das Skript hebt die absolute Grenze dann auf den aufgerundeten Grundfallwert plus 1 an und startet neu. Hilft auch das nicht, rechnet es den Block in Full AC und warnt.</p>
+<p class="note warn"><b>Lücke bei angehobener Grenze:</b> Ein Betriebsmittel zwischen L und der angehobenen Grenze, das sich um weniger als 5 ändert, löst keine AC-Rechnung aus, obwohl es überlastet ist. Nur das Log sagt, dass die Grenze angehoben wurde. Die Aussage lautet wie immer „SCREENED“.</p>
+<p>n-1 und (n-1)′ wählt PowerFactory getrennt aus. Was nur eine Seite auswählt, wird auf der anderen nachgerechnet. Was keine Seite auswählt, hat keinen Status, auch nicht OK.</p>
+
+<h3>Flow estimate</h3>
+<ol>
+<li><b>Topologien bilden:</b> Zeitpunkte mit denselben abgeschalteten Betriebsmitteln und denselben wirksamen Ausbaustufen gehören zusammen, getrennt für n-1 und (n-1)′.</li>
+<li><b>Flüsse holen:</b> Eine zusätzliche QDS je Topologie liefert P, Q und Auslastung aller Leitungen und Zweiwicklungstrafos.</li>
+<li><b>Verteilungsfaktoren (LODF) berechnen:</b> aus einem DC-Modell des Netzes. Der Faktor sagt, welcher Anteil des Flusses der ausgefallenen Leitung j auf Leitung k übergeht.</li>
+<li><b>Auslastung schätzen</b> für jeden Ausfall und jeden Zeitpunkt.</li>
+<li><b>Einen Zeitpunkt wählen:</b> den mit dem größten geschätzten Wert über der Grenze. Dort werden alle Ausfälle in AC gerechnet, auch die nicht schätzbaren, und zwar auf beiden Seiten.</li>
+</ol>
+<div class="tool"><h3>Auslastung nach einem Ausfall schätzen</h3>
+<div class="bar"><label>Fluss der ausfallenden Leitung j, MW <input type="number" id="lo-pj" value="50" step="any"></label><label>Faktor LODF <input type="number" id="lo-f" value="0.5" step="any"></label></div>
+<div class="bar"><label>Leitung k: P, MW <input type="number" id="lo-p" value="50" step="any"></label><label>Q, Mvar <input type="number" id="lo-q" value="0" step="any"></label><label>Bemessung, MVA <input type="number" id="lo-s" value="100" step="any"></label><label>Auslastung in n-0 % <input type="number" id="lo-l" value="50" step="any"></label></div>
+<div id="lo-out" aria-live="polite"></div></div>
+<p>Das Beispiel sind drei gleiche parallele Leitungen mit je 50 %. Fällt eine aus, übernimmt jede andere die Hälfte: 75 %.</p>
+<ul>
+<li>Nicht schätzbar sind Ausfälle von Erzeugern, Lasten, Dreiwicklungstrafos und Leitungen, deren Ausfall das Netz trennt.</li>
+<li>Konvergiert ein Ausfall am gewählten Zeitpunkt auch nach der Wiederholung nicht, wird er am nächstschlimmeren gerechnet, höchstens an drei Zeitpunkten je Topologie.</li>
+<li>Gibt es für eine Topologie keine n-0-Flüsse, werden alle ihre Zeitpunkte gerechnet. Scheitert die Schätzung ganz, folgt Full AC mit Warnung.</li>
+</ul>
+<h3>DC time series</h3>
+<p>Dieselbe Schätzung für alle Zeitpunkte, ohne einen einzigen n-1-Lastfluss. Verglichen wird nur, was beide Seiten enthalten. Die Schätzwerte gehen in keinen AC-Befund und kein Urteil ein.</p>
+<h3>Zusatz: „n-1 only where (n-1)′ is critical“</h3>
+<p>Vorgabe aus. Die Reihenfolge dreht sich um: erst (n-1)′, dann n-1 nur für Ausfälle, die in (n-1)′ zu diesem Zeitpunkt eine Verletzung haben, nicht konvergieren oder (bei Full AC) ohne Zeile sind. NEW, WORSENED, PRE_EXISTING und IMPROVED bleiben vollständig. OK, RESOLVED und die Zahlen für n-1 allein gelten dann nur für das Gerechnete.</p>
+</details>
+
+<details class="sec" id="n1lesen"><summary>Was in einer n-1-Ergebniszelle stehen kann</summary>
+<p>PowerFactory legt je Zeitpunkt ein Teilergebnis an: eine Zeile je Ausfall, eine Spalte je Betriebsmittel und Größe. Gelesen werden <code>c:loading</code> und bei bewerteter Spannung <code>m:u</code>, nur für Betriebsmittel im Grid-Filter des Berichts. Die erste Zeile ist der Grundfall und wird nicht bewertet.</p>
+<div class="tbl"><table>
+<tr><th>In der Zelle</th><th>Bedeutung</th><th>Status</th></tr>
+<tr><td>Zahl</td><td>Wert außerhalb der Aufzeichnungsgrenzen</td><td>nach Vergleich mit der Grenze</td></tr>
+<tr><td>Code 3</td><td>nicht aufgezeichnet, liegt innerhalb der Aufzeichnungsgrenzen</td><td>keine Verletzung, wenn die Aufzeichnungsgrenze das beweist; sonst NOT_EVALUATED</td></tr>
+<tr><td>Zeile da, aber Ausfall nicht konvergiert</td><td>alle Werte der Zeile werden verworfen, auch wenn Zahlen dastehen</td><td>NOT_EVALUATED für jedes Betriebsmittel</td></tr>
+<tr><td>kein lesbarer Wert, obwohl konvergiert</td><td>zum Beispiel ein durch den Ausfall abgetrenntes Betriebsmittel</td><td>NOT_EVALUATED</td></tr>
+<tr><td>kein Wert, und n-0 hat zu diesem Zeitpunkt auch keinen</td><td>Betriebsmittel ist nicht in Betrieb, etwa vor seiner Ausbaustufe</td><td>kein Befund, nur gezählt</td></tr>
+</table></div>
+<p>Die Aufzeichnungsgrenzen <code>loadmax</code>, <code>vlmin</code> und <code>vlmax</code> liest das Skript aus der Kontingenzanalyse, setzt sie aber nicht. Beispiel: Wird ab 80 % aufgezeichnet und liegt die Grenze bei 100 %, ist ein nicht aufgezeichneter Wert sicher keine Verletzung. Wird erst ab 110 % aufgezeichnet, ist er unbekannt. „Höchste Auslastung“ heißt nach einem Ausfall deshalb: der höchste <b>aufgezeichnete</b> Wert.</p>
+</details>
+
+<details class="sec" id="n1klasse"><summary>Status nach einem Ausfall: (n-1)′ gegen n-1</summary>
+<p>Verglichen wird immer derselbe Zeitpunkt, derselbe Ausfall, dasselbe Betriebsmittel und dieselbe Größe. Die Grenze ist auf beiden Seiten gleich:</p>
+<ul><li><b>Auslastung:</b> 100 % der Bemessung, auf die PowerFactory sich bezieht, oder ein eigener Wert für n-1. Die Grenzen für Leitungen und Trafos aus n-0 gelten hier <b>nicht</b>.</li><li><b>Spannung:</b> dasselbe Band wie in n-0.</li></ul>
+<div class="tool"><h3>Einzelbefund bewerten</h3>
+<div class="bar"><label>Kriterium <select id="n1-crit"><option value="loading">Auslastung</option><option value="voltage_low">Unterspannung</option><option value="voltage_high">Überspannung</option></select></label><label>Grenze <input type="number" step="any" id="n1-limit"></label><label>Toleranz verschärft/verbessert <input type="number" step="any" min="0" id="n1-tol"></label><label>Aufzeichnungsgrenze <input type="number" step="any" id="n1-bound"></label></div>
+<div class="bar"><label>n-1 <select id="n1-sa"></select><input type="number" step="any" id="n1-a" aria-label="Wert n-1"></label><label>(n-1)′ <select id="n1-sb"></select><input type="number" step="any" id="n1-b" aria-label="Wert (n-1)′"></label></div>
+<div id="n1-out" aria-live="polite"></div></div>
+<h3>Zuerst: Hat der Ausfall auf beiden Seiten eine Ergebniszeile?</h3>
+<div class="tbl"><table>
+<tr><th>Lage</th><th>Status</th><th>Lücke?</th></tr>
+<tr><td>In (n-1)′ ist sein Betriebsmittel zu diesem Zeitpunkt abgeschaltet oder abgeschnitten</td><td>NOT_APPLICABLE</td><td>nein</td></tr>
+<tr><td>auf beiden Seiten nicht in Betrieb</td><td>nicht verglichen, zählt als nicht anwendbar</td><td>nein</td></tr>
+<tr><td>vom Verfahren auf beiden Seiten ausgelassen</td><td>keiner, „screened out“</td><td>eigene Aussage SCREENED</td></tr>
+<tr><td>n-1 war nicht nötig („n-1 only where critical“)</td><td>keiner</td><td>nein</td></tr>
+<tr><td>n-1 war nötig, fehlt aber</td><td>NOT_EVALUATED</td><td>ja</td></tr>
+<tr><td>Zeile fehlt ohne bekannten Grund</td><td>FAILED</td><td>ja</td></tr>
+</table></div>
+<h3>Dann: der Wert</h3>
+<div class="flow">
+<div class="n dec"><b>Beide Seiten bekannt?</b><small>nein (nicht konvergiert, kein Wert, Aufzeichnungsgrenze beweist nichts): NOT_EVALUATED</small></div><div class="a"></div>
+<div class="n"><b>Überschreitung je Seite</b><small>Auslastung − Grenze · Umin − U · U − Umax<br>verletzt, wenn größer als Toleranz an der Grenze (0) + Rechentoleranz (1e-9)</small></div><div class="a"></div>
+<div class="split">
+<div class="branch"><div class="lbl">nur (n-1)′ verletzt</div><div class="n err"><b>NEW</b></div></div>
+<div class="branch"><div class="lbl">beide verletzt</div><div class="n"><b>Unterschied der Überschreitungen</b><small>mehr als +0,1 pp / +0,001 p.u.: WORSENED<br>mehr als −0,1 pp / −0,001 p.u.: IMPROVED<br>dazwischen: PRE_EXISTING</small></div></div>
+<div class="branch"><div class="lbl">nur n-1 verletzt</div><div class="n"><b>RESOLVED</b></div></div>
+<div class="branch"><div class="lbl">keine</div><div class="n ok"><b>OK</b></div></div></div>
+</div>
+<p>NOT_COMPARABLE entstünde bei verschiedenen Grenzwerten. Weil beide Seiten dieselbe Grenze bekommen, kommt es im normalen Lauf nicht vor.</p>
+<p>Wurde nur eine Seite aufgezeichnet, steht der Status fest, aber es gibt keine Änderung: „inside recording limits“ und „-“.</p>
+<p class="note">Unter- und Überspannung werden in den Statistiken einzeln gezählt. Wechselt ein Knoten von zu niedrig nach zu hoch, ist die Unterspannung RESOLVED und die Überspannung NEW. Auf Seite 08 steht der Knoten als NEW.</p>
+<p class="note warn"><b>Irreführender Grund im Bericht:</b> Konvergiert ein Ausfall nur in (n-1)′ nicht, nennt „Not assessed“ als Ursache „a value in n-1 but none in (n-1)′: switched off or cut off by the case's planned outages“. Der Status NOT_EVALUATED stimmt, die Ursache nicht. Welche Ausfälle nicht konvergierten, steht im Log.</p>
+</details>
+
+<details class="sec" id="n1zaehlen"><summary>Zählen nach Ausfällen: Befund, Zeitraum, Element, Ausfall</summary>
+<div class="tbl"><table>
+<tr><th>Zählweise</th><th>Eins ist …</th><th>Wo</th></tr>
+<tr><td>Single finding</td><td>ein Betriebsmittel und Kriterium, ein Zeitpunkt, ein Ausfall. Eine lange Überlast ergibt viele davon.</td><td>HTML</td></tr>
+<tr><td>Violation period</td><td>aufeinanderfolgende Zeitpunkte mit gleichem Ausfall, Element, Kriterium und Status</td><td>HTML</td></tr>
+<tr><td>Element</td><td>ein Betriebsmittel je Größe, mit seinem schwersten Befund</td><td>PDF Seite 08, HTML</td></tr>
+<tr><td>Contingency</td><td>ein Ausfall mit seinen Zeitpunkten und betroffenen Elementen</td><td>PDF Seite 08 (Register), HTML (Matrix)</td></tr>
+</table></div>
+<h3>Der schwerste Befund eines Elements</h3>
+<p>Nur Verletzungen zählen: NEW, WORSENED, PRE_EXISTING, IMPROVED, RESOLVED, in dieser Reihenfolge. Bei gleichem Status gewinnt die größere Überschreitung, dann die größere Änderung. FAILED und NOT_EVALUATED werden getrennt als „Not assessable“ gezählt, damit eine Lücke keine Verletzung verdeckt.</p>
+<p>Ein Element mit einem kleinen NEW und einem großen WORSENED steht also als NEW in der Liste. „Findings by element“ zeigt deshalb zusätzlich alle beobachteten Status und den größten Wert je Status.</p>
+<div class="tbl"><table>
+<tr><th>Beispiel: Leitung L7, Grenze 100 %</th><th>n-1</th><th>(n-1)′</th><th>Status</th></tr>
+<tr><td>03:00, Ausfall A</td><td>98 %</td><td>101 %</td><td><span class="st s1">NEW</span></td></tr>
+<tr><td>04:00, Ausfall A</td><td>99 %</td><td>103 %</td><td><span class="st s1">NEW</span></td></tr>
+<tr><td>04:00, Ausfall B</td><td>110 %</td><td>125 %</td><td><span class="st s1">WORSENED</span></td></tr>
+<tr><td>05:00, Ausfall C</td><td>95 %</td><td>nicht konvergiert</td><td><span class="st s2">NOT_EVALUATED</span></td></tr>
+</table></div>
+<p>Auf Seite 08 steht L7 einmal: NEW, 04:00, Ausfall A, 99.0 % gegen 103.0 %, +4.0 pp. „Worst value“ nennt 125 % nach Ausfall B. In der Übersicht zählt L7 unter „New“ und zusätzlich unter „Not assessable“.</p>
+<h3>Die Bilanz: kein Wert geht verloren</h3>
+<p>Erwartet werden Ausfälle × Zeitpunkte × Kriterien der überwachten Betriebsmittel. Ein Knoten zählt doppelt, für Unter- und Überspannung. Jeder Wert steht in genau einer Spalte auf Seite 10:</p>
+<div class="tbl"><table>
+<tr><th>Spalte</th><th>Was darin steht</th><th>Macht unvollständig?</th></tr>
+<tr><td>Values evaluated</td><td>OK, NEW, WORSENED, PRE_EXISTING, IMPROVED, RESOLVED</td><td>nein</td></tr>
+<tr><td>Not applicable</td><td>Ausfall oder Betriebsmittel nicht in Betrieb</td><td>nein; wird vom Soll abgezogen</td></tr>
+<tr><td>Failed</td><td>Ergebniszeile fehlt ohne bekannten Grund</td><td>ja</td></tr>
+<tr><td>Not evaluated</td><td>nicht konvergiert, kein Wert, Zeitpunkt nicht gerechnet, nötiges n-1 fehlt</td><td>ja</td></tr>
+<tr><td>Not comparable</td><td>n-1 war nicht nötig („n-1 only where critical“)</td><td>nein, senkt aber den ausgewerteten Anteil</td></tr>
+<tr><td>Screened out</td><td>vom Verfahren ausgelassen</td><td>eigene Aussage „SCREENED“</td></tr>
+</table></div>
+<p><b>Evaluated share of applicable</b> = ausgewertet ÷ (erwartet − nicht anwendbar). Beispiel: 1.000 erwartet, 100 nicht anwendbar, 855 ausgewertet ergibt 855 ÷ 900 = 95,0 %.</p>
+<h3>Zustand eines Ausfalls im Register</h3>
+<p>„critical, incomplete“, „critical“, „incomplete“, „not selected by screening“, „not critical where calculated“, „examined, not critical“, „not critical in (n-1)′“, „not applicable“. „Not critical“ steht nie bei einem Ausfall, bei dem ein Zeitpunkt fehlt oder ein Element keinen brauchbaren Wert hat.</p>
+</details>
+
+<details class="sec" id="urteil"><summary>Das Urteil je Fall (Assessment)</summary>
+<p>Das Urteil gilt für (n-0)′ gegen n-0. Die erste zutreffende Zeile entscheidet:</p>
+<div class="tool" id="verdict"><h3>Urteil bestimmen</h3><div class="bar" id="verdict-in"></div><div id="verdict-out" aria-live="polite"></div></div>
+<div class="tbl"><table>
+<tr><th>Nr.</th><th>Bedingung</th><th>Urteil</th></tr>
+<tr class="r1"><td>1</td><td>Auslastung <b>und</b> Spannung NEW, WORSENED oder EXCEEDED</td><td>OVERLOAD + VOLTAGE BAND</td></tr>
+<tr class="r1"><td>2</td><td>nur Auslastung</td><td>OVERLOAD</td></tr>
+<tr class="r1"><td>3</td><td>nur Spannung</td><td>VOLTAGE BAND</td></tr>
+<tr class="r2"><td>4</td><td>Knoten verlieren durch den Fall die Spannung</td><td>DE-ENERGISED NODES</td></tr>
+<tr class="r2"><td>5</td><td>Leitungen oder Trafos haben nur im Fall keinen Wert</td><td>DE-ENERGISED</td></tr>
+<tr class="r2"><td>6</td><td>Abdeckung unter 99,9 %, Schritte ohne Ergebnis oder eine nicht vergleichbare Verletzung</td><td>INCOMPLETE COVERAGE</td></tr>
+<tr class="r2"><td>7</td><td>PRE-EXISTING oder IMPROVED vorhanden</td><td>NO ADDITIONAL VIOLATION</td></tr>
+<tr><td>8</td><td>sonst</td><td>NO LIMIT EXCEEDED</td></tr>
+</table></div>
+<p>Ohne Vergleich gibt es andere Einträge: NO RESULT DATA IN WINDOW, NOT EVALUATED (beide gelb) und NOT SIMULATED (neutral, wenn n-0 nicht Teil des Laufs war).</p>
+<p class="note warn">Ein rotes Urteil verdeckt eine Lücke: Bei OVERLOAD steht „incomplete“ nicht im Urteil, sondern im Text darunter und in der Spalte Completeness. Deshalb beide lesen.</p>
+<h3>n-1 im selben Feld</h3>
+<p>Unter dem Urteil steht eine n-1-Zeile, zum Beispiel „n-1: 2 new, 1 worsened“. Sie ändert den Text des Urteils nicht, wohl aber die <b>Farbe</b>: Ein neutraler oder gelber Fall wird rot, wenn n-1 neue oder verschärfte Elemente findet.</p>
+<h3>Welches Element genannt wird</h3>
+<p>„Highest loading“ nennt zuerst das am höchsten belastete Element, das der Fall <b>verursacht</b>. Nur ohne verursachte Überlast ist es das am höchsten belastete überhaupt. Eine höhere, aber schon in n-0 vorhandene Überlast steht deshalb nicht hier, sondern auf den Seiten Lines und Transformers.</p>
+</details>
+
+<details class="sec" id="aussage"><summary>Die Gesamtaussage je Fall und Ebene (Overall statement)</summary>
+<p>Diese Zeile steht im PDF auf Seite 02 und im HTML auf mehreren Reitern. Sie trennt drei Fragen, damit keine die andere verdeckt: Ist eine Grenze verletzt? Hat der Fall das bewirkt? Ist alles geprüft?</p>
+<div class="tool" id="statement"><h3>Aussage zusammensetzen</h3><div class="bar" id="statement-in"></div><div id="statement-out" aria-live="polite"></div></div>
+<div class="tbl"><table>
+<tr><th>Spalte</th><th>Woher</th></tr>
+<tr><td>Limits</td><td>LIMIT VIOLATED, sobald ein Element an einem bewerteten Zeitpunkt verletzt ist. Unabhängig davon, wer es verursacht.</td></tr>
+<tr><td>Effect of the planned outages</td><td>Anzahl der Elemente je Status, zum Beispiel „2 new · 1 pre-existing“; sonst „no new or changed violation“</td></tr>
+<tr><td>Completeness</td><td>COMPLETE oder INCOMPLETE; nach einem Ausfall mit „FULL AC –“ oder „SCREENED – SELECTED AC“ davor</td></tr>
+<tr><td>Results missing</td><td>die Gründe in Worten: Abdeckung, nicht verwendbare Schritte, nicht vergleichbare Elemente, fehlende Zeitpunkte, fehlgeschlagene Paare</td></tr>
+</table></div>
+<p>Rot: neue oder verschärfte Befunde. Hier zählt auch DE-ENERGISED dazu, im Urteil ist es nur gelb. Gelb: Grenze verletzt, unvollständig oder Screening. Neutral: vollständig gerechnet und nichts verletzt.</p>
+</details>
+<details class="sec" id="tabellen"><summary>Aus Befunden werden Berichtstabellen</summary>
+<p>PDF und HTML bewerten nichts selbst. Beide bekommen dieselben 51 Tabellen. Hier wird aus Zahlen auch Text: Der Bericht zeigt gerundete Werte, bewertet wurde vorher mit den ungerundeten.</p>
+<div class="flow">
+<div class="n start"><b>Vergleiche, Statistiken und Urteile aller Fälle</b></div><div class="a"></div>
+<div class="n"><b>Kopfdaten, Fälle, Qualitätsprüfungen</b><small>ReportMeta, Cases, ModelQuality</small></div><div class="a"></div>
+<div class="n"><b>Listen je Betriebsmittel</b><small>ChangeLine, ChangeTransformer, ChangeVoltage</small></div><div class="a"></div>
+<div class="n"><b>Statistiken und n-1-Tabellen</b><small>Coverage, ContingencyRegister, NminusElement und weitere</small></div><div class="a"></div>
+<div class="n"><b>Fallzusammenfassung, Gesamtaussage, Freischaltzustände, Reserven</b><small>CaseSummary zählt genau die Zeilen der Listen darüber</small></div><div class="a"></div>
+<div class="n dec"><b>Prüfung gegen den Datenvertrag 7.6</b><small>unbekannte Felder, falsche Typen, leere Pflichtfelder</small></div><div class="a"></div>
+<div class="split"><div class="branch"><div class="lbl">ungültig</div><div class="n err"><b>Abbruch vor dem Schreiben</b><small>Meldung mit Tabelle, Zeile und Feld</small></div></div>
+<div class="branch"><div class="lbl">gültig</div><div class="n ok"><b>PDF-Weg, danach HTML-Weg</b></div></div></div>
+</div>
+<h3>Rundung</h3>
+<div class="tbl"><table>
+<tr><th>Größe</th><th>Anzeige</th><th>Folge</th></tr>
+<tr><td>Auslastung und Änderung</td><td>eine Nachkommastelle, % und pp</td><td>100,04 % erscheint als „100.0 %“ und ist trotzdem verletzt</td></tr>
+<tr><td>Spannung</td><td>drei Nachkommastellen, p.u.</td><td></td></tr>
+<tr><td>Dauer</td><td>unter 10 h zwei Stellen, darüber eine</td><td></td></tr>
+<tr><td>Anteil</td><td>eine Stelle, zwischen 0,1 % und 99,9 %</td><td>„100 %“ nur, wenn es als vollständig gilt</td></tr>
+<tr><td>Überschreitung nach einem Ausfall</td><td>wie die Größe</td><td>rundet sie auf null, steht „&lt; 0.1 pp“ statt null</td></tr>
+</table></div>
+<p>Ein Strich „-“ heißt je nach Spalte „trifft nicht zu“ oder „innerhalb der Toleranz“. „n/a“ heißt: Es gibt keine Zeitreihe für dieses Element.</p>
+<h3>Welche Tabellen gedruckt werden</h3>
+<p>Das PDF druckt 20 der 51 Tabellen. Die übrigen 31 werden ebenfalls in die Berichtsdatenbank geschrieben, aber von keiner Seite gelesen; ein Teil davon versorgt den HTML-Bericht. Einige Felder gehen gar nicht nach PowerFactory, sondern nur ins HTML, etwa die Pfade der Betriebsmittel und ungerundete Werte.</p>
+</details>
+
+<details class="sec" id="pdfweg"><summary>So entsteht das PDF</summary>
+<div class="flow">
+<div class="n start"><b>Geprüfte Tabellen</b></div><div class="a"></div>
+<div class="n dec"><b>Liegt das Skript unter einem IntReport?</b></div><div class="a"></div>
+<div class="split"><div class="branch"><div class="lbl">nein</div><div class="n"><b>Eigenständiger Lauf</b><small>alles wird gerechnet und geprüft, aber nichts in einen PowerFactory-Bericht geschrieben</small></div></div>
+<div class="branch"><div class="lbl">ja</div><div class="n system"><b>Reset</b><small>der alte Inhalt der Berichtsdatenbank wird gelöscht</small></div><div class="a"></div><div class="n system"><b>CreateTable und CreateField je Tabelle</b><small>PowerFactory stellt dem Namen „Scripted“ voran</small></div><div class="a"></div><div class="n system"><b>SetValue je Zelle</b><small>leere Zellen werden ausgelassen; das Log meldet den Fortschritt</small></div><div class="a"></div><div class="n dec"><b>Fehlercode?</b><small>ja: Datenbank wird geleert, der Lauf bricht mit Tabelle, Feld und Zeile ab</small></div></div></div>
+<div class="a"></div>
+<div class="n user"><b>Bericht in PowerFactory ausführen</b><small>das Skript stößt den Druck bewusst nicht selbst an</small></div><div class="a"></div>
+<div class="n system"><b>Stimulsoft füllt die 13 Seiten</b><small>jede Zeile einer Tabelle wird eine Druckzeile</small></div><div class="a"></div>
+<div class="n ok"><b>PDF exportieren</b></div>
+</div>
+<ul>
+<li>Jede Seite liest nur ihre Tabellen. In den Seiten wird nicht gerechnet; sie drucken fertigen Text.</li>
+<li>Ist eine Tabelle leer, druckt die Seite einen Hinweis wie „No line is over its limit in Reference or in any case.“ Dafür schreibt das Skript die Namen der leeren Tabellen in ein eigenes Feld.</li>
+<li>Die Listen im PDF sind nicht gekürzt.</li>
+<li>Wird der Bericht erneut ausgeführt, ohne dass das Skript lief, zeigt er die zuletzt geschriebenen Daten. „Generated at“ auf dem Deckblatt nennt den Zeitpunkt.</li>
+</ul>
+<h3>Farben</h3>
+<div class="tbl"><table>
+<tr><th>Farbe</th><th>Seiten</th><th>Bedeutung</th></tr>
+<tr class="r1"><td>rot</td><td>02 bis 08</td><td>neu, verschärft oder EXCEEDED. Auf 04 bis 06 auch de-energised, bei Reserven jeder Wert jenseits der Grenze</td></tr>
+<tr class="r2"><td>gelb</td><td>02 bis 08, 10</td><td>schon vorhanden, nicht vergleichbar, unvollständig, ausgelassen; bei Reserven: Warnschwelle erreicht. IMPROVED ist gelb, außer auf 04 bis 06.</td></tr>
+<tr class="r3"><td>grün</td><td>nur 04 bis 06</td><td>improved und resolved</td></tr>
+<tr><td>ohne</td><td>alle</td><td>kein Befund oder „switched off“</td></tr>
+<tr><td>rote Schrift</td><td>10, Spalte Status</td><td>FAIL und WARNING</td></tr>
+<tr><td>blau, hellblau, gelb</td><td>09</td><td>alle Ausfälle in AC gerechnet · nur die Auswahl · mindestens einer ohne Ergebnis</td></tr>
+</table></div>
+</details>
+
+<details class="sec" id="pdfspalten"><summary>Jede Spalte im PDF: woher sie kommt</summary>
+<p>Die Spalten der 13 Seiten. Verwandte Spalten stehen in einer Zeile zusammen. Titel, die auf der Seite Node Voltages anders lauten, stehen in Klammern dabei.</p>
+<div class="filter"><label>Seite <select id="pdf-page"></select></label><input type="search" id="pdf-find" placeholder="Spalte, Bedeutung oder Funktion" aria-label="Spalten durchsuchen"><span id="pdf-count" role="status"></span></div>
+<div class="sticky"><table id="pdftab"><thead><tr><th>Seite</th><th>Tabelle</th><th>Spalte</th><th>So entsteht der Wert</th><th>Code</th></tr></thead><tbody></tbody></table></div>
+</details>
+
+<details class="sec" id="htmlweg"><summary>So entsteht der HTML-Bericht</summary>
+<div class="flow">
+<div class="n start"><b>PDF-Tabellen sind geschrieben</b><small>der HTML-Bericht kommt immer danach und nur, wenn er angehakt ist</small></div><div class="a"></div>
+<div class="n"><b>Zusätze sammeln</b><small>Verteilungen, Zeitverläufe, Kennzahlen, Studienzeitpunkte, Netzstände, DC-Schätzungen</small></div><div class="a"></div>
+<div class="n"><b>Alles in eine JSON-Datei</b><small>OutageAssessment/reports im Benutzerordner</small></div><div class="a"></div>
+<div class="n"><b>Aus den vollständigen Listen zählen</b><small>Überlasten in Klassen zu 5 pp, Ranglisten, Kontingenzmatrix, Engpass je Freischaltzustand</small></div><div class="a"></div>
+<div class="n"><b>Lange Listen für die Anzeige kürzen</b><small>meist 2000 Zeilen je Fall, Ausfallregister 500, Rangliste 100, Balken 30; schwerste zuerst</small></div><div class="a"></div>
+<div class="n"><b>Pfade durch Nummern ersetzen, Grids zuordnen</b><small>daraus wird die Auswahl „Every grid“ über jeder Tabelle</small></div><div class="a"></div>
+<div class="n"><b>Daten in die Vorlage einsetzen</b><small>eine Teildatei, die erst am Ende umbenannt wird</small></div><div class="a"></div>
+<div class="split"><div class="branch"><div class="lbl">Fehler</div><div class="n err"><b>nur eine Warnung im Log</b><small>JSON und .log bleiben liegen, Rechnung und PDF gelten</small></div></div>
+<div class="branch"><div class="lbl">fertig</div><div class="n ok"><b>Studie_Lauf.html</b><small>im gewählten Ordner, sonst im Studienordner der Installation, notfalls auf dem Schreibtisch</small></div></div></div>
+</div>
+<p>Die Vorgabe erledigt das innerhalb von PowerFactory. Mit <code>EXTERNAL_PROCESSES = True</code> in <code>config.py</code> schreibt ein eigenes Programm den Bericht, und der Lauf wartet nicht darauf.</p>
+<h3>Was der Browser macht</h3>
+<p>Die Seite baut Tabellen und Bilder aus den mitgelieferten Daten. Filtern, Sortieren und Zoomen ändern nur die Anzeige. Kein Status und kein Urteil wird im Browser bestimmt.</p>
+<h3>Woher die Bilder ihre Zahlen haben</h3>
+<div class="tbl"><table>
+<tr><th>Bild</th><th>Datenquelle</th><th>Genauigkeit</th></tr>
+<tr><td>Verteilungen</td><td>jeder Wert aller Zeitschritte, in Klassen gezählt</td><td>1 % oder 0,005 p.u. je Klasse</td></tr>
+<tr><td>Zeitverlauf eines Betriebsmittels</td><td>aufgezeichneter Verlauf der wichtigsten Elemente: Verletzungen zuerst</td><td>0,1 % oder 0,0001 p.u.; bis zu 200 Elemente je Art, zusammen höchstens etwa eine Million Werte</td></tr>
+<tr><td>Höchste Auslastung über der Zeit</td><td>Hüllkurve aus <b>allen</b> Elementen, je Zeitschritt der äußerste Wert</td><td>0,1 % oder 0,0001 p.u.</td></tr>
+<tr><td>Kontingenzmatrix</td><td>alle Einzelbefunde; gezeigt werden die 15 schwersten Ausfälle gegen 10 Elemente</td><td>„?“ heißt: nicht bekannt, nicht „in Ordnung“</td></tr>
+<tr><td>Engpass je Zustand</td><td>nur neue und verschärfte Befunde: Auslastung vor Spannung, dann die größte Überschreitung</td><td></td></tr>
+<tr><td>Kennzahlen und Netzzustandsmatrix</td><td><code>core/key_figures.py</code>; n-0 zählt hier nur die Zeitschritte, an denen auch (n-0)′ bewertet wird</td><td>kann kleiner sein als im Reiter Reference Network</td></tr>
+</table></div>
+</details>
+
+<details class="sec" id="htmlreiter"><summary>HTML-Reiter: was wo steht und woher es kommt</summary>
+<div class="tbl"><table>
+<tr><th>Reiter</th><th>Inhalt</th><th>Quelle</th></tr>
+<tr><td><b>Assessment Overview</b></td><td>Deckblatt, „Restrictions to know first“, Ergebnis über alle Fälle, „Planning cases compared“, schlimmster Engpass je Fall, Kennzahlen, Netzzustandsmatrix, gemeinsame Zeitachse</td><td>CaseOverview, Coverage, AssessmentSettings, OutageStates, Kennzahlen, Engpässe</td></tr>
+<tr><td><b>Planning Cases</b></td><td>alles zu einem Fall: Freischaltungen, Zustände auf der Zeitachse, Ergebnisqualität, Befunde, Ausfälle, Reserven, Dauern, „Further investigation needed“</td><td>Cases, OutageWindows, OutageStates, Episodes, ContingencyEvents, Reserves, Durations</td></tr>
+<tr><td><b>Reference Network</b></td><td>Definition der Referenz, höchste Werte, Verletzungen ohne Freischaltung, Reserven, Bilanz der n-1-Referenz</td><td>ReferenceFindings, CaseOverview (Zeilen der Referenz), Coverage</td></tr>
+<tr><td><b>(n-0)′ Analysis</b></td><td>Ergebnis je Fall, Befunde, Balken je Verletzungsperiode, die 30 höchstbelasteten Leitungen, Verläufe, Reserven, Dauern</td><td>CaseOverview, Episodes, LineLoadingBars, ChangeLine/-Transformer/-Voltage, Verläufe</td></tr>
+<tr><td><b>(n-1)′ Analysis</b></td><td>Ergebnis je Fall, kritische Elemente über der Zeit, Befunde je Status, Matrix, Ranglisten, Ablaufbild der Rechnung, Einzelbefunde</td><td>CaseOverview, NminusSummary, NminusElement, ContingencyEvents, ContingencyRegister, Studienzeitpunkte</td></tr>
+<tr><td><b>Distributions</b></td><td>wie oft jeder Wert vorkommt, Referenz gegen Fall, Dauerlinie</td><td>Verteilungen aus <code>core/profiles.py</code></td></tr>
+<tr><td><b>Time of day</b></td><td>Zeitanteil mit Verletzung und typische Werte je Stunde, Tagesabschnitt, Wochentag, Monat</td><td>Verläufe aus <code>core/profiles.py</code>, im Browser nach Uhrzeit zusammengefasst</td></tr>
+<tr><td><b>Detailed Analysis</b></td><td>Verlauf je Betriebsmittel, Zeitachse aller Fälle, alle Tabellen</td><td>alle Tabellen</td></tr>
+<tr><td><b>Calculation Quality</b></td><td>Einschränkungen, was gerechnet wurde, Abdeckung, Konvergenz je Zeitschritt, nicht bewertbare Werte, Prüfungen, Einstellungen, Ergebnisobjekte</td><td>ModelQuality, Coverage, QualityRegister, AssessmentSettings, ResultProvenance</td></tr>
+</table></div>
+<p>Ohne n-1 im Lauf sagt der Reiter (n-1)′ Analysis, dass über Ausfälle nichts bekannt ist. Mit „DC time series“ zeigt er nur geschätzte Auslastungen und nennt sie so.</p>
+<p>Der <b>i</b>-Knopf neben einem Titel erklärt dieselbe Rechnung direkt im Bericht.</p>
+</details>
+
+<details class="sec" id="unterschiede"><summary>PDF und HTML im Vergleich</summary>
+<div class="tbl"><table>
+<tr><th></th><th>PDF</th><th>HTML</th></tr>
+<tr><td>Bewertung</td><td colspan="2">identisch: dieselben Tabellen desselben Laufs</td></tr>
+<tr><td>Listen</td><td>vollständig</td><td>lange Listen gekürzt, schwerste zuerst. „Shortened lists“ nennt gezeigte und vorhandene Zeilen; Zählungen verwenden alle.</td></tr>
+<tr><td>Einzelbefunde nach Ausfällen</td><td>nur der schwerste je Element und die Zusammenfassung</td><td>jeder Befund mit Zeitpunkt, Ausfall und beiden Werten</td></tr>
+<tr><td>Verläufe, Verteilungen, Tageszeit</td><td>nein</td><td>ja</td></tr>
+<tr><td>DC-Schätzwerte</td><td>nein</td><td>ja, als Schätzung benannt</td></tr>
+<tr><td>Untersuchte n-1-Zeitpunkte</td><td>Seite 09: eine Zelle je Uhrstunde. Bei mehreren Zeitpunkten in einer Stunde steht die kleinste Anzahl und der schlechteste Zustand.</td><td>jeder Zeitpunkt einzeln</td></tr>
+<tr><td>Wenn das Schreiben scheitert</td><td>der Lauf bricht mit Fehler ab</td><td>Warnung; PDF und Ergebnisobjekte bleiben</td></tr>
+</table></div>
+<p>Weichen beide voneinander ab, stammen sie fast sicher aus verschiedenen Läufen. Vergleichen: „Run“ in der Kopfzeile des PDF und der Zeitstempel im Dateinamen der HTML-Datei.</p>
+</details>
+
+<details class="sec" id="fehler"><summary>Wenn etwas fehlt oder abbricht</summary>
+<div class="tbl"><table>
+<tr><th>Was passiert</th><th>Folge</th><th>Wo man es sieht</th></tr>
+<tr><td>QDS eines Falls scheitert oder ist nicht lesbar</td><td>nur dieser Fall wird NOT EVALUATED</td><td>Seite 02, 10 und 08 („Not assessed“, wenn n-1 betroffen ist)</td></tr>
+<tr><td>einzelne Zeitschritte ohne Konvergenz</td><td>Schritte fehlen, Urteil höchstens INCOMPLETE COVERAGE, falls keine Verletzung gefunden wurde</td><td>Seite 02 „Results missing“, Seite 10; HTML: Convergence</td></tr>
+<tr><td>Fenster liegt zum Teil außerhalb des Zeitraums</td><td>Abdeckung unter 100 %</td><td>„Outage time covered“, Prüfung „Outage window coverage“</td></tr>
+<tr><td>Freischaltung ohne Wirkung</td><td>Warnung, das Urteil bleibt stehen</td><td>Seite 10 „Outages applied“</td></tr>
+<tr><td>n-1 eines Falls scheitert</td><td>n-0 bleibt gültig, n-1 dieses Falls wird NOT EVALUATED</td><td>Seite 08 „Basis“ mit Grund</td></tr>
+<tr><td>ein Ausfall konvergiert auch in der Wiederholung nicht</td><td>NOT_EVALUATED, die n-1-Aussage wird INCOMPLETE; gefundene Verletzungen bleiben</td><td>Seite 08 „Not assessed“ und Register „incomplete“</td></tr>
+<tr><td>PowerFactory liefert zu einzelnen Zeitpunkten nur leere n-1-Ergebnisse</td><td>Lauf endet mit der Meldung INCOMPLETE, Aussage unvollständig</td><td>Seite 08, 09 (gelb), Log</td></tr>
+<tr><td>Einstellungen lassen sich nicht zurückstellen</td><td>der ganze Lauf bricht ab</td><td>Fehlermeldung im Ausgabefenster</td></tr>
+<tr><td>Tabelle verletzt den Datenvertrag</td><td>Abbruch vor dem Schreiben</td><td>Meldung nennt Tabelle, Zeile, Feld</td></tr>
+<tr><td>HTML kann nicht geschrieben werden</td><td>nur Warnung</td><td>.log in OutageAssessment/reports</td></tr>
+</table></div>
+<h3>Was das Tool nicht prüft</h3>
+<ul>
+<li>Es gibt keine Freigabe und keinen Nachweis der n-1-Sicherheit. Versorgungssicherheit, Schutzkoordination und sicheres Freischalten werden nicht bewertet.</li>
+<li>Nicht ausgelesen werden: die Spannungsgrenzen nach einem Fehler, der Bezug der Bemessungsströme, Inselbildung, nicht versorgte Last und Abhilfemaßnahmen. Seite 10 nennt das unter „Method and limits“.</li>
+</ul>
+<p class="note warn"><b>Noch nicht in PowerFactory geprüft</b> sind laut Fehlerliste unter anderem: die Bilanz der Abdeckung, Kennzahlen und Netzzustandsmatrix, der Engpass je Freischaltzustand, DC time series, die Zahlen der Flussschätzung im Ablaufbild und der Lauf ganz innerhalb von PowerFactory. Diese Teile sind bisher nur mit künstlichen Daten getestet. Aktueller Stand: <code>todos/bugfixes.md</code>.</p>
+</details>
+
+<details class="sec" id="code"><summary>Wo es im Code steht</summary>
+<div class="tbl"><table>
+<tr><th>Thema</th><th>Datei</th><th>Funktion</th></tr>
+<tr><td>Ablauf des Laufs</td><td><code>app/run.py</code></td><td>execute_outage_assessment, evaluate_runs, write_html_report</td></tr>
+<tr><td>Vorgaben</td><td><code>settings.py</code>, <code>config.py</code></td><td>SETTINGS, voltage_limits, loading_limit</td></tr>
+<tr><td>QDS lesen</td><td><code>qds/extract.py</code></td><td>collect_series</td></tr>
+<tr><td>Dauer, Lücken, Abdeckung</td><td><code>core/series.py</code></td><td>row_steps, axis_gap_rows, window_coverage</td></tr>
+<tr><td>Status je Schritt und Element</td><td><code>core/compare.py</code></td><td>_classify, compare_element, compare_case, element_status, build_episodes</td></tr>
+<tr><td>Urteil</td><td><code>core/judgement.py</code></td><td>assess_case, verdict_violation</td></tr>
+<tr><td>Wirkung der Freischaltung</td><td><code>qds/effects.py</code></td><td>APPLIED, EFFECT SEEN, NO EFFECT, NOT CHECKABLE</td></tr>
+<tr><td>n-1 rechnen und wiederholen</td><td><code>n1/sweep.py</code></td><td>run_n1_sweep, retry_nonconverged</td></tr>
+<tr><td>n-1 bewerten</td><td><code>core/criteria.py</code>, <code>core/classification.py</code></td><td>classify_criterion, classify_comparison</td></tr>
+<tr><td>n-1 zählen</td><td><code>core/statistics.py</code>, <code>core/comparison_n1.py</code></td><td>ScenarioAggregate, _n1_finding_order</td></tr>
+<tr><td>Tabellen</td><td><code>report/payload.py</code>, <code>contract.py</code></td><td>build_cases_payload, TABLES</td></tr>
+<tr><td>Schreiben nach PowerFactory</td><td><code>report/publish.py</code></td><td>validate_payload, publish_report</td></tr>
+<tr><td>Seiten des PDF</td><td><code>designer-pages/MASTER_OUTAGE_ASSESSMENT_TABLES</code></td><td>00_Cover.pg bis 12_Settings.pg</td></tr>
+<tr><td>HTML</td><td><code>html_report/launch.py</code>, <code>make_report.py</code>, <code>template.html</code></td><td>start_html_report, write_report</td></tr>
+</table></div>
+<p>Pfade gelten ab <code>outage-assessment/outage_assessment</code>, die Seiten liegen im Hauptordner des Projekts.</p>
+</details>
+<script>
+// Die Bewertungsregeln des Tools, eins zu eins aus dem Code nachgebildet (core/compare.py, core/judgement.py,
+// core/criteria.py, report/changes.py, report/case_overview.py). Ein Wert null heißt: kein Wert.
+const OA = (() => {
+  const ORDER = ['NEW', 'WORSENED', 'EXCEEDED', 'DE-ENERGISED', 'NOT COMPARABLE', 'PRE-EXISTING', 'IMPROVED', 'RESOLVED', 'OUT OF SERVICE', 'OK'];
+  const CAUSED = ['NEW', 'WORSENED', 'EXCEEDED'];
+  const worst = list => ORDER.find(s => list.includes(s)) || 'OK';
+  // Rundung wie in Python: genau halbe Werte gehen zur geraden Ziffer.
+  const fixed = (x, d) => {
+    const exact = x.toFixed(d + 30), cut = exact.length - 30, digit = +exact.slice(0, cut).replace('.', '').at(-1);
+    return /^50*$/.test(exact.slice(cut)) && digit % 2 === 0 ? exact.slice(0, cut) : x.toFixed(d);
+  };
+  const signed = (x, d) => (x >= 0 && !Object.is(x, -0) ? '+' : '-') + fixed(Math.abs(x), d);
+  const hours = x => fixed(x, x < 10 ? 2 : 1) + ' h';
+  const clock = row => String(row).padStart(2, '0') + ':00';
+
+  // ---- ein Zeitschritt: Überschreitungen von REF und Fall (null = kein Wert) -> Status
+  function step(inRef, inCase, tolerance, edge) {
+    if (inCase === null) return inRef !== null ? 'DE-ENERGISED' : null;
+    if (inRef === null) return inCase > 0 ? 'NOT COMPARABLE' : 'OK';
+    if (inCase > 0 && (inRef === 0 || edge)) return 'NEW';
+    if (inCase > 0) return inCase > inRef + tolerance ? 'WORSENED' : inCase < inRef - tolerance ? 'IMPROVED' : 'PRE-EXISTING';
+    return inRef > 0 ? 'RESOLVED' : 'OK';
+  }
+
+  // ---- ein Betriebsmittel über Stundenschritte: q = {kind, lo, hi, tol, ref[], cs[], inside[], refOk[], csOk[], off}
+  function simulate(q) {
+    const load = q.kind === 'loading', n = q.ref.length;
+    const excess = v => load ? (v > q.hi ? v - q.hi : 0) : v < q.lo ? q.lo - v : v > q.hi ? v - q.hi : 0;
+    const size = v => load ? v : Math.max(q.lo - v, v - q.hi);
+    const ref = q.ref.map((v, i) => (q.refOk[i] ? v : null)), cs = q.cs.map((v, i) => (q.csOk[i] ? v : null));
+    const stats = (values, rows) => {
+      const found = rows.filter(r => values[r] !== null);
+      if (!found.length) return null;
+      const v = found.map(r => values[r]), min = Math.min(...v), max = Math.max(...v);
+      return { min, max, tmin: found.find(r => values[r] === min), tmax: found.find(r => values[r] === max) };
+    };
+    const critical = s => !!s && (load ? s.max > q.hi : s.min < q.lo || s.max > q.hi);
+    const all = [...Array(n).keys()], windows = q.inside.some(Boolean);
+    const inside = windows ? all.filter(r => q.inside[r]) : all, outside = all.filter(r => !inside.includes(r));
+    const refAll = stats(ref, all), csAll = stats(cs, all);
+    // Zeitschritte außerhalb der Fenster, an denen der Fall abweicht oder neu verletzt, werden mitbewertet.
+    const spill = outside.filter(r => {
+      if (q.refOk[r] !== q.csOk[r]) return true; // dem ganzen übrigen Netz fehlen dort die Werte auf nur einer Seite
+      if (!csAll) return false;
+      if (critical(csAll) && !critical(refAll) && cs[r] !== null && excess(cs[r]) > 0) return true;
+      if (!refAll) return false;
+      return (cs[r] === null) !== (ref[r] === null) || (cs[r] !== null && Math.abs(cs[r] - ref[r]) > q.tol);
+    });
+    const assessed = [...inside, ...spill].sort((a, b) => a - b);
+    const unusable = assessed.filter(r => !q.refOk[r] || !q.csOk[r]);
+    const rows = assessed.filter(r => !unusable.includes(r));
+    const steps = all.map(r => ({ inside: inside.includes(r), spill: spill.includes(r), used: rows.includes(r), status: null, exRef: ref[r] === null ? null : excess(ref[r]), exCase: cs[r] === null ? null : excess(cs[r]) }));
+    let delta = null, drop = null, casePeak = null, refPeak = null, caused = 0, violated = 0, refViolated = 0;
+    const statuses = [], findings = [];
+    for (const r of rows) {
+      const c = cs[r], b = ref[r];
+      if (c === null && b === null) continue;
+      if (c !== null && (!casePeak || size(c) > size(casePeak.value))) casePeak = { value: c, row: r, other: b };
+      if (b !== null && (!refPeak || size(b) > size(refPeak.value))) refPeak = { value: b, row: r, other: c };
+      const inCase = c === null ? null : excess(c), inRef = b === null ? null : excess(b);
+      const edge = !load && inRef > 0 && inCase > 0 && ((b < q.lo && c > q.hi) || (b > q.hi && c < q.lo));
+      const s = step(inRef, inCase, q.tol, edge);
+      steps[r].status = s;
+      statuses.push(s);
+      if (inCase > 0 || (s === 'DE-ENERGISED' && !load)) findings.push([r, s, c, b]);
+      if (CAUSED.includes(s)) caused++;
+      if (inCase > 0) violated++;
+      if (inRef > 0) refViolated++;
+      if (c !== null && b !== null) {
+        const change = c - b;
+        if (!delta || (load ? change : Math.abs(change)) > (load ? delta.value : Math.abs(delta.value))) delta = { value: change, row: r };
+        if (!drop || change < drop.value) drop = { value: change, row: r };
+      }
+    }
+    // Episoden: lückenlos aufeinanderfolgende Zeitschritte mit demselben Kriterium
+    const episodes = [];
+    for (const [r, s, c, b] of findings) {
+      const criterion = load ? 'loading' : s === 'DE-ENERGISED' || c === null ? 'de-energised' : c < q.lo ? 'voltage low' : 'voltage high';
+      let e = episodes.at(-1);
+      if (!e || e.criterion !== criterion || r !== e.end + 1) episodes.push(e = { criterion, start: r, end: r, peakRow: r, peak: c, ref: b, list: [], hours: 0 });
+      e.end = r; e.hours++; e.list.push(s);
+      if (c !== null && (e.peak === null || (criterion === 'voltage low' ? c < e.peak : c > e.peak))) Object.assign(e, { peak: c, peakRow: r, ref: b });
+    }
+    for (const e of episodes) e.status = worst(e.list);
+    // Status über den ganzen Zeitraum
+    const raw = q.off ? 'OUT OF SERVICE' : worst(statuses);
+    const inRef = critical(refAll), inCase = critical(csAll);
+    const newEdge = !load && refAll && csAll && ((csAll.min < q.lo && q.lo <= refAll.min) || (csAll.max > q.hi && q.hi >= refAll.max));
+    let status = raw;
+    if (raw !== 'OUT OF SERVICE' && raw !== 'DE-ENERGISED') {
+      if (raw === 'NEW') status = inRef && !newEdge ? 'WORSENED' : 'NEW';
+      else if (inRef && !inCase) status = 'RESOLVED';
+      else if (inRef && inCase && raw === 'RESOLVED') status = 'IMPROVED';
+      else if (inRef && inCase && raw === 'OK') status = 'PRE-EXISTING';
+    }
+    const at = (values, bad) => critical(stats(values, all.filter(bad)));
+    if (status === 'RESOLVED' && at(ref, r => !q.csOk[r])) status = 'NOT COMPARABLE';
+    else if (status === 'OK' && at(cs, r => !q.refOk[r])) status = 'NOT COMPARABLE';
+    if (status === 'WORSENED') for (const e of episodes) if (e.status === 'NEW') e.status = 'WORSENED';
+    const out = stats(cs, rows), refOut = stats(ref, rows), off = q.off;
+    const hoursOver = values => values.filter(v => v !== null && excess(v) > 0).length;
+    const none = !rows.length || (!out && status !== 'DE-ENERGISED');
+    const verdict = none ? null : judge({ load: load && CAUSED.includes(status), volt: !load && CAUSED.includes(status), dark: !load && status === 'DE-ENERGISED', cut: load && status === 'DE-ENERGISED', gap: unusable.length > 0 || (status === 'NOT COMPARABLE' && critical(out)), old: ['PRE-EXISTING', 'IMPROVED'].includes(status) });
+    return { steps, raw, status, reconciled: raw !== status, episodes: off ? [] : episodes, delta, drop, casePeak, refPeak, caused: off ? 0 : caused, violated: off ? 0 : violated, refViolated,
+      maxDiff: out && refOut ? out.max - refOut.max : null, refAll, csAll, out, inRef, inCase, spill, unusable, rows, verdict: verdict && verdict.text, colour: verdict && verdict.colour, hoursRef: hoursOver(ref), hoursCase: hoursOver(cs), critical: critical(out) && !off };
+  }
+
+  // ---- die Zeile auf den Seiten Lines, Transformers und Node Voltages; null = das Betriebsmittel steht dort nicht
+  const WORD = { NEW: ['new', 1], WORSENED: ['worsened', 1], EXCEEDED: ['exceeded', 1], 'DE-ENERGISED': ['de-energised', 1], 'PRE-EXISTING': ['pre-existing', 2], IMPROVED: ['improved', 3], RESOLVED: ['resolved', 3], 'OUT OF SERVICE': ['switched off', 0], 'NOT COMPARABLE': ['not comparable', 2] };
+  function pdfRow(q, r) {
+    const load = q.kind === 'loading', offCase = r.status === 'OUT OF SERVICE';
+    if (!(r.inRef || (r.inCase && !offCase) || r.status === 'DE-ENERGISED')) return null;
+    const value = v => (load ? fixed(v, 1) + ' %' : fixed(v, 3) + ' p.u.'), diff = v => signed(v, load ? 1 : 3) + (load ? ' pp' : ' p.u.');
+    const extreme = s => (load ? s.max : q.lo - s.min >= s.max - q.hi ? s.min : s.max);
+    const lower = load && ['RESOLVED', 'IMPROVED'].includes(r.status), found = lower ? r.drop : r.delta;
+    const shown = found && !['OUT OF SERVICE', 'NOT COMPARABLE'].includes(r.status) && Math.abs(found.value) > q.tol;
+    const c = offCase ? null : r.casePeak, b = offCase ? null : r.refPeak;
+    const apart = c && b && !load && ((b.value < q.lo && c.value > q.hi) || (b.value > q.hi && c.value < q.lo));
+    const other = p => (p.other === null ? 'no value' : value(p.other));
+    return {
+      colour: WORD[r.status][1],
+      first: [WORD[r.status][0], r.refAll ? value(extreme(r.refAll)) : 'n/a', offCase ? 'switched off' : r.csAll ? value(extreme(r.csAll)) : r.status === 'DE-ENERGISED' ? 'no voltage' : 'n/a',
+        r.refAll ? hours(r.hoursRef) : '-', offCase || !r.csAll ? '-' : hours(r.hoursCase), shown ? diff(found.value) : '-', shown ? clock(found.row) : ''],
+      second: [c ? value(c.value) : '-', c ? clock(c.row) : '-', c ? other(c) : '-', c && c.other !== null ? diff(c.value - c.other) : '-',
+        b ? value(b.value) : '-', b ? clock(b.row) : '-', b ? other(b) : '-', c && b && !apart ? diff(c.value - b.value) : '-'],
+    };
+  }
+
+  // ---- das Urteil eines Falls, in der Reihenfolge des Codes
+  function judge(f) {
+    const text = f.load && f.volt ? 'OVERLOAD + VOLTAGE BAND' : f.load ? 'OVERLOAD' : f.volt ? 'VOLTAGE BAND' : f.dark ? 'DE-ENERGISED NODES' : f.cut ? 'DE-ENERGISED' : f.gap ? 'INCOMPLETE COVERAGE' : f.old ? 'NO ADDITIONAL VIOLATION' : 'NO LIMIT EXCEEDED';
+    return { text, colour: f.load || f.volt ? 1 : text === 'NO LIMIT EXCEEDED' ? 0 : 2 };
+  }
+
+  // ---- die Gesamtaussage je Fall und Ebene (Overall statement)
+  function statement(f) {
+    const complete = (f.n1 ? (f.screened ? 'SCREENED \u2013 SELECTED AC ' : 'FULL AC \u2013 ') : '') + (f.gaps ? 'INCOMPLETE' : 'COMPLETE');
+    const head = f.caused ? 'NEW OR WORSENED FINDINGS' : !f.violated ? 'NO VIOLATION FOUND' : f.compared ? 'EXISTING VIOLATIONS' : 'LIMIT VIOLATIONS';
+    const screened = f.n1 && f.screened, tail = f.gaps ? 'ASSESSMENT INCOMPLETE' + (screened ? ' (SCREENED)' : '') : screened ? 'SCREENED' : '';
+    return { text: head + (tail ? ' \u2013 ' + tail : ''), complete, absolute: f.violated ? 'LIMIT VIOLATED' : 'NO VIOLATION FOUND',
+      colour: f.caused ? 1 : f.violated || !['COMPLETE', 'FULL AC \u2013 COMPLETE'].includes(complete) ? 2 : 0 };
+  }
+
+  // ---- n-1: ein Kriterium zu einem Zeitpunkt nach einem Ausfall.
+  // q = {criterion, limit, ref:{state,value}, cs:{state,value}, tolLimit, worsened, improved, bound, numeric, warning}
+  function n1(q) {
+    const low = q.criterion === 'voltage_low', load = q.criterion === 'loading', states = [q.ref.state, q.cs.state];
+    const out = { change: null, delta: null, sizes: [null, null], margin: false }, done = status => ({ ...out, status });
+    if (states.includes('failed')) return done('FAILED');
+    if (states.includes('not_applicable')) return done('NOT_APPLICABLE');
+    const margin = q.tolLimit + q.numeric, sizes = [];
+    for (const side of [q.ref, q.cs]) {
+      if (side.state === 'not_recorded') {
+        if (q.bound === null || !(low ? q.bound >= q.limit - margin : q.bound <= q.limit + margin)) return done('NOT_EVALUATED');
+        sizes.push(null);
+      } else if (side.state === 'ok' && side.value !== null) sizes.push(low ? q.limit - side.value : side.value - q.limit);
+      else return done('NOT_EVALUATED');
+    }
+    out.sizes = sizes;
+    const [a, b] = sizes.map(s => s !== null && s > margin);
+    if (sizes[0] !== null && sizes[1] !== null) { out.change = sizes[1] - sizes[0]; out.delta = q.cs.value - q.ref.value; }
+    if (b && !a) return done('NEW');
+    if (b) return done(out.change > q.worsened + q.numeric ? 'WORSENED' : -out.change > q.improved + q.numeric ? 'IMPROVED' : 'PRE_EXISTING');
+    if (a) return done('RESOLVED');
+    out.margin = out.change !== null && out.change > q.worsened + q.numeric && (!load || q.cs.value >= q.warning);
+    return done('OK');
+  }
+  return { step, simulate, pdfRow, judge, statement, n1, clock, hours, signed, fixed };
+})();
+if (typeof module !== 'undefined') module.exports = OA;
+// Seite | Tabelle | Spalte | Bedeutung | Funktion
+const PDF_COLUMNS = `
+00 Cover|Deckblatt|Study case, Network model, Model version|Namen aus PowerFactory; die Version ist als „PowerFactory 2026“ eingetragen|report/payload.py
+00 Cover|Deckblatt|Simulation period, Time step|erste und letzte Zeile des ersten konvergierten Laufs; Abstand der ersten beiden Zeilen|build_cases_payload
+00 Cover|Deckblatt|Generated at, Generated by|Uhrzeit beim Bauen der Tabellen, nicht beim Drucken; Benutzer des Laufs|build_cases_payload
+00 Cover|Deckblatt|Run mode, Result source|was gerechnet oder wiederverwendet wurde; Name des Ergebnisobjekts|app/run.py
+00 Cover|Deckblatt|Assessment scope|Zahl der Fälle, Referenz und Grid-Filter des Berichts|build_cases_payload
+01 Contents|Inhalt|Report Metadata und Seitenliste|Kopfdaten wie auf dem Deckblatt; die Seitenzahlen setzt der Bericht beim Druck|report/payload.py
+02 Case Summary|Assessment by case and level|Level|n-0 und n-1 für die Referenz, n-0 und (n-1)′ je Fall|_case_overview
+02 Case Summary|Assessment by case and level|Overall statement|Befund, Grenzwert und Vollständigkeit in einer Zeile; siehe Abschnitt „Gesamtaussage“|_summary
+02 Case Summary|Assessment by case and level|Limits|LIMIT VIOLATED, sobald ein Element in den bewerteten Zeitpunkten verletzt ist|_n0_figures
+02 Case Summary|Assessment by case and level|Effect of the planned outages|Anzahl Elemente je Status gegen die Referenz|_status_counts_text
+02 Case Summary|Assessment by case and level|Completeness|COMPLETE oder INCOMPLETE; nach Ausfällen mit FULL AC oder SCREENED|_n1_completeness
+02 Case Summary|Assessment by case and level|Calculation period|Referenz: ganzer Zeitraum. Fall: Freischaltfenster und abweichende Schritte. n-1: Zahl der Zeitpunkte|_n0_case, _n1_case
+02 Case Summary|Assessment by case and level|Results missing|jede Lücke in Worten|_n1_gaps, unusable_text
+02 Case Summary|Assessment by case and level|Critical equipment|Zahl der verletzten Leitungen, Trafos und Knoten|_critical_text
+02 Case Summary|Highest and lowest values|Highest line loading, Highest transformer loading|höchster Wert der bewerteten Zeitpunkte; abgeschaltete Betriebsmittel des Falls zählen nicht|_extremes
+02 Case Summary|Highest and lowest values|Lowest voltage, Highest voltage|nach Ausfällen nur aufgezeichnete Werte, sonst „inside recording limits“|_n1_extremes
+02 Case Summary|Highest and lowest values|Worst contingency|Ausfall mit der größten Überlast; ohne Überlast der mit der größten Spannungsverletzung|_worst_contingency
+02 Case Summary|Highest and lowest values|Critical contingencies|Zahl verschiedener Ausfälle mit mindestens einer Verletzung|ScenarioAggregate
+02 Case Summary|Highest and lowest values|New findings, Worsened findings|Zahl der Elemente, nicht der Einzelbefunde|_n1_case
+02 Case Summary|Highest and lowest values|Violation time|Stunden, in denen mindestens ein Element verletzt ist, egal wer es verursacht; nach Ausfällen „-“|compare_case
+02 Case Summary|Highest and lowest values|Coverage|n-0: Anteil der Freischaltzeit. n-1: ausgewertet von den anwendbaren Werten|window_coverage, evaluated_share
+02 Case Summary|Key figures of the cases|Assessment|Urteil des Falls, darunter Gründe und die n-1-Zeile|assess_case, _n1_hint
+02 Case Summary|Key figures of the cases|Highest loading|zuerst das höchste verursachte Element, sonst das höchste überhaupt; mit Ort und Zeit|assess_case
+02 Case Summary|Key figures of the cases|Largest coincident increase|größte Zunahme zum selben Zeitpunkt über alle Leitungen und Trafos; bis 0,1 pp steht „-“|_loading_delta
+02 Case Summary|Key figures of the cases|Difference of maxima|dasselbe Element: Höchstwert Fall minus Höchstwert Referenz|_maxima_difference
+02 Case Summary|Key figures of the cases|Lines over the limit, Transformers over the limit, Nodes outside the band|zählt genau die Zeilen der Seiten 04 bis 06 nach Status; bei der Referenz „n exceeded“|_case_summary
+02 Case Summary|Key figures of the cases|Caused violation time|Stunden mit mindestens einem neuen oder verschärften Element|compare_case
+02 Case Summary|Key figures of the cases|Voltage range|niedrigste und höchste Spannung der bewerteten Schritte|assess_case
+02 Case Summary|Key figures of the cases|Outage time covered|Anteil der Fensterzeit mit Ergebniszeilen; „whole axis“, wenn Fenster nicht zuordenbar sind|window_coverage
+03 Planned Outages|Planned Outages|Case, Planned outage, Equipment, Start, End, Duration|eine Zeile je Freischaltung; Beginn und Ende wie im Fall verwendet|_outage_windows
+03 Planned Outages|Outage states|State, From, Until, Length|Zeitabschnitt mit immer derselben Menge aktiver Freischaltungen|core/outage_states.py
+03 Planned Outages|Outage states|Active planned outages, Equipment out|Zahl und Namen im Abschnitt|_outage_tables
+03 Planned Outages|Outage states|Time steps|Zeitschritte im Abschnitt; „0, shorter than a time step“ möglich|_outage_tables
+03 Planned Outages|Outage states|Beyond a limit|verletzte Elemente und Stunden. Gleichzeitig heißt nicht: dadurch verursacht|_n0_state
+03 Planned Outages|Outage states|New or worsened|Elemente, die im Abschnitt mindestens einmal NEW oder WORSENED sind|_n0_state
+03 Planned Outages|Outage states|After a contingency|kritische Zeitpunkte und Elemente nach Ausfällen im Abschnitt / davon neu oder verschärft|_nminus_state
+03 Planned Outages|Outage states|Critical contingency|Ausfall des schwersten Befunds: neu oder verschärft zuerst, dann Auslastung, dann Größe|_nminus_state
+03 Planned Outages|Outage states|Data quality|Lücken im Abschnitt oder „complete“|_outage_tables
+03 Planned Outages|Violation duration by case|Simulated time, Time with planned outages|Summe der Schrittdauern; überlappende Freischaltungen zählen einmal|_durations
+03 Planned Outages|Violation duration by case|Time with a violation, Violation inside the outage time|Stunden mit mindestens einer Verletzung, gesamt und nur in den Fenstern|_durations
+03 Planned Outages|Violation duration by case|Share of the simulated time, Share of the outage time|die beiden Dauern geteilt durch die Zeit davor|_durations
+03 Planned Outages|Violation duration by case|Time with new, Time with worsened|Stunden mit mindestens einem Element dieses Status; eine Stunde kann in beiden stehen|_durations
+03 Planned Outages|Violation duration by case|Element hours|jedes verletzte Element zählt für sich|_durations
+03 Planned Outages|Violation duration by case|Study times after contingencies, Critical study times, Study times with new findings|Anzahl Zeitpunkte nach Ausfällen, keine Dauer|_durations
+04–06 Lines, Transformers, Node Voltages|Liste|welche Zeilen|jedes Element, das in der Referenz oder im Fall verletzt ist oder spannungslos wird; schwerster Status zuerst, dann größte Änderung|_change_rows
+04–06 Lines, Transformers, Node Voltages|Liste|Line / Transformer / Terminal / busbar, Location|Grid und nächste Station|element_location
+04–06 Lines, Transformers, Node Voltages|Liste|Status|Status über den ganzen Zeitraum, klein geschrieben|CHANGE_STATUS
+04–06 Lines, Transformers, Node Voltages|Liste|Reference maximum, Case maximum (Spannung: Reference voltage, Case voltage)|Höchstwert im ganzen gerechneten Zeitraum, nicht nur in den Fenstern; bei Knoten der Wert, der am weitesten vom Band liegt|_change_value
+04–06 Lines, Transformers, Node Voltages|Liste|Reference hours over limit, Case hours over limit (Spannung: Reference / Case hours outside band)|Stunden dieses Elements im ganzen Zeitraum|hours_beyond_limit
+04–06 Lines, Transformers, Node Voltages|Liste|Change at the same time, Time of the change|größte Zunahme; bei resolved und improved die größte Abnahme; bei Spannung die größte Änderung|_change_amount
+04–06 Lines, Transformers, Node Voltages|Values at the maxima / extreme voltages|Case maximum, Time of the case maximum (Spannung: Case extreme, Time of the case extreme)|Höchstwert nur der bewerteten Zeitschritte; kann kleiner sein als in der Liste darüber|_peak_texts
+04–06 Lines, Transformers, Node Voltages|Values at the maxima / extreme voltages|Reference at that time, Change at that time|Referenz zum Zeitpunkt des Fall-Höchstwerts; „no value“, wenn keiner da ist|_peak_texts
+04–06 Lines, Transformers, Node Voltages|Values at the maxima / extreme voltages|Reference maximum, Time of the Reference maximum, Case at that time (Spannung: Reference extreme, Time of the Reference extreme)|umgekehrt vom Höchstwert der Referenz aus|_peak_texts
+04–06 Lines, Transformers, Node Voltages|Values at the maxima / extreme voltages|Difference of the maxima (Spannung: Difference of the extremes)|Höchstwert minus Höchstwert; „-“, wenn einer zu niedrig und einer zu hoch ist|_peak_texts
+04–06 Lines, Transformers, Node Voltages|Smallest reserves|welche Zeilen|jede Warnung, dazu je Fall, Ebene und Art die 10 kleinsten Reserven und die 10 größten Zunahmen|_listed
+04–06 Lines, Transformers, Node Voltages|Smallest reserves|Thermal reserve|Grenze minus Auslastung; negativ heißt verletzt|_loading_entry
+04–06 Lines, Transformers, Node Voltages|Smallest reserves|Reserve to the lower limit, Reserve to the upper limit|Spannung minus untere Grenze, obere Grenze minus Spannung|_voltage_entry
+04–06 Lines, Transformers, Node Voltages|Smallest reserves|Warning from, Permitted loading, Voltage band|die Schwellen des Laufs|_loading_entry
+04–06 Lines, Transformers, Node Voltages|Smallest reserves|Change against Reference, Contingency|Änderung nur auf Ebene n-0; Ausfall nur auf Ebene n-1|_n0_entries, _n1_entries
+07 Violation Episodes|Violation Episodes|Element, Location, Type|zuerst die Referenz, dann je Fall; Elemente nach schwerster Episode, je Element nach Zeit|_ordered_episodes
+07 Violation Episodes|Violation Episodes|Criterion|loading, voltage low, voltage high oder de-energised|_episode_criterion
+07 Violation Episodes|Violation Episodes|Start, End, Duration|End ist das Ende des letzten Schritts; Duration die Summe der Schrittdauern|_episode_row
+07 Violation Episodes|Violation Episodes|Peak, Peak at|höchster, bei Unterspannung niedrigster Wert; ohne Spannung „no voltage“|build_episodes
+07 Violation Episodes|Violation Episodes|Reference at the peak, Change|Referenz zum selben Zeitpunkt und Differenz; bei Episoden der Referenz leer|_episode_row
+07 Violation Episodes|Violation Episodes|Status|schwerster Schritt der Episode; NEW wird WORSENED, wenn das Element es insgesamt ist|reconcile_statuses
+08 n-1/(n-1)' Contingencies|Übersicht je Fall|Compared|„(n-1)′ against n-1“, „(n-1)′ without n-1“ oder „n-1 reference only“|_n1_tables
+08 n-1/(n-1)' Contingencies|Übersicht je Fall|New, Worsened, Pre-existing, Improved, Resolved|Zahl der Elemente nach ihrem schwersten Status|_n1_counts
+08 n-1/(n-1)' Contingencies|Übersicht je Fall|Not assessable|Elemente mit mindestens einem Befund, der sich nicht bewerten ließ; zusätzlich gezählt, nicht statt der anderen Spalten|_n1_counts
+08 n-1/(n-1)' Contingencies|Übersicht je Fall|Basis|Zahl der Ausfälle und Zeitpunkte, Verfahren, bei Lücken „INCOMPLETE“ mit Grund|_n1_tables
+08 n-1/(n-1)' Contingencies|Elemente|Element, Type, Criterion, Status, Contingency, Time|ein Element und eine Größe mit seinem schwersten Befund|_n1_finding_order
+08 n-1/(n-1)' Contingencies|Elemente|n-1, (n-1)′, Change|beide Werte zum selben Zeitpunkt nach demselben Ausfall; nicht aufgezeichnet: „inside recording limits“|_n1_value_texts
+08 n-1/(n-1)' Contingencies|Findings by element|Quantity, Classes observed|jeder beobachtete Status mit Zahl der Einzelbefunde|_observed
+08 n-1/(n-1)' Contingencies|Findings by element|Worst value, Worst new finding, Worst worsened finding|größte Überschreitung insgesamt, unter NEW und unter WORSENED|_element_findings
+08 n-1/(n-1)' Contingencies|Findings by element|Largest increase at the same time|Befund mit der größten Verschlechterung der Überschreitung|_element_findings
+08 n-1/(n-1)' Contingencies|Not assessed|Status, Cause, Contingency, Study times, Cells|alles ohne Urteil, zusammengefasst nach Status, Ursache und Ausfall; Cells zählt Einzelwerte|_quality_register
+08 n-1/(n-1)' Contingencies|Contingency register|Result|einer von acht Zuständen, siehe „Zählen nach Ausfällen“|_register_state
+08 n-1/(n-1)' Contingencies|Contingency register|Times examined / applicable, Times failed / missing, Times not applicable|Zeitpunkte dieses Ausfalls nach ihrem Ergebnis|_contingency_register
+08 n-1/(n-1)' Contingencies|Contingency register|Critical times, Elements affected|Zeitpunkte mit Verletzung und Zahl verschiedener Elemente|_contingency_register
+08 n-1/(n-1)' Contingencies|Contingency register|Worst new, Worst worsened|größte Überschreitung mit Element und Zeit; Auslastung vor Spannung|_worst_finding
+09 n-1/(n-1)' Study Times|Raster|Day, 00 bis 23: Zahl in der Zelle|Ausfälle, die in dieser Uhrstunde in AC konvergiert gerechnet wurden; bei mehreren Zeitpunkten die kleinste Zahl|_n1_hour_rows
+09 n-1/(n-1)' Study Times|Raster|Of|Zahl der definierten Ausfälle|_n1_hour_rows
+09 n-1/(n-1)' Study Times|Raster|Farbe|dunkelblau: alle. Hellblau: nur die Auswahl. Gelb: mindestens einer ohne Ergebnis. Leer: nicht untersucht|n1_hour_states
+10 Model Quality|Model and run checks|Status|PASS, INFO, WARNING, FAIL. FAIL auch, wenn n-1 neue oder verschärfte Befunde hat|report/quality.py
+10 Model Quality|Model and run checks|Details, Equipment|Zahlen hinter der Prüfung und betroffene Fälle|report/quality.py
+10 Model Quality|Calculation coverage|Times calculated / requested, Contingencies defined|n-0: verwendbare von erwarteten Zeitschritten. n-1: gerechnete von gewünschten Zeitpunkten|_coverage_row
+10 Model Quality|Calculation coverage|Values required, Values applicable, Values evaluated|Ausfälle × Zeitpunkte × Elemente; ohne nicht anwendbare; davon mit Urteil. Bei n-0 „-“|_coverage_row
+10 Model Quality|Calculation coverage|Failed, Not evaluated, Not applicable, Not comparable, Screened out|die Bilanz, jeder Wert in genau einer Spalte. Nicht konvergierte Ausfälle stehen unter Not evaluated; Failed heißt: Ergebniszeile fehlt ohne Grund|_coverage_row
+10 Model Quality|Calculation coverage|Evaluated share of applicable, Open share|ausgewertet geteilt durch anwendbar und der Rest; Rest ist 0 % ab 99,9 %|evaluated_share
+11 Calculation Evidence|Läufe|Run, Kind, Time steps, Duration, Status|je QDS-Lauf; „(reused)“ heißt wiederverwendetes Ergebnis ohne neue Rechenzeit|_calculation_runs
+11 Calculation Evidence|Läufe|Result object, PowerFactory path, Note|das ElmRes, auf dem die Zahlen beruhen|_calculation_runs
+12 Settings and Limits|Einstellungen|Section, Setting, Value, Unit, Origin|was im Lauf galt und ob es Vorgabe, Eingabe oder aus PowerFactory ist|_assessment_settings
+12 Settings and Limits|Einstellungen|Status|„applied“, „not used“ mit Grund oder „not applied (not verified yet)“: dann hat das Tool den Wert nicht aus PowerFactory gelesen|_assessment_settings
+`.trim().split('\n').map(line => line.split('|'));
+(() => {
+  const at = id => document.getElementById(id);
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const tone = { NEW: 1, WORSENED: 1, EXCEEDED: 1, 'DE-ENERGISED': 2, 'NOT COMPARABLE': 2, 'PRE-EXISTING': 2, PRE_EXISTING: 2, NOT_EVALUATED: 2, FAILED: 2, IMPROVED: 2 };
+  const chip = (text, colour) => `<span class="st s${colour === undefined ? tone[text] || 0 : colour}">${esc(text)}</span>`;
+  const box = (label, value, note = '') => `<div><small>${label}</small><b>${value}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+  const number = text => { const v = String(text).trim().replace(',', '.'); return v === '' || !Number.isFinite(+v) ? null : +v; };
+  const comma = v => (v === null ? '' : String(v).replace('.', ','));
+
+  // ---- Zeitreihe bewerten
+  const all = v => Array(8).fill(v), only = (...rows) => all(0).map((_, i) => rows.includes(i));
+  const inside = only(2, 3, 4), ok = all(true), except = row => ok.map((_, i) => i !== row);
+  const base = [70, 78, 85, 90, 88, 84, 76, 70];
+  const PRESETS = [
+    ['Beispiel aus dem Einstieg', 'loading', [70, 96, 98, 104, 90, 80, 74, 70], [70, 96, 112, 109, 95, 80, 74, 70]],
+    ['Neue Überlast', 'loading', base, [70, 78, 101, 108, 103, 84, 76, 70]],
+    ['Schon vorher überlastet, unverändert', 'loading', [70, 78, 103, 106, 102, 84, 76, 70], [70, 78, 103, 106.05, 102, 84, 76, 70]],
+    ['Überlast wird kleiner', 'loading', [70, 78, 109, 112, 108, 84, 76, 70], [70, 78, 104, 106, 103, 84, 76, 70]],
+    ['Überlast verschwindet', 'loading', [70, 78, 103, 106, 102, 84, 76, 70], [70, 78, 91, 95, 90, 84, 76, 70]],
+    ['Neue Überlast außerhalb des Fensters', 'loading', base, [70, 78, 92, 96, 94, 84, 104, 70]],
+    ['Knapp über der Grenze: Anzeige 100.0 %', 'loading', base, [70, 78, 96, 100.04, 97, 84, 76, 70]],
+    ['Leitung nur im Fall ohne Wert', 'loading', base, [70, 78, null, null, null, 84, 76, 70]],
+    ['Ein Zeitschritt konvergiert nicht', 'loading', base, [70, 78, 92, 96, 94, 84, 76, 70], ok, except(3)],
+    ['Betriebsmittel selbst freigeschaltet', 'loading', base, [70, 78, null, null, null, 84, 76, 70], ok, ok, true],
+    ['Neue Unterspannung', 'voltage', [1.01, 1, .98, .96, .97, .99, 1, 1.01], [1.01, 1, .91, .885, .905, .99, 1, 1.01]],
+    ['Spannung wechselt die Seite des Bandes', 'voltage', [1.01, 1, .92, .89, .92, .99, 1, 1.01], [1.01, 1, 1.05, 1.112, 1.04, .99, 1, 1.01]],
+    ['Knoten wird spannungslos', 'voltage', [1.01, 1, .98, .96, .97, .99, 1, 1.01], [1.01, 1, null, null, null, .99, 1, 1.01]],
+  ];
+  let q;
+  function preset(i) {
+    const [, kind, ref, cs, refOk = ok, csOk = ok, off = false] = PRESETS[i], load = kind === 'loading';
+    q = { kind, lo: .9, hi: load ? 100 : 1.1, tol: load ? .1 : .001, ref: [...ref], cs: [...cs], inside: [...inside], refOk: [...refOk], csOk: [...csOk], off };
+    at('sim-kind').value = kind;
+    at('sim-off').checked = off;
+    table();
+    show();
+  }
+  function table() {
+    const rows = [...Array(8).keys()], cells = make => rows.map(r => `<td data-r="${r}">${make(r)}</td>`).join('');
+    const field = (key, label) => `<tr><td>${label}</td>${cells(r => `<input class="v" inputmode="decimal" data-key="${key}" data-row="${r}" value="${comma(q[key][r])}" aria-label="${label} ${OA.clock(r)}">`)}</tr>`;
+    const tick = (key, label) => `<tr><td>${label}</td>${cells(r => `<input type="checkbox" data-key="${key}" data-row="${r}" ${q[key][r] ? 'checked' : ''} aria-label="${label} ${OA.clock(r)}">`)}</tr>`;
+    const unit = q.kind === 'loading' ? '%' : 'p.u.';
+    at('sim-table').innerHTML = `<tr><th>Zeitschritt</th>${rows.map(r => `<th>${OA.clock(r)}</th>`).join('')}</tr>` + tick('inside', 'Freischaltung aktiv') + field('ref', `n-0 in ${unit}`) + field('cs', `(n-0)′ in ${unit}`) + tick('refOk', 'n-0 konvergiert') + tick('csOk', '(n-0)′ konvergiert') +
+      `<tr id="sim-status"><td>Status</td>${cells(() => '')}</tr>`;
+  }
+  function chart() {
+    const load = q.kind === 'loading', seen = [...q.ref, ...q.cs].filter(v => v !== null), limits = load ? [q.hi] : [q.lo, q.hi];
+    let low = Math.min(...seen, ...limits), high = Math.max(...seen, ...limits);
+    const pad = (high - low || 1) * .12; low -= pad; high += pad;
+    const w = 100, left = 60, y = v => 170 - (v - low) / (high - low) * 155, x = r => left + r * w;
+    const line = (values, good) => values.map((v, r) => (v === null || !good[r] ? '' : `${r && values[r - 1] !== null && good[r - 1] ? 'L' : 'M'}${x(r)} ${y(v)}H${x(r) + w}`)).join('');
+    const text = v => (load ? OA.fixed(v, 0) + ' %' : OA.fixed(v, 2));
+    at('sim-chart').innerHTML = q.inside.map((on, r) => (on ? `<rect class="w" x="${x(r)}" y="10" width="${w}" height="160"/>` : '')).join('') +
+      limits.map(v => `<line class="lim" x1="${left}" x2="${left + 8 * w}" y1="${y(v)}" y2="${y(v)}"/><text x="${left - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="currentColor">${text(v)}</text>`).join('') +
+      `<path class="r" d="${line(q.ref, q.refOk)}"/><path class="c" d="${line(q.cs, q.csOk)}"/>` +
+      q.ref.map((_, r) => `<text x="${x(r) + w / 2}" y="186" text-anchor="middle" font-size="12" fill="currentColor">${OA.clock(r)}</text>`).join('');
+  }
+  // Auslastung: Höchstwert gegen Höchstwert. Spannung: die Werte, die am weitesten vom Band liegen; „-“ an verschiedenen Enden.
+  function gap(r) {
+    if (q.kind === 'loading') return r.maxDiff;
+    const c = r.casePeak && r.casePeak.value, b = r.refPeak && r.refPeak.value;
+    return !r.casePeak || !r.refPeak || (b < q.lo && c > q.hi) || (b > q.hi && c < q.lo) ? null : c - b;
+  }
+  function reasons(r) {
+    const load = q.kind === 'loading', list = [], span = rows => rows.map(OA.clock).join(', ');
+    list.push(q.inside.some(Boolean) ? `Bewertet werden die Schritte mit aktiver Freischaltung: ${span(q.inside.flatMap((on, i) => (on ? [i] : [])))}.` : 'Kein Fenster angegeben: Alle Zeitschritte werden bewertet.');
+    if (r.spill.length) list.push(`Dazu kommen ${span(r.spill)}: Dort weicht der Fall außerhalb des Fensters ab.`);
+    if (r.unusable.length) list.push(`Ohne brauchbares Ergebnis auf beiden Seiten: ${span(r.unusable)}. Diese Schritte zählen als Lücke, nie als „in Ordnung“.`);
+    if (r.reconciled) list.push(`Die Zeitschritte ergeben ${r.raw}. Über den ganzen Zeitraum ist die Referenz ${r.inRef ? 'verletzt' : 'nicht verletzt'} und der Fall ${r.inCase ? 'verletzt' : 'nicht verletzt'}; daraus wird ${r.status}.`);
+    else if (r.status !== 'OUT OF SERVICE') list.push('Der Elementstatus ist der schwerste Schrittstatus.');
+    if (r.status === 'OUT OF SERVICE') list.push('Der Fall schaltet das Betriebsmittel selbst ab. Es ist im ganzen Fall kein Befund, auch nicht zu Zeiten, in denen es wieder in Betrieb ist.');
+    if (load && r.status === 'DE-ENERGISED') list.push('Im Fall fehlt der Wert, obwohl die Referenz einen hat. Bei Leitungen und Trafos führt das zu DE-ENERGISED, nicht zu einer Überlast.');
+    if (r.delta && gap(r) !== null && Math.abs(r.delta.value - gap(r)) > q.tol) list.push('Zeitgleiche Änderung und Differenz der Höchst- oder Extremwerte weichen ab, weil sie zu verschiedenen Zeiten auftreten oder die größte Änderung nicht dort liegt.');
+    return `<ul class="why">${list.map(t => `<li>${t}</li>`).join('')}</ul>`;
+  }
+  function show() {
+    const r = OA.simulate(q), load = q.kind === 'loading', digits = load ? 1 : 3, unit = load ? ' %' : ' p.u.', change = load ? ' pp' : ' p.u.', over = load ? 'over limit' : 'outside band', top = load ? 'maximum' : 'extreme';
+    at('sim-status').querySelectorAll('td[data-r]').forEach((cell, i) => {
+      const s = r.steps[i];
+      cell.innerHTML = s.status ? chip(q.off ? 'OUT OF SERVICE' : s.status) : `<span class="mut">${!s.inside && !s.spill ? 'nicht bewertet' : s.used ? 'kein Wert' : 'Lücke'}</span>`;
+    });
+    at('sim-table').querySelectorAll('td[data-r]').forEach(cell => cell.classList.toggle('win', q.inside[cell.dataset.r]));
+    chart();
+    const caused = ['NEW', 'WORSENED', 'EXCEEDED', 'DE-ENERGISED'].includes(r.status);
+    const said = OA.statement({ caused, violated: r.critical, compared: true, gaps: r.unusable.length > 0 || r.status === 'NOT COMPARABLE', n1: false });
+    const row = OA.pdfRow(q, r), cells = list => list.map(v => `<td>${esc(v)}</td>`).join(''), peak = v => (v === null ? 'no voltage' : OA.fixed(v, digits) + unit);
+    at('sim-out').innerHTML = `<div class="out" aria-live="polite">` +
+      box('Status des Betriebsmittels', chip(r.status)) +
+      box('Urteil, wäre es das einzige Element', q.off ? 'zählt nicht mit' : r.verdict ? chip(r.verdict, r.colour) : chip('NO RESULT DATA IN WINDOW', 2)) +
+      (r.verdict && !q.off ? box('Overall statement', chip(said.text, said.colour), `${said.absolute} · ${said.complete}`) : '') +
+      box('Größte zeitgleiche Änderung', r.delta ? OA.signed(r.delta.value, digits) + change : '-', r.delta ? 'um ' + OA.clock(r.delta.row) : '') +
+      box(load ? 'Differenz der Maxima' : 'Differenz der Extremwerte', gap(r) === null ? '-' : OA.signed(gap(r), digits) + change) +
+      box('Stunden', `${OA.hours(r.violated)} verletzt`, `davon verursacht ${OA.hours(r.caused)}`) + '</div>' + reasons(r) +
+      `<h3>Zeile im PDF, Seite ${load ? '04 Lines oder 05 Transformers' : '06 Node Voltages'}</h3>` +
+      (row ? `<div class="tbl"><table class="num"><tr><th>Status</th><th>Reference ${load ? 'maximum' : 'voltage'}</th><th>Case ${load ? 'maximum' : 'voltage'}</th><th>Reference hours ${over}</th><th>Case hours ${over}</th><th>Change at the same time</th><th>Time</th></tr><tr class="r${row.colour}">${cells(row.first)}</tr></table></div>
+        <p class="mut">Darunter auf derselben Seite, „Values at the ${load ? 'maxima' : 'extreme voltages'}“:</p>
+        <div class="tbl"><table class="num"><tr><th>Case ${top}</th><th>Time</th><th>Reference at that time</th><th>Change</th><th>Reference ${top}</th><th>Time</th><th>Case at that time</th><th>Difference of the ${load ? 'maxima' : 'extremes'}</th></tr><tr>${cells(row.second)}</tr></table></div>` : q.off && !r.inRef ? '<p>Keine Zeile: Das Element ist geplant abgeschaltet, und die Referenz ist nicht verletzt.</p>' : '<p>Keine Zeile: Weder Referenz noch Fall ist verletzt, und das Element ist nicht spannungslos. Es kann aber unter „Smallest reserves“ stehen.</p>') +
+      '<h3>Zeilen auf Seite 07 Violation Episodes, für den Fall</h3>' +
+      (r.episodes.length ? `<div class="tbl"><table class="num"><tr><th>Criterion</th><th>Start</th><th>End</th><th>Duration</th><th>Peak</th><th>Peak at</th><th>Reference at the peak</th><th>Status</th></tr>${r.episodes.map(e => `<tr class="r${tone[e.status] === 1 || e.status === 'DE-ENERGISED' ? 1 : 2}"><td>${e.criterion}</td><td>${OA.clock(e.start)}</td><td>${OA.clock(e.end + 1)}</td><td>${OA.hours(e.hours)}</td><td>${peak(e.peak)}</td><td>${OA.clock(e.peakRow)}</td><td>${e.ref === null ? 'no value' : peak(e.ref)}</td><td>${chip(e.status)}</td></tr>`).join('')}</table></div>` : '<p>Keine Episode.</p>');
+  }
+  at('sim-preset').innerHTML = PRESETS.map((p, i) => `<option value="${i}">${p[0]}</option>`).join('');
+  at('sim-preset').onchange = e => preset(+e.target.value);
+  at('sim-kind').onchange = e => { const i = PRESETS.findIndex(p => p[1] === e.target.value); at('sim-preset').value = i; preset(i); };
+  at('sim-off').onchange = e => { q.off = e.target.checked; show(); };
+  at('sim-table').addEventListener('input', e => {
+    const { key, row } = e.target.dataset;
+    if (!key) return;
+    if (e.target.type === 'checkbox') q[key][row] = e.target.checked;
+    else {
+      const v = number(e.target.value), wrong = e.target.value.trim() !== '' && v === null;
+      e.target.setAttribute('aria-invalid', wrong);
+      e.target.style.borderColor = wrong ? 'var(--err)' : '';
+      if (wrong) return;
+      q[key][row] = v;
+    }
+    show();
+  });
+  preset(0);
+
+  // ---- ein Wert nach einem Ausfall
+  const STATES = [['ok', 'Wert'], ['not_recorded', 'nicht aufgezeichnet'], ['not_applicable', 'nicht anwendbar'], ['failed', 'Ergebniszeile fehlt'], ['missing', 'nicht konvergiert oder kein Wert']];
+  const START = { loading: [100, .1, 80, 104, 112, 1, '%', 'pp'], voltage_low: [.9, .001, .95, .905, .88, 3, 'p.u.', 'p.u.'], voltage_high: [1.1, .001, 1.05, 1.09, 1.12, 3, 'p.u.', 'p.u.'] };
+  const WHY = {
+    NEW: 'Nur (n-1)′ liegt jenseits der Grenze.', WORSENED: 'Beide liegen jenseits, und die Überschreitung wächst um mehr als die Toleranz.', IMPROVED: 'Beide liegen jenseits, und die Überschreitung sinkt um mehr als die Toleranz.',
+    PRE_EXISTING: 'Beide liegen jenseits, der Unterschied bleibt in der Toleranz.', RESOLVED: 'Nur n-1 liegt jenseits der Grenze.', OK: 'Keine Seite liegt jenseits der Grenze.',
+    FAILED: 'Der Ausfall hat auf einer Seite keine Ergebniszeile, und es gibt keinen bekannten Grund dafür. Das zählt als Lücke.', NOT_APPLICABLE: 'Der Ausfall oder das Element gehört auf einer Seite nicht zum Netz, zum Beispiel weil es freigeschaltet ist.',
+    NOT_EVALUATED: 'Der Ausfall ist nicht konvergiert, ein Wert fehlt, oder die Aufzeichnungsgrenze beweist nicht, dass er unkritisch ist.' };
+  for (const id of ['n1-sa', 'n1-sb']) at(id).innerHTML = STATES.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  function n1Start() {
+    const [limit, tol, bound, a, b] = START[at('n1-crit').value];
+    Object.entries({ 'n1-limit': limit, 'n1-tol': tol, 'n1-bound': bound, 'n1-a': a, 'n1-b': b }).forEach(([id, v]) => { at(id).value = v; });
+    n1Show();
+  }
+  function n1Show() {
+    const criterion = at('n1-crit').value, [, , , , , digits, unit, change] = START[criterion], limit = number(at('n1-limit').value), tol = number(at('n1-tol').value);
+    for (const side of ['a', 'b']) at('n1-' + side).disabled = at('n1-s' + side).value !== 'ok';
+    if (limit === null || tol === null) { at('n1-out').innerHTML = '<p>Grenze und Toleranz eintragen.</p>'; return; }
+    const side = s => ({ state: at('n1-s' + s).value, value: number(at('n1-' + s).value) });
+    const r = OA.n1({ criterion, limit, ref: side('a'), cs: side('b'), bound: number(at('n1-bound').value), tolLimit: 0, worsened: tol, improved: tol, numeric: 1e-9, warning: 80 });
+    const size = v => (v === null ? 'nicht bekannt' : v > 1e-9 ? OA.fixed(v, digits) + ' ' + change + ' jenseits' : 'innerhalb');
+    at('n1-out').innerHTML = '<div class="out">' + box('Status', chip(r.status), WHY[r.status]) + box('n-1', size(r.sizes[0])) + box('(n-1)′', size(r.sizes[1])) +
+      box('Change', r.delta === null ? '-' : OA.signed(r.delta, digits) + ' ' + change, 'zum selben Zeitpunkt nach demselben Ausfall') + '</div>' +
+      (r.margin ? '<ul class="why"><li>Zusätzlich gemerkt als kleinere Reserve: Die Grenze hält, aber der Abstand ist um mehr als die Toleranz geschrumpft.</li></ul>' : '');
+  }
+  at('n1-crit').onchange = n1Start;
+  for (const id of ['n1-limit', 'n1-tol', 'n1-bound', 'n1-sa', 'n1-a', 'n1-sb', 'n1-b']) at(id).addEventListener('input', n1Show);
+  n1Start();
+
+  // ---- Vorauswahl des DC screening
+  const values = ids => ids.map(id => number(at(id).value));
+  function dcShow() {
+    const [limit, base, before, after] = values(['dc-limit', 'dc-base', 'dc-before', 'dc-after']);
+    if ([limit, base, before, after].includes(null)) { at('dc-out').innerHTML = '<p>Alle vier Werte eintragen.</p>'; return; }
+    const absolute = base >= limit ? Math.ceil(base) + 1 : limit, share = .8 * limit, change = Math.abs(after - before);
+    const reached = after >= absolute, moved = after >= share && change >= 5, picked = reached || moved, pct = v => OA.fixed(v, 1) + ' %';
+    at('dc-out').innerHTML = '<div class="out">' + box('Ergebnis', chip(picked ? 'wird in AC gerechnet' : 'ausgelassen', picked ? 3 : 2)) +
+      box(`mindestens ${pct(absolute)}?`, reached ? 'ja' : 'nein', absolute > limit ? 'absolute Grenze angehoben: Der Grundfall erreicht sie schon' : 'absolute Grenze') +
+      box(`mindestens ${pct(share)} und Änderung ab 5?`, moved ? 'ja' : 'nein', `Änderung ${OA.fixed(change, 1)}`) + '</div>' +
+      (!picked && after > limit ? '<p class="note warn">Überlastet und trotzdem ausgelassen: Das ist die Lücke bei angehobener Grenze.</p>' : '');
+  }
+  for (const id of ['dc-limit', 'dc-base', 'dc-before', 'dc-after']) at(id).addEventListener('input', dcShow);
+  dcShow();
+
+  // ---- Schätzung mit Verteilungsfaktor, wie lodf_estimate()
+  function loShow() {
+    const [pj, f, p, reactive, s, load] = values(['lo-pj', 'lo-f', 'lo-p', 'lo-q', 'lo-s', 'lo-l']);
+    if ([pj, f, p, reactive, s, load].includes(null) || s <= 0) { at('lo-out').innerHTML = '<p>Alle Werte eintragen, die Bemessung größer als 0.</p>'; return; }
+    const apparent = 100 * Math.hypot(p, reactive) / s, factor = apparent > 5 ? load / apparent : 1, after = p + f * pj;
+    const estimate = factor * 100 * Math.hypot(after, reactive) / s;
+    at('lo-out').innerHTML = '<div class="out">' + box('P nach dem Ausfall', OA.fixed(after, 1) + ' MW', `${p} + ${f} × ${pj}`) +
+      box('Korrektur', OA.fixed(factor, 3), 'Auslastung aus PowerFactory ÷ Auslastung aus P und Q') +
+      box('geschätzte Auslastung', OA.fixed(estimate, 1) + ' %', 'Korrektur × √(P² + Q²) ÷ Bemessung; Q bleibt wie in n-0') + '</div>';
+  }
+  for (const id of ['lo-pj', 'lo-f', 'lo-p', 'lo-q', 'lo-s', 'lo-l']) at(id).addEventListener('input', loShow);
+  loShow();
+
+  // ---- Urteil und Gesamtaussage aus Häkchen
+  function ticks(input, output, fields, render) {
+    at(input).innerHTML = fields.map(([key, text, on]) => `<label><input type="checkbox" data-key="${key}" ${on ? 'checked' : ''}> ${text}</label>`).join('');
+    const update = () => { at(output).innerHTML = render(Object.fromEntries([...at(input).querySelectorAll('input')].map(i => [i.dataset.key, i.checked]))); };
+    at(input).addEventListener('input', update);
+    update();
+  }
+  ticks('verdict-in', 'verdict-out', [['load', 'verursachte Überlast', true], ['volt', 'verursachte Spannungsverletzung'], ['dark', 'spannungslose Knoten'], ['cut', 'Leitung oder Trafo ohne Wert'], ['gap', 'Lücke', true], ['old', 'schon vorhandene Verletzung']],
+    f => { const v = OA.judge(f); return `<p>Assessment: ${chip(v.text, v.colour)}</p>${f.gap && v.text !== 'INCOMPLETE COVERAGE' ? '<p class="mut">Die Lücke steht nicht im Urteil, sondern im Text darunter und in „Completeness“.</p>' : ''}`; });
+  ticks('statement-in', 'statement-out', [['caused', 'neu oder verschärft'], ['violated', 'Grenze verletzt', true], ['compared', 'Vergleich mit Referenz', true], ['gaps', 'Lücken'], ['n1', 'Ebene nach Ausfall', true], ['screened', 'mit Screening', true]],
+    f => { const s = OA.statement(f); return `<p>Overall statement: ${chip(s.text, s.colour)}</p><p>Limits: <b>${s.absolute}</b> · Completeness: <b>${s.complete}</b></p>${f.screened && !f.n1 ? '<p class="mut">Screening gibt es nur auf der Ebene nach einem Ausfall.</p>' : ''}`; });
+
+  // ---- Spalten des PDF
+  const pages = [...new Set(PDF_COLUMNS.map(c => c[0]))];
+  at('pdf-page').innerHTML = '<option value="">alle Seiten</option>' + pages.map(p => `<option>${esc(p)}</option>`).join('');
+  const lines = PDF_COLUMNS.map(c => { const tr = document.createElement('tr'); tr.innerHTML = c.map((v, i) => `<td>${i === 4 ? `<code>${esc(v)}</code>` : esc(v)}</td>`).join(''); return tr; });
+  document.querySelector('#pdftab tbody').append(...lines);
+  function filter() {
+    const page = at('pdf-page').value, words = at('pdf-find').value.toLowerCase().split(/\s+/).filter(Boolean);
+    let shown = 0;
+    PDF_COLUMNS.forEach((c, i) => { const hit = (!page || c[0] === page) && words.every(w => c.join(' ').toLowerCase().includes(w)); lines[i].hidden = !hit; shown += hit; });
+    at('pdf-count').textContent = shown ? `${shown} von ${lines.length} Einträgen` : 'Kein Eintrag passt. Suchwort kürzen oder „alle Seiten“ wählen.';
+  }
+  at('pdf-page').onchange = at('pdf-find').oninput = filter;
+  filter();
+})();
+</script>

@@ -47,7 +47,6 @@ import traceback
 from datetime import datetime
 from pathlib import Path
 
-INSTALLED = r'C:\LocalData\Outage-Assessments\source'
 ASSESSMENTS = ['n-0', 'n-1', "(n-1)'"]
 FORCED = {'n1_only_critical': False, 'n1_parallel_sweep': False}
 CALCULATION = ('QDS calculation (PowerFactory)', 'n-1 contingency analysis (PowerFactory)')
@@ -88,7 +87,7 @@ def one_application():
 def repository():
     """Der Ordner mit outage-assessment/ und powerfactory_tests/."""
     places = [Path(REPOSITORY)] if REPOSITORY else (
-        [Path(__file__).resolve().parents[1]] if '__file__' in globals() else []) + [Path(INSTALLED)]
+        [Path(__file__).resolve().parents[1]] if '__file__' in globals() else []) + [Path.home() / 'Outage-Assessments' / 'source']
     for place in places:
         if (place / 'outage-assessment' / 'main_qt.py').is_file():
             return place
@@ -151,7 +150,7 @@ def run_package(folder, starter, seen):
     request.load_case_config = same_request(request.load_case_config, seen)
     payload.build_cases_payload = kept_results(payload.build_cases_payload, seen)
     environment = part('runtime.environment')
-    with environment.active_runtime(Path(starter.INSTALL_FOLDER), starter.PYTHON_EXECUTABLE, say):
+    with environment.active_runtime(starter.install_folder(Path(folder)), starter.PYTHON_EXECUTABLE, say):
         environment.finish_setup(say)       # eine laufende Einrichtung gehört nicht in die Laufzeit
         if starter.in_powerfactory():
             seen['worker'] = part('n1.worker').n1_worker_program() or ''

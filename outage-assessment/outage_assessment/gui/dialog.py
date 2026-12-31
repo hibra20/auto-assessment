@@ -115,6 +115,8 @@ class CaseManagerDialog(DialogParts, SettingsForm, CasesPage, CalculationPage, R
         self.refresh_all(ids[0] if ids else None)
         qt.QtCore.QTimer.singleShot(0, self.safe(self.place_dividers))
         qt.QtCore.QTimer.singleShot(0, self.safe(self.welcome))
+        if self.editor.dashboard_export():
+            qt.QtCore.QTimer.singleShot(0, self.safe(self.read_dashboard))
 
     def welcome(self):
         """Once the window is open: a saved configuration that could not be read, then the tour for a new user."""
@@ -349,6 +351,7 @@ class CaseManagerDialog(DialogParts, SettingsForm, CasesPage, CalculationPage, R
             self.apply_description()
         self.apply_study_name()
         self.apply_html_folder()
+        self.apply_dashboard_places()
         view = self.case_table.view
         if view.state() == self.qt.enum('State.EditingState', self.qt.QtWidgets.QAbstractItemView):
             view.setFocus()  # commits the open name editor
@@ -389,6 +392,7 @@ class CaseManagerDialog(DialogParts, SettingsForm, CasesPage, CalculationPage, R
         self.fill_variations()
         self.fill_log_level()
         self.fill_html_report()
+        self.fill_dashboard()
         self.fill_study_name()
         self._open_lists.clear()
         self.fill_settings()

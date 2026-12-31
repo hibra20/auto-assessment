@@ -12,6 +12,7 @@ from outage_assessment.gui import tables as gui_tables
 from outage_assessment.gui import texts as gui_texts
 from outage_assessment.planning import case_config as planning_case_config
 from outage_assessment.runtime import folders
+from test_dashboard_export import write_exporter
 
 
 @pytest.mark.parametrize("qt_available", [True, False])
@@ -409,9 +410,6 @@ def test_the_html_report_is_on_by_default_and_a_saved_opt_out_is_respected(windo
     assert window.html_check.isChecked() and window.html_open_check.isEnabled()
     assert not window.html_open_check.isChecked()
     assert not window.dashboard_check.isChecked() and window.editor.request()["dashboard_export"] is False
-    window.dashboard_check.setChecked(True)
-    assert window.editor.request()["dashboard_export"] is True and "export to the dashboard" in window.editor.report_text()
-    window.dashboard_check.setChecked(False)
     assert window.editor.request()["html_report"] is True
     window.editor.config.pop("html_report")  # Old configurations may have no preference.
     window.fill_html_report()
@@ -429,6 +427,47 @@ def test_the_html_report_is_on_by_default_and_a_saved_opt_out_is_respected(windo
     assert window.saved_label.text().endswith("unsaved changes")
     window.load_saved()
     assert not window.html_check.isChecked() and not window.html_open_check.isEnabled()
+
+
+def test_the_database_of_the_dashboard_is_chosen_and_explained(window, tmp_path, monkeypatch):
+    write_exporter(tmp_path, "pass", runs=["261225-101500"])
+    field, note = window.dashboard_database_input, window.dashboard_note
+    assert not field.isEnabled() and not note.text()
+    window.dashboard_folder_input.setText(str(tmp_path / "gone"))
+    window.apply_dashboard_places()
+    window.dashboard_check.setChecked(True)
+    assert field.isEnabled() and field.property("invalid") and "was not found" in note.text()
+    assert ("dashboard", "Warning: " + note.text()) in window.editor.problem_rows()
+
+    window.dashboard_folder_input.setText(str(tmp_path))
+    window.apply_dashboard_places()
+    assert not field.property("invalid") and note.text().startswith("New database")
+    assert field.placeholderText() == str(tmp_path / "results.sqlite3")
+    assert "export to the dashboard ({})".format(tmp_path / "results.sqlite3") in window.editor.report_text()
+
+    chosen = tmp_path / "winter.sqlite3"
+    chosen.write_text("")
+    dialog = window.qt.QtWidgets.QFileDialog
+    monkeypatch.setattr(dialog, "getSaveFileName", lambda *_values, **_options: (str(chosen), ""))
+    window.browse_dashboard_database()
+    assert note.text() == "Existing database, 1 study. This run is added as a new one."
+    window.editor.kept_stamps = ["261225-101500"]
+    window.editor.set_evaluate_stamp("261225-101500")
+    window.show_dashboard()
+    assert "already in it" in note.text()
+    window.editor.set_evaluate_stamp(None)
+
+    request = window.editor.request()
+    assert (request["dashboard_export"], request["dashboard_folder"], request["dashboard_database"]) == (
+        True, str(tmp_path), str(chosen))
+    window.save()
+    field.setText("")
+    window.apply_dashboard_places()
+    assert window.saved_label.text().endswith("unsaved changes")
+    window.load_saved()
+    assert field.text() == str(chosen) and note.text().startswith("Existing database")
+    window.dashboard_check.setChecked(False)
+    assert not note.text() and not field.isEnabled()
 
 
 def test_the_study_name_and_the_folder_of_the_html_report_come_back_with_the_configuration(window, tmp_path, monkeypatch):

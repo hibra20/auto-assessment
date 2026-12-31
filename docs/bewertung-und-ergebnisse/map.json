@@ -1,0 +1,777 @@
+{
+ "title": "Bewertung und Ergebnisse",
+ "headline": "Outage Assessment: wie bewertet wird und wie PDF und HTML entstehen",
+ "stand": "Outage Assessment 9.3.23 mit den Änderungen im Arbeitsstand · Datenvertrag 7.6 · Stand 31.12.2026 · technische Vorprüfung, keine Freigabe.",
+ "actors": {
+  "user": "Anwender",
+  "script": "Skript",
+  "system": "PowerFactory",
+  "dec": "Entscheidung",
+  "err": "Ergebnis fehlt"
+ },
+ "lanes": [
+  "1 · Eingaben und Läufe",
+  "2 · Werte lesen",
+  "3 · (n-0)′ gegen n-0",
+  "4 · (n-1)′ gegen n-1",
+  "5 · Urteil",
+  "6 · Berichtstabellen",
+  "7 · PDF",
+  "8 · HTML"
+ ],
+ "nodes": {
+  "grenzen": {
+   "lane": 0,
+   "row": 0,
+   "col": 0,
+   "actor": "user",
+   "title": "Grenzwerte und Toleranzen",
+   "role": "Fallmanager, vor dem Lauf",
+   "items": [
+    "Auslastung 100 %, Warnung ab 80 %",
+    "Spannung 0,9 bis 1,1 p.u. in allen Ebenen",
+    "n-0-Toleranz 0,1 pp und 0,001 p.u.",
+    "für den ganzen Lauf eingefroren"
+   ],
+   "sec": "grenzen",
+   "planned": false
+  },
+  "faelle": {
+   "lane": 0,
+   "row": 1,
+   "col": 0,
+   "actor": "user",
+   "title": "Fälle mit Freischaltungen",
+   "role": "höchstens 5",
+   "items": [
+    "jeder Fall hat eigene Freischaltungen mit Beginn und Ende",
+    "Fenster: Beginn zählt mit, Ende nicht"
+   ],
+   "sec": "zustaende",
+   "planned": false
+  },
+  "ref": {
+   "lane": 0,
+   "row": 2,
+   "col": 0,
+   "actor": "system",
+   "title": "QDS der Referenz (n-0)",
+   "role": "ohne Freischaltungen der Fälle",
+   "items": [
+    "Ergebnis: ein ElmRes mit einem Wert je Zeitschritt"
+   ],
+   "sec": "zustaende",
+   "planned": false
+  },
+  "fall": {
+   "lane": 0,
+   "row": 3,
+   "col": 0,
+   "actor": "system",
+   "title": "QDS je Fall (n-0)′",
+   "role": "mit genau seinen Freischaltungen",
+   "items": [
+    "gleicher Zeitraum und gleiche Schrittweite wie n-0"
+   ],
+   "sec": "zustaende",
+   "planned": false
+  },
+  "lesen": {
+   "lane": 1,
+   "row": 0,
+   "col": 0,
+   "actor": "script",
+   "title": "Zeitreihen lesen",
+   "role": "qds/extract.py",
+   "items": [
+    "Leitungen und Trafos: c:loading, sonst m:loading",
+    "Knoten: m:u, sonst m:u1",
+    "DC-Knoten und interne Stationsknoten bleiben draußen",
+    "Grid-Filter wirkt schon beim Lesen"
+   ],
+   "sec": "lesen",
+   "planned": false
+  },
+  "konv": {
+   "lane": 1,
+   "row": 1,
+   "col": 0,
+   "actor": "dec",
+   "title": "Zeitschritt konvergiert?",
+   "role": "nur das Flag b:noconv entscheidet",
+   "items": [
+    "0: verwendbar",
+    "ungleich 0: nicht konvergiert",
+    "kein Wert: unbekannt, ebenfalls nicht verwendet"
+   ],
+   "sec": "lesen",
+   "planned": false
+  },
+  "fehlt": {
+   "lane": 1,
+   "row": 2,
+   "col": 0,
+   "actor": "script",
+   "title": "Fehlende Werte",
+   "role": "nie als 0 gelesen",
+   "items": [
+    "Knoten unter 0,1 p.u. gilt als spannungslos",
+    "Auslastung ohne Wert bleibt leer",
+    "konvergiert ohne jeden Leitungswert: Schritt unvollständig"
+   ],
+   "sec": "lesen",
+   "planned": false
+  },
+  "gewicht": {
+   "lane": 1,
+   "row": 3,
+   "col": 0,
+   "actor": "script",
+   "title": "Dauer je Zeitschritt",
+   "role": "core/series.py",
+   "items": [
+    "jede Zeile gilt bis zur nächsten",
+    "vor einer Lücke nur ihre eigene Schrittweite",
+    "daraus entstehen alle Stunden im Bericht"
+   ],
+   "sec": "zeit",
+   "planned": false
+  },
+  "leseabbruch": {
+   "lane": 1,
+   "row": 4,
+   "col": 0,
+   "actor": "err",
+   "title": "Lesen nicht möglich",
+   "role": "der Fall wird NOT EVALUATED",
+   "items": [
+    "Zeitspalte ohne bekannte Einheit oder nicht steigend",
+    "kein Schritt konvergiert",
+    "keine passenden Variablen aufgezeichnet"
+   ],
+   "sec": "fehler",
+   "planned": false
+  },
+  "schritte": {
+   "lane": 2,
+   "row": 0,
+   "col": 0,
+   "actor": "script",
+   "title": "Welche Zeitschritte zählen",
+   "role": "innerhalb der Freischaltfenster",
+   "items": [
+    "dazu Schritte außerhalb, wenn der Fall dort abweicht",
+    "ohne die nicht verwendbaren Schritte beider Seiten"
+   ],
+   "sec": "schritte",
+   "planned": false
+  },
+  "stufe": {
+   "lane": 2,
+   "row": 1,
+   "col": 0,
+   "actor": "script",
+   "title": "Status je Zeitschritt",
+   "role": "core/compare.py",
+   "items": [
+    "Überschreitung im Fall gegen Überschreitung in n-0",
+    "NEW, WORSENED, PRE-EXISTING, IMPROVED, RESOLVED",
+    "DE-ENERGISED, NOT COMPARABLE, OK"
+   ],
+   "sec": "stufe",
+   "planned": false
+  },
+  "zeitraum": {
+   "lane": 2,
+   "row": 2,
+   "col": 0,
+   "actor": "script",
+   "title": "Status je Betriebsmittel",
+   "role": "der schwerste Status zählt",
+   "items": [
+    "danach Abgleich mit dem ganzen Zeitraum",
+    "NEW nur, wenn n-0 nie verletzt"
+   ],
+   "sec": "zeitraum",
+   "planned": false
+  },
+  "episoden": {
+   "lane": 2,
+   "row": 3,
+   "col": 0,
+   "actor": "script",
+   "title": "Episoden, Änderung, Stunden",
+   "role": "Anfang, Ende, Spitze",
+   "items": [
+    "größte Änderung zum selben Zeitpunkt",
+    "Differenz der Höchstwerte getrennt davon",
+    "Stunden aus der Dauer je Zeitschritt"
+   ],
+   "sec": "episoden",
+   "planned": false
+  },
+  "achse": {
+   "lane": 2,
+   "row": 4,
+   "col": 0,
+   "actor": "err",
+   "title": "Zeitachse weicht ab",
+   "role": "kein Vergleich möglich",
+   "items": [
+    "Fall wird NOT EVALUATED, Fehlercode −4",
+    "die übrigen Fälle laufen weiter"
+   ],
+   "sec": "fehler",
+   "planned": false
+  },
+  "wahl": {
+   "lane": 3,
+   "row": 0,
+   "col": 0,
+   "actor": "dec",
+   "title": "n-1: was wird in AC gerechnet?",
+   "role": "Verfahren aus dem Fallmanager",
+   "items": [
+    "DC screening (Vorgabe), Flow estimate, Full AC",
+    "DC time series rechnet nichts in AC",
+    "Ausgelassen heißt: ohne Ergebnis, nicht: in Ordnung"
+   ],
+   "sec": "n1wahl",
+   "planned": false
+  },
+  "sweep": {
+   "lane": 3,
+   "row": 1,
+   "col": 0,
+   "actor": "system",
+   "title": "n-1 und (n-1)′ rechnen",
+   "role": "eigene Kontingenzanalyse OA_…_N1",
+   "items": [
+    "ein Ausfall je Betriebsmittel der n-1-Netze",
+    "gleiche Zeitpunkte und Ausfälle auf beiden Seiten",
+    "DC screening: was nur eine Seite wählt, wird auf der anderen nachgerechnet",
+    "nur Werte jenseits der Aufzeichnungsgrenzen liegen vor"
+   ],
+   "sec": "n1ablauf",
+   "planned": false
+  },
+  "retry": {
+   "lane": 3,
+   "row": 2,
+   "col": 0,
+   "actor": "script",
+   "title": "Nicht konvergierte wiederholen",
+   "role": "einmal, mit anderen Startwerten",
+   "items": [
+    "forceStd = 1, iopt_init = 0",
+    "konvergiert es wieder nicht: NOT_EVALUATED",
+    "Ergebnis als Kopie mit Endung R"
+   ],
+   "sec": "n1ablauf",
+   "planned": false
+  },
+  "klasse": {
+   "lane": 3,
+   "row": 3,
+   "col": 0,
+   "actor": "script",
+   "title": "Status je Einzelbefund",
+   "role": "core/criteria.py",
+   "items": [
+    "gleicher Zeitpunkt, Ausfall, Betriebsmittel",
+    "erst Datenlage prüfen, dann vergleichen",
+    "Zahlentoleranz 1e-9"
+   ],
+   "sec": "n1klasse",
+   "planned": false
+  },
+  "zaehlen": {
+   "lane": 3,
+   "row": 4,
+   "col": 0,
+   "actor": "script",
+   "title": "Zählen und verdichten",
+   "role": "core/statistics.py",
+   "items": [
+    "Befund, Zeitraum, Betriebsmittel, Ausfall",
+    "Bilanz: jeder Wert steht in genau einer Klasse"
+   ],
+   "sec": "n1zaehlen",
+   "planned": false
+  },
+  "urteil": {
+   "lane": 4,
+   "row": 0,
+   "col": 0,
+   "actor": "script",
+   "title": "Urteil je Fall",
+   "role": "Assessment, core/judgement.py",
+   "items": [
+    "OVERLOAD, VOLTAGE BAND oder beides: rot",
+    "spannungslos, unvollständig, schon vorhanden: gelb",
+    "NO LIMIT EXCEEDED: neutral"
+   ],
+   "sec": "urteil",
+   "planned": false
+  },
+  "aussage": {
+   "lane": 4,
+   "row": 1,
+   "col": 0,
+   "actor": "script",
+   "title": "Gesamtaussage je Ebene",
+   "role": "Overall statement",
+   "items": [
+    "Grenzwert, Wirkung und Vollständigkeit getrennt",
+    "eine Lücke bleibt in jeder Aussage sichtbar"
+   ],
+   "sec": "aussage",
+   "planned": false
+  },
+  "tabellen": {
+   "lane": 5,
+   "row": 0,
+   "col": 0,
+   "actor": "script",
+   "title": "51 Berichtstabellen bauen",
+   "role": "report/payload.py",
+   "items": [
+    "Zahlen werden hier zu Text gerundet",
+    "beide Berichte bekommen dieselben Zeilen"
+   ],
+   "sec": "tabellen",
+   "planned": false
+  },
+  "pruefen": {
+   "lane": 5,
+   "row": 1,
+   "col": 0,
+   "actor": "dec",
+   "title": "Tabellen gültig?",
+   "role": "Datenvertrag 7.6",
+   "items": [
+    "Feldnamen, Typen, Pflichtfelder",
+    "vor dem ersten Schreiben"
+   ],
+   "sec": "tabellen",
+   "planned": false
+  },
+  "zusatz": {
+   "lane": 5,
+   "row": 2,
+   "col": 0,
+   "actor": "script",
+   "title": "Zusätze nur für HTML",
+   "role": "core/profiles.py und weitere",
+   "items": [
+    "Verteilungen und Verläufe",
+    "Kennzahlen, Studienzeitpunkte, Netzstände"
+   ],
+   "sec": "htmlweg",
+   "planned": false
+  },
+  "tabfehler": {
+   "lane": 5,
+   "row": 3,
+   "col": 0,
+   "actor": "err",
+   "title": "Vertrag verletzt",
+   "role": "es wird nichts geschrieben",
+   "items": [
+    "die Meldung nennt Tabelle, Zeile und Feld",
+    "Fehler beim Schreiben: Berichtsdatenbank wird geleert"
+   ],
+   "sec": "fehler",
+   "planned": false
+  },
+  "schreiben": {
+   "lane": 6,
+   "row": 0,
+   "col": 0,
+   "actor": "script",
+   "title": "In den IntReport schreiben",
+   "role": "report/publish.py",
+   "items": [
+    "Reset, CreateTable, CreateField, SetValue",
+    "leere Zellen werden nicht geschrieben"
+   ],
+   "sec": "pdfweg",
+   "planned": false
+  },
+  "seiten": {
+   "lane": 6,
+   "row": 1,
+   "col": 0,
+   "actor": "system",
+   "title": "13 Designer-Pages füllen",
+   "role": "Stimulsoft in PowerFactory",
+   "items": [
+    "Page liest ihre Tabelle und druckt Text",
+    "Farbe folgt der Spalte violation"
+   ],
+   "sec": "pdfspalten",
+   "planned": false
+  },
+  "pdf": {
+   "lane": 6,
+   "row": 2,
+   "col": 0,
+   "actor": "user",
+   "title": "PDF",
+   "role": "in PowerFactory erzeugen",
+   "items": [
+    "das Skript erzeugt kein PDF",
+    "Bericht ausführen und exportieren"
+   ],
+   "sec": "pdfweg",
+   "planned": false
+  },
+  "json": {
+   "lane": 7,
+   "row": 0,
+   "col": 0,
+   "actor": "script",
+   "title": "Tabellen als JSON ablegen",
+   "role": "html_report/launch.py",
+   "items": [
+    "Ordner OutageAssessment/reports im Benutzerordner",
+    "NaN und unendlich werden leer"
+   ],
+   "sec": "htmlweg",
+   "planned": false
+  },
+  "kuerzen": {
+   "lane": 7,
+   "row": 1,
+   "col": 0,
+   "actor": "script",
+   "title": "Lange Listen kürzen",
+   "role": "nur für die Anzeige",
+   "items": [
+    "schwerste Zeilen zuerst, meist 2000 je Fall",
+    "gezählt wird vorher aus allen Zeilen"
+   ],
+   "sec": "htmlweg",
+   "planned": false
+  },
+  "verdichten": {
+   "lane": 7,
+   "row": 2,
+   "col": 0,
+   "actor": "script",
+   "title": "Matrix, Rangliste, Engpass",
+   "role": "html_report/make_report.py",
+   "items": [
+    "neu sortiert und gezählt, nicht neu bewertet"
+   ],
+   "sec": "htmlweg",
+   "planned": false
+  },
+  "html": {
+   "lane": 7,
+   "row": 3,
+   "col": 0,
+   "actor": "user",
+   "title": "HTML-Datei mit 9 Reitern",
+   "role": "eine Datei, ohne Internet",
+   "items": [
+    "erscheint erst, wenn sie vollständig ist"
+   ],
+   "sec": "htmlreiter",
+   "planned": false
+  },
+  "htmlfehler": {
+   "lane": 7,
+   "row": 4,
+   "col": 0,
+   "actor": "err",
+   "title": "HTML nicht geschrieben",
+   "role": "Rechnung und PDF bleiben gültig",
+   "items": [
+    "Tabellen bleiben liegen",
+    "Grund steht in der .log daneben"
+   ],
+   "sec": "fehler",
+   "planned": false
+  }
+ },
+ "edges": [
+  [
+   "grenzen",
+   "lesen",
+   ""
+  ],
+  [
+   "faelle",
+   "schritte",
+   ""
+  ],
+  [
+   "ref",
+   "lesen",
+   ""
+  ],
+  [
+   "fall",
+   "lesen",
+   ""
+  ],
+  [
+   "lesen",
+   "konv",
+   ""
+  ],
+  [
+   "konv",
+   "fehlt",
+   "ja"
+  ],
+  [
+   "fehlt",
+   "gewicht",
+   ""
+  ],
+  [
+   "lesen",
+   "leseabbruch",
+   ""
+  ],
+  [
+   "gewicht",
+   "schritte",
+   ""
+  ],
+  [
+   "schritte",
+   "stufe",
+   ""
+  ],
+  [
+   "stufe",
+   "zeitraum",
+   ""
+  ],
+  [
+   "zeitraum",
+   "episoden",
+   ""
+  ],
+  [
+   "schritte",
+   "achse",
+   "nein"
+  ],
+  [
+   "faelle",
+   "wahl",
+   ""
+  ],
+  [
+   "wahl",
+   "sweep",
+   ""
+  ],
+  [
+   "sweep",
+   "retry",
+   ""
+  ],
+  [
+   "retry",
+   "klasse",
+   ""
+  ],
+  [
+   "klasse",
+   "zaehlen",
+   ""
+  ],
+  [
+   "episoden",
+   "urteil",
+   ""
+  ],
+  [
+   "zaehlen",
+   "aussage",
+   ""
+  ],
+  [
+   "urteil",
+   "aussage",
+   ""
+  ],
+  [
+   "urteil",
+   "tabellen",
+   ""
+  ],
+  [
+   "aussage",
+   "tabellen",
+   ""
+  ],
+  [
+   "tabellen",
+   "pruefen",
+   ""
+  ],
+  [
+   "pruefen",
+   "zusatz",
+   "ja"
+  ],
+  [
+   "pruefen",
+   "tabfehler",
+   "nein"
+  ],
+  [
+   "pruefen",
+   "schreiben",
+   "ja"
+  ],
+  [
+   "schreiben",
+   "seiten",
+   ""
+  ],
+  [
+   "seiten",
+   "pdf",
+   ""
+  ],
+  [
+   "schreiben",
+   "json",
+   "danach"
+  ],
+  [
+   "zusatz",
+   "json",
+   ""
+  ],
+  [
+   "json",
+   "kuerzen",
+   ""
+  ],
+  [
+   "kuerzen",
+   "verdichten",
+   ""
+  ],
+  [
+   "verdichten",
+   "html",
+   ""
+  ],
+  [
+   "verdichten",
+   "htmlfehler",
+   "Fehler"
+  ]
+ ],
+ "views": [
+  {
+   "label": "Vom Lastfluss zum Wert",
+   "text": "Was gerechnet wird, welche Werte gelesen werden und was mit fehlenden Werten passiert.",
+   "nodes": [
+    "grenzen",
+    "faelle",
+    "ref",
+    "fall",
+    "lesen",
+    "konv",
+    "fehlt",
+    "gewicht",
+    "leseabbruch"
+   ]
+  },
+  {
+   "label": "Bewertung (n-0)′",
+   "text": "Vom Vergleich je Zeitschritt bis zum Urteil je Fall.",
+   "nodes": [
+    "schritte",
+    "stufe",
+    "zeitraum",
+    "episoden",
+    "achse",
+    "urteil",
+    "aussage"
+   ],
+   "requires": [
+    0
+   ],
+   "because": "der Vergleich die gelesenen Werte beider Läufe braucht"
+  },
+  {
+   "label": "Bewertung (n-1)′",
+   "text": "Welche Ausfälle gerechnet werden, wie jeder Einzelbefund seinen Status bekommt und wie gezählt wird.",
+   "nodes": [
+    "grenzen",
+    "faelle",
+    "wahl",
+    "sweep",
+    "retry",
+    "klasse",
+    "zaehlen",
+    "aussage"
+   ]
+  },
+  {
+   "label": "Weg ins PDF",
+   "text": "Von der Aussage bis zur gedruckten Seite.",
+   "nodes": [
+    "urteil",
+    "aussage",
+    "tabellen",
+    "pruefen",
+    "tabfehler",
+    "schreiben",
+    "seiten",
+    "pdf"
+   ],
+   "requires": [
+    0,
+    1
+   ],
+   "because": "jede Zahl im PDF aus dem Vergleich stammt"
+  },
+  {
+   "label": "Weg ins HTML",
+   "text": "Dieselben Tabellen, dazu Verläufe, Verteilungen und Bilder.",
+   "nodes": [
+    "urteil",
+    "aussage",
+    "tabellen",
+    "pruefen",
+    "zusatz",
+    "schreiben",
+    "json",
+    "kuerzen",
+    "verdichten",
+    "html",
+    "htmlfehler"
+   ],
+   "requires": [
+    0,
+    1
+   ],
+   "because": "jede Zahl im HTML-Bericht aus demselben Vergleich stammt"
+  },
+  {
+   "label": "Wenn etwas schiefgeht",
+   "text": "Alle Stellen, an denen ein Ergebnis fehlt oder ein Schritt abbricht.",
+   "nodes": [
+    "konv",
+    "fehlt",
+    "leseabbruch",
+    "achse",
+    "retry",
+    "tabfehler",
+    "htmlfehler"
+   ]
+  }
+ ]
+}

@@ -68,8 +68,8 @@ def _run_state_of_the_package():
 
 
 @pytest.fixture(autouse=True)
-def _no_reports_folder_on_drive_c(monkeypatch):
-    """A test never creates folders below C:\\LocalData; the desktop stands in unless a test sets its own folder."""
+def _no_reports_in_the_user_folder(monkeypatch):
+    """A test never creates folders in the user folder; the desktop stands in unless a test sets its own folder."""
     try:
         from outage_assessment.runtime import folders
     except ImportError:     # test_ci_guards runs a copy of this file without the package

@@ -1,0 +1,32 @@
+<h2>Worum es geht</h2>
+<p>Das Tool beantwortet je Planungsfall eine Frage: <b>Was machen die geplanten Freischaltungen am Netz schlechter?</b> Dafür rechnet PowerFactory das Netz mehrmals. Das Skript vergleicht die Ergebnisse Wert für Wert und füllt damit zwei Berichte. PDF und HTML zeigen dieselbe Bewertung.</p>
+<div class="nets states">
+<figure><b>n-0, die Referenz</b><p>Netz ohne die Freischaltungen der Fälle.</p></figure>
+<figure><b>(n-0)′</b><p>Netz mit den Freischaltungen eines Falls. <em>Verglichen mit n-0.</em></p></figure>
+<figure><b>n-1</b><p>Ein Betriebsmittel fällt aus, ohne Freischaltungen.</p></figure>
+<figure><b>(n-1)′</b><p>Dasselbe Betriebsmittel fällt aus, dazu die Freischaltungen. <em>Verglichen mit n-1.</em></p></figure>
+</div>
+<h2>Ein Beispiel mit Zahlen</h2>
+<p>Leitung L1 darf bis 100 % belastet sein. Eine Freischaltung läuft von 02:00 bis 05:00.</p>
+<div class="tbl"><table class="num">
+<tr><th>Uhrzeit</th><th>00:00</th><th>01:00</th><th class="win">02:00</th><th class="win">03:00</th><th class="win">04:00</th><th>05:00</th></tr>
+<tr><td>n-0</td><td>70 %</td><td>96 %</td><td>98 %</td><td class="bad">104 %</td><td>90 %</td><td>80 %</td></tr>
+<tr><td>(n-0)′</td><td>70 %</td><td>96 %</td><td class="bad">112 %</td><td class="bad">109 %</td><td>95 %</td><td>80 %</td></tr>
+<tr><td>über der Grenze: n-0 / (n-0)′</td><td>0 / 0</td><td>0 / 0</td><td>0 / 12</td><td>4 / 9</td><td>0 / 0</td><td>0 / 0</td></tr>
+<tr><td>Status</td><td class="mut">nicht im Fenster</td><td class="mut">nicht im Fenster</td><td><span class="st s1">NEW</span></td><td><span class="st s1">WORSENED</span></td><td><span class="st s0">OK</span></td><td class="mut">nicht im Fenster</td></tr>
+</table></div>
+<ol>
+<li><b>Status der Leitung: WORSENED.</b> Um 02:00 ist die Überlast neu. Die Leitung ist aber um 03:00 auch ohne Freischaltung überlastet. NEW heißt im Bericht nur, was in n-0 <em>nie</em> verletzt ist.</li>
+<li><b>Größte Änderung: +14,0 pp</b> um 02:00 (112 gegen 98 zum selben Zeitpunkt). Die Differenz der Höchstwerte ist nur +8,0 pp (112 gegen 104), weil beide zu verschiedenen Zeiten auftreten. Der Bericht zeigt beide Zahlen getrennt.</li>
+<li><b>Verursachte Verletzung: 2,00 h.</b> Zwei Stundenschritte mit NEW oder WORSENED.</li>
+<li><b>Urteil des Falls: OVERLOAD, rot.</b> Eine verursachte Überlast genügt.</li>
+</ol>
+<p>Die Werte lassen sich weiter unten ändern: <a href="#ausprobieren">Zeitreihe selbst bewerten</a>.</p>
+<h2>Drei Dinge, die man leicht falsch liest</h2>
+<div class="methods">
+<article class="m"><h3>Kein Befund ist kein Beweis</h3><p>Fehlt ein Ergebnis, steht im Bericht „incomplete“. Das ist nie dasselbe wie „in Ordnung“. Fehlende Werte werden auch nie als 0 gelesen.</p></article>
+<article class="m"><h3>Höchstwert und Bewertung haben verschiedene Zeiträume</h3><p>„Case maximum“ gilt für den ganzen gerechneten Zeitraum. „Values at the maxima“ gilt nur für die bewerteten Zeitschritte. Beide Werte können verschieden sein.</p></article>
+<article class="m"><h3>Rot heißt verursacht</h3><p>Rot markiert, was die Freischaltungen neu erzeugen oder verschlimmern. Was es auch ohne sie gibt, ist gelb.</p></article>
+</div>
+<h2>Wo anfangen?</h2>
+<p>Nur eine Spalte nachschlagen: <a href="#pdfspalten">Jede Spalte im PDF</a>. Einen Status verstehen: <a href="#stufe">Status je Zeitschritt</a> oder <a href="#n1klasse">Status nach einem Ausfall</a>. Den ganzen Weg sehen: die Karte darunter, am besten mit der Ansicht „Bewertung (n-0)′“.</p>

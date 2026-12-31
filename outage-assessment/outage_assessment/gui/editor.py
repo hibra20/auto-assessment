@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import json
 
+from .. import state as run_state
+from ..runtime.dashboard import DashboardProblem, database_path, database_target, default_dashboard_folder
 from ..planning import requests as planning_requests
 from ..config import MAX_CASES, N1_METHOD_CHOICES, N1_METHOD_P, N1_PRIME, N1_REFERENCE, PLAN_READY, RESULTS_CALCULATE
 from ..values import _format_pf_time, clip_text, stamp_text
@@ -45,6 +47,8 @@ class CaseEditor:
         self.kept_stamps = list(kept or ())
         self.kept_studies = dict(kept) if isinstance(kept, dict) else {}
         self.evaluate_stamp = None
+        # (database, what happens there, whether that is a problem) as read by check_dashboard.
+        self.dashboard_target = ('', '', False)
         # Names of the active grids (None: not read) and the contingencies of the study case
         # (read_contingencies; None: there is no ComSimoutage; a function that reads them, for count_contingencies).
         # A grid is a name or (name, active); a bare name counts as active.
@@ -531,7 +535,40 @@ class CaseEditor:
         self.config['dashboard_export'] = bool(export)
 
     def dashboard_export(self):
-        return bool(self.config.get('dashboard_export'))
+        return bool(self.config.get('dashboard_export')) and not self.for_dashboard()
+
+    @staticmethod
+    def for_dashboard():
+        """Whether the dashboard started this run: its results then always go into the database it has open."""
+        return bool(run_state.RUN_CONTEXT.get('consumer'))
+
+    def set_dashboard_folder(self, folder):
+        self.config['dashboard_folder'] = str(folder or '').strip()
+
+    def dashboard_folder(self):
+        """The folder of the dashboard as chosen; '' stands for the default place."""
+        return self.config.get('dashboard_folder') or ''
+
+    def default_dashboard_folder(self):
+        return default_dashboard_folder()
+
+    def set_dashboard_database(self, path):
+        self.config['dashboard_database'] = database_path(path)
+
+    def dashboard_database(self):
+        """The database file as chosen; '' stands for the one the dashboard is set up with."""
+        return self.config.get('dashboard_database') or ''
+
+    def check_dashboard(self):
+        """Look at the chosen database once; every page shows this answer until something about it changes."""
+        self.dashboard_target = ('', '', False)
+        if self.dashboard_export():
+            try:
+                self.dashboard_target = (*database_target(self.dashboard_folder(), self.dashboard_database(),
+                                                          self.evaluate_stamp), False)
+            except DashboardProblem as problem:
+                self.dashboard_target = ('', 'The export would fail: {}.'.format(problem), True)
+        return self.dashboard_target
 
     def set_study_name(self, name):
         self.config['study_name'] = ' '.join(str(name or '').split())
@@ -540,6 +577,8 @@ class CaseEditor:
         return self.config.get('study_name') or ''
 
     def report_text(self):
+        if self.for_dashboard():
+            return 'database of the dashboard, no PowerFactory or HTML report'
         write, open_it = self.html_report()
         found = ['PowerFactory report (PDF)']
         if write:
@@ -548,7 +587,8 @@ class CaseEditor:
                 self.default_html_folder() if not folder or folder_problem(folder) else folder,
                 ', opened when finished' if open_it else ''))
         if self.dashboard_export():
-            found.append('export to the dashboard')
+            database = self.dashboard_target[0]
+            found.append('export to the dashboard' + (' ({})'.format(database) if database else ''))
         return ', '.join(found[:-1]) + ' and ' + found[-1] if len(found) > 1 else found[0]
 
     def study_text(self):
@@ -634,6 +674,8 @@ class CaseEditor:
         rows += [('configuration' if warning == self.config.get('migration_note') else 'fixed outages', warning)
                  for warning in request['warnings']]
         rows += self.grid_problems()
+        if self.dashboard_target[2]:
+            rows.append(('dashboard', 'Warning: ' + self.dashboard_target[1]))
         return rows
 
     def timeline(self, case_id):

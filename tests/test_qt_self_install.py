@@ -69,11 +69,6 @@ def test_a_running_setup_is_stopped_with_the_programs_it_started(tmp_path):
     assert beat.read_text() == last, "the program the setup had started still runs"
 
 
-def test_the_code_is_installed_beside_the_html_reports():
-    starter = Path(__file__).parent.parent / "outage-assessment" / "start_outage_assessment.py"
-    assert "INSTALL_FOLDER = r'C:\\LocalData\\Outage-Assessments'" in starter.read_text(encoding="utf-8")
-
-
 @pytest.mark.parametrize("external", [False, True])
 def test_the_setup_runs_in_the_background_only_with_external_processes(monkeypatch, tmp_path, external):
     monkeypatch.setattr(config, "EXTERNAL_PROCESSES", external)
