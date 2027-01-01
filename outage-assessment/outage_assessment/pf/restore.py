@@ -105,8 +105,10 @@ def study_time_at(app, moment):
     state = _capture_study_time(app)
     local = time.localtime(moment)
     try:
-        for attribute, form in (('cDate', '%Y%m%d'), ('cTime', '%H%M%S')):
-            if not _set_scalar_attribute(state['object'], attribute, int(time.strftime(form, local))):
+        for attribute, form, before in (('cDate', '%Y%m%d', state['date']), ('cTime', '%H%M%S', state['time'])):
+            value = time.strftime(form, local)
+            # PowerFactory 2026 keeps both as text and refuses a number.
+            if not _set_scalar_attribute(state['object'], attribute, value if isinstance(before, str) else int(value)):
                 raise OutageAssessmentError(
                     'the study time could not be set to {}, so the network of that time cannot be read'.format(
                         time.strftime('%Y-%m-%d %H:%M', local)))
