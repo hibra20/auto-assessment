@@ -70,6 +70,7 @@ QUESTIONS = ("fast_way_now", *STAGE_TESTS, "ids_complete", "ids_unique", *EXPORT
 
 APP = None
 LINES, ANSWERS, SECONDS = [], {}, {}
+STARTED = time.perf_counter()
 UNDO = {}        # {what was changed: what puts it back and returns (put back?, status)}
 
 
@@ -94,6 +95,15 @@ def write(work, *args):
 def emit(message):
     """Printed at the end in one piece, apart from the messages of PowerFactory."""
     LINES.append(message)
+
+
+def progress(message):
+    """Printed at once, with the seconds since the start."""
+    APP.PrintPlain("... {:>6.1f} s  {}".format(time.perf_counter() - STARTED, message))
+    try:
+        APP.GetOutputWindow().Flush()
+    except Exception:
+        return    # shown later then
 
 
 def answer(question, status, evidence):
@@ -243,7 +253,8 @@ def network_states(clock, before, stages, objects, results):
     swept = {}
 
     def sweep():
-        for label, moment in moments:
+        for number, (label, moment) in enumerate(moments, 1):
+            progress("network state {} of {}".format(number, len(moments)))
             move_time(clock, before, moment)
             swept[label] = set(by_name(relevant()))
     try:
@@ -278,7 +289,9 @@ def network_states(clock, before, stages, objects, results):
 def id_holders():
     """[(object, its IDs)] of everything that can be exported and have an ID."""
     has, found = {}, []
-    for item in relevant(True, ("*",)):
+    for number, item in enumerate(relevant(True, ("*",)), 1):
+        if not number % 20000:
+            progress("IDs of {:,} objects read".format(number))
         kind = item.GetClassName()
         if kind not in has:
             try:
@@ -507,6 +520,7 @@ def exports(case, clock, before, stages, holders, results):
         for label, moment in plan:
             if label.endswith("_again") and label[:-6] not in made:
                 continue
+            progress("export {}".format(label))
             try:
                 if moment is not None:
                     move_time(clock, before, moment)
@@ -581,6 +595,7 @@ def surroundings(project, case):
 
 def closing(project, case, holders, before):
     """Puts everything back, each on its own, and tells what stays."""
+    progress("put everything back")
     emit("CHANGES")
     stays = []
 
@@ -619,8 +634,10 @@ def probe(project, case, clock):
     before = {name: read(clock, name) for name in TIME}
     if None in before.values():
         raise Stop(FAILED, "the study time cannot be read")
+    progress("list the objects")
     around, results, stages = surroundings(project, case), results_in_memory(), dated_stages()
     objects = timed("list all objects with the hidden ones", relevant, True)
+    progress("read the IDs of all objects")
     holders = timed("read all IDs", id_holders)
     emit("  {} objects, {} with room for an ID, results in memory: {}".format(len(objects), len(holders), ", ".join(results) or "none"))
     try:
@@ -631,6 +648,7 @@ def probe(project, case, clock):
                 (STAGE_TESTS, lambda: network_states(clock, before, stages, objects, results)),
                 (EXPORT_TESTS, lambda: exports(case, clock, before, stages, holders, results)),
                 (("bulk_read",), lambda: bulk_read(objects))):
+            progress("test " + ", ".join(questions))
             try:
                 work()
             except Stop as stop:

@@ -145,7 +145,7 @@ class App:
         self.scheme = Obj("V1", "IntScheme", self)
         self.scheme.children = [Obj("Stage 1", "IntSstage", self, tAcTime=STAGE)]
         self.grid = Obj("Grid", "ElmNet", self, fictborder=0)
-        self.PrintPlain = self.printed.append
+        self.PrintPlain, self.flushed = self.printed.append, []
 
     def now(self):
         return time.mktime(time.strptime(self.clock.values["cDate"] + self.clock.values["cTime"], "%Y%m%d%H%M%S"))
@@ -155,6 +155,9 @@ class App:
         if not self.load_flow_code:
             self.valid.add("IsLdfValid")
         return self.load_flow_code
+
+    def GetOutputWindow(self):
+        return types.SimpleNamespace(Flush=lambda: self.flushed.append(len(self.printed)))
 
     def GetActiveProject(self):
         return self.project
@@ -322,6 +325,23 @@ def test_the_files_stay_only_when_asked_for(app, probe, tmp_path):
     probe(READ_ONLY=False, KEEP_FILES=True)
     assert len(list(tmp_path.rglob("*.zip"))) == 3
     assert str(tmp_path) not in "\n".join(app.printed), "only the name of the folder, not its path"
+
+
+def test_progress_is_shown_while_it_works(app, probe, monkeypatch):
+    seen = []
+    ask = App.GetCalcRelevantObjects
+    monkeypatch.setattr(App, "GetCalcRelevantObjects", lambda self, *args: seen.append(len(self.printed)) or ask(self, *args))
+    probe(READ_ONLY=False)
+    assert seen[0] >= 1 and seen[-1] > seen[0], "lines come before and between the reading, not only at the end"
+    block = app.printed[next(i for i, line in enumerate(app.printed) if line.startswith("CGMES PROBE")):]
+    assert not any(line.startswith("... ") for line in block), "the result stays one piece"
+    assert any("state 4 of 4" in line for line in app.printed)
+    assert len(app.flushed) == sum(line.startswith("... ") for line in app.printed), "each one is made visible at once"
+
+
+def test_a_missing_output_window_stops_nothing(app, probe, monkeypatch):
+    monkeypatch.setattr(App, "GetOutputWindow", lambda _self: None)
+    assert probe()["fast_way_now"][0] == "YES"
 
 
 # ------------------------------- calculation -------------------------------
