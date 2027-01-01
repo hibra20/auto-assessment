@@ -43,6 +43,24 @@ class Clock:
         return time.mktime(time.strptime("{:08d}{:06d}".format(self.cDate, self.cTime), "%Y%m%d%H%M%S"))
 
 
+class TextClock:
+    """SetTime in PowerFactory 2026: cDate and cTime are text, a number is refused however it is written."""
+
+    def __init__(self, date, clock):
+        self.cDate, self.cTime = date, clock
+
+    def __setattr__(self, name, value):
+        if not isinstance(value, str):
+            raise TypeError("'{}' object is not a 'string' object".format(type(value).__name__))
+        super().__setattr__(name, value)
+
+    def SetAttribute(self, name, value):
+        setattr(self, name, value)
+
+    def moment(self):
+        return time.mktime(time.strptime(self.cDate + self.cTime, "%Y%m%d%H%M%S"))
+
+
 class TimedApp:
     """'L1' exists only once the study time has reached START + H."""
 
@@ -78,6 +96,39 @@ def test_the_study_time_is_set_for_the_block_and_put_back():
     with pf_restore.study_time_at(app, START + 3 * H):
         assert app.clock.moment() == START + 3 * H
     assert app.clock.moment() == START
+
+
+@pytest.mark.parametrize("stopped", [False, True])
+def test_a_study_time_kept_as_text_is_set_as_text_and_put_back(stopped):
+    app = TimedApp(START)
+    app.clock = TextClock("20260115", "000001")
+    try:
+        with pf_restore.study_time_at(app, time.mktime((2026, 2, 3, 4, 5, 6, 0, 0, -1))):
+            assert (app.clock.cDate, app.clock.cTime) == ("20260203", "040506")
+            if stopped:
+                raise KeyboardInterrupt
+    except KeyboardInterrupt:
+        pass
+    assert (app.clock.cDate, app.clock.cTime) == ("20260115", "000001")
+
+
+def test_a_study_time_kept_as_a_number_stays_a_number():
+    app = TimedApp(START)
+    before = app.clock.cDate, app.clock.cTime
+    with pf_restore.study_time_at(app, time.mktime((2026, 2, 3, 4, 5, 6, 0, 0, -1))):
+        assert (app.clock.cDate, app.clock.cTime) == (20260203, 40506)
+        assert type(app.clock.cDate) is int and type(app.clock.cTime) is int
+    assert (app.clock.cDate, app.clock.cTime) == before
+
+
+def test_the_contingencies_of_every_network_state_are_found_with_a_study_time_kept_as_text():
+    app = TimedApp(START)
+    local = time.localtime(START)
+    before = time.strftime("%Y%m%d", local), time.strftime("%H%M%S", local)
+    app.clock = TextClock(*before)
+    found = n1_contingencies.contingency_targets(app, (), moments=(START, START + H))
+    assert [item.loc_name for item in found] == ["L0", "L1"]
+    assert (app.clock.cDate, app.clock.cTime) == before
 
 
 def test_the_contingencies_cover_the_equipment_of_every_network_state():

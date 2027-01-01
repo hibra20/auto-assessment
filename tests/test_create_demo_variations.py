@@ -29,7 +29,15 @@ class Obj:
 
     def SetAttribute(self, name, value):
         assert name not in self.app.refuse, "PowerFactory refuses " + name
+        if name in ("cDate", "cTime") and not isinstance(value, str):
+            raise TypeError("'int' object is not a 'string' object")
         self.values[name] = value
+
+    modified = 0
+
+    def IsObjectModifiedByVariation(self, added, deleted, changed):
+        assert (added, deleted, changed) == (1, 1, 0)
+        return self.modified
 
     def GetFullName(self):
         return (self.parent.GetFullName() + "\\" if self.parent else "") + self.loc_name + "." + self.kind
@@ -74,7 +82,7 @@ class Scheme(Obj):
         if activate:
             self.app.active.add(self)
             self.app.recording = stage
-            self.app.clock.values.update(cDate=20260101, cTime=1)
+            self.app.clock.values.update(cDate="20260101", cTime="000001")
         return stage
 
     def Deactivate(self):
@@ -94,13 +102,15 @@ class Stage(Obj):
 
     def Activate(self, _query):
         self.app.recording = self
-        self.app.clock.values.update(cDate=1, cTime=1)
+        self.app.clock.values.update(cDate="20000101", cTime="000001")
         return 0
 
 
 class Folder(Obj):
     def CreateObject(self, kind, name):
-        item = (Scheme if kind == "IntScheme" else Folder)(self.app, name, kind, self)
+        if kind != "IntScheme":
+            return None     # the variations folder of PowerFactory takes no IntPrjfolder
+        item = Scheme(self.app, name, kind, self)
         self.children.append(item)
         return item
 
@@ -110,7 +120,7 @@ class App:
         self.printed, self.equipment, self.active, self.recording, self.refuse = [], [], set(), None, set()
         self.PrintPlain = self.printed.append
         self.project, self.case = Obj(self, "Copy", "IntPrj"), Obj(self, "Case", "IntCase")
-        self.clock = Obj(self, "Time", "SetTime", cDate=20260115, cTime=120000)
+        self.clock = Obj(self, "Time", "SetTime", cDate="20260115", cTime="120000")
         self.qds = Obj(self, "QDS", "ComStatsim", calcPeriod=4, startTime=BEGIN, endTime=END)
         self.schemes, self.outages = Folder(self, "Variations", "IntPrjfolder"), Folder(self, "Outages", "IntPrjfolder")
         self.grid = Obj(self, "Grid", "ElmNet")
@@ -157,17 +167,11 @@ def app():
     return App()
 
 
-def run(app, monkeypatch, project="Copy", allow=True):
+def run(app, monkeypatch, allow=True):
     monkeypatch.setitem(sys.modules, "powerfactory", types.SimpleNamespace(GetApplication=lambda: app))
-    text = SCRIPT.read_text(encoding="utf-8").replace('PROJECT_NAME = ""', "PROJECT_NAME = {!r}".format(project))
-    text = text.replace("ALLOW_ACTIVATION = False", "ALLOW_ACTIVATION = {}".format(allow))
+    text = SCRIPT.read_text(encoding="utf-8").replace("ALLOW_ACTIVATION = False", "ALLOW_ACTIVATION = {}".format(allow))
     exec(compile(text, str(SCRIPT), "exec"), {"__name__": "__main__"})
-    return {scheme.loc_name: scheme for folder in app.schemes.children for scheme in folder.children}
-
-
-def test_nothing_is_created_without_the_name_of_the_project(app, monkeypatch):
-    assert run(app, monkeypatch, "Other") == {}
-    assert any("PROJECT_NAME = 'Copy'" in line for line in app.printed)
+    return {scheme.loc_name: scheme for scheme in app.schemes.children if scheme.loc_name.startswith("OA_DEMO")}
 
 
 def test_the_five_kinds_of_change_lie_in_order_inside_the_simulated_period(app, monkeypatch):
@@ -211,6 +215,14 @@ def test_a_line_with_a_planned_outage_is_left_alone(app, monkeypatch):
     assert not names & {line.loc_name for line in app.lines[:5]}
 
 
+def test_a_line_another_variation_adds_or_deletes_is_left_alone(app, monkeypatch):
+    for line in app.lines[:5]:
+        line.modified = 1
+    made = run(app, monkeypatch)
+    names = {name for scheme in made.values() for stage in scheme.children for _kind, name in stage.changes}
+    assert names and not names & {line.loc_name for line in app.lines[:5]}
+
+
 def test_without_permission_nothing_is_activated_and_nothing_added(app, monkeypatch):
     before = len(app.equipment)
     made = run(app, monkeypatch, allow=False)
@@ -222,10 +234,10 @@ def test_without_permission_nothing_is_activated_and_nothing_added(app, monkeypa
 def test_everything_is_as_before_afterwards(app, monkeypatch):
     earlier = Scheme(app, "Own", "IntScheme", app.schemes)
     stage = earlier.NewStage("Own stage", 0, 1)
-    app.clock.values.update(cDate=20260115, cTime=120000)
+    app.clock.values.update(cDate="20260115", cTime="120000")
     run(app, monkeypatch)
     assert app.active == {earlier} and app.recording is stage
-    assert (app.clock.cDate, app.clock.cTime) == (20260115, 120000)
+    assert (app.clock.cDate, app.clock.cTime) == ("20260115", "120000")
 
 
 def test_a_variation_that_could_not_be_finished_is_removed(app, monkeypatch):
@@ -233,7 +245,7 @@ def test_a_variation_that_could_not_be_finished_is_removed(app, monkeypatch):
     made = run(app, monkeypatch)
     assert "OA_DEMO_2 new substation" not in made and "OA_DEMO_3 temporary line" in made
     assert any("FAILED" in line and "new substation" in line for line in app.printed)
-    assert not app.active and (app.clock.cDate, app.clock.cTime) == (20260115, 120000)
+    assert not app.active and (app.clock.cDate, app.clock.cTime) == ("20260115", "120000")
 
 
 def test_a_second_run_creates_nothing_twice(app, monkeypatch):

@@ -1,23 +1,13 @@
-"""Standalone ComPython probe: can the network be handed to the dashboard as CGMES, and how fast?
+"""Standalone ComPython probe: can the network of the active project be handed to the dashboard as CGMES, and how fast?
 
-USE A COPY OF THE PROJECT. It writes:
-  - CIM RDF IDs for objects that have none (ComGridtocim.AssignCimRdfIds), only with ASSIGN_IDS and only if some lack one,
-  - the grids to export in the command ComGridtocim of the study case,
-  - the study time, which is put back and checked.
-It runs a load flow before each export, never switches a variation and changes no equipment data.
+It writes CIM RDF IDs for objects that have none (ASSIGN_IDS), the grids to export in the ComGridtocim of the study case, and
+the study time, which is put back and checked. It switches no variation and changes no equipment data.
 
-1. Activate the copy, its study case and the variations. At least one active stage needs a date after 1970 that adds or
-   removes equipment (powerfactory_tests/create_test_variations.py makes stages that remove some).
-2. Set PROJECT_NAME to the exact name of the active project (the script prints it when it is wrong).
-3. Run this whole file as a ComPython. Send back the folder named in the last line: log, result.json and the ZIP files.
-   They contain names of equipment and grids of the project.
-
-Questions, answered YES, NO or UNKNOWN at the end:
   fast_way                   does IsObjectActive(time) give the same network as moving the study time?
   modified_filter            does IsObjectModifiedByVariation name every object that comes or goes?
   ids_stable                 did objects that had an ID keep it, and does a second export carry the same IDs?
   export_follows_study_time  does the export hold the network of the study time?
-  export_ids_match           are the IDs in the files those of the objects (cimRdfId)?
+  export_ids_match           are the IDs of lines and transformers in the files those of the objects (cimRdfId)?
   gl_profile                 are there positions (profile GL) in the files?
   bulk_read                  does the blockwise reading give the same values as the single one?
   coordinates                does the model itself hold coordinates?
@@ -32,7 +22,6 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-PROJECT_NAME = ""     # safety: nothing is written unless this is the name of the active project
 ASSIGN_IDS = True     # let PowerFactory assign the missing CIM RDF IDs
 LOAD_FLOW = True      # a load flow before each export, for the profile SV
 
@@ -48,27 +37,22 @@ RDF = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
 
 APP = None
 FOLDER = None
-RESULT = {"answers": {}, "seconds": {}, "counts": {}, "exports": {}, "commands": {}}
+ANSWERS, SECONDS, POSITIONS = {}, {}, {}
 
 
 def emit(message):
-    if FOLDER is not None:
-        with open(FOLDER / "log.txt", "a", encoding="utf-8") as stream:
-            stream.write(message + "\n")
-    APP.PrintPlain("CGMES PROBE: " + message)
+    APP.PrintPlain(message)
 
 
 def answer(question, found, evidence):
     """`found` None: not decided."""
-    text = "UNKNOWN" if found is None else "YES" if found else "NO"
-    RESULT["answers"][question] = {"answer": text, "evidence": evidence}
-    emit("  -> {}: {}  ({})".format(question, text, evidence))
+    ANSWERS[question] = ("UNKNOWN" if found is None else "YES" if found else "NO", evidence)
 
 
 def timed(label, work, *args):
     started = time.perf_counter()
     value = work(*args)
-    RESULT["seconds"][label] = round(time.perf_counter() - started, 3)
+    SECONDS[label] = round(time.perf_counter() - started, 3)
     return value
 
 
@@ -106,7 +90,7 @@ def moment_text(moment):
 def set_study_time(clock, moment):
     local = time.localtime(moment)
     for name, form in (("cDate", "%Y%m%d"), ("cTime", "%H%M%S")):
-        clock.SetAttribute(name, int(time.strftime(form, local)))
+        clock.SetAttribute(name, time.strftime(form, local))   # text, PowerFactory refuses a number
 
 
 # ------------------------------- variations -------------------------------
@@ -130,16 +114,14 @@ def dated_stages():
     return sorted(found)
 
 
-def network_states(clock, stages):
-    """The network by moving the study time against the one of IsObjectActive; returns every object of all states."""
-    emit("2 Network states")
-    everything = timed("list all objects with the hidden ones", relevant, True)
-    RESULT["counts"]["objects with the hidden ones"] = len(everything)
+def network_states(clock, stages, everything):
+    """The network by moving the study time against the one of IsObjectActive."""
+    emit("2 Network states, {} objects with the hidden ones".format(len(everything)))
     if not stages:
         reason = "no active stage has a date after 1970"
         answer("fast_way", None, reason)
         answer("modified_filter", None, reason)
-        return everything
+        return
     moments = [("one day before the first stage", stages[0] - DAY)]
     for number, moment in enumerate(stages, 1):
         moments += [("stage {}: one minute before".format(number), moment - 60), ("stage {}: at the stage".format(number), moment),
@@ -150,12 +132,12 @@ def network_states(clock, stages):
         set_study_time(clock, moment)
         swept[label] = relevant()
         sweep_seconds += time.perf_counter() - started
-        emit("  {} ({}): {} objects".format(label, moment_text(moment), len(swept[label])))
-    RESULT["seconds"]["study time moved, {} states".format(len(moments))] = round(sweep_seconds, 3)
+    SECONDS["study time moved, {} states".format(len(moments))] = round(sweep_seconds, 3)
 
     modified = timed("ask every object IsObjectModifiedByVariation", lambda: {
         key for key, item in everything.items() if item.IsObjectModifiedByVariation(1, 1, 0)})
-    RESULT["counts"]["objects added or deleted by variations"] = len(modified)
+    emit("  objects per state: {}".format(", ".join(str(len(found)) for found in swept.values())))
+    emit("  {} objects added or deleted by variations".format(len(modified)))
     asked = timed("ask the modified ones IsObjectActive, {} states".format(len(moments)), lambda: {
         label: {key for key in modified if everything[key].IsObjectActive(int(moment))} for label, moment in moments})
 
@@ -166,20 +148,19 @@ def network_states(clock, stages):
         missing, extra = want - asked[label], asked[label] - want
         if missing or extra:
             wrong.append("{}: {} missing, {} too many".format(label, len(missing), len(extra)))
-            for key in sorted(missing | extra)[:10]:
+            for key in sorted(missing | extra)[:3]:
                 emit("    differs {}: {}".format(label, key))
     answer("fast_way", not wrong, "; ".join(wrong) or "{} states alike".format(len(moments)))
 
     states = [set(found) for found in swept.values()]
     changing = set.union(*states) - set.intersection(*states)
     unseen = changing - modified
-    for key in sorted(unseen)[:10]:
+    for key in sorted(unseen)[:5]:
         emit("    comes or goes without being named modified: {}".format(key))
     if changing:
         answer("modified_filter", not unseen, "{} of {} objects that come or go are named".format(len(changing - unseen), len(changing)))
     else:
         answer("modified_filter", None, "no stage adds or removes equipment")
-    return everything
 
 
 # ------------------------------- IDs and reading -------------------------------
@@ -189,27 +170,16 @@ def assign_ids(command, objects):
     before = {key: ids_of(item) for key, item in objects.items()}
     missing = sum(not value for value in before.values())
     emit("  {} of {} objects have no ID".format(missing, len(before)))
-    RESULT["counts"]["objects without ID"] = missing
-    try:
-        stage = APP.GetRecordingStage()
-        emit("  recording stage: {}".format(read(stage, "loc_name") if stage is not None else "none"))
-    except Exception as exc:
-        emit("  recording stage not readable: {}".format(exc))
     if missing and ASSIGN_IDS:
         code = timed("assign the missing IDs", command.AssignCimRdfIds)
         emit("  AssignCimRdfIds: {}".format({0: "OK", 1: "no active project", 2: "duplicate IDs in the project"}.get(code, code)))
     after = {key: ids_of(item) for key, item in objects.items()}
-    changed = [key for key, value in before.items() if value and after[key] != value]
-    left = [key for key, value in after.items() if not value]
-    RESULT["counts"]["objects without ID afterwards"] = len(left)
-    RESULT["counts"]["classes without ID afterwards"] = dict(Counter(key.rpartition(".")[2] for key in left))
-    several = Counter(len(value) for value in after.values())
-    emit("  IDs per object: {}".format(dict(several)))
-    return changed
+    left = Counter(item.GetClassName() for key, item in objects.items() if not after[key])
+    emit("  without ID now: {}".format(", ".join("{} {}".format(kind, n) for kind, n in left.most_common()) or "none"))
+    return [key for key, value in before.items() if value and after[key] != value]
 
 
 def reading(objects):
-    emit("3 Reading the values of the equipment")
     kinds = {}
     for item in objects.values():
         kinds.setdefault(item.GetClassName(), []).append(item)
@@ -231,36 +201,30 @@ def reading(objects):
         compared += len(items)
         if bulk != single:
             wrong.append("{}: other values".format(kind))
-    RESULT["seconds"]["read values one by one"] = round(single_seconds, 3)
-    RESULT["seconds"]["read values blockwise"] = round(bulk_seconds, 3)
+    SECONDS["read values one by one"] = round(single_seconds, 3)
+    SECONDS["read values blockwise"] = round(bulk_seconds, 3)
     answer("bulk_read", not wrong if compared or wrong else None, "; ".join(wrong) or "{} objects, {:.2f} s instead of {:.2f} s".format(
         compared, bulk_seconds, single_seconds))
     placed = Counter(item.GetClassName() for item in objects.values() if item.GetClassName() in PLACES
                      and (read(item, "GPSlat") or read(item, "GPSlon")))
-    answer("coordinates", bool(placed), ", ".join("{} {}".format(n, kind) for kind, n in sorted(placed.items())) or "none in " + ", ".join(PLACES))
+    answer("coordinates", bool(placed) if objects else None, ", ".join("{} {}".format(n, kind) for kind, n in sorted(placed.items())) or "none in " + ", ".join(PLACES))
 
 
 # ------------------------------- export -------------------------------
 
 def catalogue(command):
-    """Every setting of a command with its meaning and value: the names of the profile options are not documented."""
+    """The settings of a command that are lists; what they offer is not documented."""
     kind = command.GetClassName()
     try:
-        raw = json.loads(APP.GetAvailableAttributesAsJson(kind, "", 1, "e", "description,data_type,unit"))
-        entries = raw.get("attributes") or []
+        entries = json.loads(APP.GetAvailableAttributesAsJson(kind, "", 1, "e", "description")).get("attributes") or []
     except Exception as exc:
         emit("  settings of {} not readable: {}".format(kind, exc))
         return
-    emit("  {} settings of {}:".format(len(entries), kind))
-    found = {}
-    for entry in sorted(entries, key=lambda item: str(item.get("name"))):
-        name = str(entry.get("name")).split(":")[-1]
-        meaning = " | ".join(str(item.get("description") or "") for item in entry.get("instances") or [])
-        value = read(command, name, "<unreadable>")
-        shown = repr(value) if value is None or isinstance(value, (bool, int, float, str)) else "object or list"
-        found[name] = {"meaning": " ".join(meaning.split()), "value": shown}
-        emit("    {} = {}  {}".format(name, shown, found[name]["meaning"]))
-    RESULT["commands"][kind] = found
+    for name in sorted(str(entry.get("name")).split(":")[-1] for entry in entries):
+        value = read(command, name)
+        if isinstance(value, (list, tuple)):
+            shown = ", ".join(str(read(item, "loc_name", item)) for item in value)
+            emit("  {}.{} = {}".format(kind, name, shown[:200]))
 
 
 def contents(path):
@@ -301,17 +265,21 @@ def export(command, label):
     messages = Counter()
     for index in range(command.GetNumberOfMessages() or 0):
         messages[(command.GetMessageSeverity(index), command.GetMessageDescription(index))] += 1
-    for (severity, text), count in messages.most_common(25):
+    for (severity, text), count in messages.most_common(6):
         emit("    {} x{}: {}".format(severity, count, text))
     if code or not path.is_file():
         emit("  {}: NOT exported: {}".format(label, EXPORT_CODES.get(code, code) if code else "there is no file"))
         return None
     profiles, counts, ids = contents(path)
-    RESULT["exports"][label] = {"file": path.name, "bytes": path.stat().st_size, "grids": len(grids), "profiles": profiles,
-                                "objects": dict(counts), "messages": sum(messages.values())}
+    POSITIONS[label] = counts["PositionPoint"]
     emit("  {}: {} grid(s), {:,} bytes in {} s, profiles {}".format(
-        label, len(grids), path.stat().st_size, RESULT["seconds"]["export " + label], ", ".join(sorted(profiles)) or "none named"))
-    emit("    " + ", ".join("{} {}".format(n, kind) for kind, n in counts.most_common(15)))
+        label, len(grids), path.stat().st_size, SECONDS["export " + label], ", ".join(sorted(profiles)) or "none named"))
+    if label == "first":
+        emit("    in the files: " + ", ".join("{} {}".format(kind, n) for kind, n in counts.most_common(25)))
+        kinds = {identifier: kind for kind, found in ids.items() for identifier in found}
+        became = Counter("{} {}".format(item.GetClassName(), "as " + kinds[identifier] if identifier in kinds else "not in the files")
+                         for item in relevant().values() for identifier in ids_of(item))
+        emit("    objects of the model: " + ", ".join("{} {}".format(text, n) for text, n in sorted(became.items())))
     model = {}
     for key, item in relevant(classes=tuple(COMPARED)).items():
         for identifier in ids_of(item):
@@ -320,7 +288,7 @@ def export(command, label):
 
 
 def exports(command, clock, stages, changed_ids):
-    emit("4 Export")
+    emit("3 Export")
     for other in (command, APP.GetFromStudyCase("ComCimdbexp")):
         if other is not None:
             catalogue(other)
@@ -348,7 +316,7 @@ def exports(command, clock, stages, changed_ids):
         if lost or foreign:
             gaps.append("{}: {} of {} objects not in the files, {} IDs unknown to the model".format(
                 label, len(lost), len(model), len(foreign)))
-            for identifier in sorted(lost)[:10]:
+            for identifier in sorted(lost)[:5]:
                 emit("    not in {}: {}".format(label, model[identifier]))
     some = any(model for _ids, model in made.values())
     answer("export_ids_match", not gaps if some else None, "; ".join(gaps) or "lines and transformers of {} export(s)".format(len(made)))
@@ -362,8 +330,7 @@ def exports(command, clock, stages, changed_ids):
             answer("export_follows_study_time", None, "no line or transformer comes or goes between the first and the last state")
     else:
         answer("export_follows_study_time", None, "needs an export of the first and of the last state")
-    points = {label: RESULT["exports"][label]["objects"].get("PositionPoint", 0) for label in made}
-    answer("gl_profile", any(points.values()), "positions: {}".format(points))
+    answer("gl_profile", any(POSITIONS.values()), ", ".join("{} positions in {}".format(n, label) for label, n in POSITIONS.items()))
 
 
 # ------------------------------- start -------------------------------
@@ -378,43 +345,34 @@ def main():
     if project is None or clock is None:
         emit("no active project or study case")
         return
-    if read(project, "loc_name") != PROJECT_NAME:
-        emit("nothing done. In a COPY of the project set PROJECT_NAME = {!r} in the script to confirm it".format(read(project, "loc_name")))
-        return
     FOLDER = Path.home() / "OutageAssessment" / "probes" / "cgmes" / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     FOLDER.mkdir(parents=True)
-    emit("BEGIN {} / {}".format(PROJECT_NAME, read(case, "loc_name")))
+    emit("CGMES PROBE {} / {}".format(read(project, "loc_name"), read(case, "loc_name")))
     before = clock.GetAttribute("cDate"), clock.GetAttribute("cTime")
     command = APP.GetFromStudyCase("ComGridtocim")
     emit("0 Active variations")
-    found = {"stages": [], "changed": [], "objects": {}}
-
-    def states():
-        found["objects"] = network_states(clock, found["stages"])
+    stages, changed = dated_stages(), []
+    objects = timed("list all objects with the hidden ones", relevant, True)
     try:
-        found["stages"] = dated_stages()
-        for step in (lambda: found.update(changed=assign_ids(command, relevant(True))), states,
-                     lambda: reading(found["objects"]), lambda: exports(command, clock, found["stages"], found["changed"])):
+        for step in (lambda: changed.extend(assign_ids(command, objects)), lambda: network_states(clock, stages, objects),
+                     lambda: reading(objects), lambda: exports(command, clock, stages, changed)):
             try:
                 step()
             except Exception as exc:
                 emit("  FAILED: {}: {}".format(type(exc).__name__, exc))
-                RESULT.setdefault("failures", []).append("{}: {}".format(type(exc).__name__, exc))
     finally:
         for name, value in zip(("cDate", "cTime"), before):
             clock.SetAttribute(name, value)
         after = clock.GetAttribute("cDate"), clock.GetAttribute("cTime")
-        emit("study time {}".format("put back" if after == before else "NOT PUT BACK: set it to {} {} by hand".format(*before)))
+        emit("study time {}".format("put back" if after == before else "NOT PUT BACK, it was {} {}".format(*before)))
     emit("ANSWERS")
     for question in ("fast_way", "modified_filter", "ids_stable", "export_follows_study_time", "export_ids_match", "gl_profile",
                      "bulk_read", "coordinates"):
-        given = RESULT["answers"].setdefault(question, {"answer": "UNKNOWN", "evidence": "the step failed, see above"})
-        emit("  {:<26} {:<8} {}".format(question, given["answer"], given["evidence"]))
+        emit("  {:<26} {:<8} {}".format(question, *ANSWERS.get(question, ("UNKNOWN", "the step failed"))))
     emit("SECONDS")
-    for label, seconds in RESULT["seconds"].items():
-        emit("  {:<60} {:>9.3f}".format(label, seconds))
-    (FOLDER / "result.json").write_text(json.dumps(RESULT, indent=1, ensure_ascii=False), encoding="utf-8")
-    emit("END. Send back this folder: {}".format(FOLDER))
+    for label, seconds in SECONDS.items():
+        emit("  {:<56} {:>8.3f}".format(label, seconds))
+    emit("files: {}".format(FOLDER))
 
 
 if __name__ == "__main__":

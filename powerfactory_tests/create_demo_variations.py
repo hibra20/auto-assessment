@@ -1,7 +1,4 @@
-"""Standalone ComPython: create demo network variations, one for every way a network can change.
-
-USE A COPY OF THE PROJECT. Made for the 39 Bus New England System and the Transmission System example, but it takes its
-lines from whatever network is active. It writes into the folder 'OA demo variations' of the variations folder:
+"""Standalone ComPython: create demo network variations in the active project, one for every way a network can change.
 
   OA_DEMO_1 parallel line     a second line beside an existing one
   OA_DEMO_2 new substation    a line is cut: new bus in the middle, two lines and a load instead of the one line
@@ -9,26 +6,19 @@ lines from whatever network is active. It writes into the folder 'OA demo variat
   OA_DEMO_4 decommissioning   an existing line is deleted
   OA_DEMO_5 out of service    an existing line stays in the model, but out of service
 
-The stages are spread evenly over the period of the quasi-dynamic simulation (ComStatsim, user-defined period), otherwise over
-FIRST to LAST. Lines with a planned outage and lines whose loss would cut something off are not used.
-
-1. Set PROJECT_NAME to the exact name of the active project (the script prints it when it is wrong).
-2. Numbers 1 to 3 add equipment, and PowerFactory records that only in an ACTIVE stage. Set ALLOW_ACTIVATION = True to let
-   the script activate its own new variations while it fills them. It deactivates each one again and puts the study time
-   and the recording stage back. It never switches a variation that was there before. With False only 4 and 5 are made.
-3. Run this whole file as a ComPython, then activate the new variations by hand (right click, Activate).
-
-Running it again skips what exists. To remove everything, deactivate the variations and delete the folder by hand.
+The stages are spread evenly over the user-defined period of the ComStatsim, otherwise over FIRST to LAST. Lines with a
+planned outage, lines another variation adds or deletes and lines whose loss would cut something off are not used. What
+exists is skipped. The variations are left inactive.
 """
 
 import time
 
 import powerfactory
 
-PROJECT_NAME = ""          # safety: nothing is created unless this is the name of the active project
-ALLOW_ACTIVATION = False   # True: numbers 1 to 3, too
+# 1 to 3 add equipment, which PowerFactory records only in an active stage. True: each new variation is active while it is
+# filled. Variations that were there before are never switched.
+ALLOW_ACTIVATION = False
 FIRST, LAST = (2026, 1, 1), (2026, 12, 31)   # used only when the ComStatsim has no user-defined period of 6 days or more
-FOLDER = "OA demo variations"
 PREFIX = "OA_DEMO_"
 
 DELETE_OBJECT, DELTA_OBJECT = 1, 2
@@ -80,7 +70,7 @@ def usable_lines():
         planned |= {item.GetFullName() for item in read(outage, "components") or [] if item is not None}
     return sorted((line for line in app.GetCalcRelevantObjects("*.ElmLne") or []
                    if read(line, "outserv") == 0 and read(line, "typ_id") is not None and ends(line)
-                   and line.GetFullName() not in planned), key=lambda line: line.GetFullName())
+                   and line.GetFullName() not in planned and not line.IsObjectModifiedByVariation(1, 1, 0)), key=lambda line: line.GetFullName())
 
 
 def choose(lines, others, removed):
@@ -226,6 +216,9 @@ VARIATIONS = (
 def create(folder, name, fill, moments, adds, line):
     """One variation with its stages; it is deactivated again, and removed when it could not be finished."""
     scheme = folder.CreateObject("IntScheme", name)
+    if scheme is None:
+        say("  FAILED {}: the variation could not be created".format(name))
+        return False
     try:
         # Only the first stage records. The others get their delete objects directly.
         made = [scheme.NewStage("{} stage {}".format(name, number), moment, int(adds and number == 1))
@@ -258,10 +251,7 @@ def main():
     if project is None or clock is None:
         say("no active project or study case")
         return
-    if project.GetAttribute("loc_name") != PROJECT_NAME:
-        say("nothing created. In a COPY of the project set PROJECT_NAME = {!r} in the script to confirm it".format(
-            project.GetAttribute("loc_name")))
-        return
+    say("project {}".format(project.GetAttribute("loc_name")))
     root = app.GetProjectFolder("scheme")
     removed = sum(not adds for *_rest, adds in VARIATIONS)   # these come last in VARIATIONS
     lines = choose(usable_lines(), len(VARIATIONS) - removed, removed)
@@ -269,8 +259,7 @@ def main():
         say("nothing created: {}".format("no variations folder" if root is None else
                                          "only {} of {} suitable lines".format(len(lines), len(VARIATIONS))))
         return
-    folder = next(iter(root.GetContents(FOLDER + ".IntPrjfolder") or []), None) or root.CreateObject("IntPrjfolder", FOLDER)
-    existing = {item.GetAttribute("loc_name") for item in folder.GetContents("*.IntScheme") or []}
+    existing = {item.GetAttribute("loc_name") for item in root.GetContents("*.IntScheme") or []}
     times = stage_times()
     before = clock.GetAttribute("cDate"), clock.GetAttribute("cTime")
     active = sorted(item.GetFullName() for item in app.GetActiveNetworkVariations() or [])
@@ -285,7 +274,7 @@ def main():
                 say("{} left out: it adds equipment, which needs ALLOW_ACTIVATION = True".format(name))
             else:
                 say(name)
-                created += create(folder, name, fill, [times[number] for number in numbers], adds, line)
+                created += create(root, name, fill, [times[number] for number in numbers], adds, line)
     finally:
         now = app.GetRecordingStage()
         if recording is not None and (now is None or now.GetFullName() != recording.GetFullName()):
@@ -298,7 +287,7 @@ def main():
                   ("recording stage", (now and now.GetFullName()) == (recording and recording.GetFullName())))
         for label, same in checks:
             say("{}: {}".format(label, "as before" if same else "CHANGED - check the study case"))
-    say("{} variation(s) created in '{}'. Activate them by hand (right click, Activate) before you calculate".format(created, FOLDER))
+    say("{} variation(s) created, not active".format(created))
 
 
 main()
