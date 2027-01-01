@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-import json
 import sys
+import tempfile
 import time
 import types
 import zipfile
@@ -71,6 +71,10 @@ class GridToCim(Obj):
         super().__init__("To CIM", "ComGridtocim", profile=1, cSelected=["EQ", "GL"])
         self.app, self.grids = app, None
 
+    def Delete(self):
+        self.app.case.children.remove(self)
+        return 0
+
     def AssignCimRdfIds(self):
         self.app.assigned += 1
         for number, item in enumerate(self.app.equipment):
@@ -84,6 +88,8 @@ class GridToCim(Obj):
     def ConvertAndExport(self, path, _validate):
         if self.app.export_code:
             return self.app.export_code
+        if self.app.export_writes_ids:
+            self.app.equipment[0].values["cimRdfId"] = ["_other"]
         moment = self.app.clock.moment() if self.app.export_follows else 0
         lines = [item for item in self.app.equipment if item.kind == "ElmLne" and item.there(moment)]
         with zipfile.ZipFile(path, "w") as target:
@@ -104,14 +110,32 @@ class GridToCim(Obj):
         return "No substation"
 
 
+class Case(Obj):
+    def __init__(self, app):
+        super().__init__("Case", "IntCase")
+        self.app = app
+
+    def AddCopy(self, _command, name):
+        return self.CreateObject("ComGridtocim", name)
+
+    def CreateObject(self, _kind, name):
+        self.children.append(GridToCim(self.app))
+        self.children[-1].loc_name = name
+        return self.children[-1]
+
+
 class App:
     def __init__(self):
         self.printed, self.transfer, self.assigned, self.export_code = [], {}, 0, 0
         self.active_shift, self.export_follows, self.clock = 0, True, Clock()
         self.equipment = [Equipment("Old", "ElmLne", self, until=STAGE), Equipment("New", "ElmLne", self, since=STAGE),
                           Equipment("Stays", "ElmLne", self), Equipment("Bus", "ElmTerm", self, GPSlat=50.0, GPSlon=8.0)]
-        self.project, self.case = Obj("Copy", "IntPrj"), Obj("Case", "IntCase")
+        for number, item in enumerate(self.equipment):
+            item.values["cimRdfId"] = ["_own{}".format(number)]
+        self.project, self.case = Obj("Secret project", "IntPrj"), Case(self)
         self.scheme, self.command = Obj("V1", "IntScheme"), GridToCim(self)
+        self.case.children = [self.command]
+        self.export_writes_ids, self.resets = False, 0
         self.scheme.children = [Obj("Stage 1", "IntSstage", tAcTime=STAGE)]
         self.grid = Obj("Grid", "ElmNet", fictborder=0)
         self.PrintPlain = self.printed.append
@@ -129,8 +153,7 @@ class App:
         return None
 
     def GetFromStudyCase(self, kind):
-        return {"SetTime": self.clock, "ComGridtocim": self.command, "ComCimdbexp": Obj("Export", "ComCimdbexp", fileName=""),
-                "ComLdf": types.SimpleNamespace(Execute=lambda: 0)}[kind]
+        return {"SetTime": self.clock, "ComLdf": types.SimpleNamespace(Execute=lambda: 0)}[kind]
 
     def GetCalcRelevantObjects(self, pattern, _out=1, _topo=0, hidden=0):
         kinds = {part.split(".")[1] for part in pattern.split(",")}
@@ -141,8 +164,8 @@ class App:
     def DefineTransferAttributes(self, kind, names):
         self.transfer[kind] = names.split(",")
 
-    def GetAvailableAttributesAsJson(self, *_args):
-        return json.dumps({"attributes": [{"name": "e:cSelected", "instances": [{"description": "Export"}]}]})
+    def ResetCalculation(self):
+        self.resets += 1
 
 
 @pytest.fixture
@@ -150,11 +173,21 @@ def app():
     return App()
 
 
-def run(app, monkeypatch, tmp_path):
+def without_ids(app):
+    for item in app.equipment:
+        item.values["cimRdfId"] = []
+
+
+def run(app, monkeypatch, tmp_path, **switches):
     """{question: (answer, evidence)} as printed."""
     monkeypatch.setitem(sys.modules, "powerfactory", types.SimpleNamespace(GetApplication=lambda: app))
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
-    exec(compile(SCRIPT.read_text(encoding="utf-8"), str(SCRIPT), "exec"), {"__name__": "__main__"})
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    text = SCRIPT.read_text(encoding="utf-8")
+    for name, value in switches.items():
+        assert "\n{} = {}".format(name, not value) in text
+        text = text.replace("\n{} = {}".format(name, not value), "\n{} = {}".format(name, value))
+    exec(compile(text, str(SCRIPT), "exec"), {"__name__": "__main__"})
     lines = app.printed[app.printed.index("ANSWERS") + 1:app.printed.index("SECONDS")]
     return {question: (found, evidence) for question, found, evidence in (line.split(None, 2) for line in lines)}
 
@@ -166,9 +199,56 @@ def test_every_question_is_answered_when_all_works(app, monkeypatch, tmp_path):
         "export_ids_match": "YES", "gl_profile": "YES", "bulk_read": "YES", "coordinates": "YES"}
     text = "\n".join(app.printed)
     assert "EquipmentCore, GeographicalLocation" in text and "ElmLne as ACLineSegment 2" in text and "ElmTerm not in the files 1" in text
-    assert "cSelected = EQ, GL" in text, "the lists of a command are spelled out"
     assert len(app.printed) < 70, "short enough to be copied"
-    assert len(list(tmp_path.rglob("*.zip"))) == 3, "first state, last state, last state again"
+    assert all("  {}: 1 grid(s)".format(label) in text for label in ("first", "last", "last_again"))
+
+
+def test_nothing_is_left_behind(app, monkeypatch, tmp_path):
+    ids = [list(item.values["cimRdfId"]) for item in app.equipment]
+    run(app, monkeypatch, tmp_path)
+    assert list(tmp_path.iterdir()) == [], "the network files are deleted"
+    assert app.case.children == [app.command] and app.command.grids is None, "the export command of the user is untouched"
+    assert [item.values["cimRdfId"] for item in app.equipment] == ids and app.assigned == 0
+    assert app.resets == 1, "no results of another study time stay on the screen"
+    assert not any("NOT DONE" in line for line in app.printed)
+
+
+def test_all_is_put_back_when_one_thing_cannot_be(app, monkeypatch, tmp_path):
+    monkeypatch.setattr(GridToCim, "Delete", lambda _self: 1)
+    run(app, monkeypatch, tmp_path)
+    assert [line.split()[:2] for line in app.printed if "NOT DONE" in line] == [["export", "command"]]
+    assert list(tmp_path.iterdir()) == [] and app.clock.values["cDate"] == "20260101"
+
+
+def test_the_files_stay_only_when_asked_for(app, monkeypatch, tmp_path):
+    run(app, monkeypatch, tmp_path, KEEP_FILES=True)
+    assert len(list(tmp_path.rglob("*.zip"))) == 3
+
+
+def test_no_name_of_the_project_is_printed(app, monkeypatch, tmp_path):
+    app.active_shift = -3600
+    run(app, monkeypatch, tmp_path)
+    text = "\n".join(app.printed)
+    assert "ElmLne" in text and not [name for name in ("Secret", "Case", "V1", "Stage 1", "Net\\", "No substation") if name in text]
+
+
+def test_names_are_printed_when_asked_for(app, monkeypatch, tmp_path):
+    run(app, monkeypatch, tmp_path, SHOW_NAMES=True)
+    text = "\n".join(app.printed)
+    assert "Secret project" in text and "V1 / Stage 1" in text and "No substation" in text
+
+
+def test_without_ids_nothing_is_exported_or_written(app, monkeypatch, tmp_path):
+    without_ids(app)
+    answers = run(app, monkeypatch, tmp_path)
+    assert app.assigned == 0 and not any(item.values["cimRdfId"] for item in app.equipment)
+    assert answers["export_ids_match"] == ("UNKNOWN", "not exported, 3 lines and transformers have no ID")
+
+
+def test_ids_written_by_the_export_are_told(app, monkeypatch, tmp_path):
+    app.export_writes_ids = True
+    run(app, monkeypatch, tmp_path)
+    assert any("CIM IDs" in line and "1 of 4 objects CHANGED" in line for line in app.printed)
 
 
 def test_the_study_time_is_as_before_even_when_the_export_fails(app, monkeypatch, tmp_path):
@@ -190,11 +270,11 @@ def test_a_shifted_clock_of_isobjectactive_is_found(app, monkeypatch, tmp_path):
     assert found == "NO" and "at the stage" in evidence
 
 
-def test_existing_ids_are_kept_and_only_missing_ones_assigned(app, monkeypatch, tmp_path):
-    for number, item in enumerate(app.equipment):
-        item.values["cimRdfId"] = ["_own{}".format(number)]
-    run(app, monkeypatch, tmp_path)
-    assert app.assigned == 0
+def test_missing_ids_are_assigned_only_when_asked_for(app, monkeypatch, tmp_path):
+    without_ids(app)
+    answers = run(app, monkeypatch, tmp_path, ASSIGN_IDS=True)
+    assert app.assigned == 1 and answers["export_ids_match"][0] == "YES"
+    assert any("CIM IDs" in line and "4 of 4 objects CHANGED" in line for line in app.printed)
 
 
 def test_without_a_dated_stage_the_time_questions_stay_open(app, monkeypatch, tmp_path):

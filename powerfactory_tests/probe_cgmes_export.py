@@ -1,7 +1,8 @@
 """Standalone ComPython probe: can the network of the active project be handed to the dashboard as CGMES, and how fast?
 
-It writes CIM RDF IDs for objects that have none (ASSIGN_IDS), the grids to export in the ComGridtocim of the study case, and
-the study time, which is put back and checked. It switches no variation and changes no equipment data.
+It switches no variation and changes no equipment data. The study time is moved and put back. The export runs through a
+command of its own, which is deleted afterwards like the exported files. Calculation results in memory are lost. CIM RDF IDs
+are written only with ASSIGN_IDS, and these stay in the project. What was put back is checked and printed.
 
   fast_way                   does IsObjectActive(time) give the same network as moving the study time?
   modified_filter            does IsObjectModifiedByVariation name every object that comes or goes?
@@ -13,8 +14,9 @@ the study time, which is put back and checked. It switches no variation and chan
   coordinates                does the model itself hold coordinates?
 """
 
-import json
 import re
+import shutil
+import tempfile
 import time
 import xml.etree.ElementTree as ElementTree
 import zipfile
@@ -22,7 +24,9 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-ASSIGN_IDS = True     # let PowerFactory assign the missing CIM RDF IDs
+ASSIGN_IDS = False    # let PowerFactory write the missing CIM RDF IDs of the whole project; this stays
+SHOW_NAMES = False    # print the names of the project, its variations and its equipment
+KEEP_FILES = False    # keep the exported files, unencrypted, in the home folder
 LOAD_FLOW = True      # a load flow before each export, for the profile SV
 
 DAY = 86400
@@ -32,16 +36,23 @@ CLASSES = ("ElmTerm", "ElmSubstat", "ElmTrfstat", "ElmSite", "ElmLne", "ElmBranc
 # The classes whose objects must be found again in the files, with the CIM class they become.
 COMPARED = {"ElmLne": "ACLineSegment", "ElmTr2": "PowerTransformer", "ElmTr3": "PowerTransformer"}
 PLACES = ("ElmTerm", "ElmSubstat", "ElmTrfstat", "ElmSite")
+COMMAND_NAME = "CGMES probe"
+EXPORT_QUESTIONS = ("ids_stable", "export_follows_study_time", "export_ids_match", "gl_profile")
 EXPORT_CODES = {1: "conversion failed", 2: "export failed"}
 RDF = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
 
 APP = None
 FOLDER = None
-ANSWERS, SECONDS, POSITIONS = {}, {}, {}
+LINES, ANSWERS, SECONDS, POSITIONS = [], {}, {}, {}
 
 
 def emit(message):
-    APP.PrintPlain(message)
+    """Printed at the end in one piece, apart from the messages of PowerFactory."""
+    LINES.append(message)
+
+
+def shown(full_name):
+    return full_name if SHOW_NAMES else "one " + full_name.rpartition(".")[2]
 
 
 def answer(question, found, evidence):
@@ -98,17 +109,18 @@ def set_study_time(clock, moment):
 def dated_stages():
     """The activation times of the active stages after 1970, each once, the earliest first."""
     found = set()
-    for variation in APP.GetActiveNetworkVariations() or []:
-        for stage in variation.GetContents("*.IntSstage") or []:
+    for number, variation in enumerate(APP.GetActiveNetworkVariations() or [], 1):
+        for position, stage in enumerate(variation.GetContents("*.IntSstage") or [], 1):
             moment = read(stage, "tAcTime") or 0
             excluded = None
             try:
                 excluded = bool(stage.IsExcluded())
             except Exception:
                 pass
-            emit("  {} / {}: {}{}".format(read(variation, "loc_name"), read(stage, "loc_name"),
-                                          moment_text(moment) if moment > DAY else "no date, always in force",
-                                          ", excluded" if excluded else ""))
+            name = "{} / {}".format(read(variation, "loc_name"), read(stage, "loc_name")) if SHOW_NAMES else \
+                "variation {} / stage {}".format(number, position)
+            emit("  {}: {}{}".format(name, moment_text(moment) if moment > DAY else "no date, always in force",
+                                     ", excluded" if excluded else ""))
             if moment > DAY and not excluded:
                 found.add(int(moment))
     return sorted(found)
@@ -149,14 +161,14 @@ def network_states(clock, stages, everything):
         if missing or extra:
             wrong.append("{}: {} missing, {} too many".format(label, len(missing), len(extra)))
             for key in sorted(missing | extra)[:3]:
-                emit("    differs {}: {}".format(label, key))
+                emit("    differs {}: {}".format(label, shown(key)))
     answer("fast_way", not wrong, "; ".join(wrong) or "{} states alike".format(len(moments)))
 
     states = [set(found) for found in swept.values()]
     changing = set.union(*states) - set.intersection(*states)
     unseen = changing - modified
     for key in sorted(unseen)[:5]:
-        emit("    comes or goes without being named modified: {}".format(key))
+        emit("    comes or goes without being named modified: {}".format(shown(key)))
     if changing:
         answer("modified_filter", not unseen, "{} of {} objects that come or go are named".format(len(changing - unseen), len(changing)))
     else:
@@ -212,19 +224,10 @@ def reading(objects):
 
 # ------------------------------- export -------------------------------
 
-def catalogue(command):
-    """The settings of a command that are lists; what they offer is not documented."""
-    kind = command.GetClassName()
-    try:
-        entries = json.loads(APP.GetAvailableAttributesAsJson(kind, "", 1, "e", "description")).get("attributes") or []
-    except Exception as exc:
-        emit("  settings of {} not readable: {}".format(kind, exc))
-        return
-    for name in sorted(str(entry.get("name")).split(":")[-1] for entry in entries):
-        value = read(command, name)
-        if isinstance(value, (list, tuple)):
-            shown = ", ".join(str(read(item, "loc_name", item)) for item in value)
-            emit("  {}.{} = {}".format(kind, name, shown[:200]))
+def own_command(case):
+    """A command of the probe itself, with the settings of the one in the study case if there is one."""
+    found = case.GetContents("*.ComGridtocim") or []
+    return case.AddCopy(found[0], COMMAND_NAME) if found else case.CreateObject("ComGridtocim", COMMAND_NAME)
 
 
 def contents(path):
@@ -264,7 +267,8 @@ def export(command, label):
     code = timed("export " + label, command.ConvertAndExport, str(path), 0)
     messages = Counter()
     for index in range(command.GetNumberOfMessages() or 0):
-        messages[(command.GetMessageSeverity(index), command.GetMessageDescription(index))] += 1
+        messages[(command.GetMessageSeverity(index),
+                  command.GetMessageDescription(index) if SHOW_NAMES else "text only with SHOW_NAMES")] += 1
     for (severity, text), count in messages.most_common(6):
         emit("    {} x{}: {}".format(severity, count, text))
     if code or not path.is_file():
@@ -287,12 +291,14 @@ def export(command, label):
     return ids, model
 
 
-def exports(command, clock, stages, changed_ids):
+def exports(command, clock, stages, objects, changed_ids):
     emit("3 Export")
-    for other in (command, APP.GetFromStudyCase("ComCimdbexp")):
-        if other is not None:
-            catalogue(other)
     made = {}
+    nameless = sum(item.GetClassName() in COMPARED and not ids_of(item) for item in objects.values())
+    if nameless and not ASSIGN_IDS:   # the export could write IDs itself
+        for question in EXPORT_QUESTIONS:
+            answer(question, None, "not exported, {} lines and transformers have no ID".format(nameless))
+        return
     for label, moment in ([("first", stages[0] - DAY), ("last", stages[-1] + DAY), ("last_again", stages[-1] + DAY)] if stages
                           else [("first", None), ("first_again", None)]):
         if moment is not None:
@@ -301,7 +307,7 @@ def exports(command, clock, stages, changed_ids):
         if found is not None:
             made[label] = found
     if not made:
-        for question in ("ids_stable", "export_follows_study_time", "export_ids_match", "gl_profile"):
+        for question in EXPORT_QUESTIONS:
             answer(question, None, "nothing was exported")
         return
     held = {label: set().union(*(ids.get(kind, ()) for kind in set(COMPARED.values()))) for label, (ids, _model) in made.items()}
@@ -317,7 +323,7 @@ def exports(command, clock, stages, changed_ids):
             gaps.append("{}: {} of {} objects not in the files, {} IDs unknown to the model".format(
                 label, len(lost), len(model), len(foreign)))
             for identifier in sorted(lost)[:5]:
-                emit("    not in {}: {}".format(label, model[identifier]))
+                emit("    not in {}: {}".format(label, shown(model[identifier])))
     some = any(model for _ids, model in made.values())
     answer("export_ids_match", not gaps if some else None, "; ".join(gaps) or "lines and transformers of {} export(s)".format(len(made)))
     if "first" in made and "last" in made:
@@ -333,46 +339,89 @@ def exports(command, clock, stages, changed_ids):
     answer("gl_profile", any(POSITIONS.values()), ", ".join("{} positions in {}".format(n, label) for label, n in POSITIONS.items()))
 
 
+# ------------------------------- putting back -------------------------------
+
+def put_back(clock, before, command, objects, ids):
+    """Each on its own, so that one failure leaves no other undone."""
+    def study_time():
+        for name, value in zip(("cDate", "cTime"), before):
+            clock.SetAttribute(name, value)
+        return (clock.GetAttribute("cDate"), clock.GetAttribute("cTime")) == before
+
+    def files():
+        if not KEEP_FILES and FOLDER is not None:
+            shutil.rmtree(str(FOLDER))
+        return True
+
+    def results():
+        APP.ResetCalculation()
+        return True
+
+    emit("4 Put back")
+    for label, work in (("study time as before", study_time), ("export command deleted", lambda: not command.Delete()),
+                        ("calculation reset", results), ("files kept: {}".format(FOLDER) if KEEP_FILES else "files deleted", files)):
+        try:
+            done, why = work(), ""
+        except Exception as exc:
+            done, why = False, " ({})".format(type(exc).__name__)
+        emit("  {}{}".format(label, "" if done else ": NOT DONE" + why))
+    if not KEEP_FILES and FOLDER is not None and FOLDER.exists():
+        emit("  the files are still in {}".format(FOLDER))
+    changed = sum(ids_of(item) != ids[key] for key, item in objects.items())
+    emit("  CIM IDs: {}".format("{} of {} objects CHANGED".format(changed, len(objects)) if changed else "as before"))
+
+
 # ------------------------------- start -------------------------------
 
-def main():
-    global APP, FOLDER
-    import powerfactory
-
-    APP = powerfactory.GetApplication()
-    project, case = APP.GetActiveProject(), APP.GetActiveStudyCase()
-    clock = APP.GetFromStudyCase("SetTime") if case is not None else None
-    if project is None or clock is None:
-        emit("no active project or study case")
-        return
-    FOLDER = Path.home() / "OutageAssessment" / "probes" / "cgmes" / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-    FOLDER.mkdir(parents=True)
-    emit("CGMES PROBE {} / {}".format(read(project, "loc_name"), read(case, "loc_name")))
+def probe(project, case, clock):
+    global FOLDER
+    emit("CGMES PROBE" + (" {} / {}".format(read(project, "loc_name"), read(case, "loc_name")) if SHOW_NAMES else ""))
     before = clock.GetAttribute("cDate"), clock.GetAttribute("cTime")
-    command = APP.GetFromStudyCase("ComGridtocim")
     emit("0 Active variations")
     stages, changed = dated_stages(), []
     objects = timed("list all objects with the hidden ones", relevant, True)
+    ids = {key: ids_of(item) for key, item in objects.items()}
+    command = own_command(case)
+    if command is None:
+        emit("stopped: the study case takes no export command")
+        return
     try:
+        if KEEP_FILES:
+            FOLDER = Path.home() / "OutageAssessment" / "probes" / "cgmes" / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+            FOLDER.mkdir(parents=True)
+        else:
+            FOLDER = Path(tempfile.mkdtemp(prefix="cgmes_probe_"))
         for step in (lambda: changed.extend(assign_ids(command, objects)), lambda: network_states(clock, stages, objects),
-                     lambda: reading(objects), lambda: exports(command, clock, stages, changed)):
+                     lambda: reading(objects), lambda: exports(command, clock, stages, objects, changed)):
             try:
                 step()
             except Exception as exc:
                 emit("  FAILED: {}: {}".format(type(exc).__name__, exc))
     finally:
-        for name, value in zip(("cDate", "cTime"), before):
-            clock.SetAttribute(name, value)
-        after = clock.GetAttribute("cDate"), clock.GetAttribute("cTime")
-        emit("study time {}".format("put back" if after == before else "NOT PUT BACK, it was {} {}".format(*before)))
+        put_back(clock, before, command, objects, ids)
     emit("ANSWERS")
-    for question in ("fast_way", "modified_filter", "ids_stable", "export_follows_study_time", "export_ids_match", "gl_profile",
-                     "bulk_read", "coordinates"):
+    for question in ("fast_way", "modified_filter", *EXPORT_QUESTIONS, "bulk_read", "coordinates"):
         emit("  {:<26} {:<8} {}".format(question, *ANSWERS.get(question, ("UNKNOWN", "the step failed"))))
     emit("SECONDS")
     for label, seconds in SECONDS.items():
         emit("  {:<56} {:>8.3f}".format(label, seconds))
-    emit("files: {}".format(FOLDER))
+
+
+def main():
+    global APP
+    import powerfactory
+
+    APP = powerfactory.GetApplication()
+    project, case = APP.GetActiveProject(), APP.GetActiveStudyCase()
+    clock = APP.GetFromStudyCase("SetTime") if case is not None else None
+    try:
+        if project is None or clock is None:
+            emit("no active project or study case")
+        else:
+            probe(project, case, clock)
+    finally:
+        for line in LINES:
+            APP.PrintPlain(line)
 
 
 if __name__ == "__main__":
