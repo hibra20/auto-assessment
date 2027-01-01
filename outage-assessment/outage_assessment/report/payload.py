@@ -260,6 +260,8 @@ def build_cases_payload(study_case, results, project_name, result_name, request,
         'tool_version': PUBLISHER_VERSION,
         'screening_basis_text': _screening_basis(results),
     })
+    payload['ScriptedReportHeader'].append({
+        name: payload['ScriptedReportMeta'][0][name] for name in ('run_id', 'study_name', 'model_name')})
     _case_rows(payload, results, request)
     _planned_outage_quality(payload, request)
     _model_quality(payload, results, request)

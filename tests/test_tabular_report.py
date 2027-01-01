@@ -10,6 +10,7 @@ import types
 
 import pytest
 
+from _paths import ROOT
 from outage_assessment import config as oa_config
 from outage_assessment import contract
 from outage_assessment import settings
@@ -610,3 +611,13 @@ def test_a_dc_screened_contingency_says_on_which_side_it_was_calculated():
     never = len(TIMES) - 4
     assert row["selection_text"] == "both 1, case only 2, reference only 1" + (
         ", neither {}".format(never) if never else "") + " study times"
+
+
+def test_the_page_header_reads_a_data_source_that_no_band_filters():
+    # A band whose filter leaves no row empties its data source for everything printed later, page headers included.
+    pages = sorted((ROOT / "designer-pages" / "MASTER_OUTAGE_ASSESSMENT_TABLES").glob("*.pg"))
+    assert len(pages) == 13
+    for page in pages:
+        text = page.read_text(encoding="utf-8-sig")
+        assert "<DataSourceName>ScriptedReportHeader<" not in text
+        assert text.count("Run: {ScriptedReportHeader.run_id}") == (0 if page.name.startswith("00_") else 1), page.name

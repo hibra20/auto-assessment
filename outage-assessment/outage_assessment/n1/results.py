@@ -80,7 +80,7 @@ def read_n1_results(source, in_scope=element_in_scope, recording_limits=None):
     result = safe_attr(source, N1_RESULT_ATTRIBUTE) if from_command else source
     subs = [item for item in (_contents(result, '*.ElmRes') if result is not None else []) if class_name(item) == 'ElmRes']
     wanted, layouts = n1_wanted_variables(), {}
-    for sub in subs:
+    for sub in run_state.with_progress(subs, 'reading the n-1 results'):
         moment = finite_number(safe_attr(sub, 'cnttime'))
         if moment is None or moment in found['times']:
             raise OutageAssessmentError('The n-1 result contains an invalid or duplicate study time.')
@@ -249,6 +249,7 @@ class LoadedSweep:
         self.times = sorted(data['times'])
         self.meta = {name: data.get(name) or {} for name in ('elements', 'contingencies', 'categories', 'nominal_kv', 'grids')}
         self.recording_limits = data.get('recording_limits') or {}
+        self.nonconverged = data.get('nonconverged') or {}
 
     def read(self, moment):
         values = self._data['times'].get(moment) or {}

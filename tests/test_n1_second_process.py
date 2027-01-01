@@ -100,7 +100,7 @@ def _cases(monkeypatch, program, count=3):
         def write(self, _category, message, *_rest, **_options):
             lines.append(message)
 
-    def read(entry, plan, elements_of, run_id="", notify=None, wait=True):
+    def read(entry, plan, elements_of, run_id="", notify=None, wait=True, without_ref=False):
         events.append("read " + plan["id"])
         calculation = n1_worker.N1Calculation(dict(job(), case_id=plan["id"]), notify)
         texts = {"alone": False, "compared": True, "screened": False, "partial": False, "method": "x"}

@@ -8,7 +8,8 @@ from .. import state as run_state
 from ..config import N1_METHOD_FULL, N1_METHOD_P, N1_METHOD_NAMES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE
 from ..values import clip_text, times_text
 from ..pf.objects import grid_scope_text, object_description, object_key, object_name
-from ..core.operation import analysed_contingencies, n1_hour_states, n1_not_in_operation, outage_windows
+from ..core.operation import (
+    analysed_contingencies, n1_hour_states, n1_not_in_operation, outage_windows, set_offline_from_n1, switched_off_by_case)
 from ..core.comparison_n1 import n1_summary
 from ..core.sweep_values import values_of_contingencies
 from .contingencies import cut_off_by_state, drop_contingencies, n1_filter_text
@@ -44,17 +45,15 @@ def _method(entry, sweep):
 def _screening_notes(result, entry, first, second):
     """Say what the screening of the sweeps [(level, sweep)] left open under the present limits: 'details' and 'incomplete'."""
     found = [(level, [screening_limits_of(part) for part in sweep_parts(sweep)]) for level, sweep in first + second]
-    for level, limits in found:
-        text = raised_screening_text(level, limits, N1_SCREEN_STEP)
-        if text:
-            result['details'].append(text)
+    raised = list(filter(None, (raised_screening_text(level, limits, N1_SCREEN_STEP) for level, limits in found)))
     limits = [each for _level, each_level in found for each in each_level]
     if entry.get('method'):     # just calculated: screened with the present limit
         limits = [each for each in limits if each]
     gap = screening_gap_text(limits, _screening_limit())
-    if gap:
-        result['incomplete'] = gap
-        result['details'].append('WARNING: ' + gap)
+    gaps = raised + ([gap] if gap else [])
+    if gaps:
+        result['incomplete'] = '; '.join(gaps)
+        result['details'] += ['WARNING: ' + text for text in gaps]
 
 
 def _lost_times(data):
@@ -97,7 +96,7 @@ def _expected(defined, names, gone):
     return {key: names.get(key, key) for key in sorted(defined) if key not in never}
 
 
-def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True):
+def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True, without_ref=False):
     """Phase 2 for one planning case: read the kept n-1 results and classify (n-1)' against n-1.
 
     Besides the comparison used by logs and model quality, the entry carries the
@@ -107,7 +106,8 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
     the study times inside the case's outage windows.
 
     With EXTERNAL_PROCESSES and wait=False a case whose results are read comes back as a PendingCase: its comparison runs
-    in a second process while the next case is read.
+    in a second process while the next case is read. `without_ref`: the run has no n-0 reference that shows when equipment is
+    not in operation, so the n-1 reference is asked.
     """
     if entry.get('status') != 'CALCULATED':
         return entry
@@ -185,14 +185,28 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
         defined = set(defined) - set(entry.get('filtered_out') or ())
     result['defined_count'] = None if defined is None else len(defined)
     # Without a list of the outages of each side the case's own ones count in (n-1)', each inside its own window.
-    members = {component for record in plan['members'] for component in record.get('component_keys') or ()}
-    off = entry.get('off') or {N1_REFERENCE: [], N1_PRIME: outage_windows(
-        plan['members'], {record.get('key') for record in plan['members']}, plan.get('windows') or {})}
+    own = outage_windows(plan['members'], {record.get('key') for record in plan['members']}, plan.get('windows') or {})
+    off = entry.get('off') or {N1_REFERENCE: [], N1_PRIME: own}
     requested = sorted(sweep.get('window_times') or reference['times'])
+    # What the case switches off is not assessed while it is off; with several outages that is not all the time.
+    always_off, off_at = switched_off_by_case(own, requested, (scenario or reference)['times']) if (
+        alone or scenario is not None) else (frozenset(), {})
+    if without_ref and not (alone or partial or screened):      # n-1 holds every contingency at each study time
+        set_offline_from_n1(reference, elements_of, requested)
+
+    def rows_asked_for(level, data):
+        """{study time: contingencies with a row or none asked for}; None where it is not known which were asked for."""
+        rows = {moment: _rows_of(data, moment) for moment in data['times'] if moment not in (data.get('uncalculated') or {})}
+        if not screened:
+            return None if partial and level == N1_REFERENCE else rows
+        if data is not scenario:
+            return None
+        # What was selected has a row in n-1, too.
+        return {moment: found | (elements_of.keys() - _rows_of(reference, moment)) for moment, found in rows.items()}
     # Also at the study times the flow estimate left out: what is not in operation there was not screened out.
     gone = {level: n1_not_in_operation(elements_of, off[level],
                                        sorted(set(data['times']) | set(requested if chosen_times else ())),
-                                       entry.get('cut_off'))
+                                       entry.get('cut_off'), rows_asked_for(level, data))
             for level, data in ((side, reference), (N1_PRIME, scenario)) if data is not None}
 
     def hours_of(level, data, screened_side):
@@ -256,7 +270,7 @@ def evaluate_n1_case(entry, plan, elements_of, run_id='', notify=None, wait=True
                                           'screened': screened or bool(partial and scenario is None),
                                           'chosen_times': chosen_times,
                                           'targets': targets, 'level': result['kind'],
-                                          'switched_off': members if alone or scenario is not None else set(),
+                                          'switched_off': always_off, 'off_at': off_at,
                                           'elements_of': elements_of,
                                           'contingencies': expected,
                                           'gone': {'reference': gone[side], 'scenario': gone[side if scenario is None

@@ -55,7 +55,7 @@ flowchart LR
         RQ["Fälle auflösen:<br/>Fenster, Zustände, Regeln"]
         P1["Phase 1: rechnen<br/>REF, Fälle, n-1"]
         P2["Phase 2: erhaltene Ergebnisse<br/>lesen und vergleichen"]
-        RP["51 Tabellen bauen,<br/>prüfen, veröffentlichen"]
+        RP["52 Tabellen bauen,<br/>prüfen, veröffentlichen"]
     end
     CFG[("~/OutageAssessment/cases/*.json")]
     OL --> IN --> CM --> RQ --> P1
@@ -256,7 +256,7 @@ Case ist dann von Hand zu prüfen.
 
 ### Schritt 7 – Bericht
 
-Outage Assessment baut die 51 Tabellen (siehe [BERICHTSTABELLEN.md](BERICHTSTABELLEN.md)),
+Outage Assessment baut die 52 Tabellen (siehe [BERICHTSTABELLEN.md](BERICHTSTABELLEN.md)),
 prüft jede Zeile gegen den Datenvertrag und veröffentlicht sie an den
 `IntReport`. Der Bericht wird danach in PowerFactory aus diesem `IntReport`
 als eigener Schritt erzeugt. Ohne übergeordneten `IntReport` protokolliert
@@ -433,11 +433,11 @@ Maßstab für den Netzstand:
 | Muster | Ursache | Behandlung |
 |---|---|---|
 | kein Wert in REF im Schritt t | zu t nicht in Betrieb (Ausbau- oder Schaltstufe) | zu t in keinem Lauf bewertet, kein Fehler; im Log mit dem Zeitpunkt der Inbetrieb- oder Außerbetriebnahme |
-| kein Wert nur im Fall, Betriebsmittel der Außerbetriebnahme des Falls, im Fenster | vom Fall ausgeschaltet | OUT OF SERVICE |
+| kein Wert nur im Fall, Betriebsmittel der Außerbetriebnahme des Falls, im Fenster | vom Fall ausgeschaltet | OUT OF SERVICE; außerhalb des eigenen Fensters wird es bewertet, sobald es wieder Last führt |
 | kein Wert nur im Fall, sonst | vom Fall abgetrennt | DE-ENERGISED (gelb auf der Qualitätsseite), nie RESOLVED oder IMPROVED |
 | Wert im Fall, keiner in REF | kein Vergleichswert | der Fallwert wird allein bewertet (EXCEEDED über der Grenze) und nie übersehen |
 | n-1 / (n-1)': kein Wert, wo auch REF n-0 keinen hat | nicht in Betrieb | die Zelle wird ausgelassen und gezählt, kein Qualitätsproblem |
-| (n-1)' ohne Wert, n-1 mit Wert | vom Fall aus- oder abgeschaltet | NOT_EVALUATED mit diesem Grund, nie IMPROVED |
+| (n-1)' ohne Wert, n-1 mit Wert | vom Fall aus- oder abgeschaltet, oder der Ausfall ist nicht konvergiert | NOT_EVALUATED mit dem jeweiligen Grund, nie IMPROVED |
 | eine Reihe hat im ganzen Lauf keinen Wert | im ganzen Zeitraum nicht in Betrieb | ausgelassen und gezählt |
 | PowerFactory kennzeichnet einen Schritt als nicht konvergiert (`b:noconv` ungleich 0), oder keine Leitung und kein Transformator hat dort einen Wert | der Lastfluss ist in diesem Schritt nicht konvergiert | der Schritt ist in diesem Lauf für kein Element ein Wert und fällt in beiden Richtungen aus dem Vergleich mit REF; im Log (WARNING) und auf der Qualitätsseite (*Load flow not converged*) genannt; nur ein Lauf, der in keinem Schritt konvergiert, stoppt (seit 20.11.2026) |
 

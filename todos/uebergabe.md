@@ -32,7 +32,7 @@
 - Laufzeit der Auswertung ohne PowerFactory messen: `.venv/bin/python performance/report_benchmark.py --size medium
   --repeat 3`, mit `--package` gegen einen exportierten alten Stand.
 3. Größter verbleibender Posten: n-1-Ergebnisse lesen (3:31). Offen: Werte innerhalb der Aufzeichnungsgrenzen
-   schneller lesen, Zähler beim Zusammenfügen, Fortschrittsmeldungen (B10).
+   schneller lesen, Zähler beim Zusammenfügen.
 4. Möglich: `loadmax = 0`, damit ganze Spalten am Stück gelesen werden. Vorher messen.
 
 Offene Fehler und ungeprüfte Korrekturen: [bugfixes.md](bugfixes.md). `aktuell.md` beschreibt noch den Stand 8.3.15.

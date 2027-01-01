@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import itertools
 
 from ..config import DEFINED_CONTINGENCIES, SNAPSHOT_PREFIX
@@ -10,7 +11,8 @@ from ..state import timed
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
 from ..settings import current_setting
 from ..pf.objects import (
-    _contents, _set_scalar_attribute, class_name, delete_object, element_grid_name, object_key, object_name, safe_attr)
+    _contents, _set_scalar_attribute, class_name, delete_object, element_grid_name, object_description, object_key,
+    object_name, safe_attr)
 from ..core.operation import switched_off_at
 from ..core.sweep_values import contingencies_with_values, values_of_contingencies
 from ..pf.restore import study_time_at
@@ -107,13 +109,31 @@ def own_contingency_analyses(study_case):
 
 def defined_elements(command):
     """The element keys of a contingency analysis in which every contingency outages exactly one element and is
-    analysed; None when one does not, or when it holds no contingency."""
+    analysed; None when one does not, or when it holds no contingency. An empty one that is not analysed does not count:
+    it stands for an element PowerFactory refused."""
     keys = set()
     for outage, elements in contingency_equipment(command):
+        if not elements and safe_attr(outage, 'outserv', 0) == 1:
+            continue
         if len(elements) != 1 or safe_attr(outage, 'outserv', 0) not in (0, False):
             return None
         keys.add(object_key(elements[0]))
     return keys or None
+
+
+def _refused_mark(keys):
+    """What the description of a contingency analysis says about the elements PowerFactory accepted no contingency for."""
+    return '{} element(s) refused {}'.format(len(keys), hashlib.sha256('\n'.join(sorted(keys)).encode()).hexdigest()[:16])
+
+
+def usable_again(command, wanted):
+    """The element keys of `wanted` PowerFactory refused when this contingency analysis was defined for exactly `wanted`; None
+    when it was defined for others."""
+    defined = defined_elements(command)
+    if defined is None or not defined <= wanted:
+        return None
+    refused = wanted - defined
+    return refused if not refused or _refused_mark(refused) in object_description(command) else None
 
 
 def defined_contingencies(app):
@@ -164,6 +184,11 @@ def create_contingency_analysis(study_case, elements, name):
     if not made:
         raise OutageAssessmentError("no contingency could be defined in '{}' (ComOutage.SetObjs refused all {} elements)".format(
             name, len(elements)))
+    if refused:     # so that the next run knows this analysis is complete (usable_again)
+        try:
+            command.desc = ['Outage Assessment: ' + _refused_mark({object_key(element) for element in refused})]
+        except Exception:
+            pass
     return command, made, refused
 
 

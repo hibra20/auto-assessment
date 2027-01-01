@@ -9,9 +9,9 @@ from .. import state as run_state
 from . import screening as n1_screening
 from . import time_series as n1_time_series
 from ..config import (
-    DEFINED_CONTINGENCIES, N1_METHOD_NAMES, N1_METHOD_SERIES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, SNAPSHOT_PREFIX,
+    DEFINED_CONTINGENCIES, N1_CELL_BYTES, N1_METHOD_FULL, N1_METHOD_NAMES, N1_METHOD_P, N1_METHOD_SERIES, N1_PRIME, N1_PRIME_ALONE, N1_REFERENCE, SNAPSHOT_PREFIX,
     n1_prime_alone)
-from ..values import clip_text, times_text
+from ..values import clip_text, memory_text, times_text
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError, _friendly_exception
 from ..settings import current_setting
@@ -19,16 +19,17 @@ from ..runtime.logger import LOG_DETAILED, LOG_STANDARD, log_error_details
 from ..pf.objects import _contents, class_name, object_key, object_name, safe_attr
 from ..pf.restore import StateRestoreError, _restore_study_time_after_run, study_moment
 from ..core.operation import analysed_contingencies
+from ..core.cases import find_reference
 from ..core.network_states import changing_stages, moments_to_read, stage_label
 from ..qds.period import qds_grid
-from ..qds.run_size import memory_problem
+from ..qds.run_size import assessed_element_counts, memory_problem
 from ..qds.outages import case_outages
 from .results import N1_COMMAND_CLASS
 from .contingencies import (
     N1_PARALLEL_SWEEP_OPTION, contingency_equipment, contingency_grid_selection, contingency_targets,
-    create_contingency_analysis, defined_elements, excluded_contingencies, n1_filter_text,
-    own_contingency_analyses)
+    create_contingency_analysis, excluded_contingencies, n1_filter_text, own_contingency_analyses, usable_again)
 from .calculate import calculate_n1_case
+from .describe import n1_study_times
 from .evaluate import PendingCase, evaluate_n1_case
 
 
@@ -60,13 +61,21 @@ def _n1_command(app, study_case, grid, logger, stages=()):
                              600) if within else ''), 4, verbosity=LOG_DETAILED)
     except OutageAssessmentError as exc:
         return None, str(exc)
-    wanted = {object_key(element) for element in elements}
+    wanted = {object_key(element): element for element in elements}
+
+    def warn_refused(refused, name):
+        if refused:
+            logger.write("CALCULATION", "PowerFactory accepted no contingency for {} element(s); n-1/(n-1)' says nothing about "
+                         "their outage: {}. To try again, delete '{}' in the study case.".format(len(refused), clip_text(', '.join(
+                             sorted(map(object_name, refused), key=str.casefold)), 600), name), 4, "WARNING")
     scope = ', '.join(contingency_grid_selection()) or 'every grid'
     for command in reversed(own_contingency_analyses(study_case)):
-        if defined_elements(command) == wanted:
+        refused = usable_again(command, wanted.keys())
+        if refused is not None:
             logger.write("CALCULATION", "Using the contingency analysis '{}' of an earlier run again: it holds exactly the "
                          "{} contingencies of the n-1/(n-1)' filter ({} in {}).".format(
-                             object_name(command), len(wanted), DEFINED_CONTINGENCIES, scope), 4, verbosity=LOG_DETAILED)
+                             object_name(command), len(wanted) - len(refused), DEFINED_CONTINGENCIES, scope), 4, verbosity=LOG_DETAILED)
+            warn_refused([wanted[key] for key in refused], object_name(command))
             return command, None
     others = [object_name(item) for item in _contents(study_case, '*.' + N1_COMMAND_CLASS)
               if class_name(item) == N1_COMMAND_CLASS and not object_name(item).startswith(SNAPSHOT_PREFIX)]
@@ -83,11 +92,27 @@ def _n1_command(app, study_case, grid, logger, stages=()):
                      '; {} element(s) refused'.format(len(refused)) if refused else '',
                      " The contingency analysis {} of the study case is not used; its contingencies are left as they "
                      "are.".format(', '.join("'{}'".format(item) for item in others)) if others else ''), 4, verbosity=LOG_DETAILED)
-    if refused:
-        logger.write("CALCULATION", "PowerFactory accepted no contingency for {} element(s); n-1/(n-1)' says nothing about "
-                     "their outage: {}.".format(len(refused), clip_text(', '.join(sorted(
-                         (object_name(element) for element in refused), key=str.casefold)), 600)), 4, "WARNING")
+    warn_refused(refused, name)
     return command, None
+
+
+def _warn_about_memory(app, ready, grid, contingencies, both_sides, logger):
+    """Say before the calculation that comparing the largest case would need more memory than is free.
+
+    Only a warning: the results are kept and can be evaluated later with more memory free. The flow estimate and the DC
+    time series calculate few or no study times in AC, so nothing is known about them beforehand.
+    """
+    if current_setting('n1_method') not in (N1_METHOD_FULL, N1_METHOD_P):
+        return
+    times = max((len(n1_study_times([plan['windows'][record['key']] for record in plan['members']], grid)) for plan in ready), default=0)
+    elements = sum(assessed_element_counts(app).values())
+    needed = times * contingencies * elements * (2 if both_sides else 1) * N1_CELL_BYTES
+    problem = memory_problem(needed)
+    if problem:
+        logger.write("CALCULATION", "Comparing the n-1/(n-1)' results of the largest case can need up to {} of memory ({} study "
+                     "times x {} contingencies x {} elements), {}. The calculation goes on and its results are kept; if the "
+                     "evaluation stops, evaluate them again with fewer grids under 'Equipment in the report'.".format(
+                         memory_text(needed), times, contingencies, elements, problem), 4, "WARNING")
 
 
 @timed("n-1: other work of the calculation")
@@ -124,6 +149,8 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
     if excluded:
         logger.detail("Not analysed for the run: {}.".format(clip_text(", ".join(
             "{} ({})".format(object_name(outage), filtered[object_key(outage)]) for outage in excluded), 600)), verbosity=LOG_DETAILED)
+    if grid is not None:
+        _warn_about_memory(app, ready, grid, len(equipment) - len(excluded), prime and not alone, logger)
     entries, references, done = {}, {}, {}
     for number, plan in enumerate(ready, 1):
         if plan['fingerprint'] in done:
@@ -196,8 +223,9 @@ def calculate_n1(app, study_case, qds, request, records, ready, logger, study_ti
 
 
 def n1_message_level(message):
-    """What a long n-1 run shows at the standard level: each calculation as it starts and ends; the rest is detail."""
-    return LOG_STANDARD if message.startswith(('Calculating ', 'Finished ', 'WARNING')) else LOG_DETAILED
+    """What a long n-1 run shows at the standard level: each calculation as it starts and ends, and how far a long evaluation
+    is; the rest is detail."""
+    return LOG_STANDARD if message.startswith(('Calculating ', 'Finished ', 'Still ', 'WARNING')) else LOG_DETAILED
 
 
 def _attempt(entry, work):
@@ -228,6 +256,7 @@ def evaluate_n1(entries, request, ready, results, logger):
     """
     by_id = {result['id']: result for result in results}
     done, waiting = {}, None
+    without_ref = find_reference(results) is None
 
     def notify(message):
         logger.write("EXTRACTION", message, 6, "WARNING" if message.startswith('WARNING') else "INFO",
@@ -245,6 +274,7 @@ def evaluate_n1(entries, request, ready, results, logger):
             logger.case(title + ' · result')
         _log_evaluation(entry, evaluated, logger)
 
+    run_state.RUN_CONTEXT['say'] = notify
     try:
         for plan in ready:
             entry = entries.get(plan['id'])
@@ -256,7 +286,8 @@ def evaluate_n1(entries, request, ready, results, logger):
             if entry.get('status') == 'CALCULATED':
                 logger.case(title)
             found = _attempt(entry, lambda entry=entry, plan=plan: evaluate_n1_case(
-                entry, plan, entry.get('elements_of') or {}, request.get('run_id') or '', notify=notify, wait=False))
+                entry, plan, entry.get('elements_of') or {}, request.get('run_id') or '', notify=notify, wait=False,
+                without_ref=without_ref))
             if waiting is not None:
                 finish(heading=True)
                 logger.case(title)
@@ -267,6 +298,7 @@ def evaluate_n1(entries, request, ready, results, logger):
                 _log_evaluation(entry, found, logger)
         finish()
     finally:
+        run_state.RUN_CONTEXT.pop('say', None)
         if waiting is not None:
             waiting[2].stop()
     for plan in ready:

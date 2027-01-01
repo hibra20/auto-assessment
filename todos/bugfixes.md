@@ -24,6 +24,27 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       Minimum points in time (unter die Zeitschritte), wenn sie zu groß sind, und stellt sie zurück; die Prozesszahl wählt
       PowerFactory. Die Attribute sucht es über ihre Beschriftung. Zu prüfen: Nach „Parallel computation: PowerFactory
       reports ...“ steht für beide „set to ... (it was ...)“ oder „stays at ...“, nicht „Not found“. (30.12.)
+- [ ] **B44** Fünf Korrekturen an n-0/(n-0)′ und n-1/(n-1)′, nur mit Ersatzobjekten getestet, in PowerFactory ungeprüft. Zu prüfen:
+      1. Fall mit zwei zeitversetzten Freischaltungen: Das zuerst abgeschaltete Betriebsmittel wird während der zweiten
+      bewertet, am Schritt seines Fensterendes entsteht kein Befund (siehe B1).
+      2. Flow estimate mit Grid-Filter: Der gewählte Zeitpunkt nennt ein Betriebsmittel aus dem Filter.
+      3. Full AC: `iopt_Linear` lässt sich auf 0 setzen.
+      4. DC screening mit überlastetem Grundfall: Aussage „INCOMPLETE“; wie viele Läufe durch das Senken der Grenze
+      dazukommen.
+      5. „Not assessed“ nennt nicht konvergierte Ausfälle als solche. (01.01.2027)
+- [ ] **B45** Dashboard: Seit Datenbanklayout 28 meldete der Fallmanager bei jeder vorhandenen Datenbank „ModuleNotFoundError:
+      No module named 'app'“; der Export selbst war nicht betroffen. Behoben im Repo `grid-analysis-dashboard`
+      (`powerfactory/export_results.py`), mit Test in einem Python ohne `backend` im Suchpfad. In PowerFactory zu prüfen:
+      Schritt 3, unter „Database“ eine vorhandene Datei wählen; darunter steht die Zahl ihrer Studien. (01.01.2027)
+- [ ] **B46** Mit Ersatzobjekten bzw. lokaler Engine geprüft, in PowerFactory ungeprüft. Zu prüfen:
+      1. PDF-Kopfzeile: `.dct` und die Seiten 01 bis 12 neu laden (oder die `.mrt` aus `ui/pack_report.py`). Studie, Netz und
+      Lauf stehen auf jeder Seite.
+      2. Lauf nur mit n-1, Full AC, mit einer Ausbaustufe im Zeitraum: Ein noch nicht vorhandenes Betriebsmittel steht
+      nicht mehr als NOT_EVALUATED da.
+      3. Lange Auswertung: Alle 30 s erscheint „Still comparing ...“ im Ausgabefenster.
+      4. Lehnt PowerFactory ein Betriebsmittel als Kontingenz ab, nimmt der nächste Lauf dieselbe Ausfallanalyse wieder.
+      5. Speicherwarnung vor n-1: Der Ansatz von 80 Byte je Wert stammt aus einem nachgebauten Lauf; an einem großen Fall
+      nachmessen. (01.01.2027)
 - [ ] **B40** Case-Manager öffnet langsamer als früher. Ursache in PowerFactory nicht gemessen; das Fenster selbst braucht unter
       1 s. Geändert: Variationen und Stufen in einem Durchgang statt zwei, Netze nicht mehr in den Ordnern der Variationen und
       Diagramme gesucht, n-1-Ausfälle erst auf „Count now“ gezählt. Zu prüfen: Logzeile „Read ... planned outage(s) in ...“
@@ -58,12 +79,6 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       nutzt den reinen Python-Encoder. Im Benchmark brauchte dieser Weg für 135 MB 83 s, der Aufbau direkt in
       PowerFactory 5,1 s; wie viel davon das Schreiben ist, ist ungemessen. Seit 30.12. schreibt es mit `json.dumps`;
       in PowerFactory nachmessen. (27.12.)
-- [ ] **B32** n-1-Vergleich: Ob der Vergleich eines Falls in den Arbeitsspeicher passt, wird nirgends vorab geprüft
-      (`check_run_size` schätzt nur die QDS, `n1/run.py` nur das Lesen eines weiteren Falls daneben). Im Benchmark
-      brauchte der eigene Prozess für 30,2 Mio. Wertepaare 7,8 GB, zusammen mit PowerFactory bis 18,3 GB statt 9,4 GB.
-      Den Bedarf im Werkzeug selbst messen, der Benchmark hat eigenen Vergleichscode. (27.12.) Seit dem
-      spaltenweisen Weg (B34) am nachgebauten Lauf mit 1,38 Mio. Wertepaaren: 127 statt 814 MB beim Lesen, 87 statt
-      482 MB im eigenen Prozess. (28.12.)
 - [ ] **B31** Cancel im Fallmanager: PowerFactory erzeugt den Bericht trotzdem, obwohl das Skript mit `SystemExit(1)`
       endet (gemeldet 27.12.). Mit `powerfactory_tests/probe_report_cancel.py` messen, welches Ende die Erzeugung
       stoppt; danach den Abbruch so bauen. Dokumentiert ist es nirgends Öffentliches. (27.12.)
@@ -91,9 +106,6 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       estimate rechnen. Das Log nennt sie „ignored in the topology“, für ihr Datum wird kein Studienzeitpunkt
       eingestellt, und die Variation bleibt aktiv. Liegt ein Betriebsmittel erst durch sie im Netz, hat es keinen
       eigenen Ausfall. (25.12.)
-- [ ] **B28** PDF: ab der vierten Seite kann die Kopfzeile ohne Studien-, Netz- und Laufname erscheinen
-      (`Study:   |  Model:   |  Run:`). Gesehen im Textausdruck der Stimulsoft-Engine, auch mit den Seiten aus dem
-      letzten Commit. In PowerFactory prüfen. (25.12.)
 - [ ] **B27** Grenzwerte nach einem Ausfall: PowerFactorys Post-Fault-Spannungsgrenzen werden nicht gelesen, n-1/(n-1)′
       nutzen das Band von n-0. Bei der Auslastung ist ungeprüft, ob die 100 % sich auf das Post-Fault-Rating beziehen.
       Beides steht so im HTML-Bericht. Klären, ob eigene Werte gebraucht werden. (25.12.)
@@ -116,8 +128,6 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
 - [ ] **B25** 9.1.0, in PowerFactory und unter Windows ungeprüft: Studienname eintragen, rechnen. Die Ergebnisobjekte
       heißen `OA_<Lauf>_<Studie>_<Fall>`, die Beschreibung nennt den vollen Namen, „Re-evaluate the kept run“ findet
       sie. HTML ohne Ordner: Datei auf dem Desktop (auch wenn OneDrive ihn verschoben hat); mit Ordner: dort. (25.12.)
-- [ ] **B24** Reste: Lehnt PowerFactory ein Betriebsmittel als Kontingenz ab, wird die Ausfallanalyse in jedem Lauf neu
-      angelegt. In Läufen nur mit n-1 stehen auf der Qualitätsseite WARNING-Zeilen wie „No line evaluated“. (25.12.)
 - [ ] **B18** HTML-Bericht (Schritt 3, *Interactive HTML report*), unter Windows und in PowerFactory ungeprüft. Einmal mit
       beiden Haken rechnen: Das Log nennt die HTML-Datei, `report_env` entsteht neben dem Package, der Browser öffnet die
       Datei, es erscheint kein Konsolenfenster, PowerFactory wartet nicht. Danach PowerFactory während des Schreibens
@@ -157,8 +167,6 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       (n-1)′ rechnen (gleiches Verfahren): Jede Verletzung mit Status NEW, WORSENED, PRE_EXISTING oder IMPROVED im
       zweiten Lauf muss im ersten als EXCEEDED mit demselben Wert stehen, kein FAILED für die vom Fall abgeschalteten
       Betriebsmittel. Dazu das PDF ansehen: Spalten „n-1“ zeigen „n-1 not calculated“ bzw. „-“. (24.12.)
-- [ ] **B10** Die n-1-Auswertung schweigt minutenlang (IEEE39, Fall mit 480 Zeitpunkten: je Schritt über 2 min), es
-      sieht wie ein Hänger aus. Fortschritt je Zeitschritt melden. (24.12.)
 - [ ] **B11** Laufzeit am IEEE39 mit 8.11.2 ohne Spannungen 12:35 min: n-1 lesen 3:31, DC screening 2:51,
       Ausfallanalyse 1:22, Bericht übergeben 0:58, Beschreibungstext 0:57, Tabellen prüfen 0:39, n-1 zusammenfügen
       0:32, Nichtkonvergenz suchen 0:31, QDS 0:27, Tabellen aufbauen 0:14, n-1-Filter 0:11. 8.11.3 kürzt Screening,
@@ -177,19 +185,14 @@ Stand 25.12.2026, Package 9.1.2. Geprüft wird am IEEE39. Das Archiv `main_qt.py
       noch nicht gezeigt.) Netzänderungen durch Characteristics, Skripte oder Events werden nicht erkannt (weder Topologie-Buchstabe
       noch Flussschätzung). Messen mit `powerfactory_tests/inspect_qds_topology.py`, ob sich Schalterstellungen je
       QDS-Schritt lesen lassen. (25.12.)
-- [ ] **B1** Ein Zeitschritt nach dem Freischaltfenster weicht von REF ab. Am IEEE39 bei jeder Freischaltung genau
-      der Schritt zur Endzeit: PowerFactory schaltet dort noch ab und erst einen Schritt später zu. Zu entscheiden:
-      Fensterende als eingeschlossen werten oder nur die Warnung verständlicher formulieren. (24.12.)
-      Trifft auch n-1: Endet eine Freischaltung, während eine andere noch läuft, hat ihre eigene Kontingenz zur Endzeit
-      keine Ergebniszeile, das Package erwartet dort aber eine und meldet FAILED. Am IEEE39 81 Werte in Fall 1 (ein
-      Zeitpunkt) und 162 in Fall 2 (zwei); 8.15.0 zählt sie als NOT_APPLICABLE. (28.12.)
-- [ ] **B3** Ohne n-0-Referenz erkennt n-1 ein Betriebsmittel, das zu einem Zeitpunkt nicht in Betrieb ist, nicht: Es
-      erscheint als NOT_EVALUATED statt ohne Befund. (24.12.)
+- [ ] **B1** PowerFactory schaltet am Ende einer Freischaltung erst einen Zeitschritt später zu. Geändert, in PowerFactory
+      ungeprüft: In n-1 gilt der Ausfall dieses Betriebsmittels an diesem Schritt als NOT_APPLICABLE statt FAILED (am IEEE39
+      zuletzt 81 Werte in Fall 1 und 162 in Fall 2). In n-0 steht dafür ein Hinweis statt der Warnung; der Schritt wird
+      weiter mitbewertet. (01.01.2027)
 - [ ] **B6** (`probe_convergence.py`, 25.12., IEEE39: allein `iopt_init = 0` lässt alle 46 Ausfälle konvergieren, mit
       denselben Werten wie der Lastfluss. Das Skript setzt es erst in der Wiederholung. Testnetz noch offen.) 8.5.0: Vier Ausfälle des Testnetzes (NE_Trf_G1, NE_Trf_G7, SE_Trf_G1, SW_Trf_G7) liefern mit diesen
       Einstellungen bis zu 37,2 Punkte andere Werte als der Lastfluss. Welche Lösung stimmt, ist offen. Auch mit den
       Standardeinstellungen weichen konvergierte Ausfälle um bis zu 5,2 Punkte ab. (24.12.)
-- [ ] **B12** `performance/README.md` verweist auf `SECURITY.md`, die Datei gibt es nicht. (24.12.)
 
 ## Prüfen am IEEE39, 1. Grundlauf mit DC screening
 

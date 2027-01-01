@@ -77,7 +77,8 @@ def run_n1_blocks(command, times, step, active_keys, records, excluded, label, k
     One block gives the result of its sweep. Several give {'parts': [...]}, kept
     as <name>, <name>_2, <name>_3, ... `notify` is told before and after every
     run, because PowerFactory reports nothing while a sweep is calculating. `absolute` is the raised absolute limit
-    PowerFactory's screening starts with (screening_start); a block starts with the one the block before needed.
+    PowerFactory's screening starts with (screening_start); a block starts with the one the block before needed, and
+    lowers it when its own base case does not need it.
     With `single` every study time is a block of its own. `first` is the number of the first block in the kept names,
     for blocks added to a result that has some already.
     """
@@ -117,7 +118,7 @@ def run_n1_blocks(command, times, step, active_keys, records, excluded, label, k
             contingencies = len(chosen)
         started = time.monotonic()
         parts.append(run_n1_sweep(command, block, step, active_keys, records, list(excluded) + unselected, name, named,
-                                  method, retry, native, absolute))
+                                  retry, native, absolute))
         absolute = screening_start(parts[-1]) or absolute
         if notify:
             for note in parts[-1]['notes']:
@@ -134,7 +135,8 @@ def screening_start(found):
     """The absolute limit the screening of `found` had to be raised to, None when it was not.
 
     The (n-1)' screening of a case starts with the one of its n-1: its base case is loaded much the same, and a screening
-    that fails takes almost as long as one that succeeds. It never comes from another case, whose
+    that fails takes almost as long as one that succeeds. What the base case there does not need is taken back
+    (run_n1_sweep). It never comes from another case, whose
     planned outages may load the base case far more.
     """
     raised = [part['screening']['absolute'] for part in sweep_parts(found)
@@ -307,8 +309,8 @@ def _write_sweep_period(guard, command, times, step, label):
 
 
 @timed("n-1: settings of each run")
-def run_n1_sweep(command, times, step, active_keys, records, excluded, label, keep=None, method=N1_METHOD_FULL,
-                 retry=False, native=False, absolute=None):
+def run_n1_sweep(command, times, step, active_keys, records, excluded, label, keep=None, retry=False, native=False,
+                 absolute=None):
     """Phase 1: one contingency analysis over the period of `times` with exactly `active_keys` applied.
 
     `times` are the QDS steps inside the outage windows, `step` the QDS step in
@@ -355,8 +357,11 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
                 notes.append('WARNING: the screening of {} failed ([{}] could not be set), this run is calculated in '
                              'full AC.'.format(label, refused))
                 full_ac()
-        elif method != N1_METHOD_FULL:
-            full_ac()
+        elif _read_setting(command, N1_METHOD_ATTRIBUTE)[0]:
+            full_ac()       # a kept analysis may have been switched to DC by hand
+        else:
+            notes.append('WARNING: the load flow method [{}] of the contingency analysis is not readable; {} is calculated '
+                         'with the one set there.'.format(N1_METHOD_ATTRIBUTE, label))
         for attribute, value in (N1_RETRY_SETTINGS if retry else ()):
             if not guard.set(command, attribute, value, "[{}] of the contingency analysis".format(attribute)):
                 raise OutageAssessmentError("The contingency analysis did not take [{}] = {} for {}.".format(
@@ -408,13 +413,23 @@ def run_n1_sweep(command, times, step, active_keys, records, excluded, label, ke
             return ''
 
         code = execute()
+        if native and screening['absolute'] > screening['limit'] and not screening_problem():
+            # The raised limit comes from another block or from n-1. Where this base case needs less, it would hide
+            # violations for nothing: one more run with what it does need.
+            needed = _absolute_needed(_screen_base_loading(command), screening['limit'])
+            if needed < screening['absolute'] and guard.set(
+                    command, N1_SCREEN_ABSOLUTE, needed, 'absolute limit of the screening'):
+                screening['absolute'] = needed
+                code = execute()
         # The screening fails while the DC base case already reaches its absolute limit.
-        while native and screening_problem():
+        for _attempt in range(N1_SCREEN_RAISES):
+            if not native or not screening_problem():
+                break
             base = _screen_base_loading(command)
             current = finite_number(safe_attr(command, N1_SCREEN_ABSOLUTE))
             if base is None or current is None or base < current:
                 break
-            raised = float(math.ceil(base) + 1)
+            raised = _absolute_needed(base, current)
             if not guard.set(command, N1_SCREEN_ABSOLUTE, raised, 'absolute limit of the screening'):
                 break
             screening['absolute'] = raised
@@ -516,6 +531,7 @@ N1_METHOD_ATTRIBUTE, N1_AC, N1_SCREENING = 'iopt_Linear', 0, 3
 N1_SCREEN_SHARE_P = 0.8      # P: maxLoad as a share of the loading limit
 N1_SCREEN_STEP = 5.0         # P: stepLoad, the change against the base case
 N1_SCREEN_ABSOLUTE = 'maxLoadAbs'
+N1_SCREEN_RAISES = 3         # the absolute limit of one run is raised at most this often, then full AC
 N1_ADDED_SUFFIX = 'A'        # kept runs of what only the other side picked: <name>A, <name>A_2, ...
 # A sweep calculates the union of its hours, so long windows are cut into pieces of this many study times.
 N1_SCREEN_CHUNK = 24
@@ -544,6 +560,12 @@ def _set_screening(guard, command, screening):
         if not guard.set(command, attribute, value, "screening [{}] of the contingency analysis".format(attribute)):
             return attribute
     return None
+
+
+def _absolute_needed(base, limit):
+    """The absolute limit a screening needs for a DC base case loaded up to `base` %: `limit` where the base case stays
+    below it, infinity when the base case is not known."""
+    return math.inf if base is None else limit if base < limit else float(math.ceil(base) + 1)
 
 
 def _screen_base_loading(command):

@@ -540,7 +540,7 @@ BAgQIECAQEEC/we+W8zijWuN2gAAAABJRU5ErkJggg==</ImageBytes>
      <Name>Text108</Name>
      <Page isRef="0" />
      <Parent isRef="1" />
-     <Text>Study: {ScriptedReportMeta.study_name}  |  Model: {ScriptedReportMeta.model_name}  |  Run: {ScriptedReportMeta.run_id}</Text>
+     <Text>Study: {ScriptedReportHeader.study_name}  |  Model: {ScriptedReportHeader.model_name}  |  Run: {ScriptedReportHeader.run_id}</Text>
      <TextBrush>[90:90:90]</TextBrush>
      <TextOptions>,,,,WordWrap=True,A=0</TextOptions>
      <VertAlignment>Center</VertAlignment>

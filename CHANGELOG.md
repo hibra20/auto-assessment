@@ -5,6 +5,32 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.25
+
+- Equipment a planning case switches off for part of the time is assessed again while it is back in service during another
+  planned outage of the case, in (n-0)' and in (n-1)'. Until now it counted as switched off for the whole case, so an
+  overload there went unnoticed. Cases with one planned outage are unchanged.
+- Flow estimate: the worst study time is chosen by the lines and transformers in the report grids only. An overloaded line
+  outside them could take the choice, and the worst study time of the assessed ones was not calculated.
+- Full AC writes the AC method into the contingency analysis. A kept analysis someone had switched to DC was calculated in DC.
+- DC screening: an absolute limit raised for one block of study times or for n-1 is lowered again where the base case does
+  not need it (one more run). A result with a raised limit counts as incomplete, because violations below it that change
+  by less than 5 may be missing. The limit is raised three times at most, then the run is calculated in full AC.
+- "Not assessed" names a contingency that did not converge as such, with the side, instead of "switched off or cut off".
+- At the time step at which a planned outage ends PowerFactory can still keep its equipment off. The contingency of this
+  equipment is "not applicable" there, no longer "failed", and the n-0 page of the checks says so as a note, not as a warning
+  that windows might be shifted.
+- Runs without n-0: equipment without a value after every contingency at one study time, but with values at others, counts
+  as not in operation then instead of "not evaluated" (Full AC). The checks no longer warn about missing n-0 results.
+- A long n-1 evaluation says every 30 seconds how many study times are done.
+- Before n-1 is calculated with Full AC or DC screening, a warning says when comparing its results may need more memory than
+  is free. The calculation goes on.
+- A contingency analysis in which PowerFactory refused an element is used again by the next run; it was created anew each time.
+- A load flow method the contingency analysis does not show is a warning; n-1 is calculated with the method set there.
+- PDF: study, model and run were missing in the page header after a chapter without a "no data" note. The header has a
+  table of its own, `ScriptedReportHeader` (template 7.7.0, contract 7.7): load the dictionary and pages 01 to 12 again together
+  with this version of the package.
+
 ## 9.3.24
 
 - "Export to dashboard" in step 3 of the case manager works: after the calculation every n-0/(n-0)' and n-1/(n-1)' result goes

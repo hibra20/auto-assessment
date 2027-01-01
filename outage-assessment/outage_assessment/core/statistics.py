@@ -6,6 +6,7 @@ import heapq
 
 from ..values import format_limit
 from ..settings import NUMERIC_TOLERANCE, loading_limit, voltage_limits
+from ..state import with_progress
 from .series import MISSING
 from .operation import offline_at
 from .classification import STATE_OK, _measured, _recording_sides, classification_parameters
@@ -14,7 +15,7 @@ from .criteria import (
     REPORT_CATEGORY, STATE_NOT_RECORDED_CELL, STATUS_PRIORITY, STATUS_RANK, VIOLATION_STATUSES, _inside_recording,
     classify_criterion, criterion_violation, element_thresholds)
 from .comparison_n1 import (
-    CUT_OFF_REASON, NO_SCENARIO_VALUE, SWITCHED_OFF, not_in_operation_at, unmatched_contingencies)
+    NO_SCENARIO_VALUE, SWITCHED_OFF, missing_value_cause, not_in_operation_at, unmatched_contingencies)
 
 
 # Where a (study time, contingency) pair or a value of it belongs. Every one is in exactly one of them; 'other' stays 0
@@ -35,7 +36,7 @@ class ScenarioAggregate:
     nothing grows with time x contingency x element except the findings
     themselves. Cells inside the recording limits are counted, not stored.
     Elements the scenario's planned outages switch off are left out (they
-    are no finding and no OK). Call finish() once for the statistics.
+    are no finding and no OK), those of `off_at` only at their times. Call finish() once for the statistics.
     """
 
     def __init__(self, run_id, scenario_id, meta, contingencies, requested_times, switched_off=(),
@@ -68,6 +69,10 @@ class ScenarioAggregate:
         self.targets = None
         # {'reference' and 'scenario': {study time: contingencies not in operation then}}; None: see not_in_operation_at.
         self.gone = None
+        # {study time: elements the case switches off only then} (switched_off_by_case); `switched_off` are off all the time.
+        self.off_at = {}
+        # {study time: contingencies that did not converge} in n-1 and in (n-1)'.
+        self.nonconverged = {}, {}
         self.examined_pairs = self.pairs_not_applicable = self.pairs_failed = self.pairs_missing_time = 0
         self.unreadable = 0
         # By (element, criterion) the cells classified outside a pair.
@@ -183,6 +188,13 @@ class ScenarioAggregate:
         self._extremes_now = {}
         explicit_groups = {}
         unreadable = (ref_absent | scen_absent)
+        off_now = (self.off_at.get(moment) or frozenset()) & self.meta['elements'].keys() - self.switched_off
+        for element in off_now:     # nothing to assess then: like an element that is not in operation
+            for criterion, threshold in self._thresholds(element).items():
+                explicit_groups[criterion, threshold] = explicit_groups.get((criterion, threshold), 0) + len(examined)
+                self.resting_cells[element, criterion] = self.resting_cells.get((element, criterion), 0) + len(examined)
+                self.not_in_operation += len(examined)
+        failed = [found.get(moment) or () for found in self.nonconverged]
         keys = set(ref_values) | set(scen_values) | unreadable
         seen = set()
         # In a fixed order: a set has another one in every process, and ties name the first found.
@@ -193,7 +205,7 @@ class ScenarioAggregate:
                     continue
             elif contingency not in examined:
                 continue
-            if element in self.switched_off or element not in self.meta['elements']:
+            if element in self.switched_off or element in off_now or element not in self.meta['elements']:
                 continue
             for criterion in QUANTITY_CRITERIA[quantity]:
                 threshold = self._thresholds(element).get(criterion)
@@ -214,7 +226,8 @@ class ScenarioAggregate:
                                'reference_violation': None, 'scenario_violation': None, 'indicators': []}
                     self.unreadable += 1
                     self._quality(moment, contingency, 'NOT_EVALUATED', NO_SCENARIO_VALUE if contingency in not_needed else
-                                  CUT_OFF_REASON if key not in ref_absent else 'result cell not readable', 1)
+                                  missing_value_cause(contingency in failed[0], contingency in failed[1],
+                                                      key not in ref_absent), 1)
                     ref_value = scen_value = None
                 else:
                     ref_value, scen_value = ref_values.get(key), scen_values.get(key)
@@ -517,11 +530,12 @@ def element_counters(statistics, element, criterion):
 
 
 def compare_scenario(run_id, scenario_id, reference, scenario, requested_times, switched_off=(), contingency_elements=None,
-                     contingencies=None, parameters=None, event_limit=None, gone=None):
+                     contingencies=None, parameters=None, event_limit=None, gone=None, off_at=None):
     """Stream one (n-1)' scenario against the n-1 reference over the requested study times; the statistics.
 
     `contingencies` = {key: name} of those to be calculated; without it every one that has a row somewhere counts.
-    `gone` = {'reference' and 'scenario': {study time: contingencies not in operation}}.
+    `gone` = {'reference' and 'scenario': {study time: contingencies not in operation}}. `switched_off` are the elements
+    the case switches off all the time, `off_at` = {study time: those switched off only then}.
 
     `reference` and `scenario` are LoadedSweep-like sources: `times`,
     `read(moment)`, `meta` and `recording_limits`. Each study time is read,
@@ -537,9 +551,11 @@ def compare_scenario(run_id, scenario_id, reference, scenario, requested_times, 
     aggregate.chosen_times = getattr(scenario, 'chosen_times', False)
     aggregate.targets = getattr(reference, 'targets', None)
     aggregate.gone = gone
+    aggregate.off_at = off_at or {}
+    aggregate.nonconverged = tuple(getattr(source, 'nonconverged', {}) for source in (reference, scenario))
     if isinstance(contingencies, dict):
         meta['contingencies'].update(contingencies)
-    for index, moment in enumerate(times):
+    for index, moment in enumerate(with_progress(times, 'summarising the n-1 results')):
         ref_step = reference.read(moment) if moment in ref_times else None
         scen_step = scenario.read(moment) if moment in scen_times else None
         for name in meta:

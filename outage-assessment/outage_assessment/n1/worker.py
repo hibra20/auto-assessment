@@ -51,7 +51,7 @@ def n1_calculations(job):
     reference, scenario = job['reference'], job['scenario']
     run_id, requested, elements_of = job['run_id'], job['requested'], job['elements_of']
     alone = job.get('level') == N1_PRIME_ALONE
-    contingencies, gone = job.get('contingencies'), job.get('gone')
+    contingencies, gone, off_at = job.get('contingencies'), job.get('gone'), job.get('off_at')
     missing_rows = dict(defined=contingencies or (), gone=gone, screened=job['screened'])
     reference_source = LoadedSweep(reference)
     reference_source.screened, reference_source.chosen_times = job['screened'], job.get('chosen_times', False)
@@ -60,18 +60,20 @@ def n1_calculations(job):
         'n-1 statistics', level_statistics, run_id, N1_REFERENCE, reference_source, requested)}
     if scenario is None:
         # One sweep, compared with itself: n-1 alone, or (n-1)' alone with what its case switches off.
-        off = job['switched_off'] if alone else ()
-        found['comparison'] = compare_n1(reference, reference, off, elements_of if alone else None, **missing_rows)
+        off = job['switched_off']       # nothing without the outages of a case
+        found['comparison'] = compare_n1(reference, reference, off, elements_of if alone else None, off_at=off_at, **missing_rows)
         found['statistics'] = dict(timed('n-1 statistics', compare_scenario, run_id, job['case_id'], reference_source,
-                                         reference_source, requested, off, elements_of, contingencies, gone=gone),
+                                         reference_source, requested, off, elements_of, contingencies, gone=gone,
+                                         off_at=off_at),
                                    level=N1_PRIME_ALONE if alone else N1_REFERENCE)
     else:
         found['comparison'] = timed("classify (n-1)' against n-1", compare_n1, reference, scenario, job['switched_off'],
-                                    elements_of, targets=job['targets'], **missing_rows)
+                                    elements_of, targets=job['targets'], off_at=off_at, **missing_rows)
         scenario_source = LoadedSweep(scenario)
         scenario_source.screened, scenario_source.chosen_times = job['screened'], job.get('chosen_times', False)
         found['statistics'] = timed('n-1 statistics', compare_scenario, run_id, job['case_id'], reference_source,
-                                    scenario_source, requested, job['switched_off'], elements_of, contingencies, gone=gone)
+                                    scenario_source, requested, job['switched_off'], elements_of, contingencies, gone=gone,
+                                    off_at=off_at)
         found['statistics']['coverage']['reference_balance'] = sweep_balance(
             reference, requested, contingencies, (gone or {}).get('reference'), job['targets'], job['screened'],
             job.get('chosen_times', False))

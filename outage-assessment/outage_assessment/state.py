@@ -4,6 +4,7 @@ replaces it."""
 from __future__ import annotations
 
 import functools
+import time
 
 from . import config as script_config
 from .runtime.stats import RunStats
@@ -18,6 +19,26 @@ def timed(service):
                 return function(*args, **kwargs)
         return run
     return decorate
+
+
+PROGRESS_SECONDS = 30.0      # silence of a long step, after which it says how far it is
+
+
+def with_progress(items, text):
+    """The `items` one after another. When they take long, RUN_CONTEXT['say'] hears about every PROGRESS_SECONDS how many are
+    done; without it nothing is said."""
+    say = RUN_CONTEXT.get('say')
+    if say is None:
+        yield from items
+        return
+    items = list(items)
+    began = last = time.monotonic()
+    for number, item in enumerate(items):
+        now = time.monotonic()
+        if now - last >= PROGRESS_SECONDS:
+            say('Still {}: {} of {} study times after {:.0f} s.'.format(text, number, len(items), now - began))
+            last = now
+        yield item
 
 
 # Where the run is and what it has done, for the failure report; reset at the start of every run.

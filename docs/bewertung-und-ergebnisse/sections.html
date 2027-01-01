@@ -146,8 +146,8 @@
 <tr><td>RESOLVED</td><td>n-0 verletzt an einem Schritt, an dem der Fall kein Ergebnis hat</td><td><b>NOT COMPARABLE</b></td></tr>
 <tr><td>OK</td><td>der Fall verletzt an einem Schritt, an dem n-0 kein Ergebnis hat</td><td><b>NOT COMPARABLE</b></td></tr>
 </table></div>
-<p>Schaltet der Fall das Betriebsmittel selbst ab, steht immer <b>OUT OF SERVICE</b> (im PDF „switched off“). Es ist dann kein Befund und zählt in keiner Stundenzahl.</p>
-<p class="note warn"><b>Das gilt für den ganzen Fall, auch für Zeiten, in denen das Betriebsmittel wieder in Betrieb ist.</b> Beispiel: Ein Fall schaltet zuerst L1 frei (00:00 bis 02:00) und danach L2 (03:00 bis 05:00). Steigt L1 während der zweiten Freischaltung auf 130 %, bleibt L1 „switched off“, steht nicht auf Seite 04, und das Urteil kann NO LIMIT EXCEEDED lauten. Nach einem Ausfall gilt dasselbe: L1 wird in (n-1)′ zu keinem Zeitpunkt überwacht. Bei mehreren zeitversetzten Freischaltungen in einem Fall diese Betriebsmittel selbst prüfen oder die Freischaltungen auf eigene Fälle verteilen.</p>
+<p>Schaltet der Fall das Betriebsmittel selbst ab, zählt es in dieser Zeit nicht: kein Befund, keine Stunden. Gibt es sonst keinen Befund, steht <b>OUT OF SERVICE</b> (im PDF „switched off“).</p>
+<p class="note"><b>Ist es während einer anderen Freischaltung des Falls wieder in Betrieb, wird es dort normal bewertet.</b> Beispiel: Ein Fall schaltet zuerst L1 frei (00:00 bis 02:00) und danach L2 (03:00 bis 05:00). Steigt L1 während der zweiten Freischaltung auf 130 %, ist L1 NEW, und das Urteil lautet OVERLOAD. Nach einem Ausfall gilt dasselbe. PowerFactory schaltet manchmal erst einen Schritt nach dem Fensterende wieder zu; solange dort kein Wert oder keine Last vorliegt, gilt das Betriebsmittel weiter als abgeschaltet.</p>
 </details>
 
 <details class="sec" id="episoden"><summary>Episoden, größte Änderung und Spitzenwerte</summary>
@@ -198,7 +198,7 @@
 <tr><td><code>isPlannedOutages</code></td><td>1, ohne aktive Freischaltung 0</td><td>PowerFactory schaltet je Zeitpunkt ab, was dann freigeschaltet ist</td></tr>
 <tr><td>„Ignored“ jeder anderen Freischaltung</td><td>gesetzt</td><td>nur die gewünschten wirken</td></tr>
 <tr><td>„Not analysed“</td><td>für ausgelassene Ausfälle</td><td>Netzauswahl oder Vorauswahl</td></tr>
-<tr><td><code>iopt_Linear</code></td><td>DC screening: 3. Flow estimate und Nachrechnung: 0 (AC). Full AC: wird nicht geschrieben</td><td>Rechenart. Full AC verlässt sich darauf, dass die selbst angelegte Analyse auf AC steht.</td></tr>
+<tr><td><code>iopt_Linear</code></td><td>DC screening: 3. Sonst immer 0 (AC)</td><td>Rechenart. Auch bei Full AC gesetzt, falls eine wiederverwendete Analyse von Hand umgestellt wurde.</td></tr>
 <tr><td><code>iEnableParalTS</code></td><td>nach Einstellung, Vorgabe aus</td><td>paralleler Time Sweep</td></tr>
 </table></div>
 <p>Nicht eingestellt und nicht ausgelesen werden Regelung, Stufensteller, Blindleistungsgrenzen, Lastabwurf und Inselverhalten. Es gilt, was in PowerFactory eingestellt ist.</p>
@@ -256,7 +256,8 @@
 <div class="bar"><label>Betriebsmittel vor dem Ausfall % <input type="number" id="dc-before" value="70" step="any"></label><label>danach % <input type="number" id="dc-after" value="84" step="any"></label></div>
 <div id="dc-out" aria-live="polite"></div></div>
 <p>Ist schon der Grundfall an der Grenze, scheitert das Screening in PowerFactory. Das Skript hebt die absolute Grenze dann auf den aufgerundeten Grundfallwert plus 1 an und startet neu. Hilft auch das nicht, rechnet es den Block in Full AC und warnt.</p>
-<p class="note warn"><b>Lücke bei angehobener Grenze:</b> Ein Betriebsmittel zwischen L und der angehobenen Grenze, das sich um weniger als 5 ändert, löst keine AC-Rechnung aus, obwohl es überlastet ist. Nur das Log sagt, dass die Grenze angehoben wurde. Die Aussage lautet wie immer „SCREENED“.</p>
+<p class="note warn"><b>Lücke bei angehobener Grenze:</b> Ein Betriebsmittel zwischen L und der angehobenen Grenze, das sich um weniger als 5 ändert, löst keine AC-Rechnung aus, obwohl es überlastet ist. Das Ergebnis gilt deshalb als unvollständig: Die Aussage enthält „ASSESSMENT INCOMPLETE (SCREENED)“ und nennt die Grenze.</p>
+<p>Der nächste Block und (n-1)′ beginnen mit der zuletzt angehobenen Grenze, weil ein gescheitertes Screening fast so lange dauert wie ein gelungenes. Braucht ihr eigener Grundfall weniger, senkt das Skript die Grenze und rechnet einmal neu. Angehoben wird je Lauf höchstens dreimal, danach folgt Full AC.</p>
 <p>n-1 und (n-1)′ wählt PowerFactory getrennt aus. Was nur eine Seite auswählt, wird auf der anderen nachgerechnet. Was keine Seite auswählt, hat keinen Status, auch nicht OK.</p>
 
 <h3>Flow estimate</h3>
@@ -265,7 +266,7 @@
 <li><b>Flüsse holen:</b> Eine zusätzliche QDS je Topologie liefert P, Q und Auslastung aller Leitungen und Zweiwicklungstrafos.</li>
 <li><b>Verteilungsfaktoren (LODF) berechnen:</b> aus einem DC-Modell des Netzes. Der Faktor sagt, welcher Anteil des Flusses der ausgefallenen Leitung j auf Leitung k übergeht.</li>
 <li><b>Auslastung schätzen</b> für jeden Ausfall und jeden Zeitpunkt.</li>
-<li><b>Einen Zeitpunkt wählen:</b> den mit dem größten geschätzten Wert über der Grenze. Dort werden alle Ausfälle in AC gerechnet, auch die nicht schätzbaren, und zwar auf beiden Seiten.</li>
+<li><b>Einen Zeitpunkt wählen:</b> den mit dem größten geschätzten Wert über der Grenze. Es zählen nur Leitungen und Trafos im Grid-Filter des Berichts. Dort werden alle Ausfälle in AC gerechnet, auch die nicht schätzbaren, und zwar auf beiden Seiten.</li>
 </ol>
 <div class="tool"><h3>Auslastung nach einem Ausfall schätzen</h3>
 <div class="bar"><label>Fluss der ausfallenden Leitung j, MW <input type="number" id="lo-pj" value="50" step="any"></label><label>Faktor LODF <input type="number" id="lo-f" value="0.5" step="any"></label></div>
@@ -311,6 +312,7 @@
 <tr><td>vom Verfahren auf beiden Seiten ausgelassen</td><td>keiner, „screened out“</td><td>eigene Aussage SCREENED</td></tr>
 <tr><td>n-1 war nicht nötig („n-1 only where critical“)</td><td>keiner</td><td>nein</td></tr>
 <tr><td>n-1 war nötig, fehlt aber</td><td>NOT_EVALUATED</td><td>ja</td></tr>
+<tr><td>Zeile fehlt genau am Ende der eigenen Freischaltung (PowerFactory schaltet erst einen Schritt später zu)</td><td>NOT_APPLICABLE</td><td>nein</td></tr>
 <tr><td>Zeile fehlt ohne bekannten Grund</td><td>FAILED</td><td>ja</td></tr>
 </table></div>
 <h3>Dann: der Wert</h3>
@@ -326,7 +328,7 @@
 <p>NOT_COMPARABLE entstünde bei verschiedenen Grenzwerten. Weil beide Seiten dieselbe Grenze bekommen, kommt es im normalen Lauf nicht vor.</p>
 <p>Wurde nur eine Seite aufgezeichnet, steht der Status fest, aber es gibt keine Änderung: „inside recording limits“ und „-“.</p>
 <p class="note">Unter- und Überspannung werden in den Statistiken einzeln gezählt. Wechselt ein Knoten von zu niedrig nach zu hoch, ist die Unterspannung RESOLVED und die Überspannung NEW. Auf Seite 08 steht der Knoten als NEW.</p>
-<p class="note warn"><b>Irreführender Grund im Bericht:</b> Konvergiert ein Ausfall nur in (n-1)′ nicht, nennt „Not assessed“ als Ursache „a value in n-1 but none in (n-1)′: switched off or cut off by the case's planned outages“. Der Status NOT_EVALUATED stimmt, die Ursache nicht. Welche Ausfälle nicht konvergierten, steht im Log.</p>
+<p class="note"><b>Ursache in „Not assessed“:</b> „the load flow of the contingency did not converge“, mit „in n-1“ oder „in (n-1)′“, wenn es nur eine Seite betrifft. „switched off or cut off by the case's planned outages“ steht nur noch da, wenn der Ausfall konvergiert ist und der Wert allein in (n-1)′ fehlt.</p>
 </details>
 
 <details class="sec" id="n1zaehlen"><summary>Zählen nach Ausfällen: Befund, Zeitraum, Element, Ausfall</summary>
@@ -399,14 +401,14 @@
 <p>Rot: neue oder verschärfte Befunde. Hier zählt auch DE-ENERGISED dazu, im Urteil ist es nur gelb. Gelb: Grenze verletzt, unvollständig oder Screening. Neutral: vollständig gerechnet und nichts verletzt.</p>
 </details>
 <details class="sec" id="tabellen"><summary>Aus Befunden werden Berichtstabellen</summary>
-<p>PDF und HTML bewerten nichts selbst. Beide bekommen dieselben 51 Tabellen. Hier wird aus Zahlen auch Text: Der Bericht zeigt gerundete Werte, bewertet wurde vorher mit den ungerundeten.</p>
+<p>PDF und HTML bewerten nichts selbst. Beide bekommen dieselben 52 Tabellen. Hier wird aus Zahlen auch Text: Der Bericht zeigt gerundete Werte, bewertet wurde vorher mit den ungerundeten.</p>
 <div class="flow">
 <div class="n start"><b>Vergleiche, Statistiken und Urteile aller Fälle</b></div><div class="a"></div>
 <div class="n"><b>Kopfdaten, Fälle, Qualitätsprüfungen</b><small>ReportMeta, Cases, ModelQuality</small></div><div class="a"></div>
 <div class="n"><b>Listen je Betriebsmittel</b><small>ChangeLine, ChangeTransformer, ChangeVoltage</small></div><div class="a"></div>
 <div class="n"><b>Statistiken und n-1-Tabellen</b><small>Coverage, ContingencyRegister, NminusElement und weitere</small></div><div class="a"></div>
 <div class="n"><b>Fallzusammenfassung, Gesamtaussage, Freischaltzustände, Reserven</b><small>CaseSummary zählt genau die Zeilen der Listen darüber</small></div><div class="a"></div>
-<div class="n dec"><b>Prüfung gegen den Datenvertrag 7.6</b><small>unbekannte Felder, falsche Typen, leere Pflichtfelder</small></div><div class="a"></div>
+<div class="n dec"><b>Prüfung gegen den Datenvertrag 7.7</b><small>unbekannte Felder, falsche Typen, leere Pflichtfelder</small></div><div class="a"></div>
 <div class="split"><div class="branch"><div class="lbl">ungültig</div><div class="n err"><b>Abbruch vor dem Schreiben</b><small>Meldung mit Tabelle, Zeile und Feld</small></div></div>
 <div class="branch"><div class="lbl">gültig</div><div class="n ok"><b>PDF-Weg, danach HTML-Weg</b></div></div></div>
 </div>
@@ -421,7 +423,7 @@
 </table></div>
 <p>Ein Strich „-“ heißt je nach Spalte „trifft nicht zu“ oder „innerhalb der Toleranz“. „n/a“ heißt: Es gibt keine Zeitreihe für dieses Element.</p>
 <h3>Welche Tabellen gedruckt werden</h3>
-<p>Das PDF druckt 20 der 51 Tabellen. Die übrigen 31 werden ebenfalls in die Berichtsdatenbank geschrieben, aber von keiner Seite gelesen; ein Teil davon versorgt den HTML-Bericht. Einige Felder gehen gar nicht nach PowerFactory, sondern nur ins HTML, etwa die Pfade der Betriebsmittel und ungerundete Werte.</p>
+<p>Das PDF druckt 21 der 52 Tabellen. Die übrigen 31 werden ebenfalls in die Berichtsdatenbank geschrieben, aber von keiner Seite gelesen; ein Teil davon versorgt den HTML-Bericht. Einige Felder gehen gar nicht nach PowerFactory, sondern nur ins HTML, etwa die Pfade der Betriebsmittel und ungerundete Werte.</p>
 </details>
 
 <details class="sec" id="pdfweg"><summary>So entsteht das PDF</summary>
@@ -895,7 +897,7 @@ const PDF_COLUMNS = `
     if (r.unusable.length) list.push(`Ohne brauchbares Ergebnis auf beiden Seiten: ${span(r.unusable)}. Diese Schritte zählen als Lücke, nie als „in Ordnung“.`);
     if (r.reconciled) list.push(`Die Zeitschritte ergeben ${r.raw}. Über den ganzen Zeitraum ist die Referenz ${r.inRef ? 'verletzt' : 'nicht verletzt'} und der Fall ${r.inCase ? 'verletzt' : 'nicht verletzt'}; daraus wird ${r.status}.`);
     else if (r.status !== 'OUT OF SERVICE') list.push('Der Elementstatus ist der schwerste Schrittstatus.');
-    if (r.status === 'OUT OF SERVICE') list.push('Der Fall schaltet das Betriebsmittel selbst ab. Es ist im ganzen Fall kein Befund, auch nicht zu Zeiten, in denen es wieder in Betrieb ist.');
+    if (r.status === 'OUT OF SERVICE') list.push('Der Fall schaltet das Betriebsmittel selbst ab. Das ist kein Befund. Der Rechner nimmt an, dass es im ganzen Fall abgeschaltet ist.');
     if (load && r.status === 'DE-ENERGISED') list.push('Im Fall fehlt der Wert, obwohl die Referenz einen hat. Bei Leitungen und Trafos führt das zu DE-ENERGISED, nicht zu einer Überlast.');
     if (r.delta && gap(r) !== null && Math.abs(r.delta.value - gap(r)) > q.tol) list.push('Zeitgleiche Änderung und Differenz der Höchst- oder Extremwerte weichen ab, weil sie zu verschiedenen Zeiten auftreten oder die größte Änderung nicht dort liegt.');
     return `<ul class="why">${list.map(t => `<li>${t}</li>`).join('')}</ul>`;

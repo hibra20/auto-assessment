@@ -6,7 +6,7 @@ from ..config import LOADING_CATEGORIES, VARIABLES
 from ..runtime.errors import OutageAssessmentError
 from ..settings import change_tolerance, loading_limit, voltage_limits
 from .series import (
-    MISSING, UNUSABLE_COUNTS, array_value, axis_gap_rows, convergence_unknown_rows, merge_intervals,
+    MISSING, UNUSABLE_COUNTS, _without_load, array_value, axis_gap_rows, convergence_unknown_rows, merge_intervals,
     nonconverged_rows, row_statistics, row_steps, unusable_rows, unvalued_rows, window_coverage, window_rows)
 from .cases import AXIS_MISMATCH, CONVERGED, _same_time_axis, find_reference, is_critical, violates_new_edge
 from .classification import opposite_edges
@@ -117,16 +117,29 @@ def _worst_status(statuses):
     return next((status for status in STATUS_PRECEDENCE if status in present), STATUS_OK)
 
 
+def _in_service(value, is_loading):
+    """Whether equipment of the case's own outages is back at a step outside their windows: it has a value, a line or
+    transformer carries load. PowerFactory can switch it on one step after the end of the window."""
+    return value != MISSING and not (is_loading and _without_load(value))
+
+
 def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_service=False, gaps=(),
-                    compared=True):
+                    compared=True, off_rows=None):
     """Time-aligned comparison of one element over `rows`.
 
     `case_values` or `ref_values` may be None when the element has no series
     there (a node without voltage during the whole case). The coincident delta
     max_t(case(t) - ref(t)) is what the case adds; the difference of the maxima
     is kept separately and must not be confused with it.
+
+    `out_of_service`: an outage of the case switches the element off, at the rows `off_rows` (None: at all). It is
+    compared at the others, where it is back in service: only a finding there changes its status OUT OF SERVICE.
     """
     is_loading = item['category'] in LOADING_CATEGORIES
+    in_service = [] if not out_of_service or off_rows is None or case_values is None else [
+        row for row in rows if row not in off_rows and _in_service(case_values[row], is_loading)]
+    if in_service:
+        rows = in_service
     measure = excess_function(item)
     tolerance = _tolerance(item)
     unreferenced = STATUS_NOT_COMPARABLE if compared else STATUS_EXCEEDED
@@ -182,7 +195,9 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
             if lowest is None or change < lowest[0]:
                 lowest = (change, labels[row])
     # Equipment the case itself switches off is no finding of the case.
-    status = STATUS_OUT_OF_SERVICE if out_of_service else _worst_status(statuses)
+    if out_of_service:
+        statuses = statuses + [STATUS_OUT_OF_SERVICE] if in_service else [STATUS_OUT_OF_SERVICE]
+    status = _worst_status(statuses)
     case_stats = row_statistics(case_values, labels, rows) if case_values is not None else None
     ref_stats = row_statistics(ref_values, labels, rows) if ref_values is not None else None
     difference = case_stats['max'] - ref_stats['max'] if case_stats and ref_stats else None
@@ -191,7 +206,7 @@ def compare_element(item, case_values, ref_values, rows, steps, labels, out_of_s
             'coincident_drop': lowest[0] if lowest else None, 'drop_time': lowest[1] if lowest else '',
             'maxima_difference': difference, 'case_peak': case_peak and case_peak[1:],
             'ref_peak': ref_peak and ref_peak[1:], 'caused_hours': caused, 'violation_hours': violated,
-            'ref_violation_hours': ref_violated, 'deenergized_hours': dark, 'out_of_service': out_of_service,
+            'ref_violation_hours': ref_violated, 'deenergized_hours': dark, 'out_of_service': status == STATUS_OUT_OF_SERVICE,
             'caused_rows': caused_rows if status != STATUS_OUT_OF_SERVICE else [],
             'violated_rows': violated_rows if status != STATUS_OUT_OF_SERVICE else [],
             'new_rows': new_rows if status != STATUS_OUT_OF_SERVICE else [],
@@ -307,7 +322,8 @@ def compare_case(result, reference, windows, out_of_service_keys=()):
     """Compare a case with its reference at identical instants and judge it.
 
     `windows` are the effective (start, end) epoch-second windows of the case's
-    outages. Sets result['comparison'] and result['assessment']; a case whose
+    outages. `out_of_service_keys` are the elements these outages switch off, as {key: windows of its outages}; without
+    windows an element counts as switched off all the time. Sets result['comparison'] and result['assessment']; a case whose
     rows cannot be put next to the reference is marked NOT EVALUATED.
     """
     hours, labels = result['hours'], result['labels']
@@ -315,7 +331,7 @@ def compare_case(result, reference, windows, out_of_service_keys=()):
     gaps = axis_gap_rows(hours or [])
     mappable = result.get('absolute') and all(start is not None or end is not None for start, end in windows)
     inside = window_rows(hours, windows) if mappable and windows else list(range(len(hours)))
-    assessment = {'window_rows': len(inside), 'spill_rows': 0, 'spill_hours': 0.0, 'coverage': None,
+    assessment = {'window_rows': len(inside), 'spill_rows': 0, 'spill_hours': 0.0, 'spill_after_end': False, 'coverage': None,
                   'mapped': bool(mappable), 'windows': merge_intervals([w for w in windows if None not in w]),
                   'reference_id': reference['id'] if reference else None}
     if mappable:
@@ -341,9 +357,13 @@ def compare_case(result, reference, windows, out_of_service_keys=()):
     for (key, _), rows_of in zip(UNUSABLE_COUNTS, (nonconverged_rows, convergence_unknown_rows, unvalued_rows)):
         assessment[key] = len(assessed & (rows_of(result) | rows_of(reference)))
     assessment['spill_rows'] = len(spill)
+    ends = [end / 3600.0 for _start, end in windows if end is not None]
+    assessment['spill_after_end'] = bool(spill) and all(any(abs(hours[row] - end) < 1e-3 for end in ends) for row in spill)
     assessment['spill_hours'] = sum(steps[row] for row in spill)
     assessment['rows'] = len(rows)
     dark = set(result.get('counters', {}).get('dark_keys') or ())
+    own_windows = out_of_service_keys if isinstance(out_of_service_keys, dict) else {}
+    off_rows = {key: set(window_rows(hours, found)) for key, found in own_windows.items()} if mappable else {}
     comparison = {category: [] for category in VARIABLES}
     for (category, key) in sorted(set(case_items) | set(ref_items)):
         item = case_items.get((category, key)) or ref_items[category, key]
@@ -353,7 +373,7 @@ def compare_case(result, reference, windows, out_of_service_keys=()):
         ref_item = ref_items.get((category, key))
         comparison[category].append(compare_element(
             item, case_item['values'] if case_item else None, ref_item['values'] if ref_item else None,
-            rows, steps, labels, key in out_of_service_keys, gaps, reference is not None))
+            rows, steps, labels, key in out_of_service_keys, gaps, reference is not None, off_rows.get(key)))
     caused_rows = set()
     # {row: element keys} at each time step, for what is beyond a limit during an outage state
     beyond = {'violated': {}, 'new': {}, 'worsened': {}}

@@ -164,7 +164,10 @@ def evaluate_case(run, reference, logger, profiled=False):
                 logger.detail("Outage '{}': back in service right at its window end{}.".format(
                     name, "" if not total else " ({:g} h later without load again)".format(total)), verbosity=LOG_DETAILED)
         run_state.RUN_STATS.add("check the effect of the outages", time.monotonic() - checking)
-        out_of_service = {key for record in plan["members"] for key in record.get("component_keys") or ()}
+        out_of_service = {}
+        for record in plan["members"]:
+            for key in record.get("component_keys") or ():
+                out_of_service.setdefault(key, []).append(plan["windows"][record["key"]])
         started = time.monotonic()
         try:
             with run_state.RUN_STATS.measure("compare case with REF"):

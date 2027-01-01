@@ -96,15 +96,24 @@ def _model_quality(payload, results, request=None):
                  else 'Every outage window of every calculated case is covered by result rows.',
                  ', '.join(case['name'] for case in partial) or '-')
         spilled = [case for case in cases if (case.get('assessment') or {}).get('spill_rows')]
+        late = [case for case in spilled if case['assessment'].get('spill_after_end')]
+        if late:
+            _quality(payload, 'outage_end', 'Time step at the end of an outage', 'INFO',
+                     '{} case(s) still differ from Reference at the time step at which an outage ends, and at no other time step outside '
+                     'the windows: PowerFactory switches the equipment on again one time step later. This step was assessed as '
+                     'well.'.format(len(late)), ', '.join(case['name'] for case in late))
+        spilled = [case for case in spilled if case not in late]
         _quality(payload, 'outside_window', 'Effect outside the outage windows', 'WARNING' if spilled else 'PASS',
                  '{} case(s) differ from Reference outside their outage windows; these time steps were assessed as well. Check whether PowerFactory applies the windows shifted or a switching state outlasts the outage.'.format(len(spilled)) if spilled
-                 else 'No case differs from Reference outside its outage windows.',
+                 else 'No {}case differs from Reference outside its outage windows.'.format('other ' if late else ''),
                  ', '.join(case['name'] for case in spilled) or '-')
     for category, label, singular, plural in CATEGORY_LABELS:
         evaluated = len(evaluated_keys(results, category))
         exceeded = len(critical_keys(results, category))
         message = '{} evaluated; {} the limit in at least one case.'.format(_counted(evaluated, singular, plural), _counted(exceeded, 'exceeds', 'exceed')) if evaluated else 'No {} evaluated.'.format(singular)
         status = 'PASS' if evaluated else 'WARNING'
+        if results and not simulated:
+            status, message = 'INFO', N0_SKIPPED_TEXT
         if category == 'voltage' and not voltages_assessed():
             status, message = 'INFO', VOLTAGES_OFF_TEXT
         _quality(payload, 'series_' + category, label, status, message,
@@ -160,13 +169,15 @@ def _model_quality(payload, results, request=None):
                  '; '.join('{}: {}'.format(name, _counted(count, 'node', 'nodes')) for name, count in dark_cases)
                  + '. They are reported separately and are no voltage value.')
     varying = sum((1 for r in ok for c, _, _, _ in CATEGORY_LABELS for item, _ in r['by_category'][c] if has_time_variation(item)))
-    _quality(payload, 'time_variation', 'Time variation', 'PASS' if varying else 'WARNING',
+    without_n0 = bool(results) and not simulated
+    _quality(payload, 'time_variation', 'Time variation', 'PASS' if varying else 'INFO' if without_n0 else 'WARNING',
              '{} of {} series change over the simulation period.'.format(varying, total_series) if varying
-             else 'All {} series are constant; check QDS profiles and result recording.'.format(total_series))
+             else N0_SKIPPED_TEXT if without_n0 else 'All {} series are constant; check QDS profiles and result recording.'.format(total_series))
     reference = find_reference(results)
-    _quality(payload, 'reference_comparison', 'Reference comparison', 'PASS' if reference is not None else 'WARNING',
+    _quality(payload, 'reference_comparison', 'Reference comparison',
+             'PASS' if reference is not None else 'INFO' if without_n0 else 'WARNING',
              'Every case is compared with Reference at the same time step; deltas compare each element with itself.' if reference is not None
-             else 'No converged reference case; violations cannot be split into new and pre-existing.')
+             else N0_SKIPPED_TEXT if without_n0 else 'No converged reference case; violations cannot be split into new and pre-existing.')
     _quality(payload, 'qds_mode', 'Calculation period', 'INFO', qds_mode_text(request))
     _network_variation_quality(payload, results, request.get('network_stages'))
     if request.get('ignored_variation_names'):

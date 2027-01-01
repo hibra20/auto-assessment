@@ -708,3 +708,26 @@ def test_without_n1_the_settings_table_says_so_once():
 def test_a_network_state_without_case_outage_is_named_so():
     plan = {"members": [{"key": "A", "name": "SW_L4"}], "states": [(0.0, 3600.0, {"A"}), (3600.0, 7200.0, set())]}
     assert oa_values.states_text(plan).endswith("no case outage active")
+
+
+@pytest.mark.parametrize("rows, late", [((5,), True), ((4, 5), False)])
+def test_a_case_that_differs_only_at_the_step_its_outage_ends_is_no_warning(rows, late):
+    records = [_record(0, "Own", (2, 5))]
+    request = _request(records)
+    plan = request["cases"][0]
+    plan["windows"] = {records[0]["key"]: (BASE + 2 * 3600, BASE + (5 if late else 4) * 3600)}
+    reference, case = _result("REF", "Reference"), _result(plan["id"], plan["name"])
+    item = next(one for one in case["item_by_key"].values() if one["element_name"] == "L-380 Rhein")
+    for row in rows:
+        item["values"][row] += 5
+    core_compare.compare_case(case, reference, list(plan["windows"].values()), set())
+    case["plan"] = plan
+    results = [reference, case]
+    core_cases.apply_reference(results)
+    assert case["assessment"]["spill_rows"] == len(rows) and case["assessment"]["spill_after_end"] is late
+    payload = report_payload.build_cases_payload(Obj("Europe", "IntCase"), results, "BDS", "Result", request, "operator",
+                                                 "REFERENCE + PLANNING CASES")
+    quality = {row["check_id"]: row["status"] for row in payload["ScriptedModelQuality"]}
+    assert quality["outside_window"] == ("PASS" if late else "WARNING") and quality.get("outage_end") == ("INFO" if late else None)
+    detail = next(row for row in payload["ScriptedCases"] if row["case_name"] == plan["name"])["assessment_detail"]
+    assert ("at the time step at which an outage ends" in detail) is late

@@ -1,7 +1,7 @@
 {
  "title": "Bewertung und Ergebnisse",
  "headline": "Outage Assessment: wie bewertet wird und wie PDF und HTML entstehen",
- "stand": "Outage Assessment 9.3.23 mit den Änderungen im Arbeitsstand · Datenvertrag 7.6 · Stand 31.12.2026 · technische Vorprüfung, keine Freigabe.",
+ "stand": "Outage Assessment 9.3.24 mit den Änderungen im Arbeitsstand · Datenvertrag 7.7 · Stand 01.01.2027 · technische Vorprüfung, keine Freigabe.",
  "actors": {
   "user": "Anwender",
   "script": "Skript",
@@ -333,7 +333,7 @@
    "row": 0,
    "col": 0,
    "actor": "script",
-   "title": "51 Berichtstabellen bauen",
+   "title": "52 Berichtstabellen bauen",
    "role": "report/payload.py",
    "items": [
     "Zahlen werden hier zu Text gerundet",
@@ -348,7 +348,7 @@
    "col": 0,
    "actor": "dec",
    "title": "Tabellen gültig?",
-   "role": "Datenvertrag 7.6",
+   "role": "Datenvertrag 7.7",
    "items": [
     "Feldnamen, Typen, Pflichtfelder",
     "vor dem ersten Schreiben"

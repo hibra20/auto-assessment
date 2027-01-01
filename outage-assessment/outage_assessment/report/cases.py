@@ -78,7 +78,9 @@ def assessment_detail(values):
     if values.get('caused_hours'):
         parts.append("Caused violations during {}".format(hours_text(values['caused_hours'])))
     if values.get('spill_hours'):
-        parts.append("Differs from REF outside the outage windows during {}; assessed as well".format(hours_text(values['spill_hours'])))
+        parts.append(("Differs from REF at the time step at which an outage ends ({}), PowerFactory switches on one step later; "
+                      "assessed as well" if values.get('spill_after_end') else
+                      "Differs from REF outside the outage windows during {}; assessed as well").format(hours_text(values['spill_hours'])))
     if values.get('coverage') is not None and values['coverage'] < COVERAGE_COMPLETE:
         parts.append("Result rows cover {} of the outage time".format(percent_text(values['coverage'])))
     if values.get('unusable'):

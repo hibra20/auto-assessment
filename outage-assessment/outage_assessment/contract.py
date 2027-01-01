@@ -304,8 +304,12 @@ TABLES = (
         ("level_text", "string"), ("defined_text", "string"),
         *(("hour_" + letter, "string") for letter in string.ascii_lowercase[:24]),
         *(("state_" + letter, "string") for letter in string.ascii_lowercase[:24]))),
+    # Contract 7.7: what stands in every page header. A table of its own, because the bands that filter ScriptedReportMeta
+    # leave it empty for everything printed after them.
+    ("ScriptedReportHeader", (("run_id", "string"), ("study_name", "string"), ("model_name", "string"))),
 )
 REQUIRED_FIELDS = {
+    "ScriptedReportHeader": ("run_id", "study_name", "model_name"),
     "ScriptedReserves": ("case_order", "case_name", "level", "element_name", "value_text", "limit_text"),
     "ScriptedOutageStates": ("case_order", "case_name", "state_text", "start_text", "end_text", "outage_text"),
     "ScriptedDurations": ("case_order", "case_name", "period_text"),

@@ -193,6 +193,7 @@ def assess_case(results, case):
         'coverage': coverage,
         'unusable': unusable_text(assessment),
         'spill_hours': assessment.get('spill_hours') or 0.0,
+        'spill_after_end': bool(assessment.get('spill_after_end')),
         'mapped': assessment.get('mapped', True),
         'both_cases': find_reference(results) is not None,
     }

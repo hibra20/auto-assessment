@@ -38,8 +38,8 @@ N1_ESTIMATE_ONLY_TEXT = ('only estimated with the DC time series, nothing calcul
 N1_METHOD_CHOICES = tuple(N1_METHOD_NAMES.items()) + ((N1_METHOD_FULL, 'Full AC'),)
 
 TEMPLATE_NAME = 'MASTER_OUTAGE_ASSESSMENT'
-TEMPLATE_VERSION = '7.6.0'
-DATA_CONTRACT_VERSION = '7.6'
+TEMPLATE_VERSION = '7.7.0'
+DATA_CONTRACT_VERSION = '7.7'
 RUN_REFERENCE_CASE = True
 # Where the planning cases come from:
 #   'gui'        open the case manager; without PyQt the run stops and
@@ -102,6 +102,9 @@ MEMORY_SHARE = 0.8
 # and every compared case (its statistics and the comparison record with episodes).
 RESULT_SERIES_BYTES = 2048
 CASE_SERIES_BYTES = 4096
+# Memory per n-1 value (study time x contingency x element, each side): 214 MB for 1.38 million pairs of values, reading and
+# comparing together (28 December 2026).
+N1_CELL_BYTES = 80
 PUBLICATION_LOG_INTERVAL_SECONDS = 5.0
 SNAPSHOT_PREFIX = 'OA_'
 

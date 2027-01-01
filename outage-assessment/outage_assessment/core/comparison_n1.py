@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from ..config import CLASSIFICATION_VERSION
+from ..state import with_progress
 from .operation import offline_at
 from .classification import (
     CLASSIFICATION_CODES, COMPARISON_IDENTITY, N1_SEVERITY, STATE_FAILED, STATE_MISSING, STATE_NOT_APPLICABLE,
@@ -122,7 +123,7 @@ def _n1_side(values, moment, contingency, element, quantity, limit, applicable=T
                     reason='the planned outages of the case already switch off its equipment')
     key = (contingency, element, quantity)
     if key in unreadable:
-        return dict(identity, state=STATE_MISSING, limit=limit, reason='load flow not converged or result cell not readable')
+        return dict(identity, state=STATE_MISSING, limit=limit, reason=NOT_READABLE)
     if key not in values and not row:
         return dict(identity, state=STATE_FAILED, limit=limit, reason='no result row for this contingency')
     if values.get(key) is None:
@@ -132,11 +133,21 @@ def _n1_side(values, moment, contingency, element, quantity, limit, applicable=T
 
 # Why an (n-1)' cell has no value while its n-1 cell has one.
 NO_SCENARIO_VALUE = "no value in (n-1)': the element is switched off or cut off, or the cell is not readable"
+NOT_READABLE = 'result cell not readable'
+NOT_CONVERGED = 'the load flow of the contingency did not converge'
 CUT_OFF_REASON = "a value in n-1 but none in (n-1)': switched off or cut off by the case's planned outages"
 
 
+def missing_value_cause(in_reference, in_scenario, scenario_only):
+    """Why a cell has no value: its contingency did not converge in n-1 or (n-1)' (`in_reference`, `in_scenario`), else
+    `scenario_only` says whether only (n-1)' lacks the value."""
+    if in_reference or in_scenario:
+        return NOT_CONVERGED + ('' if in_reference and in_scenario else " in (n-1)'" if in_scenario else ' in n-1')
+    return CUT_OFF_REASON if scenario_only else NOT_READABLE
+
+
 def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, parameters=None, defined=(), gone=None,
-               targets=None, screened=False):
+               targets=None, screened=False, off_at=None):
     """Classify (n-1)' against n-1 for every study time of the reference, contingency, element and quantity.
 
     Cells of both sides count, also those of an element or a contingency only one side has.
@@ -144,7 +155,8 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
     `defined`, `gone` ({'reference'/'scenario': {study time: contingencies not in operation}}), `targets` ({study
     time: contingencies n-1 was calculated for}) and `screened`. Without `gone` a contingency whose equipment
     (`contingency_elements`) lies in `switched_off`, the components of the case's planned outages, is not in
-    operation in (n-1)'. Elements the case switches off are left out. Returns the per-element worst result and counts.
+    operation in (n-1)'. Elements the case switches off are left out: those in `switched_off` always, those in
+    `off_at` = {study time: elements} at that time (switched_off_by_case). Returns the per-element worst result and counts.
     """
     parameters = parameters or classification_parameters()
     switched_off = set(switched_off)
@@ -166,7 +178,7 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
                  for element in names if element not in switched_off]
     # The first contingency without a row to compare, by status: it concerns every monitored element.
     everywhere = {}
-    for moment, ref_values in sorted(reference['times'].items()):
+    for moment, ref_values in with_progress(sorted(reference['times'].items()), "comparing (n-1)' with n-1"):
         case_values = plain_values(scenario['times'].get(moment))
         ref_values = case_values if scenario is reference else plain_values(ref_values)
         ref_absent = reference.get('absent', {}).get(moment) or set()
@@ -180,6 +192,8 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
         unmatched = {} if case_values is None else unmatched_contingencies(
             set(ref_present), set(present), defined, not_in_operation_at(gone, moment, switched_off, contingency_elements),
             None if targets is None else targets.get(moment) or (), screened)
+        off_now = (off_at or {}).get(moment) or ()
+        ref_failed, case_failed = ((side.get('nonconverged') or {}).get(moment) or () for side in (reference, scenario))
         cells = set(ref_values) | set(ref_absent)
         # What only (n-1)' has: elements without a value in n-1, and the unreadable cells of what n-1 was not needed for.
         more = [key for found in (case_values or {}, case_absent) for key in found if key not in cells]
@@ -194,6 +208,9 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
             everywhere.setdefault(status, (moment, contingency, cause))
         for (contingency, element, quantity) in sorted(cells):
             if element in switched_off:
+                continue
+            if element in off_now:
+                not_in_operation += 1
                 continue
             left_out = contingency in unmatched and unmatched[contingency][0] is None
             if ((contingency, element, quantity) in ref_absent or left_out) and offline_at(element, moment):
@@ -232,8 +249,11 @@ def compare_n1(reference, scenario, switched_off=(), contingency_elements=None, 
                 applicable = unmatched.get(contingency, ('', ''))[0] != 'NOT_APPLICABLE'
                 case_side = _n1_side(case_values, moment, contingency, element, quantity, limit, applicable, case_absent,
                                      contingency in present)
-                if case_side['state'] == STATE_MISSING and ref_side['state'] != STATE_MISSING:
-                    case_side['reason'] = CUT_OFF_REASON
+                cause = missing_value_cause(contingency in ref_failed, contingency in case_failed,
+                                            ref_side['state'] != STATE_MISSING)
+                for one in (ref_side, case_side):
+                    if one['state'] == STATE_MISSING:
+                        one['reason'] = cause
             outcome = classify_n1(ref_side, case_side, parameters, recording)
             if empty:
                 unrecorded[alike] = outcome

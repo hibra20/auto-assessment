@@ -10,7 +10,7 @@ from ..runtime import environment
 from ..values import finite_number, times_text
 from ..state import timed
 from ..runtime.errors import OutageAssessmentError
-from ..pf.objects import class_name, object_key, object_name, safe_attr
+from ..pf.objects import class_name, element_in_scope, object_key, object_name, safe_attr
 from ..pf.columns import _status_pair
 from ..pf.restore import StateGuard, study_moment, study_time_at
 from ..core.operation import analysed_contingencies, n1_not_in_operation
@@ -347,14 +347,22 @@ def lodf_topologies(app, study_case, qds, command, times, step, sides, records, 
                                   for branch in modelled]}
 
 
+def _ranked_limits(branches, limits):
+    """`limits` with infinity for the branches outside the report grids, so that none of them decides which study time is
+    the worst: their results are not read. Unchanged when no line or transformer lies in the report grids."""
+    inside = [element_in_scope(branch) for branch in branches]
+    return [limit if found else math.inf for limit, found in zip(limits, inside)] if any(inside) else limits
+
+
 def screen_n1_e(app, study_case, qds, command, times, step, sides, records, windows, excluded, notify=None, stages=()):
     """E: LODF estimates from the n-0 flows; a Selection of the worst study time of every topology, with every
     contingency.
 
-    The worst study time of a topology (lodf_topologies) has the highest estimated loading, relative to the limit of
-    the element, after any outage the DC model can estimate (generators, loads, three-winding transformers and others,
-    and outages that split the network, have no estimate; without any estimable outage the n-0 loading ranks). A study
-    time without a flow result is not ranked; a topology without any is calculated at all its study times.
+    The worst study time of a topology (lodf_topologies) has the highest estimated loading of a line or transformer in
+    the report grids, relative to its limit, after any outage the DC model can estimate (generators, loads,
+    three-winding transformers and others, and outages that split the network, have no estimate; without any estimable
+    outage the n-0 loading ranks). A study time without a flow result is not ranked; a topology without any is
+    calculated at all its study times.
 
     A group of the result also holds 'estimable' (the outages with an estimate), 'always' (those without), 'unusable'
     (study times without a flow result) and 'scores' = {study time: (estimated loading in %, the same relative to
@@ -366,7 +374,7 @@ def screen_n1_e(app, study_case, qds, command, times, step, sides, records, wind
         for found in walk:
             every = {object_key(outage) for outage, _elements in found['every']}
             moments, modelled, modelled_outages = found['moments'], found['modelled'], found['outages']
-            lodf, rating, limits = found['lodf'], found['rating'], found['limits']
+            lodf, rating, limits = found['lodf'], found['rating'], _ranked_limits(modelled, found['limits'])
             first, p, q, loading, unusable = (found[name] for name in ('first', 'p', 'q', 'loading', 'unusable'))
             topology = {'side': found['side'], 'moments': list(moments), 'estimable': len(modelled_outages),
                         'always': sorted(found['always']), 'unusable': [], 'scores': {},
@@ -449,4 +457,6 @@ def _case_targets(equipment, scenario, excluded, off, cut_off, screened):
     n1_not_in_operation()."""
     elements_of = {object_key(outage): {object_key(element) for element in elements} for outage, elements in equipment}
     defined = () if screened else analysed_contingencies(equipment, {object_key(outage) for outage in excluded})
-    return n1_targets(scenario, defined, n1_not_in_operation(elements_of, off, scenario['times'], cut_off))
+    present = None if screened else {moment: found for moment, found in (scenario.get('present') or {}).items()
+                                     if moment not in (scenario.get('uncalculated') or {})}
+    return n1_targets(scenario, defined, n1_not_in_operation(elements_of, off, scenario['times'], cut_off, present))

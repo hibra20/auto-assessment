@@ -340,12 +340,12 @@ class App:
 
 def test_table_contract_is_single_versioned_contract_seven():
     assert re.fullmatch(r"\d+\.\d+\.\d+", version.PUBLISHER_VERSION)
-    assert oa_config.TEMPLATE_VERSION == "7.6.0"
-    assert oa_config.DATA_CONTRACT_VERSION == "7.6"
+    assert oa_config.TEMPLATE_VERSION == "7.7.0"
+    assert oa_config.DATA_CONTRACT_VERSION == "7.7"
     # No field name carries a digit: tables with such fields were missing from the PowerFactory report database.
     assert not [field for _, fields in contract.TABLES for field, _ in fields if any(char.isdigit() for char in field)]
     assert not [name for name, _ in contract.TABLES if any(char.isdigit() for char in name)], "nor table names"
-    assert len(contract.TABLES) == 51
+    assert len(contract.TABLES) == 52
     # Contract 7.0: the statistics of the reporting core for the main (H02-H10) and the detail report (D01-D12).
     for name in ("ScriptedCaseStatistics", "ScriptedCaseStatusCounts", "ScriptedCoverage", "ScriptedScope", "ScriptedOutageWindows",
                  "ScriptedReferenceFindings", "ScriptedCriticalLines", "ScriptedCriticalTransformers", "ScriptedCriticalNodes",
@@ -2991,7 +2991,8 @@ class TimeSweep(PFObject):
     (exclusive); a planned outage applies inside its window when isPlannedOutages is set and it is not Ignored."""
 
     def __init__(self, name, planned, lines):
-        super().__init__(name, "ComSimoutage", iEnableTS=0, isPlannedOutages=0, calcPeriod=0, startTime=0, endTime=0,
+        super().__init__(name, "ComSimoutage", iEnableTS=0, isPlannedOutages=0, iopt_Linear=0, calcPeriod=0,
+                         startTime=0, endTime=0,
                          stepSize=1, stepUnit=2, stepNumber=1, studyTime=[0], bIgnoreTime=[0.0], loadmax=80.0,
                          vlmin=0.95, vlmax=1.05, p_rescnt=None)
         self._planned, self._lines, self._outages, self.runs = planned, lines, [], []
@@ -3077,6 +3078,8 @@ def test_n1_only_runs_the_time_sweep_over_the_outage_windows_without_any_qds(mon
     assert quality[n1, "status"] == "FAIL" and "NEW" in quality[n1, "message"], "FS1 overloads lines 1 and 3 under n-1"
     assert "at the n-1/(n-1)' time steps inside the outage windows" in quality[rows["Assessment scope"], "message"]
     assert "could not be evaluated" not in meta[0, "contingency_text"] and quality[rows["Evaluated cases"], "status"] == "INFO"
+    assert {quality[rows[name], "status"] for name in (
+        "Line loading", "Transformer loading", "Time variation", "Reference comparison")} == {"INFO"}
     assert any("n-0/(n-0)' is not ticked: no quasi-dynamic simulation" in line for line in app.messages)
 
 

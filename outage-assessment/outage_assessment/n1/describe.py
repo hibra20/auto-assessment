@@ -109,12 +109,13 @@ def screening_limits_of(part):
 
 
 def raised_screening_text(kind, limits, change):
-    """What a screening with a raised absolute limit does not see, for the log; '' when it was not raised."""
+    """What a screening with a raised absolute limit does not see; '' when it was not raised."""
     raised = max((found['absolute'] for found in limits if found and found['absolute'] > found['limit']), default=None)
     if raised is None:
         return ''
     return ("{}: the DC base case already reached the loading limit, so the absolute limit of the screening was raised to "
-            '{:g} %. A loading below it that changes by less than {:g} against the base case was not calculated.'.format(
+            '{:g} %. A loading below it that changes by less than {:g} against the base case was not calculated: such '
+            'violations may be missing.'.format(
                 kind, raised, change))
 
 

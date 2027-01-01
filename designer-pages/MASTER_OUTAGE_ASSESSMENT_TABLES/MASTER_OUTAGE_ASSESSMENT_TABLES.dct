@@ -9,7 +9,7 @@
    <Name>SQLite</Name>
   </SQLite>
  </Databases>
- <DataSources isList="true" count="51">
+ <DataSources isList="true" count="52">
   <ScriptedReportMeta Ref="2" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
    <Alias>ScriptedReportMeta</Alias>
    <Columns isList="true" count="25">
@@ -1361,6 +1361,21 @@
    <Parameters isList="true" count="0" />
    <SqlCommand>SELECT * FROM "ScriptedReserves" ORDER BY "row_order"</SqlCommand>
   </ScriptedReserves>
+  <ScriptedReportHeader Ref="53" type="Stimulsoft.Report.Dictionary.StiSQLiteSource" isKey="true">
+   <Alias>ScriptedReportHeader</Alias>
+   <Columns isList="true" count="3">
+    <value>run_id,System.String</value>
+    <value>study_name,System.String</value>
+    <value>model_name,System.String</value>
+   </Columns>
+   <CommandTimeout>30</CommandTimeout>
+   <Dictionary isRef="0" />
+   <Key>5c0d1f7a9e3b4f62a1c87d40b6e2f935</Key>
+   <Name>ScriptedReportHeader</Name>
+   <NameInSource>SQLite</NameInSource>
+   <Parameters isList="true" count="0" />
+   <SqlCommand>SELECT * FROM "ScriptedReportHeader"</SqlCommand>
+  </ScriptedReportHeader>
  </DataSources>
  <Relations isList="true" count="0" />
  <Resources isList="true" count="0" />

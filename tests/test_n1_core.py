@@ -35,6 +35,7 @@ from outage_assessment.pf import columns as pf_columns
 from outage_assessment.pf import objects as pf_objects
 from outage_assessment.planning import scope as planning_scope
 from outage_assessment.qds import period as qds_period
+from outage_assessment.qds import run_size
 from outage_assessment.qds import store as qds_store
 from outage_assessment.report import elements as report_elements
 from outage_assessment.report import findings as report_findings
@@ -45,6 +46,7 @@ from outage_assessment.report import statistics as report_statistics
 from outage_assessment.report import summary as report_summary
 from outage_assessment.runtime import errors as runtime_errors
 from outage_assessment.runtime import stats as runtime_stats
+from outage_assessment.runtime.logger import LOG_STANDARD
 
 
 H = 3600.0
@@ -2110,7 +2112,16 @@ def test_a_refused_element_leaves_no_empty_contingency_and_is_named():
     command, reason = n1_run._n1_command(app, study, GRID, logger)
     assert reason is None and [outage.loc_name for outage in made] == ["L1", "L2"]
     assert len(n1_contingencies.defined_elements(command)) == 2
-    assert any(level == "WARNING" and message.endswith("their outage: L3.") for level, message in logger.lines)
+    assert any(level == "WARNING" and "their outage: L3. To try again, delete" in message for level, message in logger.lines)
+    # The next run takes the same analysis, and still says what is missing.
+    command.loc_name, again = "OA_270101-120000_N1", Logger()
+    study._children = [command]
+    assert n1_run._n1_command(app, study, GRID, again) == (command, None)
+    assert any(level == "WARNING" and "their outage: L3." in message for level, message in again.lines)
+    # Refused for other equipment than now: defined anew.
+    more = App([Obj(name, "ElmLne") for name in ("L1", "L2", "L3", "L4")])
+    made.clear()
+    assert n1_run._n1_command(more, study, GRID, Logger())[0] is not command
 
 
 class Rows(list):     # the estimate [outage, branch] of one study time; stands for the numpy matrix
@@ -2258,3 +2269,201 @@ def test_the_dc_time_series_of_one_side_names_what_is_beyond_its_limit(monkeypat
     assert found["levels"] == ["(n-1)'"] and found["times_over"] == [3]
     assert [row["status"] for row in found["elements"]] == ["EXCEEDED", "EXCEEDED"]
     assert all(row["new_times"] == 0 and len(row["sides"]) == 1 for row in found["elements"])
+
+
+def test_a_flow_estimate_ranks_only_what_the_report_assesses(monkeypatch):
+    numpy = pytest.importorskip("numpy")
+    foreign, mine, failing = (Obj(name, "ElmLne") for name in ("Foreign", "Mine", "K"))
+    p = numpy.array([[150.0, 40.0, 40.0], [90.0, 90.0, 60.0]])      # Mine after K: 60 %, then 120 %
+
+    def walk(*_arguments, **_options):
+        yield {"side": 0, "moments": [START, START + H], "modelled": [foreign, mine, failing], "outages": {"K": 2},
+               "lodf": numpy.array([[-1, 0, 0.0], [0, -1, 0.5], [0, 0.5, -1]]), "rating": [100.0] * 3,
+               "limits": [100.0] * 3, "always": set(), "every": [(failing, [failing])], "first": START, "p": p,
+               "q": numpy.zeros_like(p), "loading": p, "unusable": numpy.zeros(2, bool)}
+
+    def chosen(assessed):
+        monkeypatch.setattr(n1_screening, "element_in_scope", lambda branch: branch in assessed)
+        found = n1_screening.screen_n1_e(None, None, None, None, [START, START + H], H, [set()], [], {}, [])
+        return sorted(found), found.groups[0]["scores"][START + H][3], found.groups[0]["worked"][0][1]
+
+    monkeypatch.setattr(n1_screening, "lodf_topologies", walk)
+    assert chosen([mine, failing]) == ([START + H], "Mine", "Mine")
+    assert chosen([foreign, mine, failing])[0] == [START]
+    assert chosen([])[0] == [START], "without an assessed line or transformer every one counts"
+
+
+def test_full_ac_is_written_into_a_kept_analysis_that_was_switched_to_dc():
+    analysis, records, _plan, *_ = _scenario()
+    analysis.iopt_Linear = 1
+    n1_sweep.run_n1_sweep(analysis, [START], H, set(), records, [], "test")
+    assert analysis.methods == [0] and analysis.iopt_Linear == 1, "calculated in AC, then restored"
+
+
+class HourlyBase(Analysis):
+    """A screening whose DC base case is loaded differently in every run: `bases` in %, the last one for all further."""
+    bases = (90.0,)
+
+    def Execute(self):
+        self.dc_base = self.bases[min(len([each for each in self.methods if each == 3]), len(self.bases) - 1)]
+        return super().Execute()
+
+
+def _screened_sweep(bases, absolute=None):
+    plain, records, _plan, outages, planned = _scenario()
+    analysis = HourlyBase(outages, list(planned), plain._lines)
+    analysis.bases = bases
+    found = n1_sweep.run_n1_sweep(analysis, [START], H, set(), records, [], "test", native=True, absolute=absolute)
+    return found, [seen[2] for seen in analysis.screen_seen], analysis.methods
+
+
+def test_a_raised_screening_limit_is_not_inherited_by_a_base_case_that_needs_less():
+    assert _screened_sweep((90.0,), 130.0)[0]["screening"] == {"limit": 100.0, "absolute": 100.0}
+    assert _screened_sweep((90.0,), 130.0)[1] == [130.0, 100.0]
+    assert _screened_sweep((104.5,), 130.0)[1] == [130.0, 106.0]
+    assert _screened_sweep((128.5,), 130.0)[1] == [130.0], "needed here as well: no further run"
+    assert _screened_sweep((90.0,))[1] == [100.0]
+
+
+def test_raising_the_screening_limit_ends_even_when_the_base_case_grows_with_every_run():
+    found, limits, methods = _screened_sweep([100.0 + 10 * number for number in range(50)])
+    assert limits == [100.0, 101.0, 111.0, 121.0], "raised three times at most"
+    assert methods == [3, 3, 3, 3, 0] and found["screening"] == n1_sweep.NOTHING_SCREENED, "then full AC"
+
+
+def test_a_raised_screening_limit_makes_the_result_incomplete(run_state):
+    _analysis, study, found, _logger, plans, request = _screened_cases("ab")
+    for entries in (found, _evaluated_again(study, plans, request)):
+        assert "raised to 130 %" in entries["CA"]["incomplete"] and "may be missing" in entries["CA"]["summary"]
+        assert "incomplete" not in entries["CB"]
+
+
+@pytest.mark.parametrize("sides, cause", [
+    (("scenario",), "the load flow of the contingency did not converge in (n-1)'"),
+    (("reference",), "the load flow of the contingency did not converge in n-1"),
+    (("reference", "scenario"), "the load flow of the contingency did not converge"),
+    ((), core_comparison_n1.CUT_OFF_REASON)])
+def test_the_cause_of_a_missing_value_names_the_side_that_did_not_converge(sides, cause):
+    def data(side):
+        lost = side in sides or (not sides and side == "scenario")
+        return {"times": {START: {} if lost else {("C1", "L1", "loading"): 90.0}}, "present": {START: {"C1"}},
+                "absent": {START: {("C1", "L1", "loading")} if lost else set()},
+                "nonconverged": {START: {"C1"}} if side in sides else {}, "elements": {"L1": "L1"},
+                "contingencies": {"C1": "C1"}, "categories": {"L1": "line"}, "nominal_kv": {}, "grids": {},
+                "recording_limits": {"loading": (80.0,), "voltage": (0.95, 1.05)}}
+    reference, scenario = data("reference"), data("scenario")
+    worst = core_comparison_n1.compare_n1(reference, scenario)["elements"]["L1", "loading"]["worst"]
+    assert worst["status"] == "NOT_EVALUATED" and any(reason.endswith(cause) for reason in worst["reasons"])
+    statistics = core_statistics.compare_scenario("r", "c", n1_results.LoadedSweep(reference),
+                                                  n1_results.LoadedSweep(scenario), [START])
+    assert [(row["status"], row["cause"]) for row in statistics["quality"]] == [("NOT_EVALUATED", cause)]
+
+
+# --- equipment that is switched on one step after the end of its outage ------------------------------
+class LateSwitching(Analysis):
+    """PowerFactory keeps equipment off at the end of its outage, too: no row for its contingency, no value for it. A study
+    time without any contingency still holds its base case, in the first and the last row."""
+
+    def Execute(self):
+        for fs in self._planned:
+            fs.endtime += 1
+        try:
+            code = super().Execute()
+        finally:
+            for fs in self._planned:
+                fs.endtime -= 1
+        columns = [(line, "c:loading") for line in self._lines]
+        self.p_rescnt = Folder([sub if sub.GetNumberOfRows() else Sub(
+            sub.cnttime, [None, None], columns, {(0, column): (0, 90.0) for column in range(len(columns))})
+            for sub in self.p_rescnt.GetContents()])
+        return code
+
+
+@pytest.mark.parametrize("method", ["full", "P"])
+def test_at_the_end_of_an_outage_the_contingency_of_its_equipment_is_not_applicable(run_state, method):
+    lines = [Obj(name, "ElmLne") for name in ("L1", "L2", "L3")]
+    outages = [Obj("C" + line.loc_name[1], "ComOutage", outserv=0, element=line) for line in lines]
+    for outage in outages:
+        outage.GetObject = (lambda index, element=outage.element: element if index == 0 else None)
+    first, one = _planned("FS1", lines[0], START, START + 2 * H)
+    second, two = _planned("FS2", lines[1], START + H, START + 5 * H)
+    _study, found, _logger = _calculated(LateSwitching(outages, [first, second], lines), [one, two], [_case_of(one, two)],
+                                         {"background": [], "assessments": PRIME}, {"n1_method": method})
+    entry = found["C1"]
+    assert "FAILED" not in entry["comparison"]["counts"] and entry["comparison"]["counts"]["NOT_APPLICABLE"]
+    assert not entry["statistics"]["coverage"]["balance"]["cells"]["failed"]
+
+
+def test_a_missing_row_at_another_time_still_fails():
+    off = [({"L1"}, (0.0, H))]
+    elements = {"C1": {"L1"}, "C2": {"L2"}}
+    found = core_operation.n1_not_in_operation(elements, off, [0.0, H, 2 * H], present={0.0: set(), H: set(), 2 * H: set()})
+    assert found == {0.0: {"C1"}, H: {"C1"}, 2 * H: frozenset()}
+    assert core_operation.n1_not_in_operation(elements, off, [H], present={H: {"C1", "C2"}}) == {H: frozenset()}, "it is back"
+
+
+# --- without the n-0 reference the n-1 reference shows when equipment is not in operation ------------
+def test_without_ref_n1_shows_which_equipment_is_not_in_operation_at_a_time(run_state):
+    def data(lacking):
+        contingencies = {"C1", "C2", "C3"}
+        return {"times": dict.fromkeys(times, {}), "elements": {"L1": "L1", "L2": "L2", "L3": "L3"},
+                "present": {moment: contingencies for moment in times}, "nonconverged": {times[1]: {"C3"}},
+                "absent": {moment: {(c, e, "loading") for c, e in found} for moment, found in zip(times, lacking)}}
+    times = [START, START + H, START + 2 * H]
+    elements_of = {"C1": {"L1"}, "C2": {"L2"}, "C3": {"L3"}}
+    own = {("C1", "L1"), ("C2", "L2"), ("C3", "L3")}
+    l2_off = {("C1", "L2"), ("C3", "L2")}
+    never = {(c, "L3") for c in ("C1", "C2")}
+    core_operation.OFFLINE.clear()
+    try:
+        core_operation.set_offline_from_n1(data([own | l2_off | never, own | l2_off | never, own | never]), elements_of, times)
+        assert core_operation.OFFLINE == {"L2": [(times[0], times[1])]}, "L1 is in operation; L3 never has a value: open"
+        core_operation.set_offline_from_n1(data([own | l2_off | never, own | l2_off | never, own | never]), elements_of, times)
+        assert core_operation.OFFLINE["L2"] == [(times[0], times[1])], "another case with the same times adds nothing"
+    finally:
+        core_operation.OFFLINE.clear()
+
+
+# --- a long evaluation says how far it is -------------------------------------------------------------
+def test_a_long_step_says_how_far_it_is_and_a_short_one_nothing(run_state, monkeypatch):
+    clock, said = [0.0], []
+    monkeypatch.setattr(oa_state.time, "monotonic", lambda: clock[0])
+
+    def steps(seconds):
+        for item in oa_state.with_progress(range(10), "comparing"):
+            clock[0] += seconds
+            yield item
+    assert list(steps(20)) == list(range(10)), "nobody listens"
+    monkeypatch.setitem(oa_state.RUN_CONTEXT, "say", said.append)
+    assert list(steps(1)) == list(range(10)) and said == []
+    assert list(steps(20)) == list(range(10))
+    assert said[0] == "Still comparing: 2 of 10 study times after 40 s." and len(said) == 4
+    assert n1_run.n1_message_level(said[0]) == LOG_STANDARD
+
+
+# --- before the calculation ----------------------------------------------------------------------------
+def test_a_comparison_that_will_not_fit_into_the_memory_is_said_before_and_calculated_all_the_same(run_state, monkeypatch):
+    def run():
+        analysis, records, plan, *_ = _scenario()
+        request = {"background": [], "assessments": PRIME}
+        _study, found, logger = _calculated(analysis, records, [plan], request, {"n1_method": "full"})
+        return found["C1"]["status"], [text for level, text in logger.lines if level == "WARNING" and "of memory" in text]
+    assert run() == ("EVALUATED", [])
+    monkeypatch.setattr(run_size, "available_memory_bytes", lambda: 100)
+    status, warnings = run()
+    assert status == "EVALUATED" and len(warnings) == 1
+    assert "2 study times x 3 contingencies x 3 elements" in warnings[0]
+
+
+def test_a_load_flow_method_that_cannot_be_read_is_a_warning(run_state):
+    class Older(Analysis):
+        def Execute(self):
+            self.iopt_Linear = 0
+            code = super().Execute()
+            del self.iopt_Linear
+            return code
+    first, records, _plan, *_ = _scenario()
+    analysis = Older(first._outages, first._planned, first._lines)
+    del analysis.iopt_Linear
+    found = n1_sweep.run_n1_sweep(analysis, [START], H, set(), records, [], "the run")
+    assert [note for note in found["notes"] if "load flow method [iopt_Linear]" in note] and len(analysis.runs) == 1

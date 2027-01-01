@@ -1,7 +1,7 @@
 # PowerFactory: Messen, Benchmarken, Hardware wählen
 
-Vier Skripte und eine Richtliniendatei `policy.json`. Sicherheit, gespeicherte Daten und Grenzen:
-[SECURITY.md](SECURITY.md). Keines der Skripte ändert Netzdaten oder Berechnungseinstellungen.
+Vier Skripte und eine Richtliniendatei `policy.json`. Sie legt fest, wohin geschrieben und in welchen Projekten gerechnet
+werden darf. Keines der Skripte ändert Netzdaten oder Berechnungseinstellungen.
 
 | Datei | Wo | Zweck |
 |---|---|---|
