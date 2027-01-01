@@ -5,6 +5,8 @@ contract versions are named where they change.
 
 ## Unreleased
 
+## 9.3.26
+
 - PowerFactory 2026 keeps the study time as text. With expansion stages that take effect in the period, n-1 sets it as text
   there; a number could be refused, and the run stopped with "the study time could not be set to ...".
 
